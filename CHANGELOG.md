@@ -5,6 +5,38 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [SemVer](https://semver.org/lang/de/). Die Versionsnummer wird beim
 Installer-Build gesetzt (`build-installer.bat`), nicht hier von Hand.
 
+## [0.2.0] – 2026-06-16
+
+### Neu – Ticket-Detailansicht (Popup)
+- **Klick auf ein Ticket öffnet ein Detail-Popup** mit erweiterten Infos und
+  Bearbeitungsfeldern. Klicks auf die Inline-Bedienelemente (Erledigt/Nicht
+  lösbar, Art/Priorität/Bearbeiter-Dropdowns) öffnen das Popup nicht.
+- **Rücksprache-Haken** „Bereits mit dem Nutzer gesprochen / kommuniziert":
+  beim Setzen wird automatisch Zeitpunkt und Bearbeiter festgehalten; dazu ein
+  kleines Notizfeld (wann/wie kommuniziert).
+- **Schritte-Checkliste:** Schritte dynamisch über „+ Schritt hinzufügen"
+  ergänzen (zu Beginn ein leeres Feld). Jeder Schritt hat eine
+  Erledigt-Checkbox; beim Abhaken wird automatisch die **Erledigt-Zeit**
+  gesetzt (bleibt erhalten, solange erledigt; wird beim Abwählen geleert).
+- **Kommentar-/Infoboxen:** mehrere frei editierbare Boxen, beliebig
+  hinzufügen/bearbeiten/löschen, jeweils mit Zeitstempel der letzten Änderung
+  und Autor.
+- **Archiv:** das Popup öffnet dort nur lesend (Felder deaktiviert).
+- Zeitstempel werden **serverseitig** vergeben (Client-Uhr wird nicht
+  vertraut). Das Frontend sendet den vollständigen Feldwert; der Server
+  gleicht ihn per Zeilen-ID gegen den gespeicherten Stand ab und setzt die
+  Zeitstempel autoritativ. Leere Schritte/Kommentare werden verworfen.
+- Neue Ticketfelder `ruecksprache`, `schritte`, `kommentare`; für ältere
+  Tickets über `normalize_ticket` rückwärtskompatibel mit Defaults befüllt.
+  `PATCH /api/tickets/<id>` akzeptiert die drei Felder zusätzlich (mit
+  Längen-/Anzahl-Limits) und protokolliert Änderungen im Audit-Log.
+- Dateien: `dev.py`, `templates/dashboard.html`
+
+### Geändert – Dashboard
+- Der **„✓ Erledigt"-Button** ist nicht mehr dunkel hinterlegt, sondern nutzt
+  dieselbe dezente Aufmachung wie „⊘ Nicht lösbar".
+- Dateien: `templates/dashboard.html`
+
 ## [0.1.3] – 2026-06-16
 
 ### Geändert – Zertifikatsverwaltung
@@ -72,4 +104,5 @@ Installer-Build gesetzt (`build-installer.bat`), nicht hier von Hand.
   serverseitige Beschränkung auf archivierte Tickets ist noch offen.
 - Dateien: `templates/dashboard.html`
 
+[0.2.0]: #
 [0.1.3]: #

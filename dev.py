@@ -80,6 +80,16 @@ _data_lock = threading.Lock()
 MAX_MESSAGE_LEN = 2000
 MAX_USER_LEN = 200
 
+# Limits for the ticket detail fields (v0.1.4): step checklist, comment
+# boxes and the communication note. Kept generous but bounded so a client
+# cannot bloat the JSON file.
+MAX_STEP_LEN = 500
+MAX_STEPS = 50
+MAX_COMMENT_LEN = 2000
+MAX_COMMENTS = 50
+MAX_NOTE_LEN = 500
+SUBFIELD_ID_MAX = 64
+
 # Keywords grouped by type - controls the automatic classification.
 # Longer/more specific variants are deduplicated automatically in
 # extract_keywords (a generic match contained in a specific one is dropped).
@@ -165,6 +175,10 @@ def normalize_ticket(ticket):
     ticket.setdefault("prioritaet", DEFAULT_PRIORITY)
     ticket.setdefault("bearbeiter", UNASSIGNED)
     ticket.setdefault("status", DEFAULT_STATUS)
+    # Detail fields (v0.1.4) - backward compatible defaults for older tickets
+    ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
+    ticket.setdefault("schritte", [])
+    ticket.setdefault("kommentare", [])
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
@@ -594,6 +608,9 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual", ass
         "prioritaet": DEFAULT_PRIORITY,
         "bearbeiter": assignee if assignee in ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
+        "ruecksprache": {"done": False, "zeit": None, "autor": None, "notiz": ""},
+        "schritte": [],
+        "kommentare": [],
         "source": source
     }
     with _data_lock:
@@ -602,6 +619,125 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual", ass
         save_tickets(tickets)
     audit("Ticket erstellt", ticket_summary(ticket), ticket["id"])
     return ticket
+
+# ---------------------------------------------------------------------------
+# Ticket detail fields (v0.1.4): communication flag, step checklist, comments.
+# The frontend sends the FULL value of each field; the server reconciles it
+# against the stored ticket and assigns timestamps authoritatively (clients
+# have no trustworthy clock). Rows without text are dropped. IDs supplied by
+# the client are kept (so timestamps on unchanged rows survive the round-trip);
+# missing/invalid IDs get a fresh server id.
+# ---------------------------------------------------------------------------
+
+def _now_iso():
+    return datetime.now().isoformat()
+
+_SAFE_ID_RE = re.compile(r'\A[A-Za-z0-9_-]{1,%d}\Z' % SUBFIELD_ID_MAX)
+
+def _clean_subfield_id(value):
+    """Accepts only opaque, safe ids (alphanumeric / _ / -). Anything else -
+    e.g. an id carrying characters that could break out of a JS string in an
+    inline event handler - is replaced by a fresh server id. Client UUIDs and
+    uuid4().hex both match; this closes a stored-XSS vector at the data layer."""
+    if isinstance(value, str) and _SAFE_ID_RE.match(value):
+        return value
+    return uuid.uuid4().hex
+
+def reconcile_steps(old_steps, incoming):
+    """erledigt_zeit is set when a step becomes done and preserved while it
+    stays done; cleared when unchecked. Steps without text are dropped."""
+    prev_by_id = {s.get("id"): s for s in old_steps if isinstance(s, dict)}
+    result = []
+    for item in incoming:
+        if not isinstance(item, dict):
+            continue
+        text = (item.get("text") or "").strip()
+        if not text:
+            continue
+        sid = _clean_subfield_id(item.get("id"))
+        prev = prev_by_id.get(sid)
+        done = bool(item.get("done"))
+        step = {"id": sid, "text": text[:MAX_STEP_LEN], "done": done}
+        if done:
+            step["erledigt_zeit"] = (
+                prev.get("erledigt_zeit") if prev and prev.get("done") else None
+            ) or _now_iso()
+        else:
+            step["erledigt_zeit"] = None
+        result.append(step)
+    return result
+
+def reconcile_comments(old_comments, incoming):
+    """zeit = time of last change (set on create and whenever the text
+    changes); autor is captured on creation and kept. Empty comments dropped."""
+    prev_by_id = {c.get("id"): c for c in old_comments if isinstance(c, dict)}
+    actor = current_user() or "unbekannt"
+    result = []
+    for item in incoming:
+        if not isinstance(item, dict):
+            continue
+        text = (item.get("text") or "").strip()
+        if not text:
+            continue
+        cid = _clean_subfield_id(item.get("id"))
+        prev = prev_by_id.get(cid)
+        text = text[:MAX_COMMENT_LEN]
+        comment = {"id": cid, "text": text}
+        if prev and prev.get("text") == text and prev.get("zeit"):
+            comment["zeit"] = prev["zeit"]            # unchanged -> keep stamp
+        else:
+            comment["zeit"] = _now_iso()              # new or edited -> update
+        comment["autor"] = (prev.get("autor") if prev else None) or actor
+        result.append(comment)
+    return result
+
+def reconcile_ruecksprache(old, incoming):
+    """Communication flag with auto timestamp + small note. zeit/autor are set
+    when the flag goes True and preserved while it stays True; cleared on False."""
+    old = old if isinstance(old, dict) else {}
+    done = bool(incoming.get("done"))
+    notiz = (incoming.get("notiz") or "").strip()[:MAX_NOTE_LEN]
+    result = {"done": done, "notiz": notiz}
+    if done:
+        result["zeit"] = old.get("zeit") or _now_iso()
+        result["autor"] = old.get("autor") or current_user() or "unbekannt"
+    else:
+        result["zeit"] = None
+        result["autor"] = None
+    return result
+
+def validate_detail_fields(data):
+    """Pre-lock structural validation for the v0.1.4 detail fields.
+    Returns an error message or None."""
+    if 'schritte' in data:
+        steps = data['schritte']
+        if not isinstance(steps, list):
+            return "Feld 'schritte' muss eine Liste sein."
+        if len(steps) > MAX_STEPS:
+            return f"Zu viele Schritte (max. {MAX_STEPS})."
+        for s in steps:
+            if not isinstance(s, dict) or not isinstance(s.get("text", ""), str):
+                return "Ungültiger Schritt."
+            if len(s.get("text", "").strip()) > MAX_STEP_LEN:
+                return f"Schritt zu lang (max. {MAX_STEP_LEN} Zeichen)."
+    if 'kommentare' in data:
+        comments = data['kommentare']
+        if not isinstance(comments, list):
+            return "Feld 'kommentare' muss eine Liste sein."
+        if len(comments) > MAX_COMMENTS:
+            return f"Zu viele Kommentare (max. {MAX_COMMENTS})."
+        for c in comments:
+            if not isinstance(c, dict) or not isinstance(c.get("text", ""), str):
+                return "Ungültiger Kommentar."
+            if len(c.get("text", "").strip()) > MAX_COMMENT_LEN:
+                return f"Kommentar zu lang (max. {MAX_COMMENT_LEN} Zeichen)."
+    if 'ruecksprache' in data:
+        rs = data['ruecksprache']
+        if not isinstance(rs, dict):
+            return "Feld 'ruecksprache' muss ein Objekt sein."
+        if not isinstance(rs.get("notiz", ""), str) or len(rs.get("notiz", "").strip()) > MAX_NOTE_LEN:
+            return f"Notiz zu lang (max. {MAX_NOTE_LEN} Zeichen)."
+    return None
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
@@ -1425,6 +1561,10 @@ def update_ticket(ticket_id):
             and data['bearbeiter'] != UNASSIGNED):
         return jsonify({"error": "Unbekannter Bearbeiter"}), 400
 
+    detail_err = validate_detail_fields(data)
+    if detail_err:
+        return jsonify({"error": detail_err}), 400
+
     with _data_lock:
         tickets = load_tickets()
         ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
@@ -1439,6 +1579,28 @@ def update_ticket(ticket_id):
                 new = data[field] or "–"
                 changes.append(f"{field}: {old} → {new}")
                 ticket[field] = data[field]
+
+        # Detail fields (v0.1.4): reconcile full value, timestamps server-side
+        if 'ruecksprache' in data:
+            new_rs = reconcile_ruecksprache(ticket.get('ruecksprache'), data['ruecksprache'])
+            if new_rs != ticket.get('ruecksprache'):
+                was_done = bool((ticket.get('ruecksprache') or {}).get('done'))
+                ticket['ruecksprache'] = new_rs
+                if new_rs['done'] != was_done:
+                    changes.append("Rücksprache " + ("markiert" if new_rs['done'] else "zurückgesetzt"))
+                else:
+                    changes.append("Rücksprache-Notiz aktualisiert")
+        if 'schritte' in data:
+            new_steps = reconcile_steps(ticket.get('schritte') or [], data['schritte'])
+            if new_steps != (ticket.get('schritte') or []):
+                done_n = sum(1 for s in new_steps if s.get('done'))
+                ticket['schritte'] = new_steps
+                changes.append(f"Schritte aktualisiert ({done_n}/{len(new_steps)} erledigt)")
+        if 'kommentare' in data:
+            new_comments = reconcile_comments(ticket.get('kommentare') or [], data['kommentare'])
+            if new_comments != (ticket.get('kommentare') or []):
+                ticket['kommentare'] = new_comments
+                changes.append(f"Kommentare aktualisiert ({len(new_comments)})")
 
         save_tickets(tickets)
 

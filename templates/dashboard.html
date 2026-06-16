@@ -221,6 +221,7 @@
             padding: 15px;
             margin-bottom: 12px;
             border-radius: 4px;
+            cursor: pointer;
             transition: transform 0.2s, box-shadow 0.2s;
         }
 
@@ -423,14 +424,6 @@
             border-color: var(--aucom-orange);
         }
 
-        /* "Erledigt" deutlicher als positive Hauptaktion */
-        .btn-action.act-done {
-            background: var(--aucom-grey);
-            color: var(--white);
-            border-color: var(--aucom-grey);
-        }
-        .btn-action.act-done:hover { opacity: 0.9; color: var(--white); }
-
         .btn-nav {
             display: inline-block;
             margin-top: 16px;
@@ -477,6 +470,115 @@
             opacity: 0.6;
             margin: 24px 0 12px;
         }
+
+        /* ---- Ticket-Detail-Popup (v0.1.4) ---------------------------------- */
+        .modal-overlay {
+            position: fixed; inset: 0;
+            background: rgba(40, 36, 32, 0.5);
+            display: none;
+            align-items: flex-start; justify-content: center;
+            padding: 40px 16px;
+            z-index: 1000;
+            overflow-y: auto;
+        }
+        .modal-overlay.open { display: flex; }
+
+        .modal {
+            background: var(--white);
+            border-radius: 6px;
+            width: 100%; max-width: 680px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.28);
+            overflow: hidden;
+            animation: modalIn 0.15s ease-out;
+        }
+        @keyframes modalIn {
+            from { transform: translateY(-12px); opacity: 0; }
+            to   { transform: none; opacity: 1; }
+        }
+
+        .modal-head {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            gap: 12px;
+            padding: 18px 20px;
+            background: var(--aucom-light);
+            border-bottom: 1px solid #e2ddd6;
+        }
+        .modal-head h2 {
+            color: var(--aucom-grey);
+            font-size: 18px; font-weight: 700;
+            margin-top: 6px;
+        }
+        .modal-meta { font-size: 13px; color: #6f685f; margin-top: 4px; }
+
+        .modal-close {
+            background: transparent; border: none;
+            font-size: 24px; line-height: 1;
+            color: var(--aucom-grey); cursor: pointer;
+            padding: 0 4px; flex: none;
+        }
+        .modal-close:hover { color: var(--aucom-orange); }
+
+        .modal-body { padding: 20px; }
+
+        .modal-section { margin-bottom: 22px; }
+        .modal-section:last-child { margin-bottom: 0; }
+        .modal-section > h3 {
+            font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
+            color: var(--aucom-grey); margin-bottom: 10px;
+        }
+        .modal-message {
+            background: var(--aucom-light); border-radius: 4px; padding: 12px;
+            font-size: 14px; line-height: 1.5; white-space: pre-wrap;
+        }
+
+        .note-input, .step-text, .comment-text {
+            width: 100%; font-family: inherit; font-size: 14px;
+            border: 1px solid #cfcac3; border-radius: 4px;
+            padding: 7px 9px; background: var(--white);
+        }
+        .note-input:focus, .step-text:focus, .comment-text:focus {
+            outline: none; border-color: var(--aucom-orange);
+        }
+
+        /* Rücksprache */
+        .ruecksprache-row {
+            display: flex; align-items: center; gap: 8px;
+            font-size: 14px; color: var(--black); cursor: pointer;
+        }
+        .ruecksprache-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex: none; }
+        .ruecksprache-time { font-size: 12px; color: #8a847b; }
+
+        /* Schritte */
+        .step-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .step-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex: none; }
+        .step-row .step-text { flex: 1; }
+        .step-row.done .step-text { text-decoration: line-through; color: #8a847b; }
+        .step-time { font-size: 11px; color: #8a847b; white-space: nowrap; flex: none; }
+
+        .row-del {
+            background: transparent; border: none; color: #b9b3aa;
+            font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; flex: none;
+        }
+        .row-del:hover { color: var(--aucom-orange); }
+
+        .add-row {
+            background: transparent; color: var(--aucom-grey);
+            border: 1px dashed #cfcac3; border-radius: 4px;
+            padding: 6px 12px; font-family: inherit; font-size: 13px; font-weight: 500;
+            cursor: pointer; margin-top: 4px;
+        }
+        .add-row:hover { color: var(--aucom-orange); border-color: var(--aucom-orange); }
+
+        /* Kommentare */
+        .comment-box { margin-bottom: 12px; }
+        .comment-box .comment-text { min-height: 60px; resize: vertical; }
+        .comment-meta {
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 11px; color: #8a847b; margin-top: 3px;
+        }
+
+        /* Archiv: read-only */
+        .modal.readonly input, .modal.readonly textarea { background: #f4f3f1; color: #555; }
     </style>
 </head>
 <body>
@@ -619,6 +721,14 @@
 
     <footer class="app-version">Version {{ app_version }}</footer>
 
+    <!-- Ticket-Detail-Popup (v0.1.4) -->
+    <div class="modal-overlay" id="ticketModal" onclick="if(event.target===this)closeModal()">
+        <div class="modal{% if page == 'archiv' %} readonly{% endif %}" role="dialog" aria-modal="true">
+            <div class="modal-head" id="modalHead"></div>
+            <div class="modal-body" id="modalBody"></div>
+        </div>
+    </div>
+
     <script>
         const API_BASE = '/api';
 
@@ -715,6 +825,7 @@
                 const grouped = await response.json();
                 lastGrouped = grouped;
                 renderTickets(grouped);
+                syncOpenModal();
             } catch (error) {
                 console.error('Error loading tickets:', error);
             }
@@ -882,7 +993,7 @@
                     const typClass = typ.toLowerCase();
                     const prioClass = escapeHtml((ticket.prioritaet || 'Mittel').toLowerCase());
                     html += `
-                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}">
+                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" onclick="openTicketModal('${ticket.id}', event)">
                         <div class="ticket-header">
                             <div>
                                 <span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>
@@ -973,6 +1084,7 @@
                 });
                 if (response.ok) {
                     loadTickets();
+                    loadSummary();
                 } else {
                     console.error('Update fehlgeschlagen:', await response.text());
                 }
@@ -1030,6 +1142,319 @@
                 console.error('Error deleting ticket:', error);
             }
         }
+
+        // ---- Ticket-Detail-Popup (v0.1.4) ----------------------------------
+        // Eigener Arbeitszustand (modalState), unabhängig vom 5-Sekunden-Refresh.
+        // Timestamps/IDs setzt der Server; nach jedem Speichern gleichen wir die
+        // betroffenen Zeilen per ID ab (in-progress-Eingaben bleiben erhalten).
+        const READONLY = PAGE === 'archiv';
+        let modalState = null;
+
+        function uid() {
+            return (window.crypto && crypto.randomUUID)
+                ? crypto.randomUUID()
+                : 'c' + Date.now().toString(16) + Math.random().toString(16).slice(2);
+        }
+
+        function findTicket(id) {
+            for (const date of Object.keys(lastGrouped)) {
+                const t = (lastGrouped[date] || []).find(x => x.id === id);
+                if (t) return t;
+            }
+            return null;
+        }
+
+        function fmtStamp(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+                   ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function openTicketModal(id, ev) {
+            // Klicks auf die Inline-Bedienelemente (Buttons/Dropdowns) nicht abfangen
+            if (ev && ev.target.closest('.ticket-actions, .ticket-controls')) return;
+            const ticket = findTicket(id);
+            if (!ticket) return;
+            const rs = ticket.ruecksprache || {};
+            modalState = {
+                id: ticket.id,
+                ticket: ticket,
+                ruecksprache: { done: !!rs.done, zeit: rs.zeit || null, autor: rs.autor || null, notiz: rs.notiz || '' },
+                schritte: (ticket.schritte || []).map(s => ({
+                    id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null })),
+                kommentare: (ticket.kommentare || []).map(c => ({
+                    id: c.id, text: c.text || '', zeit: c.zeit || null, autor: c.autor || null }))
+            };
+            renderModal();
+            document.getElementById('ticketModal').classList.add('open');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeModal() {
+            document.getElementById('ticketModal').classList.remove('open');
+            document.body.style.overflow = '';
+            modalState = null;
+        }
+
+        function renderModal() {
+            if (!modalState) return;
+            const t = modalState.ticket;
+            const typ = t.typ || 'Fehler';
+            document.getElementById('modalHead').innerHTML = `
+                <div>
+                    <span class="ticket-typ typ-${escapeHtml(typ.toLowerCase())}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>
+                    ${t.status ? `<span class="ticket-status status-${STATUS_CLASS[t.status] || ''}">${STATUS_ICON[t.status] || ''} ${escapeHtml(t.status)}</span>` : ''}
+                    <h2>${escapeHtml(t.fehler || '')}</h2>
+                    <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
+                </div>
+                <button class="modal-close" onclick="closeModal()" title="Schließen">×</button>`;
+
+            const kw = (t.keywords || []).map(k => `<span class="keyword">#${escapeHtml(k)}</span>`).join('');
+            document.getElementById('modalBody').innerHTML = `
+                <div class="modal-section">
+                    <h3>Nachricht</h3>
+                    <div class="modal-message">${escapeHtml(t.nachricht || '')}</div>
+                    ${kw ? `<div class="keywords" style="margin-top:8px;">${kw}</div>` : ''}
+                </div>
+                <div class="modal-section" id="sec-ruecksprache"></div>
+                <div class="modal-section" id="sec-steps"></div>
+                <div class="modal-section" id="sec-comments"></div>`;
+            fillRuecksprache();
+            fillSteps();
+            fillComments();
+        }
+
+        function fillRuecksprache() {
+            const rs = modalState.ruecksprache;
+            const dis = READONLY ? 'disabled' : '';
+            const stamp = rs.done && rs.zeit
+                ? `<span class="ruecksprache-time">am ${escapeHtml(fmtStamp(rs.zeit))}${rs.autor ? ' · ' + escapeHtml(rs.autor) : ''}</span>` : '';
+            document.getElementById('sec-ruecksprache').innerHTML = `
+                <h3>Rücksprache mit Nutzer</h3>
+                <label class="ruecksprache-row">
+                    <input type="checkbox" ${rs.done ? 'checked' : ''} ${dis} onchange="toggleRuecksprache(this.checked)">
+                    <span>Bereits mit dem Nutzer gesprochen / kommuniziert</span>
+                    ${stamp}
+                </label>
+                <input class="note-input" style="margin-top:8px;" type="text" maxlength="500"
+                       placeholder="Notiz (wann/wie kommuniziert)" value="${escapeHtml(rs.notiz)}" ${dis}
+                       oninput="modalState.ruecksprache.notiz = this.value" onchange="saveModal()">`;
+        }
+
+        async function toggleRuecksprache(checked) {
+            modalState.ruecksprache.done = checked;
+            await saveModal();
+            if (!modalState) return;
+            fillRuecksprache();
+        }
+
+        function fillSteps() {
+            if (!READONLY && modalState.schritte.length === 0) {
+                modalState.schritte.push({ id: uid(), text: '', done: false, erledigt_zeit: null });
+            }
+            const dis = READONLY ? 'disabled' : '';
+            const rows = modalState.schritte.map(s => {
+                const idE = escapeHtml(s.id);
+                const stamp = s.done && s.erledigt_zeit
+                    ? `<span class="step-time">✓ ${escapeHtml(fmtStamp(s.erledigt_zeit))}</span>` : '';
+                const del = READONLY ? '' : `<button class="row-del" title="Schritt entfernen" onclick="deleteStep('${idE}')">×</button>`;
+                return `<div class="step-row${s.done ? ' done' : ''}">
+                    <input type="checkbox" ${s.done ? 'checked' : ''} ${dis} onchange="toggleStep('${idE}', this.checked)">
+                    <input class="step-text" type="text" maxlength="500" placeholder="Schritt beschreiben…"
+                           value="${escapeHtml(s.text)}" ${dis}
+                           oninput="setStepText('${idE}', this.value)" onchange="saveModal()">
+                    ${stamp}${del}
+                </div>`;
+            }).join('');
+            const addBtn = READONLY ? '' : `<button class="add-row" onclick="addStep()">+ Schritt hinzufügen</button>`;
+            document.getElementById('sec-steps').innerHTML =
+                `<h3>Schritte</h3>${rows || '<div class="modal-meta">Keine Schritte.</div>'}${addBtn}`;
+        }
+
+        function setStepText(id, val) {
+            const s = modalState.schritte.find(x => x.id === id);
+            if (s) s.text = val;
+        }
+
+        function addStep() {
+            // Bereits leere Zeile vorhanden? Dann diese fokussieren statt stapeln.
+            let idx = modalState.schritte.findIndex(s => !(s.text || '').trim());
+            if (idx === -1) {
+                modalState.schritte.push({ id: uid(), text: '', done: false, erledigt_zeit: null });
+                idx = modalState.schritte.length - 1;
+            }
+            fillSteps();
+            const inputs = document.querySelectorAll('#sec-steps .step-text');
+            if (inputs[idx]) inputs[idx].focus();
+        }
+
+        async function toggleStep(id, checked) {
+            const s = modalState.schritte.find(x => x.id === id);
+            if (!s) return;
+            if (checked && !(s.text || '').trim()) {  // leeren Schritt nicht abhaken
+                fillSteps();
+                return;
+            }
+            s.done = checked;
+            await saveModal();
+            if (!modalState) return;
+            fillSteps();
+        }
+
+        async function deleteStep(id) {
+            modalState.schritte = modalState.schritte.filter(x => x.id !== id);
+            fillSteps();
+            await saveModal();
+        }
+
+        function fillComments() {
+            if (!READONLY && modalState.kommentare.length === 0) {
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null });
+            }
+            const dis = READONLY ? 'disabled' : '';
+            const boxes = modalState.kommentare.map(c => {
+                const idE = escapeHtml(c.id);
+                // Autor + Zeit gemeinsam im Span, damit commentBlur() beides in
+                // einem Zug aktualisieren kann (sonst fehlt der Autor bis zum Re-Render).
+                const stampTxt = c.zeit ? ((c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit))) : '';
+                const meta = `<span data-cstamp="${idE}">${stampTxt}</span>`;
+                const del = READONLY ? '' : `<button class="row-del" title="Kommentar entfernen" onclick="deleteComment('${idE}')">×</button>`;
+                return `<div class="comment-box">
+                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info…" ${dis}
+                              oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')">${escapeHtml(c.text)}</textarea>
+                    <div class="comment-meta"><span>${meta}</span>${del}</div>
+                </div>`;
+            }).join('');
+            const addBtn = READONLY ? '' : `<button class="add-row" onclick="addComment()">+ Kommentar hinzufügen</button>`;
+            document.getElementById('sec-comments').innerHTML =
+                `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}${addBtn}`;
+        }
+
+        function setCommentText(id, val) {
+            const c = modalState.kommentare.find(x => x.id === id);
+            if (c) c.text = val;
+        }
+
+        function addComment() {
+            let idx = modalState.kommentare.findIndex(c => !(c.text || '').trim());
+            if (idx === -1) {
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null });
+                idx = modalState.kommentare.length - 1;
+            }
+            fillComments();
+            const boxes = document.querySelectorAll('#sec-comments .comment-text');
+            if (boxes[idx]) boxes[idx].focus();
+        }
+
+        async function commentBlur(id) {
+            await saveModal();
+            if (!modalState) return;
+            const c = modalState.kommentare.find(x => x.id === id);
+            const el = document.querySelector(`[data-cstamp="${id}"]`);
+            // textContent (kein innerHTML) -> Autor wird sicher maskiert
+            if (el && c) el.textContent = c.zeit ? ((c.autor ? c.autor + ' · ' : '') + fmtStamp(c.zeit)) : '';
+        }
+
+        async function deleteComment(id) {
+            modalState.kommentare = modalState.kommentare.filter(x => x.id !== id);
+            fillComments();
+            await saveModal();
+        }
+
+        // Sendet den vollständigen Detail-Zustand; Server vergibt Timestamps.
+        // Speichervorgänge werden SERIALISIERT (verkettet): nie zwei PATCHes
+        // gleichzeitig in flight, sonst könnten Antworten out-of-order den
+        // neueren Zustand überschreiben. Das Payload wird erst beim Ausführen
+        // aus dem aktuellen modalState gebaut -> der jüngste Stand gewinnt.
+        let saveChain = Promise.resolve();
+        function saveModal() {
+            saveChain = saveChain.catch(() => {}).then(() => doSaveModal());
+            return saveChain;
+        }
+
+        async function doSaveModal() {
+            if (!modalState || READONLY) return;
+            const id = modalState.id;
+            const payload = {
+                ruecksprache: { done: modalState.ruecksprache.done, notiz: modalState.ruecksprache.notiz },
+                schritte: modalState.schritte
+                    .filter(s => (s.text || '').trim())
+                    .map(s => ({ id: s.id, text: s.text, done: s.done })),
+                kommentare: modalState.kommentare
+                    .filter(c => (c.text || '').trim())
+                    .map(c => ({ id: c.id, text: c.text }))
+            };
+            try {
+                const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!resp.ok) { console.error('Speichern fehlgeschlagen:', await resp.text()); return; }
+                const updated = await resp.json();
+                if (!modalState || modalState.id !== id) return;  // Modal inzwischen geschlossen/gewechselt
+                mergeServerState(updated);
+                const ref = findTicket(id);  // Hintergrund-Liste in Sync halten
+                if (ref) Object.assign(ref, updated);
+            } catch (e) {
+                console.error('Error saving modal:', e);
+            }
+        }
+
+        function mergeServerState(updated) {
+            const rs = updated.ruecksprache || {};
+            modalState.ruecksprache.done = !!rs.done;
+            modalState.ruecksprache.zeit = rs.zeit || null;
+            modalState.ruecksprache.autor = rs.autor || null;
+            // notiz NICHT überschreiben (Nutzer tippt evtl. weiter)
+            const srvSteps = {}; (updated.schritte || []).forEach(s => { srvSteps[s.id] = s; });
+            modalState.schritte.forEach(s => {
+                const srv = srvSteps[s.id];
+                if (srv) { s.done = !!srv.done; s.erledigt_zeit = srv.erledigt_zeit || null; }
+            });
+            const srvCom = {}; (updated.kommentare || []).forEach(c => { srvCom[c.id] = c; });
+            modalState.kommentare.forEach(c => {
+                const srv = srvCom[c.id];
+                if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null; }
+            });
+            modalState.ticket = Object.assign({}, modalState.ticket, updated);
+        }
+
+        // Während ein Modal offen ist: vom Hintergrund-Refresh neu hinzugekommene
+        // Schritte/Kommentare (fremde IDs, z.B. von einem anderen Bearbeiter)
+        // in modalState übernehmen. Sonst würde ein späteres Speichern den
+        // vollen Wert ohne diese Zeilen senden und sie still löschen. In-progress-
+        // Eingaben bleiben unberührt; neu gezeichnet wird nur, wenn der Fokus
+        // nicht in der betroffenen Sektion liegt.
+        function syncOpenModal() {
+            if (!modalState) return;
+            const t = findTicket(modalState.id);
+            if (!t) return;
+            const haveStep = new Set(modalState.schritte.map(s => s.id));
+            let stepsAdded = false;
+            (t.schritte || []).forEach(s => {
+                if (!haveStep.has(s.id)) {
+                    modalState.schritte.push({ id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null });
+                    stepsAdded = true;
+                }
+            });
+            const haveCom = new Set(modalState.kommentare.map(c => c.id));
+            let comAdded = false;
+            (t.kommentare || []).forEach(c => {
+                if (!haveCom.has(c.id)) {
+                    modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null, autor: c.autor || null });
+                    comAdded = true;
+                }
+            });
+            const active = document.activeElement;
+            if (stepsAdded && !document.getElementById('sec-steps').contains(active)) fillSteps();
+            if (comAdded && !document.getElementById('sec-comments').contains(active)) fillComments();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modalState) closeModal();
+        });
 
         setInterval(() => {
             loadTickets();

@@ -145,7 +145,7 @@
                 <h1>Zertifikat</h1>
                 <p>HTTPS-Zertifikat für den Ticket-Server verwalten</p>
             </div>
-            <a href="/dashboard" class="btn-nav">← Dashboard</a>
+            <a href="/einstellungen" class="btn-nav">← Einstellungen</a>
         </header>
 
         <!-- STATUS ----------------------------------------------------------->
@@ -166,7 +166,8 @@
             <h2>Zertifikat einspielen</h2>
             <p class="hint">Eigenes Zertifikat von eurer CA / UniFi einspielen. Datei hochladen
                 <em>oder</em> PEM-Text einfügen. Für HTTPS werden <strong>Zertifikat und privater
-                Schlüssel</strong> benötigt – beide bleiben auf dem Server.</p>
+                Schlüssel</strong> benötigt – beide bleiben auf dem Server. Enthält die
+                Zertifikatsdatei Zwischenzertifikate (Fullchain), werden sie automatisch übernommen.</p>
             <div id="importMsg" class="msg"></div>
             <div id="findings"></div>
 
@@ -182,17 +183,10 @@
                 <textarea id="key" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
             </div>
 
-            <div class="form-grid">
-                <div class="form-field">
-                    <label for="chain_file">CA-Zwischenkette (optional)</label>
-                    <input type="file" id="chain_file" accept=".pem,.crt,.cer,.txt">
-                    <textarea id="chain" placeholder="Optional – Intermediates"></textarea>
-                </div>
-                <div class="form-field">
-                    <label for="passphrase">Passphrase (falls Schlüssel verschlüsselt)</label>
-                    <input type="password" id="passphrase" autocomplete="off">
-                    <span class="sub">Nur ausfüllen, wenn der Schlüssel ein Passwort hat.</span>
-                </div>
+            <div class="form-field">
+                <label for="passphrase">Passphrase (falls Schlüssel verschlüsselt)</label>
+                <input type="password" id="passphrase" autocomplete="off">
+                <span class="sub">Nur ausfüllen, wenn der Schlüssel ein Passwort hat.</span>
             </div>
 
             <div class="btn-bar">
@@ -319,8 +313,7 @@
                     + '<dt>Gültig für</dt><dd>' + (c.sans && c.sans.length ? escapeHtml(c.sans.join(', ')) : '<span class="leer">keine Hostnamen</span>') + '</dd>'
                     + '<dt>Aussteller</dt><dd>' + escapeHtml(c.issuer) + '</dd>'
                     + '<dt>Gültig bis</dt><dd>' + fmtDate(c.not_after) + '</dd>'
-                    + '<dt>Schlüssel</dt><dd>' + (c.key_vorhanden ? '✓ vorhanden' : '✕ fehlt')
-                        + ' · ' + (c.chain_vorhanden ? 'Kette ✓' : 'keine Kette') + '</dd>'
+                    + '<dt>Schlüssel</dt><dd>' + (c.key_vorhanden ? '✓ vorhanden' : '✕ fehlt') + '</dd>'
                     + '<dt>Fingerprint</dt><dd class="mono">' + escapeHtml(c.fingerprint_sha256) + '</dd>'
                     + '<dt>Datei</dt><dd class="mono">' + escapeHtml(c.datei) + '</dd>'
                     + '</dl>';
@@ -370,7 +363,7 @@
 
         function buildCertForm() {
             const fd = new FormData();
-            for (const name of ['cert', 'key', 'chain']) {
+            for (const name of ['cert', 'key']) {
                 const fileEl = document.getElementById(name + '_file');
                 if (fileEl.files.length) fd.append(name + '_file', fileEl.files[0]);
                 const text = document.getElementById(name).value.trim();
@@ -416,8 +409,8 @@
                 let m = 'Zertifikat importiert. Wird nach einem Neustart aktiv.';
                 if (d.permission_warning) m += ' (Hinweis Dateirechte: ' + d.permission_warning + ')';
                 showMsg('importMsg', m, 'ok');
-                ['cert','key','chain','passphrase'].forEach(n => document.getElementById(n).value = '');
-                ['cert_file','key_file','chain_file'].forEach(n => document.getElementById(n).value = '');
+                ['cert','key','passphrase'].forEach(n => document.getElementById(n).value = '');
+                ['cert_file','key_file'].forEach(n => document.getElementById(n).value = '');
                 loadStatus();
             } else {
                 showMsg('importMsg', d.error || 'Import fehlgeschlagen.', 'err');

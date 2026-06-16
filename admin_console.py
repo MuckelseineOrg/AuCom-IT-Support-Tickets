@@ -53,9 +53,29 @@ SETTINGS = {
     "DATA_DIR":     "Datenverzeichnis (Tickets, Benutzer, Protokoll, Log)",
     "SSL_CERT":     "Pfad zur Zertifikatsdatei",
     "SSL_KEY":      "Pfad zur privaten Schlüsseldatei",
-    "SSL_CHAIN":    "Pfad zur CA-Zwischenkette (optional)",
     "SECRET_KEY":   "Signaturschlüssel der Login-Sessions",
 }
+
+
+def validate_setting(key, value):
+    """None if 'value' is acceptable for KEY, otherwise a German error message.
+    Shared by the console ('set') and the web settings page."""
+    if key == "HTTPS_PORT":
+        if not value.isdigit() or not (1 <= int(value) <= 65535):
+            return "Port muss zwischen 1 und 65535 liegen."
+    elif key == "HTTP_PORT":
+        if value and (not value.isdigit() or not (1 <= int(value) <= 65535)):
+            return "Port muss leer (=aus) oder zwischen 1 und 65535 sein."
+    elif key == "SESSION_HOURS":
+        if not value.isdigit() or int(value) < 1:
+            return "Stundenzahl muss eine positive ganze Zahl sein."
+    elif key in ("SSL_CERT", "SSL_KEY"):
+        if value and not Path(value).exists():
+            return f"Datei nicht gefunden: {value}"
+    elif key == "SECRET_KEY":
+        if len(value) < 32:
+            return "SECRET_KEY sollte mindestens 32 Zeichen haben."
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -480,22 +500,7 @@ class AdminConsole(cmd.Cmd):
             print("Hinweis: Ein neuer SECRET_KEY meldet alle Benutzer ab.")
 
     def _validate_setting(self, key, value):
-        if key in ("HTTPS_PORT",):
-            if not value.isdigit() or not (1 <= int(value) <= 65535):
-                return "Port muss zwischen 1 und 65535 liegen."
-        elif key == "HTTP_PORT":
-            if value and (not value.isdigit() or not (1 <= int(value) <= 65535)):
-                return "Port muss leer (=aus) oder zwischen 1 und 65535 sein."
-        elif key == "SESSION_HOURS":
-            if not value.isdigit() or int(value) < 1:
-                return "Stundenzahl muss eine positive ganze Zahl sein."
-        elif key in ("SSL_CERT", "SSL_KEY", "SSL_CHAIN"):
-            if value and not Path(value).exists():
-                return f"Datei nicht gefunden: {value}"
-        elif key == "SECRET_KEY":
-            if len(value) < 32:
-                return "SECRET_KEY sollte mindestens 32 Zeichen haben."
-        return None
+        return validate_setting(key, value)
 
     def do_gensecret(self, arg):
         """gensecret – neuen zufälligen SECRET_KEY erzeugen und (auf Wunsch) setzen."""
@@ -537,8 +542,6 @@ class AdminConsole(cmd.Cmd):
             kind = "selbstsigniert (Browser-Warnung)" \
                 if cert_manager.is_self_signed(cert) else "CA-signiert"
             print(f"  Typ:         {kind}")
-            if cert_manager.chain_path().exists():
-                print(f"  CA-Kette:    {cert_manager.chain_path()}")
             if cert_manager.is_onedrive_path(cert_manager.key_path()):
                 print("  ACHTUNG: Der private Schlüssel liegt in OneDrive (Cloud-Sync). "
                       "SSL_KEY/SSL_CERT besser auf einen lokalen Pfad setzen.")

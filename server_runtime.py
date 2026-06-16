@@ -61,7 +61,6 @@ LOG_FILE = DATA_DIR / "server.log"
 
 DEFAULT_CERT = BASE_DIR / "certs" / "cert.pem"
 DEFAULT_KEY = BASE_DIR / "certs" / "key.pem"
-DEFAULT_CHAIN = BASE_DIR / "certs" / "chain.pem"
 
 
 # ---------------------------------------------------------------------------
@@ -84,16 +83,6 @@ def cert_file():
 
 def key_file():
     return Path(os.environ.get("SSL_KEY") or DEFAULT_KEY)
-
-
-def chain_file():
-    """CA intermediate chain prepended to the server certificate.
-    None when neither SSL_CHAIN is set nor a chain.pem exists."""
-    val = os.environ.get("SSL_CHAIN")
-    if val:
-        p = Path(val)
-        return p if p.exists() else None
-    return DEFAULT_CHAIN if DEFAULT_CHAIN.exists() else None
 
 
 def session_hours():
@@ -165,10 +154,8 @@ def build_https_server(app):
     from cheroot.ssl.builtin import BuiltinSSLAdapter
 
     server = wsgi.Server(("0.0.0.0", https_port()), app)
-    chain = chain_file()
     server.ssl_adapter = BuiltinSSLAdapter(
-        str(cert_file()), str(key_file()),
-        str(chain) if chain else None)
+        str(cert_file()), str(key_file()))
     return server
 
 

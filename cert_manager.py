@@ -1,15 +1,17 @@
 """Central management of the HTTPS certificate (import + fallback + registry).
 
 The main path is the IMPORT of a certificate issued by a CA or the UniFi OS
-Console (certificate + private key + optional CA intermediate chain). As a
-fallback, a self-signed certificate can still be generated (only for initial
+Console (certificate + private key). If the certificate file already contains
+intermediate certificates (a "fullchain" PEM), they are kept and written into
+cert.pem so the server presents the complete chain. As a fallback, a
+self-signed certificate can still be generated (only for initial
 setup/emergencies, not trusted).
 
 Deliberately FREE of Flask/server imports, so the module is testable in
 isolation and can also be used by the CLI (generate_cert.py) and by the setup.
 
 Paths are read through functions from os.environ (NOT frozen into constants at
-import time) – this way tests can redirect DATA_DIR/SSL_CERT/SSL_KEY/SSL_CHAIN
+import time) – this way tests can redirect DATA_DIR/SSL_CERT/SSL_KEY
 to a temp directory. Never test against the real data.
 
 The central org identity and a history of the active certificate live in
@@ -35,7 +37,6 @@ BASE_DIR = Path(__file__).resolve().parent
 
 DEFAULT_CERT_NAME = "cert.pem"
 DEFAULT_KEY_NAME = "key.pem"
-DEFAULT_CHAIN_NAME = "chain.pem"
 
 # Default org identity. "IT Support Tickets" keeps backward compatibility with
 # the value previously hardcoded in generate_cert.py.
@@ -79,15 +80,6 @@ def cert_path():
 def key_path():
     val = os.environ.get("SSL_KEY")
     return Path(val) if val else _certs_dir() / DEFAULT_KEY_NAME
-
-
-def chain_path():
-    """Path of the CA intermediate chain (may not exist). Default: a chain.pem
-    next to the certificate."""
-    val = os.environ.get("SSL_CHAIN")
-    if val:
-        return Path(val)
-    return cert_path().parent / DEFAULT_CHAIN_NAME
 
 
 def cert_config_file():
@@ -311,13 +303,15 @@ def _split_fullchain(cert_pem):
     return certs[0], certs[1:]
 
 
-def validate_import(cert_pem, key_pem, chain_pem=None, passphrase=None):
-    """Fully checks certificate + key (+ optional chain).
+def validate_import(cert_pem, key_pem, passphrase=None):
+    """Fully checks certificate + key.
 
     Returns:
-      {ok, errors[], warnings[], info{...}, normalized{cert,key,chain}|None}
+      {ok, errors[], warnings[], info{...}, normalized{cert,key}|None}
     'normalized' contains PEM bytes RE-SERIALIZED via cryptography – this
-    automatically cleans up CRLF/BOM/whitespace and is ready to write.
+    automatically cleans up CRLF/BOM/whitespace and is ready to write. If the
+    certificate file carries intermediates (fullchain), they are appended to
+    the leaf so the server presents a complete chain from a single file.
     Raises CertValidationError on missing/unreadable mandatory inputs.
     """
     if not _to_bytes(cert_pem).strip():
@@ -332,8 +326,6 @@ def validate_import(cert_pem, key_pem, chain_pem=None, passphrase=None):
     key = load_private_key(key_pem, passphrase)
 
     chain_certs = list(extra)
-    if _to_bytes(chain_pem).strip():
-        chain_certs.extend(load_chain(chain_pem))
 
     if not key_matches_cert(key, leaf):
         errors.append("Der private Schlüssel passt nicht zum Zertifikat "
@@ -369,15 +361,16 @@ def validate_import(cert_pem, key_pem, chain_pem=None, passphrase=None):
     ok = not errors
     normalized = None
     if ok:
+        cert_bytes = leaf.public_bytes(serialization.Encoding.PEM)
+        if ordered_chain:
+            cert_bytes += b"".join(c.public_bytes(serialization.Encoding.PEM)
+                                   for c in ordered_chain)
         normalized = {
-            "cert": leaf.public_bytes(serialization.Encoding.PEM),
+            "cert": cert_bytes,
             "key": key.private_bytes(
                 serialization.Encoding.PEM,
                 serialization.PrivateFormat.PKCS8,
                 serialization.NoEncryption()),
-            "chain": (b"".join(c.public_bytes(serialization.Encoding.PEM)
-                               for c in ordered_chain)
-                      if ordered_chain else None),
         }
 
     info = {
@@ -516,13 +509,6 @@ def _restore_backup(backup):
             pass
 
 
-def _remove_if_exists(p):
-    try:
-        Path(p).unlink()
-    except OSError:
-        pass
-
-
 def harden_key_permissions(path):
     """Sets restrictive permissions on the private key. None on success,
     otherwise an error message (best-effort – does not abort the import)."""
@@ -549,12 +535,13 @@ def harden_key_permissions(path):
         return str(exc)
 
 
-def import_certificate(cert_pem, key_pem, chain_pem=None, passphrase=None,
+def import_certificate(cert_pem, key_pem, passphrase=None,
                        *, actor="unbekannt", kind=None):
-    """Validates and installs a certificate. Writes key/cert/chain atomically
-    with backup and rollback on partial failure. Returns the info dict.
+    """Validates and installs a certificate. Writes key/cert atomically with
+    backup and rollback on partial failure. Any intermediates bundled in the
+    certificate file are written into cert.pem. Returns the info dict.
     Raises CertValidationError on hard errors."""
-    result = validate_import(cert_pem, key_pem, chain_pem, passphrase)
+    result = validate_import(cert_pem, key_pem, passphrase)
     if not result["ok"]:
         raise CertValidationError(" ".join(result["errors"]))
     norm = result["normalized"]
@@ -562,17 +549,13 @@ def import_certificate(cert_pem, key_pem, chain_pem=None, passphrase=None,
     if kind:
         info["kind"] = kind
 
-    cp, kp, chp = cert_path(), key_path(), chain_path()
+    cp, kp = cert_path(), key_path()
     with _cert_io_lock:
         cp.parent.mkdir(parents=True, exist_ok=True)
-        backup = _backup_existing([kp, cp, chp])
+        backup = _backup_existing([kp, cp])
         try:
             atomic_write_bytes(kp, norm["key"])
             atomic_write_bytes(cp, norm["cert"])
-            if norm["chain"]:
-                atomic_write_bytes(chp, norm["chain"])
-            else:
-                _remove_if_exists(chp)   # do not leave a stale chain active
         except Exception:
             _restore_backup(backup)
             raise
@@ -688,7 +671,6 @@ def active_cert_info():
         "kind": "self-signed" if is_self_signed(cert) else "ca",
         "fingerprint_sha256": fingerprint(cert),
         "key_vorhanden": key_path().exists(),
-        "chain_vorhanden": chain_path().exists(),
         "onedrive_warnung": is_onedrive_path(key_path()),
     }
 

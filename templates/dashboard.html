@@ -167,6 +167,21 @@
             margin-bottom: 20px;
         }
 
+        .search-input {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 14px;
+            background: var(--white);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--aucom-orange);
+        }
+
         .filter-section label {
             display: block;
             margin-bottom: 8px;
@@ -475,7 +490,7 @@
             <div class="user-bar">
                 {% if current_user %}👤 Angemeldet als <strong>{{ current_user }}</strong>{% endif %}
                 {% if is_admin %}<a href="/benutzer">Benutzer verwalten</a>{% elif current_user %}<a href="/benutzer">Mein Konto</a>{% endif %}
-                {% if is_admin %}<a href="/zertifikat">Zertifikat</a>{% endif %}
+                {% if is_admin %}<a href="/einstellungen">Einstellungen</a>{% endif %}
                 {% if current_user %}<a href="/logout">Abmelden</a>{% endif %}
             </div>
             {% endif %}
@@ -544,6 +559,21 @@
                 </div>
                 {% endif %}
 
+                <div class="filter-section">
+                    <h3>🔍 Suche</h3>
+                    <input type="text" id="ticketSearch" class="search-input"
+                           placeholder="Stichwort, Nutzer, Betreff, Nachricht…"
+                           oninput="setSearch(this.value)">
+                </div>
+
+                <div class="filter-section">
+                    <h3>↕️ Sortierung</h3>
+                    <select id="sortOrder" class="search-input" onchange="setSort(this.value)">
+                        <option value="neu">Neueste zuerst</option>
+                        <option value="alt">Älteste zuerst</option>
+                    </select>
+                </div>
+
                 {% if page == 'archiv' %}
                 <div class="filter-section">
                     <h3>Nach Status</h3>
@@ -557,8 +587,13 @@
                 </div>
 
                 <div class="filter-section">
-                    <h3>Nach Betreff</h3>
-                    <div id="errorFilters"></div>
+                    <h3>Nach Priorität</h3>
+                    <div id="prioFilters"></div>
+                </div>
+
+                <div class="filter-section">
+                    <h3>Nach Bearbeiter</h3>
+                    <div id="bearbeiterFilters"></div>
                 </div>
 
                 <div class="filter-section">
@@ -567,8 +602,8 @@
                 </div>
 
                 <div class="filter-section">
-                    <h3>Nach Bearbeiter</h3>
-                    <div id="bearbeiterFilters"></div>
+                    <h3>Nach Betreff</h3>
+                    <div id="errorFilters"></div>
                 </div>
 
                 <a class="protokoll-link" href="/protokoll">Protokoll</a>
@@ -603,8 +638,22 @@
         const BUCKET = PAGE === 'archiv' ? 'archiv' : 'offen';
 
         // Filterzustand bleibt über Auto-Refresh hinweg erhalten
-        const activeFilters = { status: new Set(), typ: new Set(), error: new Set(), user: new Set(), bearbeiter: new Set() };
+        const activeFilters = { status: new Set(), typ: new Set(), prioritaet: new Set(), error: new Set(), user: new Set(), bearbeiter: new Set() };
         let lastGrouped = {};
+
+        // Volltext-Suche über alle Ticketfelder + Keywords
+        let searchQuery = '';
+        function setSearch(value) {
+            searchQuery = value.trim().toLowerCase();
+            renderTickets(lastGrouped);
+        }
+
+        // Sortierung: 'neu' = neueste zuerst (Standard), 'alt' = älteste zuerst
+        let sortOrder = 'neu';
+        function setSort(value) {
+            sortOrder = value;
+            renderTickets(lastGrouped);
+        }
 
         // Icons je Art / Status
         const TYP_ICON = { 'Fehler': '⚠️', 'Aufgabe': '🗒️' };
@@ -612,15 +661,14 @@
         const STATUS_CLASS = { 'Offen': 'offen', 'Erledigt': 'erledigt', 'Nicht lösbar': 'nichtloesbar' };
         const ARCHIV_STATUS = ['Erledigt', 'Nicht lösbar'];
 
-        // Aktions-Buttons je nach Seite
+        // Aktions-Buttons je nach Seite. Löschen NUR im Archiv (Sicherheit).
         function renderActions(ticket) {
-            const del = `<button class="btn-action" onclick="deleteTicket('${ticket.id}')">✕ Löschen</button>`;
             if (PAGE === 'archiv') {
-                return `<button class="btn-action" onclick="moveTicket('${ticket.id}', 'Offen')">↩ Wieder öffnen</button>` + del;
+                return `<button class="btn-action" onclick="moveTicket('${ticket.id}', 'Offen')">↩ Wieder öffnen</button>` +
+                       `<button class="btn-action" onclick="deleteTicket('${ticket.id}')">✕ Löschen</button>`;
             }
             return `<button class="btn-action act-done" onclick="moveTicket('${ticket.id}', 'Erledigt')">✓ Erledigt</button>` +
-                   `<button class="btn-action act-unsolvable" onclick="moveTicket('${ticket.id}', 'Nicht lösbar')">⊘ Nicht lösbar</button>` +
-                   del;
+                   `<button class="btn-action act-unsolvable" onclick="moveTicket('${ticket.id}', 'Nicht lösbar')">⊘ Nicht lösbar</button>`;
         }
 
         async function moveTicket(id, status) {
@@ -739,6 +787,18 @@
             document.getElementById('typFilters').innerHTML =
                 typHTML || '<p style="color: #999; font-size: 12px;">Keine Arten</p>';
 
+            // Prioritäts-Filter aus der festen Prioritätenliste (mit Anzahl)
+            const byPrio = summary.by_prioritaet || {};
+            const prioHTML = (config.prioritaeten || []).map(p => {
+                const checked = activeFilters.prioritaet.has(p) ? ' checked' : '';
+                const e = escapeHtml(p);
+                return `<label><input type="checkbox"${checked} ` +
+                    `onchange="toggleFilter('prioritaet', this.dataset.value, this.checked)" ` +
+                    `data-value="${e}"> ${e} (${byPrio[p] || 0})</label>`;
+            }).join('');
+            document.getElementById('prioFilters').innerHTML =
+                prioHTML || '<p style="color: #999; font-size: 12px;">Keine Prioritäten</p>';
+
             document.getElementById('errorFilters').innerHTML =
                 buildFilter('error', summary.by_error) || '<p style="color: #999; font-size: 12px;">Kein Betreff</p>';
             document.getElementById('userFilters').innerHTML =
@@ -761,10 +821,19 @@
         function passesFilter(ticket) {
             const statusOk = activeFilters.status.size === 0 || activeFilters.status.has(ticket.status);
             const typOk = activeFilters.typ.size === 0 || activeFilters.typ.has(ticket.typ);
+            const prioOk = activeFilters.prioritaet.size === 0 || activeFilters.prioritaet.has(ticket.prioritaet);
             const errOk = activeFilters.error.size === 0 || activeFilters.error.has(ticket.fehler);
             const userOk = activeFilters.user.size === 0 || activeFilters.user.has(ticket.nutzer);
             const bearbOk = activeFilters.bearbeiter.size === 0 || activeFilters.bearbeiter.has(ticket.bearbeiter || '');
-            return statusOk && typOk && errOk && userOk && bearbOk;
+            let searchOk = true;
+            if (searchQuery) {
+                const haystack = [
+                    ticket.nutzer, ticket.fehler, ticket.nachricht, ticket.typ,
+                    ticket.bearbeiter, ...(ticket.keywords || [])
+                ].join(' ').toLowerCase();
+                searchOk = haystack.includes(searchQuery);
+            }
+            return statusOk && typOk && prioOk && errOk && userOk && bearbOk && searchOk;
         }
 
         // Letztes gerendertes HTML + ggf. zurückgestelltes Update. Verhindert,
@@ -795,10 +864,14 @@
             }
 
             let html = '';
-            const dates = Object.keys(grouped).sort().reverse();
+            const dates = Object.keys(grouped).sort();
+            if (sortOrder === 'neu') dates.reverse();
 
             for (const date of dates) {
-                const tickets = grouped[date].filter(passesFilter);
+                const tickets = grouped[date].filter(passesFilter).sort((a, b) =>
+                    sortOrder === 'neu'
+                        ? (b.datum || '').localeCompare(a.datum || '')
+                        : (a.datum || '').localeCompare(b.datum || ''));
                 if (tickets.length === 0) continue;
 
                 html += `<div class="ticket-date">

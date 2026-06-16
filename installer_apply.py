@@ -151,10 +151,10 @@ def step_cert():
     head("2/3  TLS-Zertifikat (HTTPS)")
     cf, kf = rt.cert_file(), rt.key_file()
     if fresh_install():
-        # fresh install: discard the existing certificate incl. key/chain and the
+        # fresh install: discard the existing certificate incl. key and the
         # certificate registry (org identity/history), then recreate.
         discarded = False
-        for p in (cf, kf, rt.DEFAULT_CHAIN, rt.DATA_DIR / "cert_config.json"):
+        for p in (cf, kf, rt.DATA_DIR / "cert_config.json"):
             try:
                 if p and Path(p).exists():
                     Path(p).unlink()

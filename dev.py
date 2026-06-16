@@ -80,10 +80,17 @@ _data_lock = threading.Lock()
 MAX_MESSAGE_LEN = 2000
 MAX_USER_LEN = 200
 
-# Keywords grouped by type - controls the automatic classification
+# Keywords grouped by type - controls the automatic classification.
+# Longer/more specific variants are deduplicated automatically in
+# extract_keywords (a generic match contained in a specific one is dropped).
 ERROR_KEYWORDS = [
-    "problem", "läuft nicht", "funktioniert nicht", "geht nicht",
-    "fehler", "bug", "crash", "abgestürzt", "hängt", "kaputt", "defekt",
+    "problem", "läuft nicht", "funktioniert nicht", "geht nicht mehr",
+    "geht nicht", "startet nicht", "öffnet nicht", "lädt nicht",
+    "reagiert nicht", "lässt sich nicht", "bleibt hängen", "friert ein",
+    "eingefroren", "stürzt ab", "abgestürzt", "fehlermeldung", "fehler",
+    "bluescreen", "bsod", "kein zugriff", "kein zugang", "keine verbindung",
+    "verbindung verloren", "offline", "sehr langsam", "extrem langsam",
+    "viel zu langsam", "bug", "crash", "hängt", "kaputt", "defekt",
 ]
 # Requests / asking for help (specific variants first)
 TASK_KEYWORDS = [
@@ -92,12 +99,32 @@ TASK_KEYWORDS = [
     "könntest du", "würdest du", "kümmerst du dich", "übernimmst du",
     "erledigst du das", "erledigst du", "machst du das", "machst du",
     "hilfst du", "brauche hilfe", "brauche unterstützung", "bitte um hilfe",
+    "bitte", "benötige", "brauche", "einrichten", "einrichtung", "installier",
+    "konfigurier", "aufsetzen", "bestellen", "bestellung", "beantragen",
+    "anlegen", "freischalten", "freischaltung", "berechtigung",
+    "passwort zurücksetzen", "zurücksetzen", "zugriff einrichten",
+    "neuer mitarbeiter", "neue mitarbeiterin", "umziehen",
 ]
 KEYWORDS = ERROR_KEYWORDS + TASK_KEYWORDS
 
 # Ticket type
 TYPES = ["Fehler", "Aufgabe"]
 DEFAULT_TYPE = "Fehler"
+
+def _fold(text):
+    """Lowercase + umlaut folding so 'laeuft nicht' matches 'läuft nicht'."""
+    text = text.lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(a, b)
+    return text
+
+def first_sentence(text, limit=60):
+    """First sentence/line of the message as a readable subject."""
+    snippet = re.split(r'[.\n?!]', text.strip(), maxsplit=1)[0].strip()
+    snippet = re.sub(r'\s+', ' ', snippet)
+    if len(snippet) > limit:
+        snippet = snippet[:limit].rstrip() + "…"
+    return snippet
 
 # Status / buckets
 STATUS = ["Offen", "Erledigt", "Nicht lösbar"]
@@ -119,14 +146,19 @@ DEFAULT_PRIORITY = "Mittel"
 ASSIGNEES = ["Alex", "Jonathan", "Moritz", "Tobias"]
 UNASSIGNED = ""  # "Nicht zugewiesen"
 
-def classify_type(keywords):
-    """Determines the type based on the detected keywords. Error hints take precedence -
-    a malfunction stays a malfunction, even if help is requested politely."""
-    if any(kw in ERROR_KEYWORDS for kw in keywords):
-        return "Fehler"
-    if any(kw in TASK_KEYWORDS for kw in keywords):
+def classify_type(text, keywords):
+    """Determines the type by scoring error vs. task signals. A question mark
+    counts as a request hint. The higher score wins; on a tie a malfunction
+    stays a malfunction (DEFAULT_TYPE) unless the message is a question."""
+    err = sum(kw in ERROR_KEYWORDS for kw in keywords)
+    task = sum(kw in TASK_KEYWORDS for kw in keywords)
+    if "?" in text:
+        task += 1
+    if task > err:
         return "Aufgabe"
-    return DEFAULT_TYPE
+    if err > task:
+        return "Fehler"
+    return "Aufgabe" if "?" in text else DEFAULT_TYPE
 
 def normalize_ticket(ticket):
     """Fills in missing fields on legacy tickets (backward compatibility)."""
@@ -134,7 +166,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("bearbeiter", UNASSIGNED)
     ticket.setdefault("status", DEFAULT_STATUS)
     if "typ" not in ticket:
-        ticket["typ"] = classify_type(ticket.get("keywords", []))
+        ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
 
 def load_tickets():
@@ -528,11 +560,12 @@ def ticket_summary(ticket):
     return f"„{ticket.get('fehler', '?')}“ von {ticket.get('nutzer', '?')}"
 
 def extract_keywords(text):
-    text_lower = text.lower()
+    folded = _fold(text)
     # Leading word boundary: avoids matches mid-word ("bug" in "Debugger"),
-    # but allows German compounds ("fehler" -> "Fehlermeldung")
+    # but allows German compounds ("fehler" -> "Fehlermeldung").
+    # Folded on both sides so umlaut typos ("laeuft") still match.
     found = [kw for kw in KEYWORDS
-             if re.search(r'\b' + re.escape(kw.lower()), text_lower)]
+             if re.search(r'\b' + re.escape(_fold(kw)), folded)]
     # Remove generic matches that are contained in a more specific match
     # (e.g. drop "kannst du" if "kannst du für mich" also matches)
     result = [kw for kw in found
@@ -542,15 +575,14 @@ def extract_keywords(text):
 def add_ticket(user, message, error=None, ticket_type=None, source="manual", assignee=UNASSIGNED):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
-    type_value = ticket_type if ticket_type in TYPES else classify_type(keywords)
-    # Subject: manual entry takes precedence, otherwise derive from keywords/type
+    type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
+    # Subject: manual entry takes precedence, otherwise the first sentence of
+    # the message (readable) with a type-specific fallback for empty messages
     if error:
         subject = error
-    elif type_value == "Fehler":
-        error_kw = next((kw for kw in keywords if kw in ERROR_KEYWORDS), None)
-        subject = error_kw if error_kw else "Unbekannter Fehler"
     else:
-        subject = "Allgemeine Aufgabe"
+        subject = first_sentence(message) or (
+            "Allgemeine Aufgabe" if type_value == "Aufgabe" else "Unbekannter Fehler")
     ticket = {
         "id": uuid.uuid4().hex,
         "datum": datetime.now().isoformat(),
@@ -1047,7 +1079,7 @@ def api_cert_validate():
     try:
         res = cert_manager.validate_import(
             _read_pem_field('cert'), _read_pem_field('key'),
-            _read_pem_field('chain'), request.form.get('passphrase') or None)
+            request.form.get('passphrase') or None)
     except cert_manager.CertValidationError as exc:
         return jsonify({"ok": False, "errors": [exc.message], "warnings": []})
     return jsonify({"ok": res["ok"], "errors": res["errors"],
@@ -1061,7 +1093,7 @@ def api_cert_import():
     try:
         info = cert_manager.import_certificate(
             _read_pem_field('cert'), _read_pem_field('key'),
-            _read_pem_field('chain'), request.form.get('passphrase') or None,
+            request.form.get('passphrase') or None,
             actor=_cert_actor())
     except cert_manager.CertValidationError as exc:
         return jsonify({"error": exc.message}), 400
@@ -1108,6 +1140,189 @@ def api_cert_restart():
     audit("Server-Neustart angefordert", f"Modus: {result.get('mode')}")
     return jsonify(result), (200 if result.get("ok") else 409)
 
+# ---------------------------------------------------------------------------
+# Settings hub (admins only): status overview, server/network config, restart
+# ---------------------------------------------------------------------------
+
+@app.route('/einstellungen')
+@admin_required
+def einstellungen():
+    return render_template('einstellungen.html',
+                           current_user=session.get('user'),
+                           is_admin=user_is_admin())
+
+@app.route('/einstellungen/status')
+@admin_required
+def einstellungen_status():
+    return render_template('status.html',
+                           current_user=session.get('user'),
+                           is_admin=user_is_admin())
+
+@app.route('/einstellungen/server')
+@admin_required
+def einstellungen_server():
+    return render_template('server_einstellungen.html',
+                           current_user=session.get('user'),
+                           is_admin=user_is_admin())
+
+@app.route('/api/server/status')
+@admin_required
+def api_server_status():
+    """Console-like status snapshot for the status page."""
+    import socket
+    import server_runtime as rt
+    st = rt.read_status_file()
+    port = (st or {}).get('https_port', rt.https_port())
+    host = (st or {}).get('host') or socket.gethostname()
+    http_p = (st or {}).get('http_port', rt.http_port())
+    ips = rt.local_ip_addresses()
+    urls = [f"https://localhost:{port}"]
+    urls += [f"https://{ip}:{port}" for ip in ips]
+    if host:
+        urls.append(f"https://{host}:{port}")
+
+    ci = rt.cert_info()
+    if 'fehler' in ci:
+        cert = {"fehler": ci['fehler']}
+    else:
+        cert = {
+            "subject": ci['subject'],
+            "gueltig_fuer": ci['gueltig_fuer'],
+            "gueltig_bis": ci['gueltig_bis'].strftime('%d.%m.%Y'),
+            "tage_uebrig": ci['tage_uebrig'],
+        }
+
+    try:
+        users = load_users()
+    except Exception:
+        users = {}
+    admin_count = sum(1 for u in users.values()
+                      if isinstance(u, dict) and u.get('is_admin'))
+    try:
+        with _data_lock:
+            all_tickets = load_tickets()
+        open_states = bucket_status('offen')
+        tickets_open = sum(1 for t in all_tickets
+                           if normalize_ticket(t).get('status') in open_states)
+        tickets_total = len(all_tickets)
+    except Exception:
+        tickets_open = tickets_total = None
+    audit_count = None
+    try:
+        with _audit_lock:
+            if AUDIT_FILE.exists():
+                audit_count = len(json.loads(AUDIT_FILE.read_text(encoding='utf-8')))
+    except Exception:
+        audit_count = None
+
+    svc = rt.service_status()
+    return jsonify({
+        "version": APP_VERSION,
+        "running": rt.https_is_up(port),
+        "mode": (st or {}).get('mode'),
+        "pid": (st or {}).get('pid'),
+        "started": (st or {}).get('started'),
+        "host": host,
+        "https_port": port,
+        "http_port": http_p,
+        "ips": ips,
+        "urls": urls,
+        "service": {"installed": svc.get('installed'), "state": svc.get('state')},
+        "cert": cert,
+        "data_dir": str(rt.DATA_DIR),
+        "users": len(users),
+        "admins": admin_count,
+        "tickets_open": tickets_open,
+        "tickets_total": tickets_total,
+        "audit": audit_count,
+        "session_hours": rt.session_hours(),
+        "restart_capability": rt.restart_capability(),
+    })
+
+# Keys editable from the web (SECRET_KEY has its own regenerate action).
+_WEB_SETTINGS = ("HTTPS_PORT", "HTTP_PORT", "SESSION_HOURS",
+                 "DATA_DIR", "SSL_CERT", "SSL_KEY")
+
+@app.route('/api/server/config')
+@admin_required
+def api_server_config_get():
+    import server_runtime as rt
+    from admin_console import _env_value
+    secret = _env_value("SECRET_KEY")
+    settings = {k: (_env_value(k) or "") for k in _WEB_SETTINGS}
+    effective = {
+        "HTTPS_PORT": str(rt.https_port()),
+        "HTTP_PORT": str(rt.http_port()) if rt.http_port() else "(aus)",
+        "SESSION_HOURS": str(rt.session_hours()),
+        "DATA_DIR": str(rt.DATA_DIR),
+        "SSL_CERT": str(rt.cert_file()),
+        "SSL_KEY": str(rt.key_file()),
+    }
+    cfg = rt.BASE_DIR / "config.ini"
+    writable = os.access(cfg, os.W_OK) if cfg.exists() \
+        else os.access(rt.BASE_DIR, os.W_OK)
+    return jsonify({
+        "settings": settings,
+        "effective": effective,
+        "secret_set": bool(secret),
+        "secret_len": len(secret) if secret else 0,
+        "config_file": str(cfg),
+        "config_writable": writable,
+        "restart_capability": rt.restart_capability(),
+    })
+
+@app.route('/api/server/config', methods=['POST'])
+@admin_required
+def api_server_config_set():
+    from admin_console import validate_setting, _set_env_value
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Ungültiger JSON-Body"}), 400
+    changes = {}
+    for key in _WEB_SETTINGS:
+        if key not in data:
+            continue
+        value = (data.get(key) or "").strip()
+        err = validate_setting(key, value)
+        if err:
+            return jsonify({"error": f"{key}: {err}"}), 400
+        changes[key] = value
+    if not changes:
+        return jsonify({"error": "Keine Änderungen übergeben."}), 400
+    try:
+        for key, value in changes.items():
+            _set_env_value(key, value)
+    except OSError as exc:
+        app.logger.exception("config.ini schreiben fehlgeschlagen")
+        return jsonify({"error": f"config.ini nicht schreibbar: {exc}"}), 500
+    audit("Server-Einstellungen geändert",
+          ", ".join(f"{k}={v or '(leer)'}" for k, v in changes.items()))
+    return jsonify({"ok": True, "changed": list(changes),
+                    "hint": "Gilt nach einem Neustart."})
+
+@app.route('/api/server/secret', methods=['POST'])
+@admin_required
+def api_server_secret():
+    import secrets
+    from admin_console import _set_env_value
+    try:
+        _set_env_value("SECRET_KEY", secrets.token_hex(32))
+    except OSError as exc:
+        app.logger.exception("SECRET_KEY schreiben fehlgeschlagen")
+        return jsonify({"error": f"config.ini nicht schreibbar: {exc}"}), 500
+    audit("SECRET_KEY neu erzeugt",
+          "Alle Benutzer werden nach dem Neustart abgemeldet.")
+    return jsonify({"ok": True,
+                    "hint": "Gilt nach Neustart und meldet alle Benutzer ab."})
+
+@app.route('/api/server/restart', methods=['POST'])
+@admin_required
+def api_server_restart():
+    import server_runtime as rt
+    result = rt.request_restart()
+    audit("Server-Neustart angefordert", f"Modus: {result.get('mode')}")
+    return jsonify(result), (200 if result.get("ok") else 409)
+
 @app.route('/api/tickets')
 @login_required
 def get_tickets():
@@ -1137,6 +1352,7 @@ def get_summary():
     summary = {
         "total": len(tickets),
         "by_typ": {t: 0 for t in TYPES},
+        "by_prioritaet": {p: 0 for p in PRIORITIES},
         "by_status": {},
         "by_error": {},
         "by_user": {},
@@ -1146,6 +1362,7 @@ def get_summary():
 
     for ticket in tickets:
         ticket_type = ticket['typ']
+        prioritaet = ticket['prioritaet']
         status = ticket['status']
         error = ticket['fehler']
         user = ticket['nutzer']
@@ -1153,6 +1370,7 @@ def get_summary():
         date = ticket['datum'].split('T')[0]
 
         summary['by_typ'][ticket_type] = summary['by_typ'].get(ticket_type, 0) + 1
+        summary['by_prioritaet'][prioritaet] = summary['by_prioritaet'].get(prioritaet, 0) + 1
         summary['by_status'][status] = summary['by_status'].get(status, 0) + 1
         summary['by_error'][error] = summary['by_error'].get(error, 0) + 1
         summary['by_user'][user] = summary['by_user'].get(user, 0) + 1

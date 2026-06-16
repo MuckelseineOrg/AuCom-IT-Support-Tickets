@@ -1,0 +1,6 @@
+Flask==3.0.0
+python-dotenv==1.0.0
+cheroot==11.1.2
+cryptography==49.0.0
+# Nur für den Windows-Dienst (win_service.py) nötig – auf Nicht-Windows ignorieren.
+pywin32>=306; platform_system == "Windows"

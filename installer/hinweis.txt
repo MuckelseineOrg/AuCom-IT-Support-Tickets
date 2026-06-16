@@ -1,0 +1,28 @@
+IT-Support-Tickets - Installation
+
+Diese Anwendung benoetigt Python 3.8 oder neuer auf diesem Computer.
+
+Falls Python noch nicht installiert ist, bitte vorher herunterladen:
+    https://www.python.org/downloads/
+Beim Python-Installer unbedingt die Option "Add python.exe to PATH"
+anhaken (fuer den Windows-Dienst ein Python von python.org verwenden,
+NICHT die Microsoft-Store-Version).
+
+Dieser Assistent fuehrt durch die komplette Einrichtung:
+  1. Zielordner waehlen.
+  2. Server-Konfiguration: HTTPS-Port und Datenverzeichnis festlegen.
+  3. Ersten Administrator anlegen (Benutzername + Passwort).
+  4. Optional: "Als Windows-Dienst installieren" - der Server startet
+     dann automatisch beim Systemstart und laeuft im Hintergrund.
+
+Nach dem Kopieren richtet der Installer alles automatisch ein
+(in einem Konsolenfenster sichtbar):
+  - legt eine isolierte Python-Umgebung (venv) an,
+  - installiert die benoetigten Pakete (Flask, cryptography, ...),
+  - schreibt die Konfiguration und erzeugt das TLS-Zertifikat,
+  - legt den Administrator an und installiert ggf. den Windows-Dienst.
+
+Die Installation benoetigt Administratorrechte (fuer den Dienst und das
+gemeinsame Datenverzeichnis). Beim ersten Start zeigt der Browser bei
+selbstsigniertem Zertifikat einmalig eine Warnung - die Verbindung ist
+trotzdem verschluesselt.

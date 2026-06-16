@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Benutzer – IT Support Tickets</title>
+    <style>
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro.woff') format('woff');
+            font-weight: 400; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+            font-weight: 500; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Bold.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Bold.woff') format('woff');
+            font-weight: 700; font-style: normal; font-display: swap;
+        }
+
+        :root {
+            --aucom-grey: #696158;
+            --aucom-orange: #EB5D0B;
+            --aucom-light: #ECEBE9;
+            --white: #FFFFFF;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DIN Round Pro', Arial, sans-serif;
+            background: var(--aucom-light);
+            color: #000;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; }
+
+        header {
+            background: var(--white);
+            padding: 25px 30px;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        h1 { color: var(--aucom-grey); font-weight: 700; font-size: 22px; }
+        header p { color: var(--aucom-grey); font-size: 13px; margin-top: 4px; }
+
+        .btn-nav {
+            background: var(--aucom-grey); color: var(--white); text-decoration: none;
+            padding: 9px 16px; border-radius: 4px; font-size: 13px; font-weight: 700;
+            transition: opacity 0.2s; white-space: nowrap;
+        }
+        .btn-nav:hover { opacity: 0.9; }
+
+        .panel {
+            background: var(--white);
+            padding: 20px 24px;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+
+        .panel h2 {
+            color: var(--aucom-grey); font-size: 13px; text-transform: uppercase;
+            letter-spacing: 0.04em; margin-bottom: 16px;
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            text-align: left; color: var(--aucom-grey); font-size: 11px; text-transform: uppercase;
+            letter-spacing: 0.04em; padding: 8px 10px; border-bottom: 2px solid var(--aucom-light);
+        }
+        td { padding: 10px; font-size: 14px; border-bottom: 1px solid var(--aucom-light); vertical-align: middle; }
+        td.name { font-weight: 700; color: var(--aucom-grey); }
+
+        .badge {
+            display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px;
+            border-radius: 12px; text-transform: uppercase; letter-spacing: 0.03em;
+        }
+        .badge.admin { background: var(--aucom-grey); color: var(--white); }
+        .badge.user  { background: var(--white); color: var(--aucom-grey); border: 1px solid var(--aucom-grey); }
+        .badge.self  { background: var(--aucom-orange); color: var(--white); margin-left: 6px; }
+
+        .row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+        .btn-action {
+            background: transparent; color: var(--aucom-grey); border: 1px solid #cfcac3;
+            border-radius: 4px; padding: 4px 10px; font-family: inherit; font-size: 12px;
+            font-weight: 500; cursor: pointer; white-space: nowrap;
+            transition: color 0.15s, border-color 0.15s;
+        }
+        .btn-action:hover { color: var(--aucom-orange); border-color: var(--aucom-orange); }
+        .btn-action:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+        .form-field { display: flex; flex-direction: column; gap: 4px; }
+        .form-field label { font-size: 12px; color: var(--aucom-grey); font-weight: 500; }
+        .form-field input {
+            padding: 8px 10px; border: 1px solid #cfcac3; border-radius: 4px;
+            font-family: inherit; font-size: 14px; background: var(--white); min-width: 160px;
+        }
+        .form-field input:focus { outline: none; border-color: var(--aucom-orange); }
+        .form-field.check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 9px; }
+        .form-field.check input { min-width: 0; }
+
+        .btn {
+            background: var(--aucom-orange); color: var(--white); padding: 9px 18px; border: none;
+            border-radius: 4px; cursor: pointer; font-family: inherit; font-weight: 700; transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+
+        .msg { font-size: 13px; padding: 10px 12px; border-radius: 4px; margin-bottom: 14px; display: none; }
+        .msg.ok  { background: #eef5ee; border: 1px solid #5a9a5a; color: #2e6b2e; }
+        .msg.err { background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708; }
+
+        .leer { color: #999; font-size: 13px; padding: 14px 0; }
+
+        .app-version {
+            text-align: center;
+            color: var(--aucom-grey);
+            font-size: 11px;
+            opacity: 0.6;
+            margin: 24px 0 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Benutzer</h1>
+                <p>{% if is_admin %}Konten anlegen, Passwörter zurücksetzen, Rechte verwalten{% else %}Eigenes Passwort ändern{% endif %}</p>
+            </div>
+            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+        </header>
+
+        {% if is_admin %}
+        <div class="panel">
+            <h2>Vorhandene Benutzer</h2>
+            <div id="listMsg" class="msg err"></div>
+            <table>
+                <thead>
+                    <tr><th>Benutzer</th><th>Rolle</th><th>Angelegt</th><th></th></tr>
+                </thead>
+                <tbody id="userBody">
+                    <tr><td colspan="4" class="leer">Lade…</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="panel">
+            <h2>Neuen Benutzer anlegen</h2>
+            <div id="addMsg" class="msg"></div>
+            <div class="form-row">
+                <div class="form-field">
+                    <label for="newUser">Benutzername</label>
+                    <input type="text" id="newUser" autocomplete="off">
+                </div>
+                <div class="form-field">
+                    <label for="newPass">Passwort (mind. 8)</label>
+                    <input type="password" id="newPass" autocomplete="new-password">
+                </div>
+                <div class="form-field check">
+                    <input type="checkbox" id="newAdmin">
+                    <label for="newAdmin">Administrator (sonst IT-Support)</label>
+                </div>
+                <button class="btn" onclick="createUser()">Anlegen</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>Gastzugang („Ticket erstellen" auf der Startseite)</h2>
+            <p style="color: var(--aucom-grey); font-size: 13px; margin-bottom: 14px;">
+                Ein gemeinsames Passwort für Gäste, die ohne eigenes Konto nur Tickets
+                erstellen dürfen. Das Passwort an die betreffenden Personen verteilen.
+                Beim Ändern werden alle laufenden Gast-Sitzungen beendet.
+            </p>
+            <div id="guestMsg" class="msg"></div>
+            <p style="font-size: 13px; margin-bottom: 14px;">
+                Status: <strong id="guestStatus">Lade…</strong>
+            </p>
+            <div class="form-row">
+                <div class="form-field">
+                    <label for="guestPass">Gast-Passwort (mind. 8)</label>
+                    <input type="password" id="guestPass" autocomplete="new-password">
+                </div>
+                <button class="btn" onclick="setGuestPassword()">Passwort speichern</button>
+                <button class="btn-action" id="guestDisableBtn" onclick="disableGuest()">Gastzugang deaktivieren</button>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if current_user %}
+        <div class="panel">
+            <h2>Mein Passwort ändern</h2>
+            <div id="pwMsg" class="msg"></div>
+            <div class="form-row">
+                <div class="form-field">
+                    <label for="curPass">Aktuelles Passwort</label>
+                    <input type="password" id="curPass" autocomplete="current-password">
+                </div>
+                <div class="form-field">
+                    <label for="newPass1">Neues Passwort</label>
+                    <input type="password" id="newPass1" autocomplete="new-password">
+                </div>
+                <div class="form-field">
+                    <label for="newPass2">Neues Passwort wiederholen</label>
+                    <input type="password" id="newPass2" autocomplete="new-password">
+                </div>
+                <button class="btn" onclick="changeOwnPassword()">Ändern</button>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <footer class="app-version">Version {{ app_version }}</footer>
+
+    <script>
+        const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
+        const CURRENT_USER = {{ (current_user or '') | tojson }};
+
+        function escapeHtml(text) {
+            return String(text == null ? '' : text)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function showMsg(id, text, ok) {
+            const el = document.getElementById(id);
+            el.textContent = text;
+            el.className = 'msg ' + (ok ? 'ok' : 'err');
+            el.style.display = 'block';
+        }
+
+        async function apiFetch(url, options) {
+            const r = await fetch(url, options);
+            if (r.status === 401) {
+                window.location.href = '/login?next=' + encodeURIComponent('/benutzer');
+                throw new Error('Nicht angemeldet');
+            }
+            return r;
+        }
+
+        async function loadUsers() {
+            if (!IS_ADMIN) return;
+            try {
+                const r = await apiFetch('/api/users');
+                if (!r.ok) { showMsg('listMsg', 'Liste konnte nicht geladen werden.', false); return; }
+                const data = await r.json();
+                renderUsers(data.users);
+            } catch (e) { /* Redirect bei 401 bereits erfolgt */ }
+        }
+
+        function renderUsers(users) {
+            const body = document.getElementById('userBody');
+            if (!users.length) {
+                body.innerHTML = '<tr><td colspan="4" class="leer">Keine Benutzer.</td></tr>';
+                return;
+            }
+            // Anzahl Admins, damit der letzte Admin nicht entfernbar ist
+            const adminCount = users.filter(u => u.is_admin).length;
+            // Aktionen NICHT per onclick='...${name}...' (Benutzername könnte
+            // Anführungszeichen enthalten -> Ausbruch). Stattdessen data-Attribute
+            // (Attribut-Kontext, escapeHtml maskiert Quotes) + Event-Delegation.
+            body.innerHTML = users.map(u => {
+                const self = u.username === CURRENT_USER;
+                const name = escapeHtml(u.username);
+                const lastAdmin = u.is_admin && adminCount <= 1;
+                const rolle = u.is_admin
+                    ? '<span class="badge admin">Administrator</span>'
+                    : '<span class="badge user">IT-Support</span>';
+                const selbst = self ? '<span class="badge self">Sie</span>' : '';
+                const adminBtn = u.is_admin
+                    ? `<button class="btn-action" data-action="demote" data-user="${name}" ${lastAdmin ? 'disabled title="Letzter Administrator"' : ''}>Rechte entziehen</button>`
+                    : `<button class="btn-action" data-action="promote" data-user="${name}">Zum Admin machen</button>`;
+                const delBtn = `<button class="btn-action" data-action="delete" data-user="${name}" ${(self || lastAdmin) ? 'disabled' : ''}>✕ Löschen</button>`;
+                return `<tr>
+                    <td class="name">${name} ${selbst}</td>
+                    <td>${rolle}</td>
+                    <td>${escapeHtml(u.created)}</td>
+                    <td><div class="row-actions">
+                        <button class="btn-action" data-action="reset" data-user="${name}">Passwort zurücksetzen</button>
+                        ${adminBtn}
+                        ${delBtn}
+                    </div></td>
+                </tr>`;
+            }).join('');
+        }
+
+        // Event-Delegation: liest den Original-Benutzernamen aus dataset (der
+        // Browser liefert hier den echten, entschlüsselten Wert)
+        document.getElementById('userBody')?.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn || btn.disabled) return;
+            const name = btn.dataset.user;
+            const action = btn.dataset.action;
+            if (action === 'reset') resetPassword(name);
+            else if (action === 'promote') setAdmin(name, true);
+            else if (action === 'demote') setAdmin(name, false);
+            else if (action === 'delete') deleteUser(name);
+        });
+
+        async function createUser() {
+            const username = document.getElementById('newUser').value.trim();
+            const password = document.getElementById('newPass').value;
+            const is_admin = document.getElementById('newAdmin').checked;
+            if (!username || !password) { showMsg('addMsg', 'Benutzername und Passwort angeben.', false); return; }
+            const r = await apiFetch('/api/users', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password, is_admin })
+            });
+            const data = await r.json().catch(() => ({}));
+            if (r.ok) {
+                showMsg('addMsg', `Benutzer „${username}" angelegt.`, true);
+                document.getElementById('newUser').value = '';
+                document.getElementById('newPass').value = '';
+                document.getElementById('newAdmin').checked = false;
+                loadUsers();
+            } else {
+                showMsg('addMsg', data.error || 'Anlegen fehlgeschlagen.', false);
+            }
+        }
+
+        async function resetPassword(name) {
+            const pw = prompt(`Neues Passwort für „${name}" (mind. 8 Zeichen):`);
+            if (pw === null) return;
+            const r = await apiFetch('/api/users/' + encodeURIComponent(name), {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password: pw })
+            });
+            const data = await r.json().catch(() => ({}));
+            if (r.ok) showMsg('listMsg', `Passwort für „${name}" zurückgesetzt. Bestehende Anmeldungen wurden beendet.`, true);
+            else showMsg('listMsg', data.error || 'Fehlgeschlagen.', false);
+            // listMsg ist standardmäßig err-Stil; bei Erfolg auf ok umstellen
+            if (r.ok) document.getElementById('listMsg').className = 'msg ok';
+        }
+
+        async function setAdmin(name, makeAdmin) {
+            const r = await apiFetch('/api/users/' + encodeURIComponent(name), {
+                method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ is_admin: makeAdmin })
+            });
+            const data = await r.json().catch(() => ({}));
+            if (r.ok) loadUsers();
+            else showMsg('listMsg', data.error || 'Fehlgeschlagen.', false);
+        }
+
+        async function deleteUser(name) {
+            if (!confirm(`Benutzer „${name}" wirklich löschen?`)) return;
+            const r = await apiFetch('/api/users/' + encodeURIComponent(name), { method: 'DELETE' });
+            if (r.ok) { loadUsers(); }
+            else { const data = await r.json().catch(() => ({})); showMsg('listMsg', data.error || 'Fehlgeschlagen.', false); }
+        }
+
+        async function changeOwnPassword() {
+            const current_password = document.getElementById('curPass').value;
+            const new_password = document.getElementById('newPass1').value;
+            const repeat = document.getElementById('newPass2').value;
+            if (new_password !== repeat) { showMsg('pwMsg', 'Die neuen Passwörter stimmen nicht überein.', false); return; }
+            const r = await apiFetch('/api/users/self/password', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ current_password, new_password })
+            });
+            const data = await r.json().catch(() => ({}));
+            if (r.ok) {
+                showMsg('pwMsg', 'Passwort geändert.', true);
+                document.getElementById('curPass').value = '';
+                document.getElementById('newPass1').value = '';
+                document.getElementById('newPass2').value = '';
+            } else {
+                showMsg('pwMsg', data.error || 'Änderung fehlgeschlagen.', false);
+            }
+        }
+
+        async function loadGuest() {
+            if (!IS_ADMIN) return;
+            try {
+                const r = await apiFetch('/api/guest');
+                if (!r.ok) return;
+                const data = await r.json();
+                const el = document.getElementById('guestStatus');
+                el.textContent = data.configured
+                    ? `aktiv (zuletzt geändert: ${data.updated || 'unbekannt'})`
+                    : 'nicht eingerichtet';
+                document.getElementById('guestDisableBtn').disabled = !data.configured;
+            } catch (e) { /* Redirect bei 401 bereits erfolgt */ }
+        }
+
+        async function setGuestPassword() {
+            const password = document.getElementById('guestPass').value;
+            if (!password) { showMsg('guestMsg', 'Bitte ein Passwort eingeben.', false); return; }
+            const r = await apiFetch('/api/guest/password', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password })
+            });
+            const data = await r.json().catch(() => ({}));
+            if (r.ok) {
+                showMsg('guestMsg', 'Gast-Passwort gespeichert. Laufende Gast-Sitzungen wurden beendet.', true);
+                document.getElementById('guestPass').value = '';
+                loadGuest();
+            } else {
+                showMsg('guestMsg', data.error || 'Speichern fehlgeschlagen.', false);
+            }
+        }
+
+        async function disableGuest() {
+            if (!confirm('Gastzugang wirklich deaktivieren? Das „Ticket erstellen" auf der Startseite ist dann gesperrt.')) return;
+            const r = await apiFetch('/api/guest', { method: 'DELETE' });
+            const data = await r.json().catch(() => ({}));
+            if (r.ok) {
+                showMsg('guestMsg', 'Gastzugang deaktiviert.', true);
+                loadGuest();
+            } else {
+                showMsg('guestMsg', data.error || 'Fehlgeschlagen.', false);
+            }
+        }
+
+        loadUsers();
+        loadGuest();
+    </script>
+    <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
+    <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>
+</body>
+</html>

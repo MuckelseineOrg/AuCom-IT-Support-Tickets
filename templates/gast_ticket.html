@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ticket erstellen – IT Support Tickets</title>
+    <style>
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro.woff') format('woff');
+            font-weight: 400; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+            font-weight: 500; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Bold.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Bold.woff') format('woff');
+            font-weight: 700; font-style: normal; font-display: swap;
+        }
+
+        :root {
+            --aucom-grey: #696158;
+            --aucom-orange: #EB5D0B;
+            --aucom-light: #ECEBE9;
+            --white: #FFFFFF;
+            --black: #000000;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DIN Round Pro', Arial, sans-serif;
+            background: var(--aucom-light);
+            color: var(--black);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .card {
+            background: var(--white);
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            padding: 40px;
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .card img.logo {
+            display: block;
+            height: 70px;
+            width: auto;
+            margin: 0 auto 22px;
+        }
+
+        h1 {
+            color: var(--aucom-grey);
+            font-weight: 700;
+            font-size: 20px;
+            text-align: center;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            color: var(--aucom-grey);
+            font-size: 13px;
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .form-group { margin-bottom: 16px; }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--aucom-grey);
+            font-weight: 500;
+            font-size: 13px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 14px;
+            background: var(--white);
+        }
+
+        .form-group textarea { min-height: 120px; resize: vertical; }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--aucom-orange);
+        }
+
+        .btn {
+            width: 100%;
+            background: var(--aucom-orange);
+            color: var(--white);
+            padding: 11px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            transition: opacity 0.2s;
+            margin-top: 4px;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .error {
+            background: #fdf0e8;
+            border: 1px solid var(--aucom-orange);
+            color: #b34708;
+            border-radius: 4px;
+            padding: 10px 12px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            display: none;
+        }
+
+        .links {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 18px;
+            font-size: 13px;
+        }
+        .links a { color: var(--aucom-grey); text-decoration: none; }
+        .links a:hover { color: var(--aucom-orange); }
+
+        /* Bestätigung nach dem Absenden */
+        .success { text-align: center; }
+        .success .check {
+            font-size: 46px;
+            color: var(--aucom-orange);
+            margin-bottom: 10px;
+        }
+        .success h1 { margin-bottom: 10px; }
+        .success p { color: var(--aucom-grey); font-size: 14px; margin-bottom: 24px; }
+        .success .actions { display: flex; flex-direction: column; gap: 12px; }
+        .btn-secondary {
+            display: block;
+            text-decoration: none;
+            text-align: center;
+            background: var(--white);
+            color: var(--aucom-grey);
+            border: 1px solid #cfcac3;
+            padding: 11px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 15px;
+        }
+        .btn-secondary:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+        .hidden { display: none; }
+
+        .app-version {
+            position: fixed;
+            bottom: 10px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: var(--aucom-grey);
+            font-size: 11px;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
+
+        <!-- Formular -->
+        <div id="formView">
+            <h1>Ticket erstellen</h1>
+            <p class="subtitle">Beschreiben Sie Ihr Anliegen – die IT kümmert sich darum</p>
+
+            <div id="errorBox" class="error"></div>
+
+            <div class="form-group">
+                <label for="user">Ihr Name</label>
+                <input type="text" id="user" placeholder="z.B. Max Mustermann"
+                       autocomplete="name" maxlength="200" autofocus>
+            </div>
+            <div class="form-group">
+                <label for="fehler">Betreff (optional)</label>
+                <input type="text" id="fehler" placeholder="z.B. Drucker offline"
+                       maxlength="200">
+            </div>
+            <div class="form-group">
+                <label for="bearbeiter">Bearbeiter (optional)</label>
+                <select id="bearbeiter">
+                    <option value="">Nicht zugewiesen</option>
+                    {% for b in bearbeiter %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="message">Ihr Anliegen</label>
+                <textarea id="message" placeholder="z.B. Der Drucker im 1. OG reagiert nicht mehr…"
+                          maxlength="2000"></textarea>
+            </div>
+            <button class="btn" id="submitBtn" onclick="submitTicket()">Ticket absenden</button>
+
+            <div class="links">
+                <a href="/">← Startseite</a>
+                <a href="/gast/logout">Beenden</a>
+            </div>
+        </div>
+
+        <!-- Bestätigung -->
+        <div id="successView" class="success hidden">
+            <div class="check">✓</div>
+            <h1>Vielen Dank!</h1>
+            <p>Ihr Ticket wurde übermittelt. Die IT meldet sich bei Ihnen.</p>
+            <div class="actions">
+                <button class="btn" onclick="resetForm()">Weiteres Ticket erstellen</button>
+                <a class="btn-secondary" href="/">Zur Startseite</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showError(text) {
+            const el = document.getElementById('errorBox');
+            el.textContent = text;
+            el.style.display = 'block';
+        }
+
+        function hideError() {
+            document.getElementById('errorBox').style.display = 'none';
+        }
+
+        async function submitTicket() {
+            hideError();
+            const user = document.getElementById('user').value.trim();
+            const fehler = document.getElementById('fehler').value.trim();
+            const message = document.getElementById('message').value.trim();
+            const bearbeiter = document.getElementById('bearbeiter').value;
+
+            if (!user || !message) {
+                showError('Bitte Namen und Anliegen ausfüllen.');
+                return;
+            }
+
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            try {
+                const response = await fetch('/api/gast/tickets', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user, message, fehler, bearbeiter })
+                });
+                if (response.status === 401) {
+                    // Gast-Sitzung abgelaufen -> erneut Passwort eingeben
+                    window.location.href = '/gast';
+                    return;
+                }
+                const data = await response.json().catch(() => ({}));
+                if (response.ok) {
+                    document.getElementById('formView').classList.add('hidden');
+                    document.getElementById('successView').classList.remove('hidden');
+                } else {
+                    showError(data.error || 'Senden fehlgeschlagen. Bitte erneut versuchen.');
+                    btn.disabled = false;
+                }
+            } catch (e) {
+                showError('Netzwerkfehler. Bitte erneut versuchen.');
+                btn.disabled = false;
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('user').value = '';
+            document.getElementById('fehler').value = '';
+            document.getElementById('message').value = '';
+            document.getElementById('bearbeiter').value = '';
+            hideError();
+            document.getElementById('submitBtn').disabled = false;
+            document.getElementById('successView').classList.add('hidden');
+            document.getElementById('formView').classList.remove('hidden');
+            document.getElementById('user').focus();
+        }
+    </script>
+    <div class="app-version">Version {{ app_version }}</div>
+</body>
+</html>

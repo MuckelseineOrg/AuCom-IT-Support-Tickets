@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT-Support Tickets</title>
+    <style>
+        /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro.woff') format('woff');
+            font-weight: 400; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+            font-weight: 500; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Bold.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Bold.woff') format('woff');
+            font-weight: 700; font-style: normal; font-display: swap;
+        }
+
+        :root {
+            --aucom-grey: #696158;
+            --aucom-orange: #EB5D0B;
+            --aucom-light: #ECEBE9;
+            --white: #FFFFFF;
+            --black: #000000;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DIN Round Pro', Arial, sans-serif;
+            background: var(--aucom-light);
+            color: var(--black);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .start-card {
+            background: var(--white);
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            padding: 40px;
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+        }
+
+        .start-card img.logo {
+            display: block;
+            height: 80px;
+            width: auto;
+            margin: 0 auto 24px;
+        }
+
+        h1 {
+            color: var(--aucom-grey);
+            font-weight: 700;
+            font-size: 22px;
+            margin-bottom: 6px;
+        }
+
+        .subtitle {
+            color: var(--aucom-grey);
+            font-size: 13px;
+            margin-bottom: 28px;
+        }
+
+        .choices { display: flex; flex-direction: column; gap: 14px; }
+
+        .choice {
+            display: block;
+            text-decoration: none;
+            border-radius: 4px;
+            padding: 18px 16px;
+            font-size: 16px;
+            font-weight: 700;
+            transition: opacity 0.2s, transform 0.15s;
+        }
+        .choice:hover { opacity: 0.92; transform: translateY(-1px); }
+
+        .choice .desc {
+            display: block;
+            font-weight: 400;
+            font-size: 12px;
+            margin-top: 4px;
+            opacity: 0.9;
+        }
+
+        .choice.primary { background: var(--aucom-orange); color: var(--white); }
+        .choice.secondary {
+            background: var(--white);
+            color: var(--aucom-grey);
+            border: 1px solid #cfcac3;
+        }
+        .choice.secondary:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+
+        .hint {
+            margin-top: 24px;
+            padding-top: 18px;
+            border-top: 1px solid var(--aucom-light);
+            color: var(--aucom-grey);
+            font-size: 12px;
+            line-height: 1.5;
+        }
+        .hint strong { font-weight: 700; }
+
+        .app-version {
+            position: fixed;
+            bottom: 10px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            color: var(--aucom-grey);
+            font-size: 11px;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="start-card">
+        <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
+        <h1>IT-Support Tickets</h1>
+        <p class="subtitle">Bitte wählen Sie eine Option</p>
+
+        <div class="choices">
+            <a class="choice primary" href="/gast">
+                Ticket erstellen
+                <span class="desc">Anliegen melden – mit dem Gast-Passwort</span>
+            </a>
+            <a class="choice secondary" href="/login">
+                Login
+                <span class="desc">Für das Support-Team mit eigenem Konto</span>
+            </a>
+        </div>
+
+        <p class="hint">
+            Gast-Passwort benötigt? Bitte bei <strong>Moritz Fleuter</strong> melden
+            (erreichbar über Teams).
+        </p>
+    </div>
+    <div class="app-version">Version {{ app_version }}</div>
+</body>
+</html>

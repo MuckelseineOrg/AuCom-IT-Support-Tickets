@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IT Support Tickets</title>
+    <style>
+        /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro.woff') format('woff');
+            font-weight: 400; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+            font-weight: 500; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Bold.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Bold.woff') format('woff');
+            font-weight: 700; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Light.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Light.woff') format('woff');
+            font-weight: 300; font-style: normal; font-display: swap;
+        }
+
+        :root {
+            --aucom-grey: #696158;   /* Anker: Headings, Logo, Grafik */
+            --aucom-orange: #EB5D0B; /* Akzent – sparsam */
+            --aucom-light: #ECEBE9;  /* Flächen / Hintergrund */
+            --white: #FFFFFF;
+            --black: #000000;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'DIN Round Pro', Arial, sans-serif;
+            background: var(--aucom-light);
+            color: var(--black);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: var(--white);
+            padding: 30px;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            margin-bottom: 30px;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .header-top img.logo { height: 100px; width: auto; }
+        .header-top img.mark { height: 80px; width: auto; }
+
+        .user-bar {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            gap: 10px;
+            color: var(--aucom-grey);
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .user-bar a {
+            color: var(--aucom-orange);
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        .user-bar a:hover { text-decoration: underline; }
+
+        /* Bewusst dezent: kleiner Link zum Aktions-Protokoll */
+        .protokoll-link {
+            display: block;
+            margin-top: 16px;
+            text-align: right;
+            font-size: 11px;
+            color: #a8a29a;
+            text-decoration: none;
+        }
+
+        .protokoll-link:hover { color: var(--aucom-grey); }
+
+        h1 {
+            color: var(--aucom-grey);
+            font-weight: 700;
+            font-size: 26px;
+            margin-bottom: 6px;
+        }
+
+        header p { color: var(--aucom-grey); font-size: 14px; }
+
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-box {
+            background: var(--aucom-grey);
+            color: var(--white);
+            padding: 20px;
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        .stat-box .number {
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .stat-box .label {
+            font-size: 12px;
+            opacity: 0.9;
+            margin-top: 5px;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+        }
+
+        .filter-panel {
+            background: var(--white);
+            padding: 20px;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            height: fit-content;
+        }
+
+        .filter-panel h3 {
+            color: var(--aucom-grey);
+            margin-bottom: 15px;
+            font-size: 13px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .filter-section {
+            margin-bottom: 20px;
+        }
+
+        .filter-section label {
+            display: block;
+            margin-bottom: 8px;
+            color: #666;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .filter-section input[type="checkbox"] {
+            margin-right: 8px;
+            cursor: pointer;
+        }
+
+        .tickets-panel {
+            background: var(--white);
+            padding: 20px;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+        }
+
+        .ticket-date {
+            margin-bottom: 25px;
+        }
+
+        .ticket-date-header {
+            background: var(--aucom-grey);
+            color: var(--white);
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 12px;
+            font-weight: 700;
+        }
+
+        .ticket {
+            background: var(--aucom-light);
+            border-left: 3px solid var(--aucom-orange);
+            padding: 15px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .ticket:hover {
+            transform: translateX(4px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .ticket-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 8px;
+        }
+
+        .ticket-user {
+            font-weight: 700;
+            color: var(--aucom-grey);
+        }
+
+        .ticket-time {
+            color: #8a847b;
+            font-size: 12px;
+        }
+
+        .ticket-error {
+            display: inline-block;
+            background: var(--aucom-grey);
+            color: var(--white);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        .ticket-message {
+            color: var(--black);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .keywords {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 8px;
+        }
+
+        .keyword {
+            background: var(--white);
+            color: var(--aucom-grey);
+            border: 1px solid #d8d4ce;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+        }
+
+        /* Art-Badge je Ticket */
+        .ticket-typ {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 9px;
+            border-radius: 12px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .ticket-typ.typ-fehler  { background: var(--aucom-grey); color: var(--white); }
+        .ticket-typ.typ-aufgabe { background: var(--white); color: var(--aucom-grey); border: 1px solid var(--aucom-grey); }
+
+        .ticket-controls {
+            display: flex;
+            gap: 16px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #d8d4ce;
+            flex-wrap: wrap;
+        }
+
+        .ticket-controls .control {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 11px;
+            color: var(--aucom-grey);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .ticket-controls select {
+            font-family: inherit;
+            font-size: 13px;
+            text-transform: none;
+            letter-spacing: 0;
+            color: var(--black);
+            background: var(--white);
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            padding: 5px 8px;
+            cursor: pointer;
+            min-width: 150px;
+        }
+
+        .ticket-controls select:focus {
+            outline: none;
+            border-color: var(--aucom-orange);
+        }
+
+        /* Prioritäts-Akzent: Balken wird breiter je höher die Priorität.
+           Farbe steigt von hell-grau über AuCom-Grey zu Orange (sparsam). */
+        .ticket.prio-niedrig  { border-left-width: 4px;  border-left-color: #cfcac3; }
+        .ticket.prio-mittel   { border-left-width: 9px;  border-left-color: var(--aucom-grey); }
+        .ticket.prio-hoch     { border-left-width: 15px; border-left-color: var(--aucom-orange); }
+        .ticket.prio-dringend { border-left-width: 22px; border-left-color: var(--aucom-orange); }
+
+        .add-ticket-form {
+            background: var(--aucom-light);
+            padding: 20px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            color: var(--aucom-grey);
+            font-weight: 500;
+            font-size: 13px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 14px;
+            background: var(--white);
+            cursor: pointer;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--aucom-orange);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .btn {
+            background: var(--aucom-orange);
+            color: var(--white);
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: 700;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .ticket-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .btn-action {
+            background: transparent;
+            color: var(--aucom-grey);
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: color 0.15s, border-color 0.15s;
+        }
+
+        .btn-action:hover {
+            color: var(--aucom-orange);
+            border-color: var(--aucom-orange);
+        }
+
+        /* "Erledigt" deutlicher als positive Hauptaktion */
+        .btn-action.act-done {
+            background: var(--aucom-grey);
+            color: var(--white);
+            border-color: var(--aucom-grey);
+        }
+        .btn-action.act-done:hover { opacity: 0.9; color: var(--white); }
+
+        .btn-nav {
+            display: inline-block;
+            margin-top: 16px;
+            background: var(--aucom-grey);
+            color: var(--white);
+            text-decoration: none;
+            padding: 9px 16px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 700;
+            transition: opacity 0.2s;
+        }
+        .btn-nav:hover { opacity: 0.9; }
+
+        /* Status-Badge (Archiv) */
+        .ticket-status {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 9px;
+            border-radius: 12px;
+            margin-bottom: 6px;
+            margin-left: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .ticket-status.status-erledigt     { background: var(--white); color: var(--aucom-orange); border: 1px solid var(--aucom-orange); }
+        .ticket-status.status-nichtloesbar { background: var(--aucom-grey); color: var(--white); }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .summary {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .app-version {
+            text-align: center;
+            color: var(--aucom-grey);
+            font-size: 11px;
+            opacity: 0.6;
+            margin: 24px 0 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="header-top">
+                <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
+                <img class="mark" src="/static/img/IdentityMark_AMC_Light.png" alt="Applied Motor Controls">
+            </div>
+            {% if current_user or is_admin %}
+            <div class="user-bar">
+                {% if current_user %}👤 Angemeldet als <strong>{{ current_user }}</strong>{% endif %}
+                {% if is_admin %}<a href="/benutzer">Benutzer verwalten</a>{% elif current_user %}<a href="/benutzer">Mein Konto</a>{% endif %}
+                {% if is_admin %}<a href="/zertifikat">Zertifikat</a>{% endif %}
+                {% if current_user %}<a href="/logout">Abmelden</a>{% endif %}
+            </div>
+            {% endif %}
+            {% if page == 'archiv' %}
+            <h1>📦 Archiv</h1>
+            <p>Erledigte und nicht lösbare Tickets</p>
+            <div class="header-nav">
+                <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+            </div>
+            {% else %}
+            <h1>IT-Support Tickets</h1>
+            <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
+            <div class="header-nav">
+                <a href="/archiv" class="btn-nav">📦 Archiv ansehen</a>
+            </div>
+            {% endif %}
+
+            <div class="summary" id="summary">
+                <div class="stat-box">
+                    <div class="number" id="total-tickets">0</div>
+                    <div class="label">Gesamt</div>
+                </div>
+                <div class="stat-box stat-fehler">
+                    <div class="number" id="count-fehler">0</div>
+                    <div class="label">⚠️ Fehler</div>
+                </div>
+                <div class="stat-box stat-aufgabe">
+                    <div class="number" id="count-aufgabe">0</div>
+                    <div class="label">🗒️ Aufgaben</div>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="filter-panel">
+                {% if page == 'archiv' %}<h3>🔎 Filter</h3>{% else %}<h3>🔧 Neues Ticket & Filter</h3>{% endif %}
+
+                {% if page != 'archiv' %}
+                <div class="add-ticket-form">
+                    <h4 style="margin-bottom: 12px; color: var(--aucom-grey);">Neues Ticket erstellen</h4>
+                    <div class="form-group">
+                        <label>Nutzer</label>
+                        <input type="text" id="testUser" placeholder="z.B. Max Mustermann">
+                    </div>
+                    <div class="form-group">
+                        <label>Art</label>
+                        <select id="testTyp">
+                            <option value="">Automatisch erkennen</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Bearbeiter</label>
+                        <select id="testBearbeiter">
+                            <option value="">Nicht zugewiesen</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Betreff (optional)</label>
+                        <input type="text" id="testFehler" placeholder="z.B. Drucker offline – leer = automatisch erkannt">
+                    </div>
+                    <div class="form-group">
+                        <label>Nachricht</label>
+                        <textarea id="testMessage" placeholder="z.B. Das Programm läuft nicht..."></textarea>
+                    </div>
+                    <button class="btn" onclick="addTestTicket()">Ticket hinzufügen</button>
+                </div>
+                {% endif %}
+
+                {% if page == 'archiv' %}
+                <div class="filter-section">
+                    <h3>Nach Status</h3>
+                    <div id="statusFilters"></div>
+                </div>
+                {% endif %}
+
+                <div class="filter-section">
+                    <h3>Nach Art</h3>
+                    <div id="typFilters"></div>
+                </div>
+
+                <div class="filter-section">
+                    <h3>Nach Betreff</h3>
+                    <div id="errorFilters"></div>
+                </div>
+
+                <div class="filter-section">
+                    <h3>Nach Nutzer</h3>
+                    <div id="userFilters"></div>
+                </div>
+
+                <div class="filter-section">
+                    <h3>Nach Bearbeiter</h3>
+                    <div id="bearbeiterFilters"></div>
+                </div>
+
+                <a class="protokoll-link" href="/protokoll">Protokoll</a>
+            </div>
+
+            <div class="tickets-panel">
+                <div id="ticketsContainer">
+                    <p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="app-version">Version {{ app_version }}</footer>
+
+    <script>
+        const API_BASE = '/api';
+
+        // Zentrale fetch-Hülle: Läuft die Anmeldung ab (401), zur Login-Seite
+        // umleiten statt stumm im Hintergrund zu scheitern
+        async function apiFetch(url, options) {
+            const response = await fetch(url, options);
+            if (response.status === 401) {
+                window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
+                throw new Error('Nicht angemeldet');
+            }
+            return response;
+        }
+
+        // Seiten-Modus (von Flask gesetzt) und zugehöriger Bucket
+        const PAGE = "{{ page }}";
+        const BUCKET = PAGE === 'archiv' ? 'archiv' : 'offen';
+
+        // Filterzustand bleibt über Auto-Refresh hinweg erhalten
+        const activeFilters = { status: new Set(), typ: new Set(), error: new Set(), user: new Set(), bearbeiter: new Set() };
+        let lastGrouped = {};
+
+        // Icons je Art / Status
+        const TYP_ICON = { 'Fehler': '⚠️', 'Aufgabe': '🗒️' };
+        const STATUS_ICON = { 'Offen': '🟠', 'Erledigt': '✅', 'Nicht lösbar': '⊘' };
+        const STATUS_CLASS = { 'Offen': 'offen', 'Erledigt': 'erledigt', 'Nicht lösbar': 'nichtloesbar' };
+        const ARCHIV_STATUS = ['Erledigt', 'Nicht lösbar'];
+
+        // Aktions-Buttons je nach Seite
+        function renderActions(ticket) {
+            const del = `<button class="btn-action" onclick="deleteTicket('${ticket.id}')">✕ Löschen</button>`;
+            if (PAGE === 'archiv') {
+                return `<button class="btn-action" onclick="moveTicket('${ticket.id}', 'Offen')">↩ Wieder öffnen</button>` + del;
+            }
+            return `<button class="btn-action act-done" onclick="moveTicket('${ticket.id}', 'Erledigt')">✓ Erledigt</button>` +
+                   `<button class="btn-action act-unsolvable" onclick="moveTicket('${ticket.id}', 'Nicht lösbar')">⊘ Nicht lösbar</button>` +
+                   del;
+        }
+
+        async function moveTicket(id, status) {
+            try {
+                const response = await apiFetch(`${API_BASE}/tickets/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status })
+                });
+                if (response.ok) {
+                    loadTickets();
+                    loadSummary();
+                } else {
+                    console.error('Verschieben fehlgeschlagen:', await response.text());
+                }
+            } catch (error) {
+                console.error('Error moving ticket:', error);
+            }
+        }
+
+        // Auswahllisten für Art / Priorität / Bearbeiter (vom Backend)
+        let config = { typen: [], prioritaeten: [], bearbeiter: [] };
+
+        async function loadConfig() {
+            try {
+                const response = await apiFetch(`${API_BASE}/config`);
+                config = await response.json();
+                // "Art"-Dropdown im Eingabeformular füllen
+                const sel = document.getElementById('testTyp');
+                sel.innerHTML = '<option value="">Automatisch erkennen</option>' +
+                    config.typen.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+                // "Bearbeiter"-Dropdown im Eingabeformular füllen
+                const selB = document.getElementById('testBearbeiter');
+                selB.innerHTML = '<option value="">Nicht zugewiesen</option>' +
+                    (config.bearbeiter || []).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+            } catch (error) {
+                console.error('Error loading config:', error);
+            }
+        }
+
+        async function loadTickets() {
+            try {
+                const response = await apiFetch(`${API_BASE}/tickets?bucket=${BUCKET}`);
+                const grouped = await response.json();
+                lastGrouped = grouped;
+                renderTickets(grouped);
+            } catch (error) {
+                console.error('Error loading tickets:', error);
+            }
+        }
+
+        function toggleFilter(type, value, checked) {
+            if (checked) {
+                activeFilters[type].add(value);
+            } else {
+                activeFilters[type].delete(value);
+            }
+            renderTickets(lastGrouped);
+        }
+
+        async function loadSummary() {
+            try {
+                const response = await apiFetch(`${API_BASE}/tickets/summary?bucket=${BUCKET}`);
+                const summary = await response.json();
+                updateSummary(summary);
+            } catch (error) {
+                console.error('Error loading summary:', error);
+            }
+        }
+
+        function updateSummary(summary) {
+            const byTyp = summary.by_typ || {};
+            document.getElementById('total-tickets').textContent = summary.total;
+            document.getElementById('count-fehler').textContent = byTyp['Fehler'] || 0;
+            document.getElementById('count-aufgabe').textContent = byTyp['Aufgabe'] || 0;
+
+            renderFilters(summary);
+        }
+
+        function renderFilters(summary) {
+            const buildFilter = (type, counts) =>
+                Object.keys(counts).map(value => {
+                    const checked = activeFilters[type].has(value) ? ' checked' : '';
+                    const v = escapeHtml(value);
+                    return `<label><input type="checkbox"${checked} ` +
+                        `onchange="toggleFilter('${type}', this.dataset.value, this.checked)" ` +
+                        `data-value="${v}"> ${v} (${counts[value]})</label>`;
+                }).join('');
+
+            // Verwaiste Filter (Wert existiert nicht mehr) aus dem Zustand entfernen
+            activeFilters.error.forEach(v => { if (!(v in summary.by_error)) activeFilters.error.delete(v); });
+            activeFilters.user.forEach(v => { if (!(v in summary.by_user)) activeFilters.user.delete(v); });
+
+            // Status-Filter (nur im Archiv vorhanden): Erledigt / Nicht lösbar
+            const statusEl = document.getElementById('statusFilters');
+            if (statusEl) {
+                const byStatus = summary.by_status || {};
+                statusEl.innerHTML = ARCHIV_STATUS.map(s => {
+                    const checked = activeFilters.status.has(s) ? ' checked' : '';
+                    const e = escapeHtml(s);
+                    return `<label><input type="checkbox"${checked} ` +
+                        `onchange="toggleFilter('status', this.dataset.value, this.checked)" ` +
+                        `data-value="${e}"> ${STATUS_ICON[s] || ''} ${e} (${byStatus[s] || 0})</label>`;
+                }).join('');
+            }
+
+            // Art-Filter aus den festen Typen (mit Anzahl), inkl. Icon
+            const byTyp = summary.by_typ || {};
+            const typHTML = (config.typen || []).map(t => {
+                const checked = activeFilters.typ.has(t) ? ' checked' : '';
+                const e = escapeHtml(t);
+                return `<label><input type="checkbox"${checked} ` +
+                    `onchange="toggleFilter('typ', this.dataset.value, this.checked)" ` +
+                    `data-value="${e}"> ${TYP_ICON[t] || ''} ${e} (${byTyp[t] || 0})</label>`;
+            }).join('');
+            document.getElementById('typFilters').innerHTML =
+                typHTML || '<p style="color: #999; font-size: 12px;">Keine Arten</p>';
+
+            document.getElementById('errorFilters').innerHTML =
+                buildFilter('error', summary.by_error) || '<p style="color: #999; font-size: 12px;">Kein Betreff</p>';
+            document.getElementById('userFilters').innerHTML =
+                buildFilter('user', summary.by_user) || '<p style="color: #999; font-size: 12px;">Keine Nutzer</p>';
+
+            // Bearbeiter-Filter aus der festen Bearbeiter-Liste + "Nicht zugewiesen"
+            const byBearb = summary.by_bearbeiter || {};
+            const bearbeiterEntries = [['', 'Nicht zugewiesen'], ...(config.bearbeiter || []).map(b => [b, b])];
+            const bearbHTML = bearbeiterEntries.map(([value, label]) => {
+                const checked = activeFilters.bearbeiter.has(value) ? ' checked' : '';
+                const v = escapeHtml(value);
+                return `<label><input type="checkbox"${checked} ` +
+                    `onchange="toggleFilter('bearbeiter', this.dataset.value, this.checked)" ` +
+                    `data-value="${v}"> ${escapeHtml(label)} (${byBearb[value] || 0})</label>`;
+            }).join('');
+            document.getElementById('bearbeiterFilters').innerHTML =
+                bearbHTML || '<p style="color: #999; font-size: 12px;">Keine Bearbeiter</p>';
+        }
+
+        function passesFilter(ticket) {
+            const statusOk = activeFilters.status.size === 0 || activeFilters.status.has(ticket.status);
+            const typOk = activeFilters.typ.size === 0 || activeFilters.typ.has(ticket.typ);
+            const errOk = activeFilters.error.size === 0 || activeFilters.error.has(ticket.fehler);
+            const userOk = activeFilters.user.size === 0 || activeFilters.user.has(ticket.nutzer);
+            const bearbOk = activeFilters.bearbeiter.size === 0 || activeFilters.bearbeiter.has(ticket.bearbeiter || '');
+            return statusOk && typOk && errOk && userOk && bearbOk;
+        }
+
+        // Letztes gerendertes HTML + ggf. zurückgestelltes Update. Verhindert,
+        // dass der 5-Sekunden-Refresh ein geöffnetes Dropdown zuklappt oder
+        // unnötig neu zeichnet, wenn sich nichts geändert hat.
+        let lastRenderedHTML = null;
+        let pendingHTML = null;
+
+        function commitRender(container, html) {
+            if (html === lastRenderedHTML) return;  // nichts geändert -> kein Neuaufbau
+            const active = document.activeElement;
+            if (active && active.tagName === 'SELECT' && container.contains(active)) {
+                // Nutzer wählt gerade in einem Dropdown -> Neuaufbau verschieben
+                pendingHTML = html;
+                return;
+            }
+            lastRenderedHTML = html;
+            pendingHTML = null;
+            container.innerHTML = html;
+        }
+
+        function renderTickets(grouped) {
+            const container = document.getElementById('ticketsContainer');
+
+            if (Object.keys(grouped).length === 0) {
+                commitRender(container, '<p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>');
+                return;
+            }
+
+            let html = '';
+            const dates = Object.keys(grouped).sort().reverse();
+
+            for (const date of dates) {
+                const tickets = grouped[date].filter(passesFilter);
+                if (tickets.length === 0) continue;
+
+                html += `<div class="ticket-date">
+                    <div class="ticket-date-header">📅 ${formatDate(date)}</div>`;
+
+                for (const ticket of tickets) {
+                    const typ = ticket.typ || 'Fehler';
+                    const typClass = typ.toLowerCase();
+                    const prioClass = escapeHtml((ticket.prioritaet || 'Mittel').toLowerCase());
+                    html += `
+                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}">
+                        <div class="ticket-header">
+                            <div>
+                                <span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>
+                                ${PAGE === 'archiv' ? `<span class="ticket-status status-${STATUS_CLASS[ticket.status] || ''}">${STATUS_ICON[ticket.status] || ''} ${escapeHtml(ticket.status || '')}</span>` : ''}
+                                <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
+                                <div class="ticket-time">${formatTime(ticket.datum)}</div>
+                            </div>
+                            <div class="ticket-actions">${renderActions(ticket)}</div>
+                        </div>
+                        <div class="ticket-error">${escapeHtml(ticket.fehler)}</div>
+                        <div class="ticket-message">${escapeHtml(ticket.nachricht)}</div>
+                        <div class="keywords">
+                            ${ticket.keywords.map(kw => `<span class="keyword">#${escapeHtml(kw)}</span>`).join('')}
+                        </div>
+                        <div class="ticket-controls">
+                            <label class="control">
+                                <span>Art</span>
+                                <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">
+                                    ${buildOptions(config.typen, typ, null)}
+                                </select>
+                            </label>
+                            <label class="control">
+                                <span>Priorität</span>
+                                <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">
+                                    ${buildOptions(config.prioritaeten, ticket.prioritaet, null)}
+                                </select>
+                            </label>
+                            <label class="control">
+                                <span>Bearbeiter</span>
+                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">
+                                    ${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}
+                                </select>
+                            </label>
+                        </div>
+                    </div>`;
+                }
+
+                html += '</div>';
+            }
+
+            commitRender(container, html ||
+                '<p style="text-align: center; color: #999;">Keine Tickets für die gewählten Filter.</p>');
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+
+        function formatTime(isoStr) {
+            const date = new Date(isoStr);
+            return date.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Maskiert ALLE für HTML-Text UND Attribute kritischen Zeichen.
+        // Wichtig: auch " und ', da Werte in doppelt-gequotete Attribute
+        // (data-value="...", value="...") geschrieben werden – sonst Ausbruch (XSS).
+        function escapeHtml(text) {
+            return String(text == null ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Baut <option>-Liste; emptyLabel != null fügt eine "leer"-Option (Wert "") hinzu
+        function buildOptions(list, selected, emptyLabel) {
+            let opts = '';
+            if (emptyLabel !== null) {
+                const sel = !selected ? ' selected' : '';
+                opts += `<option value=""${sel}>${escapeHtml(emptyLabel)}</option>`;
+            }
+            opts += (list || []).map(v => {
+                const sel = v === selected ? ' selected' : '';
+                const e = escapeHtml(v);
+                return `<option value="${e}"${sel}>${e}</option>`;
+            }).join('');
+            return opts;
+        }
+
+        async function updateTicket(id, field, value) {
+            try {
+                const response = await apiFetch(`${API_BASE}/tickets/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ [field]: value })
+                });
+                if (response.ok) {
+                    loadTickets();
+                } else {
+                    console.error('Update fehlgeschlagen:', await response.text());
+                }
+            } catch (error) {
+                console.error('Error updating ticket:', error);
+            }
+        }
+
+        async function addTestTicket() {
+            const user = document.getElementById('testUser').value.trim();
+            const message = document.getElementById('testMessage').value.trim();
+            const fehler = document.getElementById('testFehler').value.trim();
+            const typ = document.getElementById('testTyp').value;
+            const bearbeiter = document.getElementById('testBearbeiter').value;
+
+            if (!user || !message) {
+                alert('Bitte Nutzer und Nachricht eingeben');
+                return;
+            }
+
+            try {
+                const response = await apiFetch(`${API_BASE}/tickets`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user, message, fehler, typ, bearbeiter })
+                });
+
+                if (response.ok) {
+                    document.getElementById('testUser').value = '';
+                    document.getElementById('testFehler').value = '';
+                    document.getElementById('testMessage').value = '';
+                    document.getElementById('testTyp').value = '';
+                    document.getElementById('testBearbeiter').value = '';
+                    loadTickets();
+                    loadSummary();
+                }
+            } catch (error) {
+                console.error('Error adding ticket:', error);
+            }
+        }
+
+        async function deleteTicket(id) {
+            if (!confirm('Ticket wirklich löschen?')) return;
+
+            try {
+                const response = await apiFetch(`${API_BASE}/tickets/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    loadTickets();
+                    loadSummary();
+                }
+            } catch (error) {
+                console.error('Error deleting ticket:', error);
+            }
+        }
+
+        setInterval(() => {
+            loadTickets();
+            loadSummary();
+        }, 5000);
+
+        // Sobald der Nutzer ein Dropdown verlässt, ein zurückgestelltes Update nachholen
+        document.getElementById('ticketsContainer').addEventListener('focusout', () => {
+            setTimeout(() => {
+                if (pendingHTML !== null) {
+                    commitRender(document.getElementById('ticketsContainer'), pendingHTML);
+                }
+            }, 0);
+        });
+
+        // Config zuerst laden, damit die Dropdowns beim ersten Render gefüllt sind
+        loadConfig().then(() => {
+            loadTickets();
+            loadSummary();
+        });
+    </script>
+    <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
+    <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>
+</body>
+</html>

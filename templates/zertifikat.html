@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zertifikat – IT Support Tickets</title>
+    <style>
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro.woff') format('woff');
+            font-weight: 400; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+            font-weight: 500; font-style: normal; font-display: swap;
+        }
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Bold.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Bold.woff') format('woff');
+            font-weight: 700; font-style: normal; font-display: swap;
+        }
+
+        :root {
+            --aucom-grey: #696158;
+            --aucom-orange: #EB5D0B;
+            --aucom-light: #ECEBE9;
+            --white: #FFFFFF;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'DIN Round Pro', Arial, sans-serif;
+            background: var(--aucom-light);
+            color: #000; min-height: 100vh; padding: 20px;
+        }
+        .container { max-width: 720px; margin: 0 auto; }
+
+        header {
+            background: var(--white); padding: 22px 28px; border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 18px;
+            display: flex; justify-content: space-between; align-items: center;
+            flex-wrap: wrap; gap: 12px;
+        }
+        h1 { color: var(--aucom-grey); font-weight: 700; font-size: 22px; }
+        header p { color: var(--aucom-grey); font-size: 13px; margin-top: 4px; }
+
+        .btn-nav {
+            background: var(--aucom-grey); color: var(--white); text-decoration: none;
+            padding: 9px 16px; border-radius: 4px; font-size: 13px; font-weight: 700;
+            transition: opacity 0.2s; white-space: nowrap;
+        }
+        .btn-nav:hover { opacity: 0.9; }
+
+        .panel {
+            background: var(--white); padding: 22px 24px; border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 18px;
+        }
+        .panel h2 {
+            color: var(--aucom-grey); font-size: 13px; text-transform: uppercase;
+            letter-spacing: 0.04em; margin-bottom: 14px;
+        }
+        .panel .hint { font-size: 12.5px; color: var(--aucom-grey); margin-bottom: 16px; line-height: 1.5; }
+
+        /* kompakte Status-Karte */
+        .status-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .status-head .title { font-size: 16px; font-weight: 700; color: #000; }
+        dl.kv { display: grid; grid-template-columns: 130px 1fr; gap: 7px 14px; font-size: 14px; }
+        dl.kv dt { color: var(--aucom-grey); font-weight: 500; }
+        dl.kv dd { word-break: break-word; }
+        .mono { font-family: Consolas, 'Courier New', monospace; font-size: 12px; }
+
+        .badge {
+            display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 10px;
+            border-radius: 12px; text-transform: uppercase; letter-spacing: 0.03em;
+        }
+        .badge.ca { background: #2e6b2e; color: var(--white); }
+        .badge.selfsigned { background: var(--aucom-orange); color: var(--white); }
+        .badge.warn { background: #b34708; color: var(--white); }
+        .badge.ok { background: #2e6b2e; color: var(--white); }
+
+        .form-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 16px; }
+        .form-field label { font-size: 12.5px; color: var(--aucom-grey); font-weight: 700; }
+        .form-field input, .form-field textarea {
+            padding: 9px 11px; border: 1px solid #cfcac3; border-radius: 4px;
+            font-family: inherit; font-size: 14px; background: var(--white);
+        }
+        .form-field textarea { min-height: 88px; font-family: Consolas, 'Courier New', monospace; font-size: 12px; resize: vertical; }
+        .form-field input:focus, .form-field textarea:focus { outline: none; border-color: var(--aucom-orange); }
+        .form-field input[type=file] { border: none; padding: 4px 0; font-size: 13px; }
+        .form-field .sub { font-size: 11.5px; color: #999; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 14px; }
+
+        .btn {
+            background: var(--aucom-orange); color: var(--white); padding: 10px 20px; border: none;
+            border-radius: 4px; cursor: pointer; font-family: inherit; font-weight: 700; font-size: 14px; transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.9; }
+        .btn.secondary { background: var(--aucom-grey); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; align-items: center; }
+
+        .msg { font-size: 13px; padding: 10px 12px; border-radius: 4px; margin-bottom: 14px; display: none; }
+        .msg.ok  { background: #eef5ee; border: 1px solid #5a9a5a; color: #2e6b2e; }
+        .msg.err { background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708; }
+        .msg.warn{ background: #fff8ec; border: 1px solid #d9a441; color: #8a6400; }
+
+        ul.findings { margin: 4px 0 0 18px; font-size: 13px; }
+        ul.findings li { margin-bottom: 3px; }
+        .leer { color: #999; font-size: 13px; }
+
+        /* Aufklappbare Bereiche */
+        details.adv { background: var(--white); border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 14px; }
+        details.adv > summary {
+            cursor: pointer; list-style: none; padding: 16px 24px; font-size: 13px; font-weight: 700;
+            color: var(--aucom-grey); text-transform: uppercase; letter-spacing: 0.04em;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        details.adv > summary::-webkit-details-marker { display: none; }
+        details.adv > summary::after { content: '▾'; font-size: 14px; transition: transform 0.2s; }
+        details.adv[open] > summary::after { transform: rotate(180deg); }
+        details.adv .body { padding: 0 24px 22px; }
+
+        table.hist { width: 100%; border-collapse: collapse; }
+        table.hist th, table.hist td { text-align: left; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--aucom-light); }
+        table.hist th { color: var(--aucom-grey); text-transform: uppercase; letter-spacing: 0.03em; font-size: 10px; }
+
+        .app-version {
+            text-align: center;
+            color: var(--aucom-grey);
+            font-size: 11px;
+            opacity: 0.6;
+            margin: 24px 0 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Zertifikat</h1>
+                <p>HTTPS-Zertifikat für den Ticket-Server verwalten</p>
+            </div>
+            <a href="/dashboard" class="btn-nav">← Dashboard</a>
+        </header>
+
+        <!-- STATUS ----------------------------------------------------------->
+        <div class="panel">
+            <h2>Status</h2>
+            <div id="onedriveMsg" class="msg warn"></div>
+            <div id="loadMsg" class="msg warn"></div>
+            <div id="statusBox"><span class="leer">Lade…</span></div>
+            <div id="restartBox" class="btn-bar" style="display:none; margin-top:14px">
+                <button class="btn" id="restartBtn" onclick="doRestart()">Server neu starten</button>
+                <span id="restartHint" class="hint" style="margin:0"></span>
+            </div>
+            <div id="restartMsg" class="msg ok" style="margin-top:10px"></div>
+        </div>
+
+        <!-- IMPORT (Hauptweg) ------------------------------------------------->
+        <div class="panel">
+            <h2>Zertifikat einspielen</h2>
+            <p class="hint">Eigenes Zertifikat von eurer CA / UniFi einspielen. Datei hochladen
+                <em>oder</em> PEM-Text einfügen. Für HTTPS werden <strong>Zertifikat und privater
+                Schlüssel</strong> benötigt – beide bleiben auf dem Server.</p>
+            <div id="importMsg" class="msg"></div>
+            <div id="findings"></div>
+
+            <div class="form-field">
+                <label for="cert_file">Zertifikat (PEM, ggf. inkl. Kette)</label>
+                <input type="file" id="cert_file" accept=".pem,.crt,.cer,.txt">
+                <textarea id="cert" placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+            </div>
+
+            <div class="form-field">
+                <label for="key_file">Privater Schlüssel (PEM)</label>
+                <input type="file" id="key_file" accept=".pem,.key,.txt">
+                <textarea id="key" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+            </div>
+
+            <div class="form-grid">
+                <div class="form-field">
+                    <label for="chain_file">CA-Zwischenkette (optional)</label>
+                    <input type="file" id="chain_file" accept=".pem,.crt,.cer,.txt">
+                    <textarea id="chain" placeholder="Optional – Intermediates"></textarea>
+                </div>
+                <div class="form-field">
+                    <label for="passphrase">Passphrase (falls Schlüssel verschlüsselt)</label>
+                    <input type="password" id="passphrase" autocomplete="off">
+                    <span class="sub">Nur ausfüllen, wenn der Schlüssel ein Passwort hat.</span>
+                </div>
+            </div>
+
+            <div class="btn-bar">
+                <button class="btn secondary" onclick="validateCert()">Prüfen</button>
+                <button class="btn" onclick="importCert()">Importieren</button>
+            </div>
+        </div>
+
+        <!-- WEITERE OPTIONEN (eingeklappt) ----------------------------------->
+        <details class="adv">
+            <summary>Organisations-Identität</summary>
+            <div class="body">
+                <p class="hint">Wird nur in selbst erzeugte Zertifikate eingetragen (X.509-Subject).
+                    Leere Felder bleiben weg. „Land" ist ein 2-Buchstaben-Code (z.B. DE).</p>
+                <div id="orgMsg" class="msg"></div>
+                <div class="form-grid">
+                    <div class="form-field"><label for="org_organization">Organisation (O)</label>
+                        <input type="text" id="org_organization"></div>
+                    <div class="form-field"><label for="org_organizational_unit">Abteilung (OU)</label>
+                        <input type="text" id="org_organizational_unit"></div>
+                    <div class="form-field"><label for="org_country">Land (C)</label>
+                        <input type="text" id="org_country" maxlength="2"></div>
+                    <div class="form-field"><label for="org_state">Bundesland (ST)</label>
+                        <input type="text" id="org_state"></div>
+                    <div class="form-field"><label for="org_locality">Ort (L)</label>
+                        <input type="text" id="org_locality"></div>
+                </div>
+                <div class="btn-bar"><button class="btn secondary" onclick="saveOrg()">Speichern</button></div>
+            </div>
+        </details>
+
+        <details class="adv">
+            <summary>Selbstsigniert erzeugen (Notfall)</summary>
+            <div class="body">
+                <p class="hint"><span class="badge selfsigned">nicht vertrauenswürdig</span>
+                    Nur für Ersteinrichtung/Notfall. Browser zeigen damit firmenweit eine Warnung.
+                    Verwendet die oben gesetzte Org-Identität.</p>
+                <div id="selfMsg" class="msg"></div>
+                <div class="form-grid">
+                    <div class="form-field" style="grid-column: 1 / -1"><label for="self_names">Hostnamen/IPs (Leerzeichen-getrennt)</label>
+                        <input type="text" id="self_names" placeholder="tickets.firma.local 192.168.1.50">
+                        <span class="sub">localhost, 127.0.0.1 und der Rechnername sind immer enthalten.</span></div>
+                    <div class="form-field"><label for="self_days">Gültigkeit (Tage)</label>
+                        <input type="number" id="self_days" value="825"></div>
+                </div>
+                <div class="btn-bar"><button class="btn secondary" onclick="genSelfSigned()">Erzeugen</button></div>
+            </div>
+        </details>
+
+        <details class="adv">
+            <summary>Verlauf</summary>
+            <div class="body">
+                <div id="historyBox"><span class="leer">–</span></div>
+            </div>
+        </details>
+    </div>
+
+    <footer class="app-version">Version {{ app_version }}</footer>
+
+    <script>
+        function escapeHtml(text) {
+            return String(text == null ? '' : text)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+        function showMsg(id, text, cls) {
+            const el = document.getElementById(id);
+            el.textContent = text;
+            el.className = 'msg ' + (cls || 'ok');
+            el.style.display = text ? 'block' : 'none';
+        }
+        async function apiFetch(url, options) {
+            const r = await fetch(url, options);
+            if (r.status === 401) {
+                window.location.href = '/login?next=' + encodeURIComponent('/zertifikat');
+                throw new Error('Nicht angemeldet');
+            }
+            if (r.status === 403) { throw new Error('Nur für Administratoren'); }
+            return r;
+        }
+        function fmtDate(iso) {
+            if (!iso) return '–';
+            try { return new Date(iso).toLocaleString('de-DE'); } catch (e) { return iso; }
+        }
+
+        async function loadStatus() {
+            let data;
+            try {
+                const r = await apiFetch('/api/zertifikat/status');
+                data = await r.json();
+            } catch (e) { document.getElementById('statusBox').innerHTML =
+                '<span class="leer">Status nicht ladbar.</span>'; return; }
+
+            // Org-Felder füllen
+            const org = data.org || {};
+            for (const k of ['organization','organizational_unit','country','state','locality'])
+                document.getElementById('org_' + k).value = org[k] || '';
+
+            // OneDrive-Warnung
+            showMsg('onedriveMsg', data.onedrive_warning
+                ? 'Der private Schlüssel liegt in einem OneDrive-Ordner und wird in die Cloud synchronisiert. '
+                  + 'Empfehlung: SSL_CERT/SSL_KEY in der config.ini auf einen lokalen Pfad außerhalb von OneDrive setzen.'
+                : '', 'warn');
+
+            // Statusbox
+            const c = data.cert || {};
+            const box = document.getElementById('statusBox');
+            if (!c.vorhanden) {
+                box.innerHTML = '<span class="leer">Noch kein Zertifikat vorhanden. '
+                    + 'Bitte unten ein Zertifikat einspielen oder als Notfall selbstsigniert erzeugen.</span>';
+                showMsg('loadMsg', '', 'warn');
+            } else if (c.fehler) {
+                box.innerHTML = '<dl class="kv"><dt>Datei</dt><dd class="mono">' + escapeHtml(c.datei) + '</dd></dl>';
+                showMsg('loadMsg', 'Zertifikat unbrauchbar: ' + c.fehler, 'err');
+            } else {
+                const kindBadge = c.kind === 'ca'
+                    ? '<span class="badge ca">CA-signiert</span>'
+                    : '<span class="badge selfsigned">selbstsigniert</span>';
+                const ablaufBadge = c.is_expired
+                    ? '<span class="badge warn">abgelaufen</span>'
+                    : '<span class="badge ok">' + c.days_left + ' Tage übrig</span>';
+                box.innerHTML = '<div class="status-head">' + kindBadge + ablaufBadge + '</div>'
+                    + '<dl class="kv">'
+                    + '<dt>Gültig für</dt><dd>' + (c.sans && c.sans.length ? escapeHtml(c.sans.join(', ')) : '<span class="leer">keine Hostnamen</span>') + '</dd>'
+                    + '<dt>Aussteller</dt><dd>' + escapeHtml(c.issuer) + '</dd>'
+                    + '<dt>Gültig bis</dt><dd>' + fmtDate(c.not_after) + '</dd>'
+                    + '<dt>Schlüssel</dt><dd>' + (c.key_vorhanden ? '✓ vorhanden' : '✕ fehlt')
+                        + ' · ' + (c.chain_vorhanden ? 'Kette ✓' : 'keine Kette') + '</dd>'
+                    + '<dt>Fingerprint</dt><dd class="mono">' + escapeHtml(c.fingerprint_sha256) + '</dd>'
+                    + '<dt>Datei</dt><dd class="mono">' + escapeHtml(c.datei) + '</dd>'
+                    + '</dl>';
+                showMsg('loadMsg', c.is_expired ? 'Das Zertifikat ist abgelaufen – bitte erneuern.' : '',
+                        c.is_expired ? 'err' : 'warn');
+            }
+
+            // Neustart-Bereich
+            const rb = document.getElementById('restartBox');
+            const cap = data.restart_capability;
+            rb.style.display = 'flex';
+            const btn = document.getElementById('restartBtn');
+            if (cap === 'manual') {
+                btn.disabled = true;
+                document.getElementById('restartHint').textContent =
+                    'Kein automatischer Neustart möglich – Server manuell neu starten (Konsole: restart / service restart).';
+            } else {
+                btn.disabled = false;
+                document.getElementById('restartHint').textContent =
+                    'Ein neu importiertes Zertifikat wird erst nach einem Neustart aktiv ('
+                    + (cap === 'service' ? 'Windows-Dienst' : 'laufender Server') + ').';
+            }
+
+            // Verlauf
+            const hist = (data.registry && data.registry.history) || [];
+            const hb = document.getElementById('historyBox');
+            if (!hist.length) { hb.innerHTML = '<span class="leer">Keine früheren Zertifikate.</span>'; }
+            else {
+                hb.innerHTML = '<table class="hist"><thead><tr><th>Ersetzt am</th><th>Typ</th><th>Subject</th><th>von</th></tr></thead><tbody>'
+                    + hist.slice().reverse().map(h => '<tr><td>' + fmtDate(h.replaced_at) + '</td><td>'
+                        + escapeHtml(h.kind || '') + '</td><td>' + escapeHtml(h.subject || '')
+                        + '</td><td>' + escapeHtml(h.by || '') + '</td></tr>').join('') + '</tbody></table>';
+            }
+        }
+
+        async function saveOrg() {
+            const body = {};
+            for (const k of ['organization','organizational_unit','country','state','locality'])
+                body[k] = document.getElementById('org_' + k).value.trim();
+            const r = await apiFetch('/api/zertifikat/org', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body) });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) showMsg('orgMsg', 'Org-Identität gespeichert.', 'ok');
+            else showMsg('orgMsg', d.error || 'Speichern fehlgeschlagen.', 'err');
+        }
+
+        function buildCertForm() {
+            const fd = new FormData();
+            for (const name of ['cert', 'key', 'chain']) {
+                const fileEl = document.getElementById(name + '_file');
+                if (fileEl.files.length) fd.append(name + '_file', fileEl.files[0]);
+                const text = document.getElementById(name).value.trim();
+                if (text) fd.append(name, text);
+            }
+            const pw = document.getElementById('passphrase').value;
+            if (pw) fd.append('passphrase', pw);
+            return fd;
+        }
+
+        function renderFindings(res) {
+            const el = document.getElementById('findings');
+            let html = '';
+            if (res.info && res.info.subject) {
+                const i = res.info;
+                html += '<div class="msg ' + (res.ok ? 'ok' : 'warn') + '" style="display:block">'
+                    + '<strong>' + escapeHtml(i.subject) + '</strong><br>'
+                    + 'Typ: ' + escapeHtml(i.kind) + ' · gültig bis ' + fmtDate(i.not_after)
+                    + (i.sans && i.sans.length ? ' · SANs: ' + escapeHtml(i.sans.join(', ')) : '') + '</div>';
+            }
+            if (res.errors && res.errors.length)
+                html += '<div class="msg err" style="display:block"><strong>Fehler:</strong>'
+                    + '<ul class="findings">' + res.errors.map(e => '<li>' + escapeHtml(e) + '</li>').join('') + '</ul></div>';
+            if (res.warnings && res.warnings.length)
+                html += '<div class="msg warn" style="display:block"><strong>Hinweise:</strong>'
+                    + '<ul class="findings">' + res.warnings.map(w => '<li>' + escapeHtml(w) + '</li>').join('') + '</ul></div>';
+            el.innerHTML = html;
+        }
+
+        async function validateCert() {
+            showMsg('importMsg', '', 'ok');
+            const r = await apiFetch('/api/zertifikat/validate', { method: 'POST', body: buildCertForm() });
+            const res = await r.json().catch(() => ({ ok: false, errors: ['Antwort nicht lesbar.'] }));
+            renderFindings(res);
+        }
+
+        async function importCert() {
+            if (!confirm('Zertifikat jetzt importieren? Das ersetzt das aktuelle Zertifikat (ein Backup wird angelegt).')) return;
+            const r = await apiFetch('/api/zertifikat/import', { method: 'POST', body: buildCertForm() });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) {
+                document.getElementById('findings').innerHTML = '';
+                let m = 'Zertifikat importiert. Wird nach einem Neustart aktiv.';
+                if (d.permission_warning) m += ' (Hinweis Dateirechte: ' + d.permission_warning + ')';
+                showMsg('importMsg', m, 'ok');
+                ['cert','key','chain','passphrase'].forEach(n => document.getElementById(n).value = '');
+                ['cert_file','key_file','chain_file'].forEach(n => document.getElementById(n).value = '');
+                loadStatus();
+            } else {
+                showMsg('importMsg', d.error || 'Import fehlgeschlagen.', 'err');
+            }
+        }
+
+        async function genSelfSigned() {
+            if (!confirm('Selbstsigniertes Zertifikat erzeugen? Browser zeigen damit eine Warnung. Nur für Ersteinrichtung/Notfall.')) return;
+            const body = {
+                names: document.getElementById('self_names').value,
+                days: parseInt(document.getElementById('self_days').value, 10) || 825 };
+            const r = await apiFetch('/api/zertifikat/selfsigned', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body) });
+            const d = await r.json().catch(() => ({}));
+            if (r.ok) { showMsg('selfMsg', 'Selbstsigniertes Zertifikat erzeugt. Wird nach einem Neustart aktiv.', 'ok'); loadStatus(); }
+            else showMsg('selfMsg', d.error || 'Fehlgeschlagen.', 'err');
+        }
+
+        async function doRestart() {
+            if (!confirm('Server jetzt neu starten? Bestehende Verbindungen werden kurz unterbrochen.')) return;
+            const r = await apiFetch('/api/zertifikat/restart', { method: 'POST' });
+            const d = await r.json().catch(() => ({}));
+            showMsg('restartMsg', d.message || (r.ok ? 'Neustart angestoßen.' : 'Neustart nicht möglich.'),
+                    r.ok ? 'ok' : 'warn');
+        }
+
+        loadStatus();
+    </script>
+</body>
+</html>

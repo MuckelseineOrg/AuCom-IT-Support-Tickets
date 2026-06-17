@@ -729,6 +729,7 @@
         </div>
     </div>
 
+    <script src="/static/js/common.js"></script>
     <script>
         const API_BASE = '/api';
 
@@ -996,7 +997,7 @@
                     <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" onclick="openTicketModal('${ticket.id}', event)">
                         <div class="ticket-header">
                             <div>
-                                <span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>
+                                ${PAGE === 'archiv' ? '' : `<span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>`}
                                 ${PAGE === 'archiv' ? `<span class="ticket-status status-${STATUS_CLASS[ticket.status] || ''}">${STATUS_ICON[ticket.status] || ''} ${escapeHtml(ticket.status || '')}</span>` : ''}
                                 <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
                                 <div class="ticket-time">${formatTime(ticket.datum)}</div>
@@ -1051,15 +1052,6 @@
         // Maskiert ALLE für HTML-Text UND Attribute kritischen Zeichen.
         // Wichtig: auch " und ', da Werte in doppelt-gequotete Attribute
         // (data-value="...", value="...") geschrieben werden – sonst Ausbruch (XSS).
-        function escapeHtml(text) {
-            return String(text == null ? '' : text)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
         // Baut <option>-Liste; emptyLabel != null fügt eine "leer"-Option (Wert "") hinzu
         function buildOptions(list, selected, emptyLabel) {
             let opts = '';

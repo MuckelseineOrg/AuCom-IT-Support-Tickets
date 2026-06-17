@@ -229,15 +229,10 @@
 
     <footer class="app-version">Version {{ app_version }}</footer>
 
+    <script src="/static/js/common.js"></script>
     <script>
         const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
         const CURRENT_USER = {{ (current_user or '') | tojson }};
-
-        function escapeHtml(text) {
-            return String(text == null ? '' : text)
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-        }
 
         function showMsg(id, text, ok) {
             const el = document.getElementById(id);

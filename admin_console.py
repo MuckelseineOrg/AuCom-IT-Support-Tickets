@@ -39,6 +39,8 @@ from pathlib import Path
 from dotenv import dotenv_values
 
 import server_runtime as rt
+import user_management as um
+from user_management import read_password as _read_password
 
 ENV_FILE = rt.BASE_DIR / "config.ini"
 WIN_SERVICE = rt.BASE_DIR / "win_service.py"
@@ -81,13 +83,6 @@ def validate_setting(key, value):
 # ---------------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------------
-
-def _read_password(prompt):
-    """Prompt for a password; on piped input (script/test) read one line."""
-    if sys.stdin.isatty():
-        return getpass.getpass(prompt)
-    return sys.stdin.readline().rstrip("\r\n")
-
 
 def _is_admin():
     try:
@@ -285,10 +280,9 @@ class AdminConsole(cmd.Cmd):
 
         print("\n— Daten —")
         users = self._safe_users()
-        admins = [n for n, u in users.items() if u.get("is_admin")]
         open_count = self._open_tickets()
         print(f"  Datenordner:   {rt.DATA_DIR}")
-        print(f"  Benutzer:      {len(users)} ({len(admins)} Admin)")
+        print(f"  Benutzer:      {len(users)} ({um.count_admins(users)} Admin)")
         print(f"  Tickets:       {open_count} offen / {_count_json_list(rt.TICKETS_FILE)} gesamt")
         print(f"  Protokoll:     {_count_json_list(rt.AUDIT_FILE)} Einträge")
         print(f"  Session-Dauer: {rt.session_hours()} h")
@@ -366,12 +360,7 @@ class AdminConsole(cmd.Cmd):
             print(f"Abbruch: {error}")
             return
         is_admin = make_admin or len(users) == 0  # the first user becomes admin
-        users[name] = {
-            "password_hash": app.generate_password_hash(pw),
-            "is_admin": is_admin,
-            "created": datetime.now().isoformat(),
-            "session_epoch": 0,
-        }
+        users[name] = um.new_user_entry(pw, is_admin)
         app.save_users(users)
         app.audit("Benutzer angelegt",
                   f"„{name}“{' (Administrator)' if is_admin else ''} über Konsole",
@@ -389,9 +378,7 @@ class AdminConsole(cmd.Cmd):
         pw = self._new_password()
         if pw is None:
             return
-        users[stored]["password_hash"] = app.generate_password_hash(pw)
-        users[stored]["password_changed"] = datetime.now().isoformat()
-        users[stored]["session_epoch"] = users[stored].get("session_epoch", 0) + 1
+        um.set_password(users[stored], pw)
         app.save_users(users)
         app.audit("Passwort geändert", f"„{stored}“ über Konsole", actor=self.actor)
         print(f"Passwort für „{stored}“ geändert. Bestehende Anmeldungen wurden beendet.")
@@ -403,9 +390,8 @@ class AdminConsole(cmd.Cmd):
         if stored is None:
             print("Abbruch: Benutzer nicht gefunden.")
             return
-        admins = [n for n, u in users.items() if u.get("is_admin")]
         if revoke:
-            if users[stored].get("is_admin") and len(admins) <= 1:
+            if um.is_last_admin(users, stored):
                 print("Abbruch: Der letzte Administrator kann nicht herabgestuft werden.")
                 return
             users[stored]["is_admin"] = False
@@ -424,8 +410,7 @@ class AdminConsole(cmd.Cmd):
         if stored is None:
             print("Abbruch: Benutzer nicht gefunden.")
             return
-        admins = [n for n, u in users.items() if u.get("is_admin")]
-        if users[stored].get("is_admin") and len(admins) <= 1:
+        if um.is_last_admin(users, stored):
             print("Abbruch: Der letzte Administrator kann nicht gelöscht werden. "
                   "Erst einen anderen Admin anlegen.")
             return
@@ -556,9 +541,13 @@ class AdminConsole(cmd.Cmd):
         cmd_args = [sys.executable, str(GENERATE_CERT)] + names
         print(f"Starte: {' '.join(cmd_args)}")
         try:
-            subprocess.run(cmd_args, cwd=str(rt.BASE_DIR))
+            result = subprocess.run(cmd_args, cwd=str(rt.BASE_DIR))
         except OSError as exc:
             print(f"Fehler beim Aufruf: {exc}")
+            return
+        if result.returncode != 0:
+            print(f"generate_cert.py fehlgeschlagen (Exitcode "
+                  f"{result.returncode}). Zertifikat wurde nicht erneuert.")
             return
         print("Fertig. Neues Zertifikat gilt nach Neustart ('restart').")
 

@@ -5,6 +5,43 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [SemVer](https://semver.org/lang/de/). Die Versionsnummer wird beim
 Installer-Build gesetzt (`build-installer.bat`), nicht hier von Hand.
 
+## [0.2.1] – 2026-06-17
+
+### Sicherheit
+- **Löschen serverseitig auf das Archiv beschränkt:** `DELETE /api/tickets/<id>`
+  lehnt Tickets ab, die nicht den Status „Erledigt"/„Nicht lösbar" tragen (409).
+  Damit greift die in 0.1.3 nur in der UI umgesetzte Beschränkung jetzt auch bei
+  direkten API-Aufrufen.
+- **CSRF-Härtung:** zusätzlich zu `SameSite=Lax` prüft ein `before_request`-Hook
+  bei zustandsändernden Anfragen (POST/PATCH/DELETE) einen vorhandenen
+  `Origin`/`Referer`-Header gegen den Host; fremde Herkunft → 403.
+- **Benutzername-Prüfung:** reine Leerzeichen-Namen werden abgelehnt
+  (`validate_new_user`); gilt jetzt auch für `manage_users.py add`.
+
+### Behoben
+- `cert renew` in der Konsole meldete „Fertig", auch wenn `generate_cert.py`
+  fehlschlug – jetzt wird der Exitcode geprüft.
+- Atomare Schreibvorgänge lassen bei endgültigem Fehlschlag keine `.tmp`-Datei
+  mehr zurück.
+- Beschädigte `users.json`/`guest.json` (ungültiges JSON) wird jetzt geloggt
+  statt still verschluckt (das Fail-closed-Verhalten bleibt unverändert).
+
+### Geändert – intern (kein Verhaltensunterschied)
+- Gemeinsame Module gegen Code-Duplikate: `user_management.py` (Benutzerregeln:
+  Suche/Validierung/Letzter-Admin-Schutz/Passwort+Epoch/Erst-Admin) und
+  `io_utils.py` (atomare Writes). Genutzt von `dev.py`, `manage_users.py`,
+  `admin_console.py` und `cert_manager.py`; Passwort-Abfrage und
+  Letzter-Admin-Schutz liegen damit an genau einer Stelle.
+- `escapeHtml` aus sechs Templates in `static/js/common.js` zusammengeführt.
+- Dateien: `user_management.py` (neu), `io_utils.py` (neu),
+  `static/js/common.js` (neu), `dev.py`, `manage_users.py`, `admin_console.py`,
+  `cert_manager.py`, `templates/*.html`.
+
+### Offen
+- Größerer Frontend-Umbau (gemeinsames `base.html`, ausgelagerte
+  `fonts.css`/`base.css`, Inline-JS in eigene Dateien) steht noch aus – betrifft
+  alle 13 Templates, rein kosmetisch.
+
 ## [0.2.0] – 2026-06-16
 
 ### Neu – Ticket-Detailansicht (Popup)
@@ -104,5 +141,6 @@ Installer-Build gesetzt (`build-installer.bat`), nicht hier von Hand.
   serverseitige Beschränkung auf archivierte Tickets ist noch offen.
 - Dateien: `templates/dashboard.html`
 
+[0.2.1]: #
 [0.2.0]: #
 [0.1.3]: #

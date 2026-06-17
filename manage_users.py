@@ -17,22 +17,23 @@ The accounts are stored in data/users.json - passwords are only stored
 as a hash (scrypt via werkzeug) and are not recoverable.
 """
 import argparse
-import getpass
 import json
 import os
 import sys
-from datetime import datetime
 from pathlib import Path
 
-from werkzeug.security import generate_password_hash
 from dotenv import load_dotenv
+
+from io_utils import atomic_write_json
+from user_management import (find_user, is_last_admin, new_user_entry,
+                             read_password, set_password, validate_new_user,
+                             MIN_PASSWORD_LEN)
 
 BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR / "config.ini")
 # Same logic as dev.py: DATA_DIR overrides the default directory
 DATA_DIR = Path(os.environ.get("DATA_DIR") or (BASE_DIR / "data"))
 USERS_FILE = DATA_DIR / "users.json"
-MIN_PASSWORD_LEN = 8
 
 
 def load_users():
@@ -42,43 +43,19 @@ def load_users():
     return {}
 
 
-def find_name(users, name):
-    """Case-insensitive search (login is not case sensitive);
-    returns the stored name or None."""
-    wanted = name.casefold()
-    for existing in users:
-        if existing.casefold() == wanted:
-            return existing
-    return None
-
-
 def save_users(users):
-    # Write atomically (like app.save_tickets): never a half-written file
-    USERS_FILE.parent.mkdir(exist_ok=True)
-    tmp = USERS_FILE.with_suffix(USERS_FILE.suffix + ".tmp")
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(users, f, indent=2, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, USERS_FILE)
-
-
-def _read_password(prompt):
-    """Prompt for the password; when input comes via a pipe (no terminal)
-    read one line from stdin instead (for scripts/tests)."""
-    if sys.stdin.isatty():
-        return getpass.getpass(prompt)
-    return sys.stdin.readline().rstrip("\r\n")
+    # Atomic write shared with the server (write temp + fsync + replace)
+    atomic_write_json(USERS_FILE, users)
 
 
 def prompt_password():
-    pw = _read_password("Passwort: ")
+    pw = read_password("Passwort: ")
     if len(pw) < MIN_PASSWORD_LEN:
         sys.exit(f"Abbruch: Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben.")
     # Confirmation only in interactive mode. With pipe input (script/test)
     # there is no second line - a prompt would otherwise fail misleadingly.
     if sys.stdin.isatty():
-        confirm = _read_password("Passwort wiederholen: ")
+        confirm = read_password("Passwort wiederholen: ")
         if pw != confirm:
             sys.exit("Abbruch: Passwörter stimmen nicht überein.")
     return pw
@@ -86,7 +63,7 @@ def prompt_password():
 
 def cmd_add(name, make_admin=False):
     users = load_users()
-    existing = find_name(users, name)
+    existing, _ = find_user(users, name)
     if existing:
         sys.exit(f"Abbruch: Benutzer „{existing}“ existiert bereits"
                  f" (Login ist nicht groß-/kleinschreibungssensitiv)."
@@ -94,12 +71,10 @@ def cmd_add(name, make_admin=False):
     # The first user always becomes administrator (otherwise nobody could manage)
     is_admin = make_admin or len(users) == 0
     pw = prompt_password()
-    users[name] = {
-        "password_hash": generate_password_hash(pw),
-        "is_admin": is_admin,
-        "created": datetime.now().isoformat(),
-        "session_epoch": 0,  # increases on password change -> invalidates old sessions
-    }
+    error = validate_new_user(name, pw, users)
+    if error:
+        sys.exit(f"Abbruch: {error}")
+    users[name] = new_user_entry(pw, is_admin)
     save_users(users)
     role = " (Administrator)" if is_admin else ""
     print(f"Benutzer „{name}“{role} angelegt. ({len(users)} Benutzer gesamt)")
@@ -107,12 +82,11 @@ def cmd_add(name, make_admin=False):
 
 def cmd_admin(name, revoke=False):
     users = load_users()
-    name = find_name(users, name)
+    name, _ = find_user(users, name)
     if name is None:
         sys.exit("Abbruch: Benutzer nicht gefunden.")
     if revoke:
-        admins = [n for n, u in users.items() if u.get("is_admin")]
-        if users[name].get("is_admin") and len(admins) <= 1:
+        if is_last_admin(users, name):
             sys.exit("Abbruch: Der letzte Administrator kann nicht herabgestuft werden.")
         users[name]["is_admin"] = False
         print(f"„{name}“ ist kein Administrator mehr.")
@@ -124,25 +98,21 @@ def cmd_admin(name, revoke=False):
 
 def cmd_password(name):
     users = load_users()
-    name = find_name(users, name)
+    name, _ = find_user(users, name)
     if name is None:
         sys.exit("Abbruch: Benutzer nicht gefunden.")
     pw = prompt_password()
-    users[name]["password_hash"] = generate_password_hash(pw)
-    users[name]["password_changed"] = datetime.now().isoformat()
-    # Increase epoch -> all existing sessions of this user become invalid
-    users[name]["session_epoch"] = users[name].get("session_epoch", 0) + 1
+    set_password(users[name], pw)
     save_users(users)
     print(f"Passwort für „{name}“ geändert. Bestehende Anmeldungen wurden beendet.")
 
 
 def cmd_remove(name):
     users = load_users()
-    name = find_name(users, name)
+    name, _ = find_user(users, name)
     if name is None:
         sys.exit("Abbruch: Benutzer nicht gefunden.")
-    admins = [n for n, u in users.items() if u.get("is_admin")]
-    if users[name].get("is_admin") and len(admins) <= 1:
+    if is_last_admin(users, name):
         sys.exit("Abbruch: Der letzte Administrator kann nicht gelöscht werden."
                  " Erst einen anderen Admin anlegen.")
     del users[name]

@@ -246,12 +246,8 @@
 
     <footer class="app-version">Version {{ app_version }}</footer>
 
+    <script src="/static/js/common.js"></script>
     <script>
-        function escapeHtml(text) {
-            return String(text == null ? '' : text)
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-        }
         function showMsg(id, text, cls) {
             const el = document.getElementById(id);
             el.textContent = text;

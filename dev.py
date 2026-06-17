@@ -11,7 +11,12 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 from dotenv import load_dotenv
+
+from io_utils import atomic_write_json
+from user_management import (find_user, validate_new_user, new_user_entry,
+                             set_password, is_last_admin, MIN_PASSWORD_LEN)
 
 try:
     from version import __version__ as APP_VERSION
@@ -65,6 +70,23 @@ app.config.update(
     # Limits upload size (certificate import) - PEM files are tiny.
     MAX_CONTENT_LENGTH=1024 * 1024,
 )
+
+
+_CSRF_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
+
+
+@app.before_request
+def _csrf_origin_guard():
+    """Defense-in-depth CSRF check on top of SameSite=Lax: for state-changing
+    requests an Origin/Referer header (browsers always send it on a cross-origin
+    POST) must match the request host. Requests without either header (curl,
+    API scripts, very old browsers) are allowed - they are not a CSRF vector."""
+    if request.method in _CSRF_SAFE_METHODS:
+        return None
+    source = request.headers.get("Origin") or request.headers.get("Referer")
+    if source and urlsplit(source).netloc != request.host:
+        return jsonify({"error": "Ungültige Herkunft (CSRF-Schutz)."}), 403
+    return None
 
 
 @app.context_processor
@@ -198,29 +220,6 @@ def load_tickets():
             time.sleep(0.05)
     return []
 
-def atomic_write_json(target, data):
-    """Writes JSON atomically: first to a temp file, fsync, then rename via os.replace.
-    This keeps the target file intact if there is a crash mid-write.
-
-    os.replace gets a short retry on Windows: if another thread (or the
-    OneDrive sync) is reading the target file, the rename fails with
-    PermissionError (sharing violation) - a few attempts bridge this short
-    read window."""
-    target.parent.mkdir(exist_ok=True)
-    tmp = target.with_suffix(target.suffix + ".tmp")
-    with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    for attempt in range(10):
-        try:
-            os.replace(tmp, target)
-            return
-        except PermissionError:
-            if attempt == 9:
-                raise
-            time.sleep(0.05)
-
 def save_tickets(tickets):
     atomic_write_json(DATA_FILE, tickets)
 
@@ -228,8 +227,8 @@ def save_tickets(tickets):
 # Login / users
 # ---------------------------------------------------------------------------
 
-MIN_PASSWORD_LEN = 8
-USERNAME_MAX_LEN = 64
+# MIN_PASSWORD_LEN / USERNAME_MAX_LEN / find_user / validate_new_user come from
+# user_management (shared with manage_users.py and the admin console).
 USERS_BROKEN_MSG = ("Die Benutzerdatei ist beschädigt oder nicht lesbar. Aus "
                     "Sicherheitsgründen ist die Anmeldung/Einrichtung gesperrt. "
                     "Bitte die Datei users.json wiederherstellen (z.B. aus einer "
@@ -254,7 +253,11 @@ def load_users():
                 with open(USERS_FILE, 'r', encoding='utf-8') as f:
                     _users_cache["data"] = json.load(f)
                 _users_cache["mtime"] = mtime
-            except (OSError, json.JSONDecodeError):
+            except json.JSONDecodeError:
+                app.logger.warning(
+                    "users.json is corrupted (invalid JSON) - using last known state")
+                return _users_cache["data"]
+            except OSError:
                 # File currently being edited - use last known state
                 return _users_cache["data"]
         return _users_cache["data"]
@@ -273,6 +276,7 @@ def _read_users_raw():
                 raise
             time.sleep(0.05)
         except json.JSONDecodeError:
+            app.logger.warning("users.json is corrupted (invalid JSON)")
             return {}
     return {}
 
@@ -297,7 +301,11 @@ def users_state():
             if attempt == 9:
                 return 'error', {}
             time.sleep(0.05)
-        except (json.JSONDecodeError, OSError):
+        except json.JSONDecodeError:
+            app.logger.warning(
+                "users.json is corrupted (invalid JSON) - setup/login locked (fail-closed)")
+            return 'error', {}
+        except OSError:
             return 'error', {}
     return 'error', {}
 
@@ -307,33 +315,6 @@ def save_users(users):
     # is coarse depending on the file system - do not rely on it)
     with _users_cache_lock:
         _users_cache["mtime"] = None
-
-def find_user(users, username):
-    """Looks up a user case-insensitively (the login is not
-    case-sensitive). Returns (stored_name, data)
-    or (None, None). The stored name keeps its original casing."""
-    if not username:
-        return None, None
-    wanted = username.casefold()
-    for name, u in users.items():
-        if name.casefold() == wanted:
-            return name, u
-    return None, None
-
-def validate_new_user(username, password, existing=None):
-    """Checks name + password; returns an error message or None (= ok)."""
-    if not username:
-        return "Benutzername fehlt."
-    if len(username) > USERNAME_MAX_LEN:
-        return f"Benutzername zu lang (max. {USERNAME_MAX_LEN} Zeichen)."
-    if any(ord(c) < 32 for c in username):
-        return "Benutzername enthält ungültige Zeichen."
-    # Uniqueness case-insensitive: "moritz" and "Moritz" would be the same login
-    if existing is not None and find_user(existing, username)[0] is not None:
-        return f"Benutzer „{username}“ existiert bereits."
-    if len(password) < MIN_PASSWORD_LEN:
-        return f"Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."
-    return None
 
 def user_is_admin():
     """True if the current user is an administrator. In dev mode
@@ -491,7 +472,10 @@ def load_guest():
             if attempt == 9:
                 return {}
             time.sleep(0.05)
-        except (json.JSONDecodeError, OSError):
+        except json.JSONDecodeError:
+            app.logger.warning("guest.json is corrupted (invalid JSON)")
+            return {}
+        except OSError:
             return {}
     return {}
 
@@ -818,12 +802,7 @@ def setup():
                     return redirect(url_for('login'))
                 if state2 == 'error':
                     return render_template('setup.html', error=USERS_BROKEN_MSG, locked=True), 503
-                save_users({username: {
-                    "password_hash": generate_password_hash(password),
-                    "is_admin": True,
-                    "created": datetime.now().isoformat(),
-                    "session_epoch": 0,
-                }})
+                save_users({username: new_user_entry(password, is_admin=True)})
             audit("Ersteinrichtung",
                   f"Erster Administrator „{username}“ angelegt von {request.remote_addr}")
             # log in directly
@@ -871,12 +850,7 @@ def api_create_user():
         err = validate_new_user(username, password, existing=users)
         if err:
             return jsonify({"error": err}), 400
-        users[username] = {
-            "password_hash": generate_password_hash(password),
-            "is_admin": is_admin,
-            "created": datetime.now().isoformat(),
-            "session_epoch": 0,
-        }
+        users[username] = new_user_entry(password, is_admin)
         save_users(users)
     audit("Benutzer angelegt", f"„{username}“" + (" (Administrator)" if is_admin else ""))
     return jsonify({"ok": True, "username": username}), 201
@@ -901,17 +875,14 @@ def api_update_user(name):
             pw = data['password'] or ''
             if len(pw) < MIN_PASSWORD_LEN:
                 return jsonify({"error": f"Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."}), 400
-            user['password_hash'] = generate_password_hash(pw)
-            # Increment epoch -> existing sessions of this user invalid
-            user['session_epoch'] = user.get('session_epoch', 0) + 1
+            # Sets the hash and bumps the epoch -> existing sessions invalid
+            set_password(user, pw)
             actions.append("Passwort zurückgesetzt")
 
         if 'is_admin' in data:
             new_admin = bool(data['is_admin'])
-            if not new_admin and user.get('is_admin'):
-                admins = [n for n, u in users.items() if u.get('is_admin')]
-                if len(admins) <= 1:
-                    return jsonify({"error": "Der letzte Administrator kann nicht herabgestuft werden."}), 400
+            if not new_admin and is_last_admin(users, name):
+                return jsonify({"error": "Der letzte Administrator kann nicht herabgestuft werden."}), 400
             user['is_admin'] = new_admin
             actions.append("zum Administrator gemacht" if new_admin else "Administrator-Rechte entzogen")
 
@@ -935,10 +906,8 @@ def api_delete_user(name):
             return jsonify({"error": "Benutzer nicht gefunden"}), 404
         if name == session.get('user'):
             return jsonify({"error": "Sie können sich nicht selbst löschen."}), 400
-        if users[name].get('is_admin'):
-            admins = [n for n, u in users.items() if u.get('is_admin')]
-            if len(admins) <= 1:
-                return jsonify({"error": "Der letzte Administrator kann nicht gelöscht werden."}), 400
+        if is_last_admin(users, name):
+            return jsonify({"error": "Der letzte Administrator kann nicht gelöscht werden."}), 400
         del users[name]
         save_users(users)
     audit("Benutzer gelöscht", f"„{name}“")  # Session des Benutzers wird ungültig
@@ -964,8 +933,7 @@ def api_self_password():
             return jsonify({"error": "Aktuelles Passwort ist falsch."}), 400
         if len(new_pw) < MIN_PASSWORD_LEN:
             return jsonify({"error": f"Neues Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."}), 400
-        user['password_hash'] = generate_password_hash(new_pw)
-        user['session_epoch'] = user.get('session_epoch', 0) + 1
+        set_password(user, new_pw)
         save_users(users)
         new_epoch = user['session_epoch']
     # keep own session active, log out others (e.g. on another device)
@@ -1617,6 +1585,12 @@ def delete_ticket(ticket_id):
         deleted = next((t for t in tickets if str(t['id']) == ticket_id), None)
         if deleted is None:
             return jsonify({"error": "Ticket nicht gefunden"}), 404
+        # Only archived tickets (Erledigt/Nicht lösbar) may be deleted. Guards
+        # open tickets even against direct API calls - the UI only hides the
+        # button in the archive view. See CHANGELOG 0.1.3 "Sicherheit".
+        if deleted.get('status') not in ARCHIVE_STATUS:
+            return jsonify({"error": "Nur archivierte Tickets können gelöscht "
+                                     "werden (Erledigt/Nicht lösbar)."}), 409
         tickets.remove(deleted)
         save_tickets(tickets)
     audit("Ticket gelöscht", ticket_summary(deleted), ticket_id)

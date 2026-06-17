@@ -188,6 +188,7 @@
 
     <footer class="app-version">Version {{ app_version }}</footer>
 
+    <script src="/static/js/common.js"></script>
     <script>
         let logEntries = [];
 
@@ -200,15 +201,6 @@
         }
 
         // Maskiert auch " und ', da Werte in Attribute (option value="...") fließen
-        function escapeHtml(text) {
-            return String(text == null ? '' : text)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
         function formatZeit(isoStr) {
             const d = new Date(isoStr);
             return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })

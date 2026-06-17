@@ -148,11 +148,9 @@
 
     <footer class="app-version">Version {{ app_version }}</footer>
 
+    <script src="/static/js/common.js"></script>
     <script>
         const KEYS = ['HTTPS_PORT','HTTP_PORT','SESSION_HOURS','DATA_DIR','SSL_CERT','SSL_KEY'];
-        function escapeHtml(t) { return String(t == null ? '' : t)
-            .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-            .replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
         function showMsg(id, text, cls) {
             const el = document.getElementById(id);
             el.textContent = text; el.className = 'msg ' + (cls || 'ok');

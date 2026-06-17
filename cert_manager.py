@@ -24,7 +24,6 @@ import shutil
 import socket
 import subprocess
 import threading
-import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -93,36 +92,12 @@ def is_onedrive_path(path):
 
 
 # ---------------------------------------------------------------------------
-# Atomic writing (binary) – counterpart to dev.atomic_write_json
+# Atomic writing – shared with dev.py / manage_users.py via io_utils.
+# atomic_write_bytes is re-exported here because generate_cert.py imports it
+# as cert_manager.atomic_write_bytes.
 # ---------------------------------------------------------------------------
 
-def atomic_write_bytes(target, data):
-    """Writes bytes atomically: first .tmp, fsync, then os.replace. The Windows
-    retry bridges brief sharing violations (OneDrive/another reader)."""
-    target = Path(target)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(target.suffix + ".tmp")
-    with open(tmp, "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    for attempt in range(10):
-        try:
-            os.replace(tmp, target)
-            return
-        except PermissionError:
-            if attempt == 9:
-                try:
-                    tmp.unlink()
-                except OSError:
-                    pass
-                raise
-            time.sleep(0.05)
-
-
-def _atomic_write_json(target, data):
-    atomic_write_bytes(
-        target, json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8"))
+from io_utils import atomic_write_bytes, atomic_write_json as _atomic_write_json
 
 
 def _to_bytes(data):

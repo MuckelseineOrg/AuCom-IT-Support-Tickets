@@ -209,11 +209,7 @@
 
         async function loadLog() {
             try {
-                const response = await fetch('/api/audit');
-                if (response.status === 401) {
-                    window.location.href = '/login?next=' + encodeURIComponent('/protokoll');
-                    return;
-                }
+                const response = await apiFetch('/api/audit');
                 logEntries = await response.json();
 
                 // Filter-Dropdowns aus den vorhandenen Werten befüllen

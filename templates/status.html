@@ -104,17 +104,7 @@
 
     <script src="/static/js/common.js"></script>
     <script>
-        function showMsg(id, text, cls) {
-            const el = document.getElementById(id);
-            el.textContent = text; el.className = 'msg ' + (cls || 'ok');
-            el.style.display = text ? 'block' : 'none';
-        }
-        async function apiFetch(url, options) {
-            const r = await fetch(url, options);
-            if (r.status === 401) { window.location.href = '/login?next=' +
-                encodeURIComponent('/einstellungen/status'); throw new Error('Nicht angemeldet'); }
-            return r;
-        }
+        // apiFetch + showMsg stammen aus common.js.
         function fmtDate(iso) { if (!iso) return '–';
             try { return new Date(iso).toLocaleString('de-DE'); } catch (e) { return iso; } }
         function row(dt, dd) { return '<dt>' + dt + '</dt><dd>' + dd + '</dd>'; }

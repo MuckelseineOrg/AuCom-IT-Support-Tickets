@@ -14,7 +14,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
-from io_utils import atomic_write_json
+import server_runtime as rt
+from io_utils import (atomic_write_json, read_json, read_json_retry, file_lock)
 from user_management import (find_user, validate_new_user, new_user_entry,
                              set_password, is_last_admin, MIN_PASSWORD_LEN)
 
@@ -28,10 +29,11 @@ BASE_DIR = Path(__file__).parent
 # (e.g. forced by server.py) take precedence
 load_dotenv(BASE_DIR / "config.ini")
 
-# Data directory: defaults to "data/" next to this file. Switchable via
-# DATA_DIR - recommended for server operation, to store the data (and the
-# audit log) OUTSIDE a OneDrive/sync folder.
-DATA_DIR = Path(os.environ.get("DATA_DIR") or (BASE_DIR / "data"))
+# Data directory: resolved centrally in server_runtime (single source for the
+# DATA_DIR default), so the web app, the recovery CLI and the service agree on
+# the location. Switchable via DATA_DIR - recommended for server operation, to
+# store the data (and the audit log) OUTSIDE a OneDrive/sync folder.
+DATA_DIR = rt.resolve_data_dir()
 DATA_FILE = DATA_DIR / "tickets.json"
 USERS_FILE = DATA_DIR / "users.json"
 AUDIT_FILE = DATA_DIR / "audit.json"
@@ -208,17 +210,10 @@ def normalize_ticket(ticket):
 def load_tickets():
     if not DATA_FILE.exists():
         return []
-    # Retry on PermissionError: on Windows/OneDrive the file may briefly
-    # be held open by another process
-    for attempt in range(10):
-        try:
-            with open(DATA_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except PermissionError:
-            if attempt == 9:
-                raise
-            time.sleep(0.05)
-    return []
+    # read_json_retry bridges brief Windows/OneDrive sharing violations and
+    # lets a JSONDecodeError propagate (so a corrupt file is NOT silently
+    # replaced by [] on the following save_tickets).
+    return read_json_retry(DATA_FILE)
 
 def save_tickets(tickets):
     atomic_write_json(DATA_FILE, tickets)
@@ -267,18 +262,11 @@ def _read_users_raw():
     write paths so that the shared cache object is never mutated."""
     if not USERS_FILE.exists():
         return {}
-    for attempt in range(10):
-        try:
-            with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except PermissionError:
-            if attempt == 9:
-                raise
-            time.sleep(0.05)
-        except json.JSONDecodeError:
-            app.logger.warning("users.json is corrupted (invalid JSON)")
-            return {}
-    return {}
+    try:
+        return read_json_retry(USERS_FILE)
+    except json.JSONDecodeError:
+        app.logger.warning("users.json is corrupted (invalid JSON)")
+        return {}
 
 def users_state():
     """State of the users file - fail-closed basis for the setup gate:
@@ -290,24 +278,17 @@ def users_state():
     Returns (state, users dict); for 'error'/'none' the dict is empty."""
     if not USERS_FILE.exists():
         return 'none', {}
-    for attempt in range(10):
-        try:
-            with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            if not isinstance(data, dict):
-                return 'error', {}
-            return ('present' if data else 'none'), data
-        except PermissionError:
-            if attempt == 9:
-                return 'error', {}
-            time.sleep(0.05)
-        except json.JSONDecodeError:
-            app.logger.warning(
-                "users.json is corrupted (invalid JSON) - setup/login locked (fail-closed)")
-            return 'error', {}
-        except OSError:
-            return 'error', {}
-    return 'error', {}
+    try:
+        data = read_json_retry(USERS_FILE)
+    except json.JSONDecodeError:
+        app.logger.warning(
+            "users.json is corrupted (invalid JSON) - setup/login locked (fail-closed)")
+        return 'error', {}
+    except OSError:  # incl. PermissionError after the retries
+        return 'error', {}
+    if not isinstance(data, dict):
+        return 'error', {}
+    return ('present' if data else 'none'), data
 
 def save_users(users):
     atomic_write_json(USERS_FILE, users)
@@ -463,21 +444,14 @@ def load_guest():
     """Reads guest.json (or {} if missing/unreadable/corrupted)."""
     if not GUEST_FILE.exists():
         return {}
-    for attempt in range(10):
-        try:
-            with open(GUEST_FILE, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-            return data if isinstance(data, dict) else {}
-        except PermissionError:
-            if attempt == 9:
-                return {}
-            time.sleep(0.05)
-        except json.JSONDecodeError:
-            app.logger.warning("guest.json is corrupted (invalid JSON)")
-            return {}
-        except OSError:
-            return {}
-    return {}
+    try:
+        data = read_json_retry(GUEST_FILE)
+    except json.JSONDecodeError:
+        app.logger.warning("guest.json is corrupted (invalid JSON)")
+        return {}
+    except OSError:  # incl. PermissionError after the retries
+        return {}
+    return data if isinstance(data, dict) else {}
 
 def guest_configured():
     """True if a guest password is set."""
@@ -542,10 +516,24 @@ def audit(action, details, ticket_id=None, actor=None):
             log = []
             if AUDIT_FILE.exists():
                 try:
-                    with open(AUDIT_FILE, 'r', encoding='utf-8') as f:
-                        log = json.load(f)
-                except (json.JSONDecodeError, OSError):
+                    log = read_json_retry(AUDIT_FILE)
+                    if not isinstance(log, list):
+                        log = []
+                except json.JSONDecodeError:
+                    # Genuine corruption: set the unreadable file aside instead of
+                    # overwriting the whole history, then start a fresh log.
+                    try:
+                        AUDIT_FILE.replace(AUDIT_FILE.with_name(
+                            f"audit.corrupt-{datetime.now():%Y%m%d-%H%M%S}.json"))
+                    except OSError:
+                        pass
+                    app.logger.warning("audit.json beschädigt – beiseitegelegt")
                     log = []
+                except OSError:
+                    # Transient read failure (sharing/lock) AFTER retries: do NOT
+                    # clobber the existing history – skip just this one entry.
+                    app.logger.warning("audit.json nicht lesbar – Eintrag übersprungen")
+                    return
             log.append(entry)
             if len(log) > AUDIT_MAX_ENTRIES:
                 log = log[-AUDIT_MAX_ENTRIES:]
@@ -603,6 +591,32 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual", ass
         save_tickets(tickets)
     audit("Ticket erstellt", ticket_summary(ticket), ticket["id"])
     return ticket
+
+
+def _parse_ticket_input(data, *, allow_typ):
+    """Shared validation for the two ticket-creation endpoints (manual + guest).
+    Returns (fields, None) on success or (None, (response, status)) on error, so
+    the length limits / assignee check / error strings live in one place."""
+    if not isinstance(data, dict):
+        return None, (jsonify({"error": "Ungültiger JSON-Body"}), 400)
+    user = (data.get('user') or '').strip()
+    message = (data.get('message') or '').strip()
+    error = (data.get('fehler') or '').strip()
+    assignee = (data.get('bearbeiter') or '').strip()
+    if not user or not message:
+        return None, (jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400)
+    if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
+            or len(error) > MAX_USER_LEN):
+        return None, (jsonify({"error": "Eingabe zu lang"}), 400)
+    if assignee and assignee not in ASSIGNEES:
+        return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
+    fields = {"user": user, "message": message, "error": error, "assignee": assignee}
+    if allow_typ:
+        ticket_type = (data.get('typ') or '').strip()
+        if ticket_type and ticket_type not in TYPES:
+            return None, (jsonify({"error": "Ungültige Art"}), 400)
+        fields["ticket_type"] = ticket_type
+    return fields, None
 
 # ---------------------------------------------------------------------------
 # Ticket detail fields (v0.1.4): communication flag, step checklist, comments.
@@ -762,7 +776,9 @@ def login():
             _register_fail(key)
             audit("Anmeldung fehlgeschlagen",
                   f"Benutzer „{username}“ von {request.remote_addr}")
-            time.sleep(0.5)  # slows down automated brute-forcing
+            # No blocking sleep here: the deliberately slow password hash plus
+            # the per-IP/user lockout counter throttle brute force without
+            # tying up a worker thread on every failed attempt.
             error = "Benutzername oder Passwort falsch."
 
     return render_template('login.html', error=error, next=next_target)
@@ -794,7 +810,7 @@ def setup():
         if not error and password != password2:
             error = "Passwörter stimmen nicht überein."
         if not error:
-            with _users_lock:
+            with _users_lock, file_lock(USERS_FILE):
                 # Re-check under lock with fail-closed state: only create if
                 # truly no users exist AND the file is not corrupted
                 state2, _ = users_state()
@@ -845,7 +861,7 @@ def api_create_user():
     password = data.get('password') or ''
     is_admin = bool(data.get('is_admin'))
 
-    with _users_lock:
+    with _users_lock, file_lock(USERS_FILE):
         users = _read_users_raw()
         err = validate_new_user(username, password, existing=users)
         if err:
@@ -865,7 +881,7 @@ def api_update_user(name):
         return jsonify({"error": "Keine gültigen Felder (password oder is_admin)"}), 400
 
     actions = []
-    with _users_lock:
+    with _users_lock, file_lock(USERS_FILE):
         users = _read_users_raw()
         user = users.get(name)
         if user is None:
@@ -900,7 +916,7 @@ def api_update_user(name):
 @app.route('/api/users/<name>', methods=['DELETE'])
 @admin_required
 def api_delete_user(name):
-    with _users_lock:
+    with _users_lock, file_lock(USERS_FILE):
         users = _read_users_raw()
         if name not in users:
             return jsonify({"error": "Benutzer nicht gefunden"}), 404
@@ -924,7 +940,7 @@ def api_self_password():
     current = data.get('current_password') or ''
     new_pw = data.get('new_password') or ''
 
-    with _users_lock:
+    with _users_lock, file_lock(USERS_FILE):
         users = _read_users_raw()
         user = users.get(username)
         if user is None:
@@ -1023,7 +1039,7 @@ def gast():
         audit("Gast-Anmeldung", f"Gastzugang von {request.remote_addr}")
         return redirect(url_for('gast'))
     _register_fail(key)
-    time.sleep(0.5)  # slows down automated brute-forcing
+    # No blocking sleep (see login): lockout counter + slow hash throttle this.
     return render_template('gast_login.html', configured=True,
                            error="Passwort falsch.")
 
@@ -1041,23 +1057,13 @@ def api_gast_create_ticket():
             or ('user' in session and session_user_valid())
             or not REQUIRE_LOGIN):
         return jsonify({"error": "Nicht angemeldet"}), 401
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Ungültiger JSON-Body"}), 400
-    user = (data.get('user') or '').strip()
-    message = (data.get('message') or '').strip()
-    error = (data.get('fehler') or '').strip()
-    assignee = (data.get('bearbeiter') or '').strip()
-    if not user or not message:
-        return jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400
-    if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
-            or len(error) > MAX_USER_LEN):
-        return jsonify({"error": "Eingabe zu lang"}), 400
-    if assignee and assignee not in ASSIGNEES:
-        return jsonify({"error": "Unbekannter Bearbeiter"}), 400
-    # Type is detected automatically - guests do not choose a type.
-    ticket = add_ticket(user, message, error=error or None, source="gast",
-                        assignee=assignee)
+    # Type is detected automatically - guests do not choose a type (allow_typ=False).
+    fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=False)
+    if err:
+        return err
+    ticket = add_ticket(fields["user"], fields["message"],
+                        error=fields["error"] or None, source="gast",
+                        assignee=fields["assignee"])
     return jsonify({"ok": True, "id": ticket["id"]}), 201
 
 @app.route('/archiv')
@@ -1077,14 +1083,10 @@ def protokoll():
 @app.route('/api/audit')
 @login_required
 def get_audit():
-    log = []
     with _audit_lock:  # do not read against a concurrent audit() write
-        if AUDIT_FILE.exists():
-            try:
-                with open(AUDIT_FILE, 'r', encoding='utf-8') as f:
-                    log = json.load(f)
-            except (json.JSONDecodeError, OSError):
-                log = []
+        log = read_json(AUDIT_FILE, default=[])
+    if not isinstance(log, list):
+        log = []
     # Newest first, limited to a manageable amount
     return jsonify(list(reversed(log))[:500])
 
@@ -1116,15 +1118,6 @@ def zertifikat():
 def _cert_actor():
     return current_user() or 'unbekannt'
 
-def _jsonify_cert_info(info):
-    """Prepare datetime fields of a cert-info dict for JSON."""
-    out = dict(info)
-    for k in ('not_before', 'not_after'):
-        v = out.get(k)
-        if hasattr(v, 'isoformat'):
-            out[k] = v.isoformat()
-    return out
-
 def _read_pem_field(name):
     """Reads a PEM field: prefers file upload (<name>_file), otherwise textarea."""
     f = request.files.get(name + '_file')
@@ -1137,7 +1130,7 @@ def _read_pem_field(name):
 @admin_required
 def api_cert_status():
     import cert_manager
-    info = _jsonify_cert_info(cert_manager.active_cert_info())
+    info = cert_manager.jsonify_cert_info(cert_manager.active_cert_info())
     mode, restart = None, 'manual'
     try:
         import server_runtime as rt
@@ -1188,7 +1181,7 @@ def api_cert_validate():
         return jsonify({"ok": False, "errors": [exc.message], "warnings": []})
     return jsonify({"ok": res["ok"], "errors": res["errors"],
                     "warnings": res["warnings"],
-                    "info": _jsonify_cert_info(res["info"])})
+                    "info": cert_manager.jsonify_cert_info(res["info"])})
 
 @app.route('/api/zertifikat/import', methods=['POST'])
 @admin_required
@@ -1208,7 +1201,7 @@ def api_cert_import():
     valid_until = valid_until.strftime('%d.%m.%Y') if hasattr(valid_until, 'strftime') else valid_until
     audit("Zertifikat importiert",
           f"{info.get('kind')}: {info.get('subject')} (gültig bis {valid_until})")
-    return jsonify({"ok": True, "info": _jsonify_cert_info(info),
+    return jsonify({"ok": True, "info": cert_manager.jsonify_cert_info(info),
                     "permission_warning": info.get("permission_warning")})
 
 @app.route('/api/zertifikat/selfsigned', methods=['POST'])
@@ -1233,7 +1226,7 @@ def api_cert_selfsigned():
         return jsonify({"error": f"Schreiben fehlgeschlagen: {exc}"}), 500
     audit("Selbstsigniertes Zertifikat erzeugt",
           f"{info.get('subject')} (SANs: {', '.join(info.get('sans', []))})")
-    return jsonify({"ok": True, "info": _jsonify_cert_info(info),
+    return jsonify({"ok": True, "info": cert_manager.jsonify_cert_info(info),
                     "permission_warning": info.get("permission_warning")})
 
 @app.route('/api/zertifikat/restart', methods=['POST'])
@@ -1311,13 +1304,9 @@ def api_server_status():
         tickets_total = len(all_tickets)
     except Exception:
         tickets_open = tickets_total = None
-    audit_count = None
-    try:
-        with _audit_lock:
-            if AUDIT_FILE.exists():
-                audit_count = len(json.loads(AUDIT_FILE.read_text(encoding='utf-8')))
-    except Exception:
-        audit_count = None
+    with _audit_lock:
+        audit_data = read_json(AUDIT_FILE, default=[])
+    audit_count = len(audit_data) if isinstance(audit_data, list) else None
 
     svc = rt.service_status()
     return jsonify({
@@ -1486,28 +1475,13 @@ def get_summary():
 @app.route('/api/tickets', methods=['POST'])
 @login_required
 def create_ticket():
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Ungültiger JSON-Body"}), 400
-
-    user = (data.get('user') or '').strip()
-    message = (data.get('message') or '').strip()
-    error = (data.get('fehler') or '').strip()
-    ticket_type = (data.get('typ') or '').strip()
-    assignee = (data.get('bearbeiter') or '').strip()
-
-    if not user or not message:
-        return jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400
-    if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
-            or len(error) > MAX_USER_LEN):
-        return jsonify({"error": "Eingabe zu lang"}), 400
-    if ticket_type and ticket_type not in TYPES:
-        return jsonify({"error": "Ungültige Art"}), 400
-    if assignee and assignee not in ASSIGNEES:
-        return jsonify({"error": "Unbekannter Bearbeiter"}), 400
-
-    ticket = add_ticket(user, message, error=error or None, ticket_type=ticket_type or None,
-                        assignee=assignee)
+    fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=True)
+    if err:
+        return err
+    ticket = add_ticket(fields["user"], fields["message"],
+                        error=fields["error"] or None,
+                        ticket_type=fields["ticket_type"] or None,
+                        assignee=fields["assignee"])
     return jsonify(ticket), 201
 
 @app.route('/api/tickets/<ticket_id>', methods=['PATCH'])

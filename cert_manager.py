@@ -19,6 +19,7 @@ The central org identity and a history of the active certificate live in
 """
 import ipaddress
 import json
+import math
 import os
 import shutil
 import socket
@@ -177,10 +178,15 @@ def cert_validity(cert):
     not_before = getattr(cert, "not_valid_before_utc", None) or \
         cert.not_valid_before.replace(tzinfo=timezone.utc)
     now = datetime.now(timezone.utc)
+    # Round the remaining time so a cert with a few hours left does not report
+    # "0 days left" (round up while still valid); expired certs stay strictly
+    # negative so the "ABGELAUFEN" checks keying off days_left < 0 still fire.
+    secs = (not_after - now).total_seconds()
+    days_left = math.ceil(secs / 86400) if secs >= 0 else math.floor(secs / 86400)
     return {
         "not_before": not_before,
         "not_after": not_after,
-        "days_left": (not_after - now).days,
+        "days_left": days_left,
         "is_expired": now > not_after,
         "is_not_yet_valid": now < not_before,
     }
@@ -418,8 +424,24 @@ def save_org_config(org):
     return clean
 
 
-def _iso(v):
+def iso(v):
+    """ISO-8601 string for a datetime, else the value unchanged."""
     return v.isoformat() if hasattr(v, "isoformat") else v
+
+
+# Internal alias kept for the writers below.
+_iso = iso
+
+
+def jsonify_cert_info(info):
+    """Copy of a cert-info dict with the datetime fields (not_before/not_after)
+    turned into ISO strings - ready for jsonify. Shared with the web layer
+    (dev.py) so the datetime->JSON rule lives in one place."""
+    out = dict(info)
+    for key in ("not_before", "not_after"):
+        if key in out:
+            out[key] = iso(out[key])
+    return out
 
 
 def _record_active(info, actor):
@@ -484,6 +506,21 @@ def _restore_backup(backup):
             pass
 
 
+def _current_user_sid():
+    """SID of the process identity (so the account the server actually runs
+    under keeps access to the key). Uses whoami; None if unavailable."""
+    try:
+        out = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"],
+                             capture_output=True, text=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for field in (out.stdout or "").replace('"', "").split(","):
+        field = field.strip()
+        if field.upper().startswith("S-1-"):
+            return field
+    return None
+
+
 def harden_key_permissions(path):
     """Sets restrictive permissions on the private key. None on success,
     otherwise an error message (best-effort – does not abort the import)."""
@@ -499,12 +536,27 @@ def harden_key_permissions(path):
                        capture_output=True, text=True, timeout=15)
         grant = ["icacls", str(path), "/grant:r",
                  "*S-1-5-18:(F)", "*S-1-5-32-544:(F)"]
-        user = os.environ.get("USERNAME")
-        if user:
-            grant.append(f"{user}:(F)")
+        # Grant the identity the server runs under (its SID), not only the
+        # interactive %USERNAME%: a service account different from the importing
+        # user would otherwise be locked out and TLS could not load the key.
+        sid = _current_user_sid()
+        if sid:
+            grant.append(f"*{sid}:(F)")
+        else:
+            user = os.environ.get("USERNAME")
+            if user:
+                grant.append(f"{user}:(F)")
         out = subprocess.run(grant, capture_output=True, text=True, timeout=15)
         if out.returncode != 0:
             return (out.stderr or out.stdout or "icacls fehlgeschlagen").strip()
+        # Verify the key is still readable by THIS process; if removing
+        # inheritance locked us out, warn instead of letting TLS fail silently.
+        try:
+            with open(path, "rb"):
+                pass
+        except OSError as exc:
+            return (f"Schlüssel nach dem Härten nicht mehr lesbar ({exc}). "
+                    "Bitte SSL_KEY-Dateirechte prüfen (icacls).")
         return None
     except (OSError, subprocess.SubprocessError) as exc:
         return str(exc)

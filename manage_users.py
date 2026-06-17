@@ -13,34 +13,38 @@ Usage:
   python manage_users.py list                    show all users
 
 The first created user automatically becomes administrator.
-The accounts are stored in data/users.json - passwords are only stored
+The accounts are stored in users.json - passwords are only stored
 as a hash (scrypt via werkzeug) and are not recoverable.
+
+Every mutation runs inside a cross-process file lock (io_utils.file_lock), the
+same lock the web server and the admin console use, so a concurrent edit can no
+longer overwrite this tool's change (and vice versa).
 """
 import argparse
-import json
-import os
 import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-from io_utils import atomic_write_json
-from user_management import (find_user, is_last_admin, new_user_entry,
-                             read_password, set_password, validate_new_user,
-                             MIN_PASSWORD_LEN)
+import server_runtime as rt
+from io_utils import atomic_write_json, file_lock, read_json_retry
+from user_management import (apply_remove, apply_set_admin, describe_user,
+                             find_user, new_user_entry, prompt_new_password,
+                             set_password, validate_new_user)
 
 BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR / "config.ini")
-# Same logic as dev.py: DATA_DIR overrides the default directory
-DATA_DIR = Path(os.environ.get("DATA_DIR") or (BASE_DIR / "data"))
+# DATA_DIR resolution is shared with the server (single source in server_runtime)
+DATA_DIR = rt.resolve_data_dir()
 USERS_FILE = DATA_DIR / "users.json"
 
 
 def load_users():
-    if USERS_FILE.exists():
-        with open(USERS_FILE, 'r', encoding='utf-8') as f:
-            return json.load(f)
-    return {}
+    """Fresh read of users.json. Raises on corruption (so a following write does
+    NOT replace a corrupt-but-real file with {})."""
+    if not USERS_FILE.exists():
+        return {}
+    return read_json_retry(USERS_FILE)
 
 
 def save_users(users):
@@ -49,75 +53,65 @@ def save_users(users):
 
 
 def prompt_password():
-    pw = read_password("Passwort: ")
-    if len(pw) < MIN_PASSWORD_LEN:
-        sys.exit(f"Abbruch: Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben.")
-    # Confirmation only in interactive mode. With pipe input (script/test)
-    # there is no second line - a prompt would otherwise fail misleadingly.
-    if sys.stdin.isatty():
-        confirm = read_password("Passwort wiederholen: ")
-        if pw != confirm:
-            sys.exit("Abbruch: Passwörter stimmen nicht überein.")
+    pw, error = prompt_new_password("Passwort: ")
+    if error:
+        sys.exit(f"Abbruch: {error}")
     return pw
 
 
 def cmd_add(name, make_admin=False):
-    users = load_users()
-    existing, _ = find_user(users, name)
-    if existing:
-        sys.exit(f"Abbruch: Benutzer „{existing}“ existiert bereits"
-                 f" (Login ist nicht groß-/kleinschreibungssensitiv)."
-                 f" Passwort ändern mit: python manage_users.py password {existing}")
-    # The first user always becomes administrator (otherwise nobody could manage)
-    is_admin = make_admin or len(users) == 0
+    # Prompt BEFORE taking the lock so the critical section is just
+    # load -> validate -> save (no lock held during the human password input).
     pw = prompt_password()
-    error = validate_new_user(name, pw, users)
-    if error:
-        sys.exit(f"Abbruch: {error}")
-    users[name] = new_user_entry(pw, is_admin)
-    save_users(users)
+    with file_lock(USERS_FILE):
+        users = load_users()
+        existing, _ = find_user(users, name)
+        if existing:
+            sys.exit(f"Abbruch: Benutzer „{existing}“ existiert bereits"
+                     f" (Login ist nicht groß-/kleinschreibungssensitiv)."
+                     f" Passwort ändern mit: python manage_users.py password {existing}")
+        error = validate_new_user(name, pw, users)
+        if error:
+            sys.exit(f"Abbruch: {error}")
+        # The first user always becomes administrator (otherwise nobody could manage)
+        is_admin = make_admin or len(users) == 0
+        users[name] = new_user_entry(pw, is_admin)
+        save_users(users)
     role = " (Administrator)" if is_admin else ""
     print(f"Benutzer „{name}“{role} angelegt. ({len(users)} Benutzer gesamt)")
 
 
 def cmd_admin(name, revoke=False):
-    users = load_users()
-    name, _ = find_user(users, name)
-    if name is None:
-        sys.exit("Abbruch: Benutzer nicht gefunden.")
-    if revoke:
-        if is_last_admin(users, name):
-            sys.exit("Abbruch: Der letzte Administrator kann nicht herabgestuft werden.")
-        users[name]["is_admin"] = False
-        print(f"„{name}“ ist kein Administrator mehr.")
-    else:
-        users[name]["is_admin"] = True
-        print(f"„{name}“ ist jetzt Administrator.")
-    save_users(users)
+    with file_lock(USERS_FILE):
+        users = load_users()
+        stored, error = apply_set_admin(users, name, revoke=revoke)
+        if error:
+            sys.exit(f"Abbruch: {error}")
+        save_users(users)
+    print(f"„{stored}“ ist "
+          + ("kein Administrator mehr." if revoke else "jetzt Administrator."))
 
 
 def cmd_password(name):
-    users = load_users()
-    name, _ = find_user(users, name)
-    if name is None:
-        sys.exit("Abbruch: Benutzer nicht gefunden.")
     pw = prompt_password()
-    set_password(users[name], pw)
-    save_users(users)
-    print(f"Passwort für „{name}“ geändert. Bestehende Anmeldungen wurden beendet.")
+    with file_lock(USERS_FILE):
+        users = load_users()
+        stored, _ = find_user(users, name)
+        if stored is None:
+            sys.exit("Abbruch: Benutzer nicht gefunden.")
+        set_password(users[stored], pw)
+        save_users(users)
+    print(f"Passwort für „{stored}“ geändert. Bestehende Anmeldungen wurden beendet.")
 
 
 def cmd_remove(name):
-    users = load_users()
-    name, _ = find_user(users, name)
-    if name is None:
-        sys.exit("Abbruch: Benutzer nicht gefunden.")
-    if is_last_admin(users, name):
-        sys.exit("Abbruch: Der letzte Administrator kann nicht gelöscht werden."
-                 " Erst einen anderen Admin anlegen.")
-    del users[name]
-    save_users(users)
-    print(f"Benutzer „{name}“ gelöscht. ({len(users)} Benutzer verbleiben)"
+    with file_lock(USERS_FILE):
+        users = load_users()
+        stored, error = apply_remove(users, name)
+        if error:
+            sys.exit(f"Abbruch: {error}")
+        save_users(users)
+    print(f"Benutzer „{stored}“ gelöscht. ({len(users)} Benutzer verbleiben)"
           " Eine bestehende Anmeldung wird beim nächsten Aufruf beendet.")
 
 
@@ -129,10 +123,7 @@ def cmd_list():
         return
     print(f"{len(users)} Benutzer:")
     for name, info in sorted(users.items()):
-        created = (info.get("created") or "").split("T")[0]
-        role = "Administrator" if info.get("is_admin") else "Benutzer"
-        created_txt = f", angelegt {created}" if created else ""
-        print(f"  - {name} [{role}{created_txt}]")
+        print(describe_user(name, info))
 
 
 def main():

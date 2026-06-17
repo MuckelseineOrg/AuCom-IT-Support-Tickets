@@ -22,6 +22,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from io_utils import atomic_write_json
+
 BASE_DIR = Path(__file__).parent
 # load config.ini – already-set environment variables keep precedence (override=False),
 # so that server.py/win_service.py can force the server mode.
@@ -52,12 +54,31 @@ def _default_data_dir():
     return BASE_DIR / "data"
 
 
-DATA_DIR = Path(os.environ.get("DATA_DIR") or _default_data_dir())
-USERS_FILE = DATA_DIR / "users.json"
-TICKETS_FILE = DATA_DIR / "tickets.json"
-AUDIT_FILE = DATA_DIR / "audit.json"
-STATUS_FILE = DATA_DIR / "server-status.json"
-LOG_FILE = DATA_DIR / "server.log"
+def resolve_data_dir():
+    """The single source of truth for the data directory: DATA_DIR from the
+    environment, else the platform default. Read fresh so a config.ini reload
+    (server.py restart / installer) is honoured. dev.py and manage_users.py
+    import this instead of recomputing the default themselves."""
+    return Path(os.environ.get("DATA_DIR") or _default_data_dir())
+
+
+def rebind_paths():
+    """(Re)derive DATA_DIR and all data-file paths from the current environment.
+    Call after a config.ini reload changed DATA_DIR at runtime (e.g. the
+    installer's non-interactive setup) instead of re-assigning each path by hand."""
+    global DATA_DIR, USERS_FILE, TICKETS_FILE, AUDIT_FILE, STATUS_FILE, LOG_FILE
+    DATA_DIR = resolve_data_dir()
+    USERS_FILE = DATA_DIR / "users.json"
+    TICKETS_FILE = DATA_DIR / "tickets.json"
+    AUDIT_FILE = DATA_DIR / "audit.json"
+    STATUS_FILE = DATA_DIR / "server-status.json"
+    LOG_FILE = DATA_DIR / "server.log"
+    return DATA_DIR
+
+
+# Bound on import; rebind_paths() refreshes them after a config.ini reload.
+DATA_DIR = USERS_FILE = TICKETS_FILE = AUDIT_FILE = STATUS_FILE = LOG_FILE = None
+rebind_paths()
 
 DEFAULT_CERT = BASE_DIR / "certs" / "cert.pem"
 DEFAULT_KEY = BASE_DIR / "certs" / "key.pem"
@@ -167,6 +188,9 @@ def start_http_redirect(hp, sp):
         host = (environ.get("HTTP_HOST", "") or
                 environ.get("SERVER_NAME", "")).split(":")[0]
         target = f"https://{host}:{sp}{environ.get('PATH_INFO', '/')}"
+        query = environ.get("QUERY_STRING")
+        if query:  # keep deep links intact across the 301
+            target += "?" + query
         start_response("301 Moved Permanently",
                        [("Location", target), ("Content-Length", "0")])
         return [b""]
@@ -201,37 +225,25 @@ def local_ip_addresses():
 
 
 def cert_info(path=None):
-    """Reads subject, SANs and validity from the certificate.
+    """Reads subject, SANs and validity from the certificate. Delegates the
+    x509 field extraction (SANs + validity, incl. the not_valid_*_utc fallback)
+    to cert_manager so that crypto parsing lives in exactly one place.
     Returns a dict or {'fehler': ...} on problems."""
     path = Path(path) if path else cert_file()
     if not path.exists():
         return {"fehler": f"Zertifikat nicht gefunden: {path}"}
     try:
-        from cryptography import x509
-        cert = x509.load_pem_x509_certificate(path.read_bytes())
-    except Exception as exc:  # cryptography raises various error classes
+        import cert_manager
+        cert = cert_manager.load_cert(path.read_bytes())
+    except Exception as exc:  # not readable / cryptography import problems
         return {"fehler": f"Zertifikat nicht lesbar: {exc}"}
-
-    try:
-        san = cert.extensions.get_extension_for_class(
-            x509.SubjectAlternativeName).value
-        names = [str(n) for n in san.get_values_for_type(x509.DNSName)]
-        names += [str(ip) for ip in san.get_values_for_type(x509.IPAddress)]
-    except x509.ExtensionNotFound:
-        names = []
-
-    # not_valid_after_utc exists from cryptography 42 (project uses 49)
-    not_after = getattr(cert, "not_valid_after_utc", None) or \
-        cert.not_valid_after.replace(tzinfo=timezone.utc)
-    not_before = getattr(cert, "not_valid_before_utc", None) or \
-        cert.not_valid_before.replace(tzinfo=timezone.utc)
-    days_left = (not_after - datetime.now(timezone.utc)).days
+    val = cert_manager.cert_validity(cert)
     return {
         "subject": cert.subject.rfc4514_string(),
-        "gueltig_fuer": names,
-        "gueltig_ab": not_before,
-        "gueltig_bis": not_after,
-        "tage_uebrig": days_left,
+        "gueltig_fuer": cert_manager.cert_sans(cert),
+        "gueltig_ab": val["not_before"],
+        "gueltig_bis": val["not_after"],
+        "tage_uebrig": val["days_left"],
         "datei": str(path),
     }
 
@@ -252,13 +264,9 @@ def write_status_file(mode):
         "data_dir": str(DATA_DIR),
         "started": datetime.now().isoformat(),
     }
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = STATUS_FILE.with_suffix(".json.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(info, f, indent=2, ensure_ascii=False)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, STATUS_FILE)
+    # Reuse the shared atomic writer (temp + fsync + os.replace with the Windows
+    # retry) instead of a second hand-rolled copy of that pattern.
+    atomic_write_json(STATUS_FILE, info)
 
 
 def read_status_file():
@@ -439,28 +447,57 @@ def configure_file_logging():
 
 class _StreamToLogger:
     """Redirects sys.stdout/sys.stderr line by line into the logging – so that in
-    the service (no real terminal) print()/tracebacks also land in the log file."""
+    the service (no real terminal) print()/tracebacks also land in the log file.
+
+    Re-entrancy guarded: if a log write fails, logging's own error handling
+    (Handler.handleError) writes the traceback to sys.stderr – which is THIS
+    object. Without the guard that call would route back into logging, fail
+    again, and recurse until RecursionError. While a log call is in progress the
+    guard sends further writes straight to the real stderr instead."""
+
+    _reentry = threading.local()
 
     def __init__(self, level):
         self.level = level
         self._buf = ""
 
     def write(self, msg):
-        self._buf += msg
-        while "\n" in self._buf:
-            line, self._buf = self._buf.split("\n", 1)
-            if line.strip():
-                logging.getLogger("server").log(self.level, line)
+        if getattr(self._reentry, "active", False):
+            real = sys.__stderr__
+            if real is not None:
+                try:
+                    real.write(msg)
+                except (OSError, ValueError):
+                    pass
+            return
+        self._reentry.active = True
+        try:
+            self._buf += msg
+            while "\n" in self._buf:
+                line, self._buf = self._buf.split("\n", 1)
+                if line.strip():
+                    logging.getLogger("server").log(self.level, line)
+        finally:
+            self._reentry.active = False
 
     def flush(self):
-        if self._buf.strip():
-            logging.getLogger("server").log(self.level, self._buf)
-        self._buf = ""
+        if getattr(self._reentry, "active", False):
+            return
+        self._reentry.active = True
+        try:
+            if self._buf.strip():
+                logging.getLogger("server").log(self.level, self._buf)
+            self._buf = ""
+        finally:
+            self._reentry.active = False
 
 
 def redirect_streams_to_log():
     """Redirect stdout/stderr into the log file (only in background/service operation)."""
     configure_file_logging()
+    # A failing log write must NOT make logging print to stderr (now a
+    # _StreamToLogger) – that would feed the error back into logging.
+    logging.raiseExceptions = False
     sys.stdout = _StreamToLogger(logging.INFO)
     sys.stderr = _StreamToLogger(logging.ERROR)
 
@@ -492,6 +529,18 @@ def is_store_python():
     markers = ("windowsapps", "packages\\pythonsoftwarefoundation.python")
     paths = (sys.base_prefix, sys.prefix, sys.executable)
     return any(m in str(p).lower() for p in paths for m in markers)
+
+
+def is_admin():
+    """True if the current process runs with Windows administrator rights.
+    Shared by the admin console and the Windows-service installer (one copy)."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
 
 
 def service_status():

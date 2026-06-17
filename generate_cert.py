@@ -22,9 +22,14 @@ import argparse
 import sys
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 import cert_manager
 
-DEFAULT_OUT = Path(__file__).parent / "certs"
+# Load config.ini so SSL_CERT/SSL_KEY are honoured (cert_manager.cert_path()
+# reads them). Otherwise a regenerated certificate would land in certs/ while
+# the server keeps loading the configured path and reports "Zertifikat fehlt".
+load_dotenv(Path(__file__).parent / "config.ini")
 
 
 def main():
@@ -32,15 +37,23 @@ def main():
         description="Selbstsigniertes TLS-Zertifikat erzeugen (Fallback)")
     parser.add_argument("names", nargs="*",
                         help="Zusätzliche Hostnamen oder IP-Adressen des Servers")
-    parser.add_argument("--out", default=str(DEFAULT_OUT),
-                        help="Zielverzeichnis (Standard: certs/)")
+    parser.add_argument("--out", default=None,
+                        help="Zielverzeichnis (Standard: aktiver SSL_CERT/SSL_KEY-Pfad)")
     parser.add_argument("--days", type=int, default=825,
                         help="Gültigkeit in Tagen (Standard: 825)")
     args = parser.parse_args()
 
-    out_dir = Path(args.out)
-    cert_file = out_dir / "cert.pem"
-    key_file = out_dir / "key.pem"
+    if args.out:
+        out_dir = Path(args.out)
+        cert_file = out_dir / "cert.pem"
+        key_file = out_dir / "key.pem"
+    else:
+        # Default to the paths the server actually loads (honours SSL_CERT/
+        # SSL_KEY from config.ini), so the new certificate becomes the active one
+        # and the registry refresh below always fires.
+        cert_file = cert_manager.cert_path()
+        key_file = cert_manager.key_path()
+        out_dir = cert_file.parent
 
     if cert_file.exists() or key_file.exists():
         answer = input(f"{cert_file.name}/{key_file.name} existieren bereits"

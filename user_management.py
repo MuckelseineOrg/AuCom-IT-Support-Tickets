@@ -83,3 +83,59 @@ def read_password(prompt):
     if sys.stdin.isatty():
         return getpass.getpass(prompt)
     return sys.stdin.readline().rstrip("\r\n")
+
+
+def prompt_new_password(prompt="Neues Passwort: ", min_len=MIN_PASSWORD_LEN):
+    """Reads a password (with a confirmation prompt on a TTY) and enforces the
+    minimum length. Returns (password, error_message); error_message is None on
+    success and the password is None on failure. Shared by the recovery CLI and
+    the admin console so the prompt/length/confirm flow lives in one place."""
+    pw = read_password(prompt)
+    if len(pw) < min_len:
+        return None, f"Passwort muss mindestens {min_len} Zeichen haben."
+    # Confirmation only in interactive mode. With piped input (script/test)
+    # there is no second line - a prompt would otherwise fail misleadingly.
+    if sys.stdin.isatty() and pw != read_password("Passwort wiederholen: "):
+        return None, "Passwörter stimmen nicht überein."
+    return pw, None
+
+
+# ---------------------------------------------------------------------------
+# Command orchestration (shared by manage_users.py CLI and the admin console)
+# ---------------------------------------------------------------------------
+# Pure rules over a users dict: the caller owns load/lock/save and the success
+# output; the last-admin protection and the abort messages live here ONCE.
+
+def apply_set_admin(users, name, revoke=False):
+    """Grants/revokes admin on an existing user (case-insensitive). Mutates
+    `users` in place. Returns (stored_name, error_message): on success
+    error_message is None and stored_name is the canonical name; on failure
+    stored_name is None."""
+    stored, _ = find_user(users, name)
+    if stored is None:
+        return None, "Benutzer nicht gefunden."
+    if revoke and is_last_admin(users, stored):
+        return None, "Der letzte Administrator kann nicht herabgestuft werden."
+    users[stored]["is_admin"] = not revoke
+    return stored, None
+
+
+def apply_remove(users, name):
+    """Deletes a user (case-insensitive), refusing the last admin. Mutates
+    `users` in place. Returns (stored_name, error_message) like apply_set_admin."""
+    stored, _ = find_user(users, name)
+    if stored is None:
+        return None, "Benutzer nicht gefunden."
+    if is_last_admin(users, stored):
+        return None, ("Der letzte Administrator kann nicht gelöscht werden."
+                      " Erst einen anderen Admin anlegen.")
+    del users[stored]
+    return stored, None
+
+
+def describe_user(name, info):
+    """One-line listing of a user account (shared by CLI and console)."""
+    created = (info.get("created") or "").split("T")[0]
+    role = "Administrator" if info.get("is_admin") else "Benutzer"
+    extra = f", angelegt {created}" if created else ""
+    return f"  - {name} [{role}{extra}]"

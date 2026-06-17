@@ -49,12 +49,18 @@
     }
 
     function saveSeen(set) {
+        // Cap the in-memory Set ITSELF (not just the persisted copy) so memory
+        // and localStorage stay identical. Set preserves insertion order ->
+        // newest last; drop the oldest at the front. Otherwise, after >MAX_SEEN
+        // IDs, a reload would restore only the last MAX_SEEN and a still-present
+        // (archived) ticket whose ID was trimmed would re-trigger a pop-up.
+        if (set.size > MAX_SEEN) {
+            const keep = Array.from(set).slice(set.size - MAX_SEEN);
+            set.clear();
+            keep.forEach(id => set.add(id));
+        }
         try {
-            let arr = Array.from(set);
-            // Set bewahrt die Einfügereihenfolge -> die jüngsten zuletzt; beim
-            // Kappen die ältesten am Anfang verwerfen.
-            if (arr.length > MAX_SEEN) arr = arr.slice(arr.length - MAX_SEEN);
-            window.localStorage.setItem(STORE_KEY, JSON.stringify(arr));
+            window.localStorage.setItem(STORE_KEY, JSON.stringify(Array.from(set)));
         } catch (error) {
             /* localStorage nicht verfügbar/voll – Persistenz entfällt still,
                die In-Memory-Erkennung läuft weiter */

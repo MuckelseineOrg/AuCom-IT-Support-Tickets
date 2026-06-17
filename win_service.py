@@ -18,6 +18,7 @@ or DATA_DIR is in a user profile, set absolute paths in config.ini or switch the
 service to a suitable account via services.msc.
 """
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -94,8 +95,11 @@ class TicketService(win32serviceutil.ServiceFramework):
                 rt.start_http_redirect(hp, rt.https_port())
 
             rt.write_status_file("service")
+            # Use gethostname() directly (the value write_status_file stored) -
+            # re-reading the status file could return None on a transient read
+            # failure and None['host'] would crash a server that just started.
             message = (f"{rt.SERVICE_DISPLAY} gestartet – "
-                       f"https://{rt.read_status_file()['host']}:{rt.https_port()}")
+                       f"https://{socket.gethostname()}:{rt.https_port()}")
             servicemanager.LogInfoMsg(message)
             print(message)
 
@@ -141,15 +145,6 @@ def ensure_runtime_dlls():
                 print(f"Laufzeit-DLL fuer den Dienst bereitgestellt: {target}")
             except OSError as exc:
                 print(f"Konnte {source.name} nicht kopieren: {exc}")
-
-
-def _is_admin():
-    """True if the process is running with administrator rights."""
-    try:
-        import ctypes
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
-        return False
 
 
 def _sc(*args, timeout=30):
@@ -229,7 +224,7 @@ def main():
     # rights. Without this check only a cryptic pywin32 traceback
     # ("access denied") would appear - the most common source of confusion.
     privileged = {"install", "update", "remove", "start", "stop", "restart"}
-    if (commands & privileged) and not _is_admin():
+    if (commands & privileged) and not rt.is_admin():
         sys.exit(
             "FEHLER: Fuer diesen Befehl sind Administratorrechte noetig.\n"
             "Er aendert den Windows-Dienst und muss aus einer Eingabeaufforderung\n"

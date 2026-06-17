@@ -17,7 +17,7 @@
 ; Quelle der Versionsnummer ist version.py (__version__) im Projekt-Stamm.
 ; installer\Build-Setup.ps1 zaehlt diese beim Build hoch und synchronisiert den
 ; Wert in die naechste Zeile. Nicht von Hand aendern noetig.
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.3.0"
 #define MyAppPublisher "AUCOM"
 #define MyAppLauncher "server-und-konsole.bat"
 ; Muss mit rt.SERVICE_NAME (server_runtime.py) uebereinstimmen.

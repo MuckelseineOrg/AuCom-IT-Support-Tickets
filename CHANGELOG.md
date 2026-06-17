@@ -5,6 +5,65 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [SemVer](https://semver.org/lang/de/). Die Versionsnummer wird beim
 Installer-Build gesetzt (`build-installer.bat`), nicht hier von Hand.
 
+## [0.3.0] – 2026-06-17
+
+Vollständiger Code-Review von v0.2.1 (Bugs + Duplikate). Verhalten nach außen
+unverändert, abgesehen von den unten genannten Korrekturen.
+
+### Sicherheit / Datensicherheit
+- **users.json prozessübergreifend gesperrt:** Web-Server, Admin-Konsole und
+  `manage_users.py` (Notfall-CLI) sichern jede Lese-Ändern-Schreiben-Sequenz mit
+  einem gemeinsamen Datei-Lock (`io_utils.file_lock`). Bisher umgingen Konsole und
+  CLI den Server-Lock – gleichzeitige Änderungen konnten sich gegenseitig
+  überschreiben (verlorene Benutzer/Rollen).
+- **Audit-Log wird bei transientem Lesefehler nicht mehr geleert:** ein kurzzeitig
+  gesperrtes/unlesbares `audit.json` setzte zuvor den gesamten Verlauf auf einen
+  Eintrag zurück. Jetzt: Retry-Lesen; echte Korruption wird als
+  `audit.corrupt-<zeit>.json` beiseitegelegt, der Hauptverlauf bleibt erhalten.
+- **Atomare Writes kollidieren nicht mehr:** eindeutiger Temp-Dateiname pro
+  Schreibvorgang (statt fixem `.tmp`), sodass parallele Writer dieselbe Zieldatei
+  nicht mehr beschädigen können.
+- **Fehllogin blockiert keinen Worker-Thread mehr:** das feste `time.sleep(0.5)` pro
+  Fehlversuch entfällt (Slow-Hash + Lockout-Zähler genügen).
+
+### Behoben
+- `--service`-Start fängt Fehler beim App-/Server-Aufbau ab (kein kryptischer
+  Absturz, Statusdatei wird zuverlässig aufgeräumt) – analog zum Windows-Dienst.
+- Dienst-Logging kann sich nicht mehr in eine Endlosrekursion verfangen, wenn die
+  Logdatei zur Laufzeit unbeschreibbar wird (`_StreamToLogger` mit Reentrancy-Schutz).
+- `generate_cert.py` schreibt das Zertifikat jetzt an den konfigurierten
+  `SSL_CERT`/`SSL_KEY`-Pfad (vorher immer nach `certs/`, sodass der Server es nicht fand).
+- Windows-Schlüsselrechte (`harden_key_permissions`) gewähren der tatsächlichen
+  Dienst-Identität Lesezugriff und prüfen die Lesbarkeit nach – kein Aussperren mehr,
+  wenn der Dienst unter einem anderen Konto läuft.
+- HTTP→HTTPS-Weiterleitung behält den Query-String.
+- Windows-Dienst-Start nutzt `socket.gethostname()` direkt (kein None-Deref der
+  Statusdatei).
+- Konsole: `log N` lehnt negative/0-Werte ab; `_change_port` lehnt Ports < 1024 ab
+  (passend zur Eingabeaufforderung); belegter Port wertet Stop/Port-Wechsel-Ergebnis aus.
+- Zertifikat-Restlaufzeit rundet auf (kein „läuft in 0 Tagen ab" bei noch gültigem Cert).
+- Ticket-Pop-up: die im Speicher gehaltenen gesehenen IDs werden gekappt wie die
+  persistierte Liste – ein Archiv-Ticket erscheint nach Reload nicht erneut als „neu".
+
+### Geändert – intern (kein Verhaltensunterschied)
+- `io_utils.py` neu: `file_lock` (msvcrt/fcntl), `read_json` (Retry +
+  Korruptionstoleranz, ersetzt vier Kopien in `dev.py` u.a.), eindeutiger Temp-Name.
+- `server_runtime.cert_info()` delegiert SAN-/Gültigkeits-Parsing an `cert_manager`;
+  `write_status_file` nutzt `atomic_write_json`; `is_admin()` an einer Stelle (von
+  Konsole und Dienst genutzt); `cert_manager` stellt `iso`/`jsonify_cert_info` bereit.
+- Benutzerregeln-Orchestrierung (`apply_set_admin`/`apply_remove`/`describe_user`/
+  `prompt_new_password`) in `user_management.py` zusammengeführt (Konsole + CLI).
+- `apiFetch` (401/403-Redirect) und `showMsg` aus den Templates nach
+  `static/js/common.js` gezogen; Ticket-Eingabevalidierung als `_parse_ticket_input`
+  geteilt; Datenpfad-Auflösung an einer Stelle (`server_runtime.resolve_data_dir`).
+
+### Hinweis
+- **`DATA_DIR`-Standard vereinheitlicht:** Web-App und `manage_users.py` nutzen jetzt
+  denselben Default wie der Server (Windows: `%PROGRAMDATA%\IT-Support-Tickets`),
+  vorher `./data` neben dem Code. Im Normalbetrieb setzt der Installer `DATA_DIR`
+  ohnehin explizit. Wer das mitgelieferte `data/` weiterverwenden will, setzt
+  `DATA_DIR` in der `config.ini` auf dessen Pfad.
+
 ## [0.2.1] – 2026-06-17
 
 ### Sicherheit

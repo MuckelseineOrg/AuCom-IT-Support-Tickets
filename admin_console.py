@@ -28,7 +28,6 @@ the server only at startup -- they take effect only after a service restart.
 import cmd
 import ctypes
 import getpass
-import json
 import os
 import subprocess
 import sys
@@ -40,7 +39,7 @@ from dotenv import dotenv_values
 
 import server_runtime as rt
 import user_management as um
-from user_management import read_password as _read_password
+from io_utils import file_lock, read_json
 
 ENV_FILE = rt.BASE_DIR / "config.ini"
 WIN_SERVICE = rt.BASE_DIR / "win_service.py"
@@ -84,19 +83,9 @@ def validate_setting(key, value):
 # Small helpers
 # ---------------------------------------------------------------------------
 
-def _is_admin():
-    try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
-        return False
-
-
 def _count_json_list(path):
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-        return len(data) if isinstance(data, list) else 0
-    except (OSError, ValueError):
-        return 0
+    data = read_json(path, default=[])
+    return len(data) if isinstance(data, list) else 0
 
 
 def _env_value(key):
@@ -340,28 +329,29 @@ class AdminConsole(cmd.Cmd):
             return
         print(f"{len(users)} Benutzer:")
         for name, info in sorted(users.items(), key=lambda kv: kv[0].casefold()):
-            created = (info.get("created") or "").split("T")[0]
-            role = "Administrator" if info.get("is_admin") else "Benutzer"
-            extra = f", angelegt {created}" if created else ""
-            print(f"  - {name} [{role}{extra}]")
+            print(um.describe_user(name, info))
 
+    # Every mutator takes the SAME locks the web server uses: the in-process
+    # _users_lock (server.py interactive mode shares this process) AND the
+    # cross-process file_lock (a separately running service vs. this --console).
     def _user_add(self, name, make_admin=False):
         app = self._app()
-        users = app._read_users_raw()
-        if app.find_user(users, name)[0] is not None:
-            print(f"Benutzer „{name}“ existiert bereits (Login ist nicht "
-                  f"groß-/kleinschreibungssensitiv).")
-            return
-        pw = self._new_password()
+        pw = self._new_password()  # prompt BEFORE locking
         if pw is None:
             return
-        error = app.validate_new_user(name, pw, users)
-        if error:
-            print(f"Abbruch: {error}")
-            return
-        is_admin = make_admin or len(users) == 0  # the first user becomes admin
-        users[name] = um.new_user_entry(pw, is_admin)
-        app.save_users(users)
+        with app._users_lock, file_lock(app.USERS_FILE):
+            users = app._read_users_raw()
+            if app.find_user(users, name)[0] is not None:
+                print(f"Benutzer „{name}“ existiert bereits (Login ist nicht "
+                      f"groß-/kleinschreibungssensitiv).")
+                return
+            error = app.validate_new_user(name, pw, users)
+            if error:
+                print(f"Abbruch: {error}")
+                return
+            is_admin = make_admin or len(users) == 0  # the first user becomes admin
+            users[name] = um.new_user_entry(pw, is_admin)
+            app.save_users(users)
         app.audit("Benutzer angelegt",
                   f"„{name}“{' (Administrator)' if is_admin else ''} über Konsole",
                   actor=self.actor)
@@ -370,71 +360,63 @@ class AdminConsole(cmd.Cmd):
 
     def _user_password(self, name):
         app = self._app()
-        users = app._read_users_raw()
-        stored, _ = app.find_user(users, name)
-        if stored is None:
-            print("Abbruch: Benutzer nicht gefunden.")
-            return
-        pw = self._new_password()
+        pw = self._new_password()  # prompt BEFORE locking
         if pw is None:
             return
-        um.set_password(users[stored], pw)
-        app.save_users(users)
+        with app._users_lock, file_lock(app.USERS_FILE):
+            users = app._read_users_raw()
+            stored, _ = app.find_user(users, name)
+            if stored is None:
+                print("Abbruch: Benutzer nicht gefunden.")
+                return
+            um.set_password(users[stored], pw)
+            app.save_users(users)
         app.audit("Passwort geändert", f"„{stored}“ über Konsole", actor=self.actor)
         print(f"Passwort für „{stored}“ geändert. Bestehende Anmeldungen wurden beendet.")
 
     def _user_admin(self, name, revoke=False):
         app = self._app()
-        users = app._read_users_raw()
-        stored, _ = app.find_user(users, name)
-        if stored is None:
-            print("Abbruch: Benutzer nicht gefunden.")
-            return
-        if revoke:
-            if um.is_last_admin(users, stored):
-                print("Abbruch: Der letzte Administrator kann nicht herabgestuft werden.")
+        with app._users_lock, file_lock(app.USERS_FILE):
+            users = app._read_users_raw()
+            stored, error = um.apply_set_admin(users, name, revoke=revoke)
+            if error:
+                print(f"Abbruch: {error}")
                 return
-            users[stored]["is_admin"] = False
-            message = f"„{stored}“ ist kein Administrator mehr."
-        else:
-            users[stored]["is_admin"] = True
-            message = f"„{stored}“ ist jetzt Administrator."
-        app.save_users(users)
+            app.save_users(users)
+        message = (f"„{stored}“ ist kein Administrator mehr." if revoke
+                   else f"„{stored}“ ist jetzt Administrator.")
         app.audit("Admin-Rechte geändert", message, actor=self.actor)
         print(message)
 
     def _user_remove(self, name):
         app = self._app()
-        users = app._read_users_raw()
-        stored, _ = app.find_user(users, name)
+        # Pre-lookup (outside the lock) for the confirmation prompt; the
+        # authoritative not-found/last-admin check happens under the lock.
+        stored = app.find_user(app._read_users_raw(), name)[0]
         if stored is None:
             print("Abbruch: Benutzer nicht gefunden.")
-            return
-        if um.is_last_admin(users, stored):
-            print("Abbruch: Der letzte Administrator kann nicht gelöscht werden. "
-                  "Erst einen anderen Admin anlegen.")
             return
         if sys.stdin.isatty():
             confirm = input(f"Benutzer „{stored}“ wirklich löschen? [j/N] ").strip().lower()
             if confirm not in ("j", "ja", "y", "yes"):
                 print("Abgebrochen.")
                 return
-        del users[stored]
-        app.save_users(users)
-        app.audit("Benutzer gelöscht", f"„{stored}“ über Konsole", actor=self.actor)
-        print(f"Benutzer „{stored}“ gelöscht. ({len(users)} verbleiben) "
+        with app._users_lock, file_lock(app.USERS_FILE):
+            users = app._read_users_raw()
+            removed, error = um.apply_remove(users, name)
+            if error:
+                print(f"Abbruch: {error}")
+                return
+            app.save_users(users)
+        app.audit("Benutzer gelöscht", f"„{removed}“ über Konsole", actor=self.actor)
+        print(f"Benutzer „{removed}“ gelöscht. ({len(users)} verbleiben) "
               "Eine bestehende Anmeldung endet beim nächsten Aufruf.")
 
     def _new_password(self):
-        app = self._app()
-        pw = _read_password("Neues Passwort: ")
-        if len(pw) < app.MIN_PASSWORD_LEN:
-            print(f"Abbruch: Passwort muss mindestens {app.MIN_PASSWORD_LEN} Zeichen haben.")
+        pw, error = um.prompt_new_password("Neues Passwort: ")
+        if error:
+            print(f"Abbruch: {error}")
             return None
-        if sys.stdin.isatty():
-            if pw != _read_password("Passwort wiederholen: "):
-                print("Abbruch: Passwörter stimmen nicht überein.")
-                return None
         return pw
 
     # -- Settings ------------------------------------------------------------
@@ -559,6 +541,9 @@ class AdminConsole(cmd.Cmd):
         except ValueError:
             print("Verwendung: log [Zeilenzahl]")
             return
+        if n <= 0:  # tail_log uses lines[-n:]; n<=0 would invert the meaning
+            print("Verwendung: log [positive Zeilenzahl]")
+            return
         lines = rt.tail_log(n)
         if not lines:
             print(f"Keine Logdatei vorhanden ({rt.LOG_FILE}).")
@@ -673,17 +658,11 @@ class AdminConsole(cmd.Cmd):
             return self._app()._read_users_raw()
         except Exception:
             # if the app import fails (e.g. broken config.ini), read directly
-            try:
-                data = json.loads(rt.USERS_FILE.read_text(encoding="utf-8"))
-                return data if isinstance(data, dict) else {}
-            except (OSError, ValueError):
-                return {}
+            data = read_json(rt.USERS_FILE, default={})
+            return data if isinstance(data, dict) else {}
 
     def _open_tickets(self):
-        try:
-            data = json.loads(rt.TICKETS_FILE.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return 0
+        data = read_json(rt.TICKETS_FILE, default=[])
         if not isinstance(data, list):
             return 0
         return sum(1 for t in data if (t.get("status") or "Offen") == "Offen")

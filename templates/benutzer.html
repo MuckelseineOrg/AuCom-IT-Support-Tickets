@@ -234,21 +234,7 @@
         const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
         const CURRENT_USER = {{ (current_user or '') | tojson }};
 
-        function showMsg(id, text, ok) {
-            const el = document.getElementById(id);
-            el.textContent = text;
-            el.className = 'msg ' + (ok ? 'ok' : 'err');
-            el.style.display = 'block';
-        }
-
-        async function apiFetch(url, options) {
-            const r = await fetch(url, options);
-            if (r.status === 401) {
-                window.location.href = '/login?next=' + encodeURIComponent('/benutzer');
-                throw new Error('Nicht angemeldet');
-            }
-            return r;
-        }
+        // showMsg (boolean-kompatibel) + apiFetch stammen aus common.js.
 
         async function loadUsers() {
             if (!IS_ADMIN) return;

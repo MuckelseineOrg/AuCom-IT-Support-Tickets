@@ -733,16 +733,7 @@
     <script>
         const API_BASE = '/api';
 
-        // Zentrale fetch-Hülle: Läuft die Anmeldung ab (401), zur Login-Seite
-        // umleiten statt stumm im Hintergrund zu scheitern
-        async function apiFetch(url, options) {
-            const response = await fetch(url, options);
-            if (response.status === 401) {
-                window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname);
-                throw new Error('Nicht angemeldet');
-            }
-            return response;
-        }
+        // apiFetch (401-Redirect / 403) stammt aus common.js.
 
         // Seiten-Modus (von Flask gesetzt) und zugehöriger Bucket
         const PAGE = "{{ page }}";

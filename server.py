@@ -82,17 +82,26 @@ def run_service_mode():
             print(f"Start abgebrochen: {p}")
         sys.exit(1)
 
-    app = rt.get_app()
-    server = rt.build_https_server(app)
-    hp = rt.http_port()
-    if hp:
-        rt.start_http_redirect(hp, rt.https_port())
-    rt.write_status_file("service")
-    print(f"IT-Support-Tickets gestartet (HTTPS-Port {rt.https_port()}).")
+    # Build + start inside one try/except: if the app import (dev.py) or the
+    # TLS bind fails, log the real cause instead of dying with a bare traceback,
+    # and always clear the status file. Mirrors win_service.SvcDoRun.
+    server = None
     try:
+        app = rt.get_app()
+        server = rt.build_https_server(app)
+        hp = rt.http_port()
+        if hp:
+            rt.start_http_redirect(hp, rt.https_port())
+        rt.write_status_file("service")
+        print(f"IT-Support-Tickets gestartet (HTTPS-Port {rt.https_port()}).")
         server.start()
     except KeyboardInterrupt:
-        server.stop()
+        if server is not None:
+            server.stop()
+    except Exception:
+        import traceback
+        print("Start fehlgeschlagen:\n" + traceback.format_exc())
+        sys.exit(1)
     finally:
         rt.clear_status_file()
 
@@ -123,8 +132,8 @@ def _change_port():
     raw = input("  Neuer HTTPS-Port (1024–65535, leer = abbrechen): ").strip()
     if not raw:
         return False
-    if not raw.isdigit() or not (1 <= int(raw) <= 65535):
-        print("  Keine gültige Portnummer.")
+    if not raw.isdigit() or not (1024 <= int(raw) <= 65535):
+        print("  Keine gültige Portnummer (1024–65535).")
         return False
     new_port = int(raw)
     if not rt.bind_port_available(new_port):
@@ -172,9 +181,13 @@ def _ensure_port_free():
         print("    [a] Abbrechen")
         choice = input("  Auswahl: ").strip().lower()
         if choice == "d" and owner and owner.get("service"):
-            _stop_service_and_wait(port)
+            if not _stop_service_and_wait(port):
+                print("  Der Dienst wurde nicht beendet – Start abgebrochen.")
+                return False
         elif choice == "p":
-            _change_port()
+            if not _change_port():
+                print("  Port nicht geändert – Start abgebrochen.")
+                return False
         else:
             print("  Start abgebrochen.")
             return False

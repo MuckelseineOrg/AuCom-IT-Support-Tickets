@@ -20,7 +20,6 @@ without the variable (e.g. "repeat setup" / bootstrap.cmd directly) the run is a
 harmless repair - existing data is preserved.
 Exit code 0 = success.
 """
-import json
 import os
 import secrets
 import shutil
@@ -45,6 +44,7 @@ os.chdir(BASE_DIR)
 try:
     import server_runtime as rt
     from admin_console import _set_env_value, _env_value
+    from io_utils import read_json
 except ImportError as exc:
     sys.exit(f"Abhaengigkeiten fehlen ({exc}). Wurde die venv korrekt angelegt?")
 
@@ -135,12 +135,7 @@ def step_config():
     # (server_runtime binds the data paths at import time).
     from dotenv import load_dotenv
     load_dotenv(ENV_FILE, override=True)
-    rt.DATA_DIR = Path(os.environ.get("DATA_DIR") or rt._default_data_dir())
-    rt.USERS_FILE = rt.DATA_DIR / "users.json"
-    rt.TICKETS_FILE = rt.DATA_DIR / "tickets.json"
-    rt.AUDIT_FILE = rt.DATA_DIR / "audit.json"
-    rt.STATUS_FILE = rt.DATA_DIR / "server-status.json"
-    rt.LOG_FILE = rt.DATA_DIR / "server.log"
+    rt.rebind_paths()  # re-derive DATA_DIR + all data-file paths from the env
 
 
 # ---------------------------------------------------------------------------
@@ -206,10 +201,8 @@ def step_admin():
         info("Den ersten Benutzer spaeter im Browser (Einrichtungsseite) anlegen.")
         return
 
-    try:
-        users = json.loads(rt.USERS_FILE.read_text(encoding="utf-8")) \
-            if rt.USERS_FILE.exists() else {}
-    except (OSError, ValueError):
+    users = read_json(rt.USERS_FILE, default={})
+    if not isinstance(users, dict):
         users = {}
     if users:
         info(f"Es sind bereits {len(users)} Benutzer vorhanden - Anlage uebersprungen.")

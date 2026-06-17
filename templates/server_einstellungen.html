@@ -151,17 +151,7 @@
     <script src="/static/js/common.js"></script>
     <script>
         const KEYS = ['HTTPS_PORT','HTTP_PORT','SESSION_HOURS','DATA_DIR','SSL_CERT','SSL_KEY'];
-        function showMsg(id, text, cls) {
-            const el = document.getElementById(id);
-            el.textContent = text; el.className = 'msg ' + (cls || 'ok');
-            el.style.display = text ? 'block' : 'none';
-        }
-        async function apiFetch(url, options) {
-            const r = await fetch(url, options);
-            if (r.status === 401) { window.location.href = '/login?next=' +
-                encodeURIComponent('/einstellungen/server'); throw new Error('Nicht angemeldet'); }
-            return r;
-        }
+        // apiFetch + showMsg stammen aus common.js.
 
         async function loadCfg() {
             const d = await (await apiFetch('/api/server/config')).json();

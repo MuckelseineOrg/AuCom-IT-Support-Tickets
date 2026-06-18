@@ -99,9 +99,9 @@ def read_json(path, default=None, *, retries=ATOMIC_WRITE_MAX_RETRIES):
 # Cross-process advisory file lock (sidecar <target>.lock)
 # ---------------------------------------------------------------------------
 # Serializes read-modify-write cycles on a shared JSON file ACROSS processes:
-# the web server (dev.py), the admin console (admin_console.py) and the recovery
-# CLI (manage_users.py) all acquire the same lock around load->mutate->save, so a
-# concurrent edit can no longer overwrite another's change (lost update).
+# the web server (dev.py) and the recovery CLI (manage_users.py) acquire the same
+# lock around load->mutate->save, so a concurrent edit can no longer overwrite
+# another's change (lost update).
 
 if os.name == "nt":
     import msvcrt

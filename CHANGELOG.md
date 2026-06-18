@@ -7,48 +7,54 @@ Installer-Build gesetzt (`build-installer.bat`), nicht hier von Hand.
 
 ## [0.4.0] – 2026-06-18
 
-Azure-Implementierung: Die App terminiert **kein TLS** mehr selbst. Im Betrieb
-läuft sie als **Azure App Service** (oder hinter einem Reverse Proxy), der
-HTTPS am Edge terminiert und einfaches HTTP an die App weiterleitet.
+Azure-Implementierung: Aus der selbst gehosteten Windows-Anwendung wird eine
+**reine WSGI-App** (`dev:app`) für **Azure App Service**. App Service terminiert
+HTTPS am Edge und serviert die App über seinen eigenen gunicorn. Self-Hosting
+(cheroot), Windows-Dienst, Admin-Konsole, der Inno-Setup-Installer samt
+Code-Signing und alle `.bat`/`.cmd`-Skripte entfallen.
 
 ### Entfernt – HTTPS-Zertifikatsverwaltung
-- **Gesamte Zertifikatsverwaltung entfernt:** `cert_manager.py` und
-  `generate_cert.py` gelöscht, ebenso die Web-Seite „Zertifikat"
-  (`templates/zertifikat.html`) samt aller `/api/zertifikat/*`-Endpunkte
-  (Status/Import/Validieren/Selbstsigniert/Org-Identität/Neustart).
-- **Konsole:** der Befehl `cert` / `cert renew` entfällt; die Status-Anzeige
-  zeigt keine Zertifikatsinfos mehr.
-- **Abhängigkeit `cryptography` entfernt** (wurde nur für die Zertifikate
-  benötigt).
-- Einstellungen `SSL_CERT`, `SSL_KEY` und der HTTP→HTTPS-Redirect-Port
-  `HTTP_PORT` entfallen.
+- `cert_manager.py` und `generate_cert.py` gelöscht, ebenso die Web-Seite
+  „Zertifikat" (`templates/zertifikat.html`) samt aller `/api/zertifikat/*`-
+  Endpunkte. Abhängigkeit `cryptography` entfernt. Einstellungen `SSL_CERT`,
+  `SSL_KEY`, `HTTP_PORT` entfallen. TLS macht jetzt Azure App Service.
 
-### Geändert – Betrieb auf HTTP umgestellt
-- Der cheroot-Server läuft jetzt **plain HTTP** (kein `BuiltinSSLAdapter`).
-  `build_https_server` → `build_server`, `https_is_up` → `server_is_up`.
-- **`HTTPS_PORT` → `PORT`** (Standard `8000`). Azure App Service injiziert
-  `PORT` selbst; on-prem aus der `config.ini`.
+### Entfernt – Self-Hosting, Installer, Konsole, Skripte
+- **cheroot-Self-Hosting:** `server.py`, `win_service.py` (Windows-Dienst),
+  `admin_console.py` (Admin-Konsole) und `server_runtime.py` gelöscht. Die
+  Datenpfad-Auflösung lebt jetzt im schlanken `config.py`.
+- **Inno-Setup-Installer komplett entfernt:** `installer/` (`SupportTickets.iss`,
+  `Build-Setup.ps1`, `New-Release.ps1`, `app.ico`, `wizardsmall.bmp`,
+  `hinweis.txt`) und `installer_apply.py` gelöscht – inkl. Code-Signing
+  (`New-SigningCert.ps1`, `installer/signing/`).
+- **Alle Batch-/CMD-Skripte gelöscht:** `bootstrap.cmd`, `build-installer.bat`,
+  `new-release.bat`, `konsole.bat`, `server-und-konsole.bat`, `update.bat`.
+- **Web-Admin „Einstellungen" entfernt:** die Seiten Status / Server & Netzwerk
+  / Neustart (`templates/einstellungen.html`, `status.html`,
+  `server_einstellungen.html`) und ihre APIs (`/api/server/status|config|secret|
+  restart`) hingen am Self-Hosting (Statusdatei, Dienst, Port, Neustart) und sind
+  auf App Service gegenstandslos. Menü-Link „Einstellungen" entfernt.
+  Benutzerverwaltung und Audit-Protokoll bleiben.
+- Abhängigkeiten `cheroot` und `pywin32` aus `requirements.txt` entfernt.
+
+### Geändert
 - **ProxyFix** (`werkzeug`): die App vertraut den `X-Forwarded-*`-Headern, damit
-  Schema/Host/`is_secure` hinter dem TLS-terminierenden Proxy stimmen – nötig
-  für Secure-Session-Cookies und die CSRF-Origin-Prüfung.
-- `SESSION_COOKIE_SECURE` wird **nicht mehr erzwungen**, sondern per
-  `config.ini`/App-Setting gesteuert (auf Azure `true` setzen, „HTTPS Only"
-  aktivieren; für direkten HTTP-On-Prem-Start `false` lassen).
-- Installer (`installer_apply.py`, `SupportTickets.iss`, `bootstrap.cmd`):
-  kein Zertifikatsschritt mehr, Wizard fragt einen **HTTP-Port** ab
-  (`STK_HTTPS_PORT` → `STK_PORT`); URLs/Hinweise auf `http://` umgestellt.
-- Dateien: `server_runtime.py`, `server.py`, `win_service.py`,
-  `admin_console.py`, `dev.py`, `installer_apply.py`, `config.example.ini`,
-  `requirements.txt`, `.gitignore`, `templates/einstellungen.html`,
-  `templates/server_einstellungen.html`, `templates/status.html`,
-  `static/js/common.js`, `installer/SupportTickets.iss`,
-  `installer/New-Release.ps1`, `bootstrap.cmd`, `konsole.bat`, `update.bat`,
-  `README.md`.
+  Schema/Host/`is_secure` hinter dem TLS-terminierenden App Service stimmen –
+  nötig für Secure-Session-Cookies und die CSRF-Origin-Prüfung.
+- `SESSION_COOKIE_SECURE` wird nicht erzwungen, sondern per App-Setting
+  gesteuert (auf Azure `true` + „HTTPS Only"). Login/`SECRET_KEY` über die
+  App-Settings `REQUIRE_LOGIN=true` / `SECRET_KEY` setzen.
+- `python dev.py` startet weiterhin den Flask-Dev-Server (nur lokal, 127.0.0.1).
+- `README.md` / `config.example.ini` auf das App-Service-Modell umgeschrieben.
 
 ### Migrationshinweis
-- Vorhandene `config.ini`: `HTTPS_PORT` in `PORT` umbenennen (bzw. von Azure
-  setzen lassen), `HTTP_PORT`/`SSL_CERT`/`SSL_KEY` entfernen. Der `certs/`-Ordner
-  und die `cert_config.json` werden nicht mehr verwendet.
+- **Betrieb:** App als `dev:app` auf Azure App Service deployen; App-Settings
+  `SECRET_KEY`, `REQUIRE_LOGIN=true`, `SESSION_COOKIE_SECURE=true`, `DATA_DIR`
+  (persistenter Speicher!) setzen, „HTTPS Only" aktivieren.
+- Vorhandene `config.ini`: `HTTPS_PORT`/`HTTP_PORT`/`SSL_CERT`/`SSL_KEY` entfernen.
+  `certs/` und `cert_config.json` werden nicht mehr verwendet.
+- Wer bisher den Windows-Dienst/Installer nutzte: dieser Weg entfällt – der
+  Betrieb läuft ausschließlich über Azure App Service.
 
 ## [0.3.0] – 2026-06-17
 

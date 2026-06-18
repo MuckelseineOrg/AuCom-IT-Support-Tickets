@@ -5,8 +5,7 @@ session_epoch, ...}}``. The callers own loading, atomic saving, auditing and
 the user-facing output; this module only enforces the rules so a fix (e.g. the
 password length or the last-admin protection) lands in exactly one place.
 
-Used by the web API (dev.py), the recovery CLI (manage_users.py) and the admin
-console (admin_console.py).
+Used by the web API (dev.py) and the recovery CLI (manage_users.py).
 """
 import getpass
 import sys

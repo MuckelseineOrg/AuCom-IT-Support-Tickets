@@ -592,7 +592,6 @@
             <div class="user-bar">
                 {% if current_user %}👤 Angemeldet als <strong>{{ current_user }}</strong>{% endif %}
                 {% if is_admin %}<a href="/benutzer">Benutzer verwalten</a>{% elif current_user %}<a href="/benutzer">Mein Konto</a>{% endif %}
-                {% if is_admin %}<a href="/einstellungen">Einstellungen</a>{% endif %}
                 {% if current_user %}<a href="/logout">Abmelden</a>{% endif %}
             </div>
             {% endif %}

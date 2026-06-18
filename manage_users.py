@@ -4,6 +4,7 @@ Normally users are managed conveniently via the web interface
 (link „Benutzer verwalten" top right, or initial setup on the first
 start). This script is the EMERGENCY/RECOVERY tool - e.g. when the
 administrator password was forgotten or you locked yourself out.
+On Azure App Service run it via the SSH/console of the instance.
 
 Usage:
   python manage_users.py add <name> [--admin]   create user
@@ -17,8 +18,8 @@ The accounts are stored in users.json - passwords are only stored
 as a hash (scrypt via werkzeug) and are not recoverable.
 
 Every mutation runs inside a cross-process file lock (io_utils.file_lock), the
-same lock the web server and the admin console use, so a concurrent edit can no
-longer overwrite this tool's change (and vice versa).
+same lock the web server uses, so a concurrent edit can no longer overwrite this
+tool's change (and vice versa).
 """
 import argparse
 import sys
@@ -26,7 +27,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-import server_runtime as rt
+import config
 from io_utils import atomic_write_json, file_lock, read_json_retry
 from user_management import (apply_remove, apply_set_admin, describe_user,
                              find_user, new_user_entry, prompt_new_password,
@@ -34,8 +35,8 @@ from user_management import (apply_remove, apply_set_admin, describe_user,
 
 BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR / "config.ini")
-# DATA_DIR resolution is shared with the server (single source in server_runtime)
-DATA_DIR = rt.resolve_data_dir()
+# DATA_DIR resolution is shared with the web app (single source in config)
+DATA_DIR = config.resolve_data_dir()
 USERS_FILE = DATA_DIR / "users.json"
 
 

@@ -1,5 +1,4 @@
 Flask==3.0.0
 python-dotenv==1.0.0
-cheroot==11.1.2
-# Nur für den Windows-Dienst (win_service.py) nötig – auf Nicht-Windows ignorieren.
-pywin32>=306; platform_system == "Windows"
+# Reine WSGI-App (dev:app). Azure App Service (Linux/Python) bringt seinen
+# eigenen WSGI-Runner (gunicorn) mit; lokal genügt der Flask-Dev-Server.

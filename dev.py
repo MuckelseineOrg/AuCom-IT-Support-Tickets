@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
-import server_runtime as rt
+import config
 from io_utils import (atomic_write_json, read_json, read_json_retry, file_lock)
 from user_management import (find_user, validate_new_user, new_user_entry,
                              set_password, is_last_admin, MIN_PASSWORD_LEN)
@@ -27,14 +27,13 @@ except Exception:  # version.py missing -> non-fatal fallback
 
 BASE_DIR = Path(__file__).parent
 # Load config.ini (if present) - already-set environment variables
-# (e.g. forced by server.py) take precedence
+# (e.g. Azure App Service app settings) take precedence
 load_dotenv(BASE_DIR / "config.ini")
 
-# Data directory: resolved centrally in server_runtime (single source for the
-# DATA_DIR default), so the web app, the recovery CLI and the service agree on
-# the location. Switchable via DATA_DIR - recommended for server operation, to
-# store the data (and the audit log) OUTSIDE a OneDrive/sync folder.
-DATA_DIR = rt.resolve_data_dir()
+# Data directory: resolved centrally in config (single source for the DATA_DIR
+# default), so the web app and the recovery CLI agree on the location. On Azure
+# App Service set DATA_DIR explicitly (e.g. to persistent storage).
+DATA_DIR = config.resolve_data_dir()
 DATA_FILE = DATA_DIR / "tickets.json"
 USERS_FILE = DATA_DIR / "users.json"
 AUDIT_FILE = DATA_DIR / "audit.json"
@@ -46,8 +45,9 @@ def env_bool(name, default=False):
         return default
     return val.strip().lower() in ("1", "true", "yes", "on", "ja")
 
-# Login requirement: active on the server (server.py enforces it), off by
-# default during local development - switchable via config.ini / environment variable.
+# Login requirement: set REQUIRE_LOGIN=true in production (Azure App Service app
+# setting); off by default for local development - switchable via config.ini /
+# environment variable.
 REQUIRE_LOGIN = env_bool("REQUIRE_LOGIN", False)
 SESSION_HOURS = int(os.environ.get("SESSION_HOURS", "12"))
 
@@ -1110,167 +1110,6 @@ def get_config():
         "status": STATUS,
     })
 
-# ---------------------------------------------------------------------------
-# Settings hub (admins only): status overview, server/network config, restart
-# ---------------------------------------------------------------------------
-
-@app.route('/einstellungen')
-@admin_required
-def einstellungen():
-    return render_template('einstellungen.html',
-                           current_user=session.get('user'),
-                           is_admin=user_is_admin())
-
-@app.route('/einstellungen/status')
-@admin_required
-def einstellungen_status():
-    return render_template('status.html',
-                           current_user=session.get('user'),
-                           is_admin=user_is_admin())
-
-@app.route('/einstellungen/server')
-@admin_required
-def einstellungen_server():
-    return render_template('server_einstellungen.html',
-                           current_user=session.get('user'),
-                           is_admin=user_is_admin())
-
-@app.route('/api/server/status')
-@admin_required
-def api_server_status():
-    """Console-like status snapshot for the status page."""
-    import socket
-    import server_runtime as rt
-    st = rt.read_status_file()
-    port = (st or {}).get('port', rt.port())
-    host = (st or {}).get('host') or socket.gethostname()
-    ips = rt.local_ip_addresses()
-    urls = [f"http://localhost:{port}"]
-    urls += [f"http://{ip}:{port}" for ip in ips]
-    if host:
-        urls.append(f"http://{host}:{port}")
-
-    try:
-        users = load_users()
-    except Exception:
-        users = {}
-    admin_count = sum(1 for u in users.values()
-                      if isinstance(u, dict) and u.get('is_admin'))
-    try:
-        with _data_lock:
-            all_tickets = load_tickets()
-        open_states = bucket_status('offen')
-        tickets_open = sum(1 for t in all_tickets
-                           if normalize_ticket(t).get('status') in open_states)
-        tickets_total = len(all_tickets)
-    except Exception:
-        tickets_open = tickets_total = None
-    with _audit_lock:
-        audit_data = read_json(AUDIT_FILE, default=[])
-    audit_count = len(audit_data) if isinstance(audit_data, list) else None
-
-    svc = rt.service_status()
-    return jsonify({
-        "version": APP_VERSION,
-        "running": rt.server_is_up(port),
-        "mode": (st or {}).get('mode'),
-        "pid": (st or {}).get('pid'),
-        "started": (st or {}).get('started'),
-        "host": host,
-        "port": port,
-        "ips": ips,
-        "urls": urls,
-        "service": {"installed": svc.get('installed'), "state": svc.get('state')},
-        "data_dir": str(rt.DATA_DIR),
-        "users": len(users),
-        "admins": admin_count,
-        "tickets_open": tickets_open,
-        "tickets_total": tickets_total,
-        "audit": audit_count,
-        "session_hours": rt.session_hours(),
-        "restart_capability": rt.restart_capability(),
-    })
-
-# Keys editable from the web (SECRET_KEY has its own regenerate action).
-_WEB_SETTINGS = ("PORT", "SESSION_HOURS", "DATA_DIR")
-
-@app.route('/api/server/config')
-@admin_required
-def api_server_config_get():
-    import server_runtime as rt
-    from admin_console import _env_value
-    secret = _env_value("SECRET_KEY")
-    settings = {k: (_env_value(k) or "") for k in _WEB_SETTINGS}
-    effective = {
-        "PORT": str(rt.port()),
-        "SESSION_HOURS": str(rt.session_hours()),
-        "DATA_DIR": str(rt.DATA_DIR),
-    }
-    cfg = rt.BASE_DIR / "config.ini"
-    writable = os.access(cfg, os.W_OK) if cfg.exists() \
-        else os.access(rt.BASE_DIR, os.W_OK)
-    return jsonify({
-        "settings": settings,
-        "effective": effective,
-        "secret_set": bool(secret),
-        "secret_len": len(secret) if secret else 0,
-        "config_file": str(cfg),
-        "config_writable": writable,
-        "restart_capability": rt.restart_capability(),
-    })
-
-@app.route('/api/server/config', methods=['POST'])
-@admin_required
-def api_server_config_set():
-    from admin_console import validate_setting, _set_env_value
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Ungültiger JSON-Body"}), 400
-    changes = {}
-    for key in _WEB_SETTINGS:
-        if key not in data:
-            continue
-        value = (data.get(key) or "").strip()
-        err = validate_setting(key, value)
-        if err:
-            return jsonify({"error": f"{key}: {err}"}), 400
-        changes[key] = value
-    if not changes:
-        return jsonify({"error": "Keine Änderungen übergeben."}), 400
-    try:
-        for key, value in changes.items():
-            _set_env_value(key, value)
-    except OSError as exc:
-        app.logger.exception("config.ini schreiben fehlgeschlagen")
-        return jsonify({"error": f"config.ini nicht schreibbar: {exc}"}), 500
-    audit("Server-Einstellungen geändert",
-          ", ".join(f"{k}={v or '(leer)'}" for k, v in changes.items()))
-    return jsonify({"ok": True, "changed": list(changes),
-                    "hint": "Gilt nach einem Neustart."})
-
-@app.route('/api/server/secret', methods=['POST'])
-@admin_required
-def api_server_secret():
-    import secrets
-    from admin_console import _set_env_value
-    try:
-        _set_env_value("SECRET_KEY", secrets.token_hex(32))
-    except OSError as exc:
-        app.logger.exception("SECRET_KEY schreiben fehlgeschlagen")
-        return jsonify({"error": f"config.ini nicht schreibbar: {exc}"}), 500
-    audit("SECRET_KEY neu erzeugt",
-          "Alle Benutzer werden nach dem Neustart abgemeldet.")
-    return jsonify({"ok": True,
-                    "hint": "Gilt nach Neustart und meldet alle Benutzer ab."})
-
-@app.route('/api/server/restart', methods=['POST'])
-@admin_required
-def api_server_restart():
-    import server_runtime as rt
-    result = rt.request_restart()
-    audit("Server-Neustart angefordert", f"Modus: {result.get('mode')}")
-    return jsonify(result), (200 if result.get("ok") else 409)
-
 @app.route('/api/tickets')
 @login_required
 def get_tickets():
@@ -1428,6 +1267,8 @@ def delete_ticket(ticket_id):
 if __name__ == '__main__':
     if not REQUIRE_LOGIN:
         print("Hinweis: Dev-Modus ohne Login (nur lokal erreichbar)."
-              " Für den Server-Betrieb: python server.py")
-    # Deliberately only on 127.0.0.1 - the dev server is not reachable from the network
+              " Im Betrieb läuft die App als WSGI-App (dev:app) auf Azure App"
+              " Service; REQUIRE_LOGIN=true + SECRET_KEY dort als App-Setting.")
+    # Local dev only on 127.0.0.1 (Flask dev server). In production Azure App
+    # Service serves the WSGI app 'dev:app' via its own gunicorn.
     app.run(debug=False, host='127.0.0.1', port=5000)

@@ -1,12 +1,12 @@
 @echo off
 REM Admin-Konsole fuer das laufende Ticket-Dashboard (Hintergrund-Dienst).
 REM Doppelklick oeffnet die Verwaltungs-Eingabeaufforderung: status / users /
-REM settings / cert / service ...  Startet selbst KEINEN Server.
+REM settings / service ...  Startet selbst KEINEN Server.
 chcp 65001>nul
 cd /d "%~dp0"
 
 REM Das venv-Python verwenden - nur dort liegen die Abhaengigkeiten
-REM (dotenv, cryptography, flask, pywin32). Das System-Python wuerde sofort
+REM (dotenv, flask, pywin32). Das System-Python wuerde sofort
 REM mit "No module named 'dotenv'" abbrechen und das Fenster schliessen.
 if not exist "venv\Scripts\python.exe" (
     echo [Fehler] Virtuelle Umgebung venv nicht gefunden.

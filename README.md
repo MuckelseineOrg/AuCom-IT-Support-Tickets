@@ -2,7 +2,9 @@
 
 Schlankes, selbst gehostetes Ticket-Dashboard für den internen IT-Support.
 Reine Python-Anwendung (Flask + cheroot), läuft auf **Windows und Linux**,
-HTTPS mit Login-Pflicht – ohne externe Datenbank (Speicherung in JSON).
+mit Login-Pflicht – ohne externe Datenbank (Speicherung in JSON). Die App
+lauscht per **HTTP**; **HTTPS** wird im Betrieb von **Azure App Service**
+(oder einem vorgelagerten Reverse Proxy) am Edge terminiert.
 
 ## Funktionen
 
@@ -14,10 +16,8 @@ HTTPS mit Login-Pflicht – ohne externe Datenbank (Speicherung in JSON).
 - **Gast-Erfassung** (`/gast`): Nutzer können selbst Tickets melden.
 - **Archiv** für erledigte / nicht lösbare Tickets (Löschen nur hier möglich).
 - **Benutzerverwaltung** mit Rollen (Admin) und **Audit-Protokoll**.
-- **Einstellungen im Web**: Status-Übersicht, `config.ini` (Ports, Session,
-  Datenpfad, Zertifikat) editierbar, `SECRET_KEY` neu erzeugen, Neustart.
-- **Zertifikatsverwaltung**: Self-signed erzeugen oder eigenes Zertifikat
-  (inkl. Fullchain) importieren.
+- **Einstellungen im Web**: Status-Übersicht, `config.ini` (Port, Session,
+  Datenpfad) editierbar, `SECRET_KEY` neu erzeugen, Neustart.
 - **Windows-Dienst** für den Hintergrundbetrieb inkl. Admin-Konsole.
 
 ## Schnellstart
@@ -27,11 +27,11 @@ pip install -r requirements.txt
 cp config.example.ini config.ini          # SECRET_KEY setzen:
 python -c "import secrets; print(secrets.token_hex(32))"
 python manage_users.py add <name>          # mind. einen Benutzer anlegen
-python generate_cert.py <servername>       # TLS-Zertifikat erzeugen
 python server.py                           # Server + Admin-Konsole
 ```
 
-Dashboard danach unter `https://<servername>:8443`.
+Dashboard danach lokal unter `http://<servername>:8000`. Öffentlich erreichbar
+wird es über Azure App Service, das HTTPS am Edge terminiert.
 
 ## Startvarianten
 
@@ -46,17 +46,17 @@ Windows-Dienst am einfachsten aus der Konsole: `service install`.
 ## Konfiguration
 
 Alle Einstellungen in `config.ini` (Vorlage: `config.example.ini`).
-**Wichtig:** Bei Installation in einem OneDrive-/Sync-Ordner `DATA_DIR` und die
-Zertifikatspfade auf einen lokalen Pfad **außerhalb** der Cloud legen – sonst
-landen Daten und der private Schlüssel in der Synchronisierung.
+**Wichtig:** Bei Installation in einem OneDrive-/Sync-Ordner `DATA_DIR` auf einen
+lokalen Pfad **außerhalb** der Cloud legen – sonst landen Daten in der
+Synchronisierung. Auf Azure App Service `SESSION_COOKIE_SECURE=true` setzen und
+„HTTPS Only" aktivieren; den Port setzt App Service selbst (`PORT`).
 
 ## Voraussetzungen
 
 Python 3.11+, Abhängigkeiten siehe [`requirements.txt`](requirements.txt)
-(Flask, cheroot, cryptography, python-dotenv; `pywin32` nur für den
-Windows-Dienst).
+(Flask, cheroot, python-dotenv; `pywin32` nur für den Windows-Dienst).
 
 ## Versionierung
 
-SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.3.0**.
+SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.4.0**.
 Die Versionsnummer wird beim Installer-Build gesetzt, nicht von Hand.

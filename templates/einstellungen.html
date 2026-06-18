@@ -64,17 +64,12 @@
         <header>
             <div>
                 <h1>Einstellungen</h1>
-                <p>Zertifikat, Server-Status und Netzwerk verwalten</p>
+                <p>Server-Status und Netzwerk verwalten</p>
             </div>
             <a href="/dashboard" class="btn-nav">← Dashboard</a>
         </header>
 
         <div class="cards">
-            <a class="card" href="/zertifikat">
-                <div class="icon">🔒</div>
-                <h2>Zertifikat</h2>
-                <p>HTTPS-Zertifikat einspielen, Status und Verlauf.</p>
-            </a>
             <a class="card" href="/einstellungen/status">
                 <div class="icon">📊</div>
                 <h2>Status</h2>
@@ -90,7 +85,7 @@
         <div class="panel">
             <h2>Server neu starten</h2>
             <p class="hint" id="restartHint" style="margin-bottom:12px">Geänderte Einstellungen
-                und ein neues Zertifikat werden erst nach einem Neustart aktiv.</p>
+                werden erst nach einem Neustart aktiv.</p>
             <div class="btn-bar">
                 <button class="btn" id="restartBtn" onclick="doRestart()">Server neu starten</button>
             </div>

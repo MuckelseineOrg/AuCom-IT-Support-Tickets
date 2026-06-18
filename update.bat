@@ -29,10 +29,10 @@ echo [1/3] Dienst stoppen...
 sc stop SupportTickets >nul 2>&1
 timeout /t 3 /nobreak >nul
 
-echo [2/3] Dateien kopieren (Daten/Zertifikat/Config bleiben erhalten)...
+echo [2/3] Dateien kopieren (Daten/Config bleiben erhalten)...
 robocopy "%SRC%." "%DST%" /E ^
-  /XD data certs venv __pycache__ installer installer_build dist releases .git .vs .idea .pytest_cache ^
-  /XF config.ini *.pem *.pyc build-installer.bat new-release.bat update.bat .env
+  /XD data venv __pycache__ installer installer_build dist releases .git .vs .idea .pytest_cache ^
+  /XF config.ini *.pyc build-installer.bat new-release.bat update.bat .env
 set "RC=%errorlevel%"
 if %RC% GEQ 8 (
     echo FEHLER: robocopy meldete Code %RC%. Update abgebrochen.

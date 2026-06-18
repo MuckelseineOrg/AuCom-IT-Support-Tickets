@@ -81,8 +81,8 @@ Write-Host "==> Friere aktuellen Stand ein -> releases\v$curStr ..." -Foreground
 
 # robocopy kopiert den gesamten Quellstand, spart aber Laufzeit-/Build-/Geheim-
 # Daten aus: releases (sonst Selbst-Rekursion), data (Tickets/User-Hashes),
-# certs (TLS-Schluessel), dist (Build-Ergebnis), Caches und config.ini (Secrets).
-$exDirs  = @('releases', 'data', '__pycache__', 'certs', 'dist', '.git', '.venv', 'venv')
+# dist (Build-Ergebnis), Caches und config.ini (Secrets).
+$exDirs  = @('releases', 'data', '__pycache__', 'dist', '.git', '.venv', 'venv')
 $exFiles = @('*.bak*', '*.tmp', 'config.ini')
 $rcArgs  = @($ProjectRoot, $SnapDir, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/R:1', '/W:1', '/XD') `
            + $exDirs + @('/XF') + $exFiles
@@ -101,7 +101,7 @@ Erstellt: $stamp
 
 Dieser Ordner ist ein Snapshot und darf NICHT mehr veraendert werden.
 Aktive Weiterentwicklung passiert im Live-Ordner darueber.
-Nicht enthalten: data\, certs\, config.ini, dist\ (Laufzeit-/Geheim-Daten).
+Nicht enthalten: data\, config.ini, dist\ (Laufzeit-/Geheim-Daten).
 "@
 Set-FileText -Path (Join-Path $SnapDir "SNAPSHOT.txt") -Text $readme
 

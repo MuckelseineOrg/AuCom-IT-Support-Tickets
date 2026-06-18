@@ -3,13 +3,12 @@
 An interactive command line that lets you monitor and manage the server
 (running in the background) without interrupting it:
 
-  status              Server status: IP/port, certificate, counters, service state
+  status              Server status: IP/port, counters, service state
   users               list users
   user add|password|admin|remove ...    user management (takes effect immediately)
   settings            show settings from config.ini
   set KEY VALUE       change a setting (applies after restart)
   gensecret           generate a new SECRET_KEY
-  cert [renew ...]    show / re-create certificate
   log [N]             last N lines of the server log
   service ...         Windows service: status/install/remove/start/stop/restart
   start|stop|restart  control the service (short form), or restart the in-process server
@@ -22,14 +21,13 @@ Usage:
 
 User changes are picked up by the running server immediately (it reads
 users.json fresh on every request as soon as the file changes).
-Settings from config.ini (port, certificate, SECRET_KEY, DATA_DIR ...) are read by
+Settings from config.ini (port, SECRET_KEY, DATA_DIR ...) are read by
 the server only at startup -- they take effect only after a service restart.
 """
 import cmd
 import ctypes
 import getpass
 import os
-import subprocess
 import sys
 import tempfile
 from datetime import datetime
@@ -43,17 +41,13 @@ from io_utils import file_lock, read_json
 
 ENV_FILE = rt.BASE_DIR / "config.ini"
 WIN_SERVICE = rt.BASE_DIR / "win_service.py"
-GENERATE_CERT = rt.BASE_DIR / "generate_cert.py"
 
 # Settings that may be changed via "set". They all take effect only after a
 # restart (the server reads them at startup), hence "neustart": True.
 SETTINGS = {
-    "HTTPS_PORT":   "HTTPS-Port des Servers",
-    "HTTP_PORT":    "HTTP-Port für Umleitung auf HTTPS (leer = aus)",
+    "PORT":         "HTTP-Port des Servers (Azure App Service setzt ihn selbst)",
     "SESSION_HOURS": "Gültigkeitsdauer einer Anmeldung (Stunden)",
     "DATA_DIR":     "Datenverzeichnis (Tickets, Benutzer, Protokoll, Log)",
-    "SSL_CERT":     "Pfad zur Zertifikatsdatei",
-    "SSL_KEY":      "Pfad zur privaten Schlüsseldatei",
     "SECRET_KEY":   "Signaturschlüssel der Login-Sessions",
 }
 
@@ -61,18 +55,12 @@ SETTINGS = {
 def validate_setting(key, value):
     """None if 'value' is acceptable for KEY, otherwise a German error message.
     Shared by the console ('set') and the web settings page."""
-    if key == "HTTPS_PORT":
+    if key == "PORT":
         if not value.isdigit() or not (1 <= int(value) <= 65535):
             return "Port muss zwischen 1 und 65535 liegen."
-    elif key == "HTTP_PORT":
-        if value and (not value.isdigit() or not (1 <= int(value) <= 65535)):
-            return "Port muss leer (=aus) oder zwischen 1 und 65535 sein."
     elif key == "SESSION_HOURS":
         if not value.isdigit() or int(value) < 1:
             return "Stundenzahl muss eine positive ganze Zahl sein."
-    elif key in ("SSL_CERT", "SSL_KEY"):
-        if value and not Path(value).exists():
-            return f"Datei nicht gefunden: {value}"
     elif key == "SECRET_KEY":
         if len(value) < 32:
             return "SECRET_KEY sollte mindestens 32 Zeichen haben."
@@ -182,10 +170,10 @@ class AdminConsole(cmd.Cmd):
     @property
     def intro(self):
         st = rt.read_status_file()
-        running = st and rt.https_is_up(st.get("https_port", rt.https_port()))
+        running = st and rt.server_is_up(st.get("port", rt.port()))
         if running:
             state = (f"Server läuft ({st.get('mode', '?')}) auf Port "
-                       f"{st.get('https_port')} – PID {st.get('pid')}")
+                       f"{st.get('port')} – PID {st.get('pid')}")
         elif self.controller:
             state = "Server startet in diesem Fenster …"
         else:
@@ -217,11 +205,11 @@ class AdminConsole(cmd.Cmd):
 
     # -- status --------------------------------------------------------------
     def do_status(self, arg):
-        """status – Überblick: Erreichbarkeit, IP/Port, Zertifikat, Zähler, Dienst."""
+        """status – Überblick: Erreichbarkeit, IP/Port, Zähler, Dienst."""
         st = rt.read_status_file()
         svc = rt.service_status()
-        port = (st or {}).get("https_port", rt.https_port())
-        running = rt.https_is_up(port)
+        port = (st or {}).get("port", rt.port())
+        running = rt.server_is_up(port)
 
         print(f"\nIT-Support-Tickets – Version {rt.APP_VERSION}")
         print("\n— Server —")
@@ -232,40 +220,25 @@ class AdminConsole(cmd.Cmd):
         elif running:
             print(f"  Status:        LÄUFT (Port {port} offen, keine Statusdatei)")
         else:
-            print("  Status:        gestoppt (kein Server auf dem HTTPS-Port erreichbar)")
+            print("  Status:        gestoppt (kein Server auf dem Port erreichbar)")
 
         import socket
         host = (st or {}).get("host") or socket.gethostname()
         print(f"  Rechnername:   {host}")
-        print(f"  HTTPS-Port:    {port}")
-        hp = (st or {}).get("http_port", rt.http_port())
-        print(f"  HTTP-Umleitung: {hp if hp else '(aus)'}")
+        print(f"  HTTP-Port:     {port}")
         addresses = rt.local_ip_addresses()
-        print(f"  Erreichbar:    https://localhost:{port}")
+        print(f"  Erreichbar:    http://localhost:{port}")
         for ip in addresses:
-            print(f"                 https://{ip}:{port}")
+            print(f"                 http://{ip}:{port}")
         if host:
-            print(f"                 https://{host}:{port}")
+            print(f"                 http://{host}:{port}")
+        print("  Öffentliches HTTPS stellt Azure App Service bereit.")
 
         print("\n— Windows-Dienst —")
         state_txt = svc["state"]
         installed_txt = {True: "installiert", False: "nicht installiert",
                 None: "unbekannt"}[svc["installed"]]
         print(f"  Dienst:        {installed_txt} ({state_txt})")
-
-        print("\n— Zertifikat —")
-        ci = rt.cert_info()
-        if "fehler" in ci:
-            print(f"  {ci['fehler']}")
-        else:
-            print(f"  Aussteller:    {ci['subject']}")
-            print(f"  Gültig für:    {', '.join(ci['gueltig_fuer']) or '(keine SANs)'}")
-            print(f"  Gültig bis:    {ci['gueltig_bis'].strftime('%Y-%m-%d')} "
-                  f"({ci['tage_uebrig']} Tage)")
-            if ci["tage_uebrig"] < 0:
-                print("  ACHTUNG:       Zertifikat ist ABGELAUFEN – 'cert renew' ausführen.")
-            elif ci["tage_uebrig"] < 30:
-                print("  Hinweis:       läuft bald ab – bald 'cert renew' einplanen.")
 
         print("\n— Daten —")
         users = self._safe_users()
@@ -426,12 +399,9 @@ class AdminConsole(cmd.Cmd):
         vals = dotenv_values(ENV_FILE) if ENV_FILE.exists() else {}
         print("\nEinstellungen (config.ini – gelten nach Neustart):")
         display = {
-            "HTTPS_PORT": vals.get("HTTPS_PORT") or "8443 (Standard)",
-            "HTTP_PORT": vals.get("HTTP_PORT") or "(aus)",
+            "PORT": vals.get("PORT") or "8000 (Standard)",
             "SESSION_HOURS": vals.get("SESSION_HOURS") or "12 (Standard)",
             "DATA_DIR": vals.get("DATA_DIR") or f"{rt.BASE_DIR / 'data'} (Standard)",
-            "SSL_CERT": vals.get("SSL_CERT") or f"{rt.DEFAULT_CERT} (Standard)",
-            "SSL_KEY": vals.get("SSL_KEY") or f"{rt.DEFAULT_KEY} (Standard)",
         }
         for k, v in display.items():
             print(f"  {k:<14} {v}")
@@ -440,13 +410,13 @@ class AdminConsole(cmd.Cmd):
             print(f"  {'SECRET_KEY':<14} gesetzt (verborgen, Länge {len(sk)})")
         else:
             print(f"  {'SECRET_KEY':<14} FEHLT – 'gensecret' ausführen")
-        print("\n  Ändern mit:  set KEY WERT      (z.B. set HTTPS_PORT 9443)")
+        print("\n  Ändern mit:  set KEY WERT      (z.B. set PORT 8080)")
         print("  Danach:      restart            (Dienst bzw. App neu starten)\n")
 
     def do_set(self, arg):
         """set KEY WERT – eine Einstellung in der config.ini ändern.
-        Erlaubte Schlüssel: HTTPS_PORT, HTTP_PORT, SESSION_HOURS, DATA_DIR,
-        SSL_CERT, SSL_KEY, SECRET_KEY. Gilt nach einem Neustart."""
+        Erlaubte Schlüssel: PORT, SESSION_HOURS, DATA_DIR, SECRET_KEY.
+        Gilt nach einem Neustart."""
         parts = arg.split(maxsplit=1)
         if not parts:
             print("Verwendung: set KEY WERT")
@@ -482,56 +452,6 @@ class AdminConsole(cmd.Cmd):
                 return
         _set_env_value("SECRET_KEY", new_secret)
         print("In config.ini gespeichert. Gilt nach Neustart ('restart').")
-
-    # -- Certificate ---------------------------------------------------------
-    def do_cert(self, arg):
-        """cert            – Zertifikat-Infos anzeigen.
-        cert renew [namen/IPs ...] – selbstsigniertes Zertifikat neu erstellen.
-        Hauptweg ist der Import im Web-Adminbereich → „Zertifikat“. Ein neues
-        Zertifikat gilt erst nach einem Neustart."""
-        parts = arg.split()
-        if parts and parts[0] == "renew":
-            self._cert_renew(parts[1:])
-            return
-        ci = rt.cert_info()
-        if "fehler" in ci:
-            print(ci["fehler"])
-            return
-        print(f"  Datei:       {ci['datei']}")
-        print(f"  Aussteller:  {ci['subject']}")
-        print(f"  Gültig für:  {', '.join(ci['gueltig_fuer']) or '(keine SANs)'}")
-        print(f"  Gültig ab:   {ci['gueltig_ab'].strftime('%Y-%m-%d')}")
-        print(f"  Gültig bis:  {ci['gueltig_bis'].strftime('%Y-%m-%d')} "
-              f"({ci['tage_uebrig']} Tage übrig)")
-        try:
-            import cert_manager
-            cert = cert_manager.load_cert(Path(ci['datei']).read_bytes())
-            kind = "selbstsigniert (Browser-Warnung)" \
-                if cert_manager.is_self_signed(cert) else "CA-signiert"
-            print(f"  Typ:         {kind}")
-            if cert_manager.is_onedrive_path(cert_manager.key_path()):
-                print("  ACHTUNG: Der private Schlüssel liegt in OneDrive (Cloud-Sync). "
-                      "SSL_KEY/SSL_CERT besser auf einen lokalen Pfad setzen.")
-        except Exception:
-            pass
-        print("  Importieren/erneuern: Web-Adminbereich → „Zertifikat“.")
-
-    def _cert_renew(self, names):
-        if not GENERATE_CERT.exists():
-            print(f"generate_cert.py nicht gefunden ({GENERATE_CERT}).")
-            return
-        cmd_args = [sys.executable, str(GENERATE_CERT)] + names
-        print(f"Starte: {' '.join(cmd_args)}")
-        try:
-            result = subprocess.run(cmd_args, cwd=str(rt.BASE_DIR))
-        except OSError as exc:
-            print(f"Fehler beim Aufruf: {exc}")
-            return
-        if result.returncode != 0:
-            print(f"generate_cert.py fehlgeschlagen (Exitcode "
-                  f"{result.returncode}). Zertifikat wurde nicht erneuert.")
-            return
-        print("Fertig. Neues Zertifikat gilt nach Neustart ('restart').")
 
     # -- Log -----------------------------------------------------------------
     def do_log(self, arg):
@@ -610,12 +530,6 @@ class AdminConsole(cmd.Cmd):
                 "DATA_DIR liegt in einem OneDrive-Ordner. Der Sync-Client kann "
                 "die JSON-Dateien zeitweise sperren – für den Dienstbetrieb auf "
                 "ein lokales Verzeichnis setzen.")
-        cf = rt.cert_file()
-        if "OneDrive" in str(cf) or str(cf).lower().startswith(str(Path.home()).lower()):
-            warnings.append(
-                f"Das Zertifikat liegt unter {cf}. 'Lokales System' sieht "
-                "Benutzerprofile evtl. nicht – in config.ini absolute, maschinenweite "
-                "Pfade (SSL_CERT/SSL_KEY) setzen.")
         for w in warnings:
             print(f"  Hinweis: {w}")
         if warnings:
@@ -644,7 +558,7 @@ class AdminConsole(cmd.Cmd):
         if self.controller:
             try:
                 self.controller.restart()
-                print("Server neu gestartet (Port/Zertifikat aus config.ini neu geladen).")
+                print("Server neu gestartet (Port aus config.ini neu geladen).")
                 print("Hinweis: SECRET_KEY, SESSION_HOURS und DATA_DIR greifen erst "
                       "nach komplettem Neustart (exit + erneut starten).")
             except Exception as exc:

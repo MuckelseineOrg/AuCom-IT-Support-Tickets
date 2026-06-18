@@ -4,8 +4,7 @@ Stdlib only, no project imports — so every module (web app, CLIs, service) can
 depend on it without import cycles.
 
 Provides the single source for:
-  * the write-temp + fsync + os.replace pattern (was duplicated in dev.py /
-    cert_manager.py),
+  * the write-temp + fsync + os.replace pattern (was duplicated across modules),
   * the PermissionError retry loop that bridges brief OneDrive/AV sharing
     violations (was duplicated across four readers in dev.py),
   * a cross-process advisory file lock so the web server, the admin console and

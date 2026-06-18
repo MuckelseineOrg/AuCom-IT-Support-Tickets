@@ -7,4 +7,4 @@ App and installer therefore always carry the same version.
 
 Do not edit by hand for a release — let Build-Setup.ps1 increment it.
 """
-__version__ = "0.3.0"
+__version__ = "0.4.0"

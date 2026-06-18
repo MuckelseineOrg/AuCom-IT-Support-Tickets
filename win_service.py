@@ -1,9 +1,10 @@
 """Real Windows service for the ticket dashboard (pywin32).
 
-The service starts the HTTPS server (cheroot) in the background – without a window,
-independent of any logged-on session. It is conveniently managed through the
-admin console (admin_console.py), which invokes these commands for you and
-triggers the UAC prompt when needed.
+The service starts the HTTP server (cheroot) in the background – without a window,
+independent of any logged-on session. HTTPS is terminated upstream (Azure App
+Service / reverse proxy). It is conveniently managed through the admin console
+(admin_console.py), which invokes these commands for you and triggers the UAC
+prompt when needed.
 
 Manually (administrator command prompt) works too:
   python win_service.py --startup auto install   register service (autostart)
@@ -13,9 +14,9 @@ Manually (administrator command prompt) works too:
   python win_service.py remove                    remove service
 
 Prerequisite: pip install pywin32   (see requirements.txt)
-The service runs by default as the "Local System" account. If the certificate
-or DATA_DIR is in a user profile, set absolute paths in config.ini or switch the
-service to a suitable account via services.msc.
+The service runs by default as the "Local System" account. If DATA_DIR is in a
+user profile, set an absolute path in config.ini or switch the service to a
+suitable account via services.msc.
 """
 import os
 import socket
@@ -47,8 +48,8 @@ import server_runtime as rt
 class TicketService(win32serviceutil.ServiceFramework):
     _svc_name_ = rt.SERVICE_NAME
     _svc_display_name_ = rt.SERVICE_DISPLAY
-    _svc_description_ = ("Stellt das IT-Support-Tickets-Dashboard per HTTPS "
-                         "bereit (cheroot, Login-Pflicht).")
+    _svc_description_ = ("Stellt das IT-Support-Tickets-Dashboard per HTTP "
+                         "bereit (cheroot, Login-Pflicht; HTTPS via Azure).")
 
     def __init__(self, args):
         super().__init__(args)
@@ -82,24 +83,20 @@ class TicketService(win32serviceutil.ServiceFramework):
             return
 
         # Build and start inside try/except: if e.g. the app import (dev.py)
-        # or the TLS bind fails, the service would otherwise just die with the
+        # or the bind fails, the service would otherwise just die with the
         # meaningless SCM error 1053. This way the real cause lands readably in
         # server.log and in the event log - instead of "The service did not
         # respond in a timely fashion".
         try:
             app = rt.get_app()
-            self.server = rt.build_https_server(app)
-
-            hp = rt.http_port()
-            if hp:
-                rt.start_http_redirect(hp, rt.https_port())
+            self.server = rt.build_server(app)
 
             rt.write_status_file("service")
             # Use gethostname() directly (the value write_status_file stored) -
             # re-reading the status file could return None on a transient read
             # failure and None['host'] would crash a server that just started.
             message = (f"{rt.SERVICE_DISPLAY} gestartet – "
-                       f"https://{socket.gethostname()}:{rt.https_port()}")
+                       f"http://{socket.gethostname()}:{rt.port()}")
             servicemanager.LogInfoMsg(message)
             print(message)
 

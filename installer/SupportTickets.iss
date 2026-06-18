@@ -4,12 +4,14 @@
 ;  komplette Ersteinrichtung als Assistenten-Schritte abbildet (einziger
 ;  Einrichtungsweg - eine manuelle setup.bat/setup.py gibt es nicht mehr):
 ;    1. Hinweis (Python-Voraussetzung) + Ordnerauswahl
-;    2. Server-Konfiguration:   HTTPS-Port + Datenverzeichnis
+;    2. Server-Konfiguration:   HTTP-Port + Datenverzeichnis
 ;    3. Administrator-Konto:     Benutzername + Passwort
 ;    4. Zusaetzliche Aufgaben:   "Als Windows-Dienst installieren" (Autostart)
 ;    5. Nach dem Kopieren laeuft automatisch bootstrap.cmd:
-;         Python finden -> venv + Abhaengigkeiten -> config.ini/Zertifikat/Admin
+;         Python finden -> venv + Abhaengigkeiten -> config.ini/Admin
 ;         -> optional Windows-Dienst installieren und starten
+;  HTTPS wird nicht hier eingerichtet - im Betrieb terminiert Azure App Service
+;  TLS am Edge; die App lauscht nur per HTTP.
 ;  Build:  installer\Build-Setup.ps1  (oder build-installer.bat doppelklicken)
 ; ============================================================================
 
@@ -17,7 +19,7 @@
 ; Quelle der Versionsnummer ist version.py (__version__) im Projekt-Stamm.
 ; installer\Build-Setup.ps1 zaehlt diese beim Build hoch und synchronisiert den
 ; Wert in die naechste Zeile. Nicht von Hand aendern noetig.
-#define MyAppVersion "0.3.0"
+#define MyAppVersion "0.4.0"
 #define MyAppPublisher "AUCOM"
 #define MyAppLauncher "server-und-konsole.bat"
 ; Muss mit rt.SERVICE_NAME (server_runtime.py) uebereinstimmen.
@@ -66,17 +68,16 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 ; Komplettes Projekt einpacken - ABER ohne Cache, virtuelle Umgebung, Tests,
-; Live-Daten und die pro-Installation generierten Zertifikate/Konfiguration.
-; Jede Installation ist eigenstaendig: data\, certs\ und die ausgefuellte
-; config.ini werden NIE mitgepackt; *.pem als zusaetzliches Sicherheitsnetz.
+; Live-Daten und die pro-Installation generierte Konfiguration.
+; Jede Installation ist eigenstaendig: data\ und die ausgefuellte config.ini
+; werden NIE mitgepackt.
 Source: "..\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; \
-    Excludes: "installer,installer_build,dist,venv,.venv,__pycache__,.pytest_cache,*.pyc,test_*.py,data,certs,*.pem,.git,.vs,.idea,build-installer.bat,config.ini,.env"
+    Excludes: "installer,installer_build,dist,venv,.venv,__pycache__,.pytest_cache,*.pyc,test_*.py,data,.git,.vs,.idea,build-installer.bat,config.ini,.env"
 Source: "app.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
 ; Leere Ordner anlegen - werden zur Laufzeit / bei der Einrichtung befuellt.
 Name: "{app}\data"
-Name: "{app}\certs"
 
 [Icons]
 Name: "{group}\IT-Support-Tickets starten (mit Konsole)"; Filename: "{app}\{#MyAppLauncher}"; WorkingDir: "{app}"; IconFilename: "{app}\app.ico"
@@ -93,7 +94,6 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppLauncher}"; WorkingD
 ; (z.B. im venv) mehr gesperrt ist.
 Type: filesandordirs; Name: "{app}\venv"
 Type: filesandordirs; Name: "{app}\__pycache__"
-Type: filesandordirs; Name: "{app}\certs"
 Type: files; Name: "{app}\config.ini"
 
 [Code]
@@ -157,10 +157,10 @@ begin
   ConfigPage := CreateInputQueryPage(wpSelectDir,
     'Server-Konfiguration',
     'Netzwerk- und Speichereinstellungen festlegen',
-    'Unter welchem Port soll das Dashboard erreichbar sein, und wo sollen die Daten liegen? Die Vorgaben passen fuer die meisten Faelle.');
-  ConfigPage.Add('HTTPS-Port (Aufruf spaeter https://<server>:<port>):', False);
+    'Unter welchem HTTP-Port soll das Dashboard lokal lauschen, und wo sollen die Daten liegen? Oeffentliches HTTPS uebernimmt Azure App Service. Die Vorgaben passen fuer die meisten Faelle.');
+  ConfigPage.Add('HTTP-Port (Aufruf lokal http://<server>:<port>):', False);
   ConfigPage.Add('Datenverzeichnis (Tickets, Benutzer, Protokoll):', False);
-  ConfigPage.Values[0] := '8443';
+  ConfigPage.Values[0] := '8000';
   ConfigPage.Values[1] := ExpandConstant('{commonappdata}\support-tickets\data');
 
   AdminPage := CreateInputQueryPage(ConfigPage.ID,
@@ -182,7 +182,7 @@ begin
   if CurPageID = ConfigPage.ID then begin
     Port := StrToIntDef(Trim(ConfigPage.Values[0]), -1);
     if (Port < 1) or (Port > 65535) then begin
-      MsgBox('Bitte einen gueltigen HTTPS-Port zwischen 1 und 65535 angeben.', mbError, MB_OK);
+      MsgBox('Bitte einen gueltigen HTTP-Port zwischen 1 und 65535 angeben.', mbError, MB_OK);
       Result := False;
       Exit;
     end;
@@ -227,15 +227,14 @@ begin
     else
       ServiceFlag := '0';
 
-    SetEnvironmentVariable('STK_HTTPS_PORT', Trim(ConfigPage.Values[0]));
+    SetEnvironmentVariable('STK_PORT', Trim(ConfigPage.Values[0]));
     SetEnvironmentVariable('STK_DATA_DIR', Trim(ConfigPage.Values[1]));
     SetEnvironmentVariable('STK_ADMIN_USER', Trim(AdminPage.Values[0]));
     SetEnvironmentVariable('STK_ADMIN_PW', AdminPage.Values[1]);
-    SetEnvironmentVariable('STK_CERT_HOSTS', '');
     SetEnvironmentVariable('STK_INSTALL_SERVICE', ServiceFlag);
     { Jede Installation startet sauber: installer_apply.py verwirft dabei
-      Zertifikat, Benutzer und config.ini (inkl. SECRET_KEY) und legt sie neu
-      an. Tickets/Protokoll bleiben erhalten. Nur der Installer setzt das Flag -
+      Benutzer und config.ini (inkl. SECRET_KEY) und legt sie neu an.
+      Tickets/Protokoll bleiben erhalten. Nur der Installer setzt das Flag -
       ein direkter Aufruf von bootstrap.cmd ("Einrichtung wiederholen") ist
       damit weiterhin eine ungefaehrliche Reparatur. }
     SetEnvironmentVariable('STK_FRESH_INSTALL', '1');
@@ -534,7 +533,7 @@ begin
       __pycache__, durch bootstrap.cmd/installer_apply.py erzeugte Dateien ...),
       damit nichts zurueckbleibt. Ausnahme: die Daten liegen INNERHALB des
       Programmordners UND sollen erhalten bleiben - dann den Ordner stehen lassen
-      (das venv/certs/config.ini hat der Loeschdurchlauf bereits entfernt).
+      (das venv/config.ini hat der Loeschdurchlauf bereits entfernt).
       Die laufende unins000.exe kann sich nicht selbst loeschen; diese Restdatei
       und den dann leeren Ordner raeumt der Uninstaller nach seinem Ende weg. }
     if not ((not UninstDeleteData) and IsInsideApp(UninstDataDir)) then begin

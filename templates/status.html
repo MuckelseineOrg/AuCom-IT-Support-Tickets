@@ -81,7 +81,7 @@
         </div>
 
         <div class="panel">
-            <h2>Windows-Dienst &amp; Zertifikat</h2>
+            <h2>Windows-Dienst</h2>
             <div id="svcCertBox"><span class="leer">–</span></div>
         </div>
 
@@ -124,8 +124,7 @@
                 kv += row('Gestartet', fmtDate(d.started));
             }
             kv += row('Rechnername', escapeHtml(d.host));
-            kv += row('HTTPS-Port', d.https_port);
-            kv += row('HTTP-Umleitung', d.http_port ? escapeHtml(String(d.http_port)) : '(aus)');
+            kv += row('HTTP-Port', d.port);
             kv += row('IP-Adressen', (d.ips && d.ips.length)
                 ? '<span class="mono">' + d.ips.map(escapeHtml).join(', ') + '</span>'
                 : '<span class="leer">keine gefunden</span>');
@@ -137,23 +136,12 @@
                 ? d.urls.map(u => '<li>' + escapeHtml(u) + '</li>').join('')
                 : '<li class="leer">–</li>';
 
-            // Service + cert
+            // Service
             const svc = d.service || {};
             const inst = svc.installed === true ? 'installiert'
                        : svc.installed === false ? 'nicht installiert' : 'unbekannt';
             let sc = '<dl class="kv">' + row('Dienst', escapeHtml(inst)
                 + (svc.state ? ' (' + escapeHtml(svc.state) + ')' : ''));
-            const c = d.cert || {};
-            if (c.fehler) {
-                sc += row('Zertifikat', '<span class="badge err">Problem</span> ' + escapeHtml(c.fehler));
-            } else {
-                const exp = c.tage_uebrig < 0 ? '<span class="badge err">abgelaufen</span>'
-                    : c.tage_uebrig < 30 ? '<span class="badge warn">' + c.tage_uebrig + ' Tage</span>'
-                    : '<span class="badge ok">' + c.tage_uebrig + ' Tage</span>';
-                sc += row('Zertifikat gültig für', (c.gueltig_fuer && c.gueltig_fuer.length)
-                    ? escapeHtml(c.gueltig_fuer.join(', ')) : '<span class="leer">keine SANs</span>');
-                sc += row('Gültig bis', escapeHtml(c.gueltig_bis) + ' ' + exp);
-            }
             sc += '</dl>';
             document.getElementById('svcCertBox').innerHTML = sc;
 

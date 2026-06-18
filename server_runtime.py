@@ -5,8 +5,12 @@ Used from three places so the logic exists only ONCE:
   - win_service.py  : real Windows service (pywin32) in the background
   - admin_console.py: management console (status, users, settings, service)
 
-This holds: configuration from config.ini, server setup (cheroot + TLS),
-status/log file, certificate and network info, and the startup checks.
+This holds: configuration from config.ini, server setup (cheroot, plain HTTP),
+status/log file, network info, and the startup checks.
+
+TLS is no longer terminated by this app: it runs behind Azure App Service
+(or another reverse proxy) which terminates HTTPS at the edge and forwards
+plain HTTP. dev.py trusts the X-Forwarded-* headers via ProxyFix.
 """
 import json
 import logging
@@ -80,30 +84,15 @@ def rebind_paths():
 DATA_DIR = USERS_FILE = TICKETS_FILE = AUDIT_FILE = STATUS_FILE = LOG_FILE = None
 rebind_paths()
 
-DEFAULT_CERT = BASE_DIR / "certs" / "cert.pem"
-DEFAULT_KEY = BASE_DIR / "certs" / "key.pem"
-
 
 # ---------------------------------------------------------------------------
 # Configuration (read live from the environment – mirrors the current config.ini)
 # ---------------------------------------------------------------------------
 
-def https_port():
-    return int(os.environ.get("HTTPS_PORT", "8443"))
-
-
-def http_port():
-    """Optional HTTP port for redirecting to HTTPS (None = off)."""
-    val = os.environ.get("HTTP_PORT")
-    return int(val) if val else None
-
-
-def cert_file():
-    return Path(os.environ.get("SSL_CERT") or DEFAULT_CERT)
-
-
-def key_file():
-    return Path(os.environ.get("SSL_KEY") or DEFAULT_KEY)
+def port():
+    """HTTP port the app listens on. Azure App Service injects PORT; on-prem it
+    comes from config.ini (PORT). Default 8000."""
+    return int(os.environ.get("PORT", "8000"))
 
 
 def session_hours():
@@ -112,10 +101,14 @@ def session_hours():
 
 def force_server_env():
     """Force server mode – must happen BEFORE importing app.
-    Set both hard (not setdefault), otherwise a config.ini entry
-    SESSION_COOKIE_SECURE=false could disable the Secure flag in HTTPS operation."""
+
+    Only the login requirement is forced here. SESSION_COOKIE_SECURE is NOT
+    forced any more: the app now serves plain HTTP and TLS is terminated by
+    Azure App Service. On Azure set SESSION_COOKIE_SECURE=true in the app
+    settings (and enable "HTTPS Only") – ProxyFix makes Flask see the real
+    https scheme. For a direct-HTTP on-prem start leaving it false keeps the
+    session cookie working."""
     os.environ["REQUIRE_LOGIN"] = "true"
-    os.environ["SESSION_COOKIE_SECURE"] = "true"
 
 
 def get_app():
@@ -135,24 +128,6 @@ def startup_checks():
         problems.append(
             "SECRET_KEY fehlt. In config.ini eintragen – erzeugen mit:\n"
             "      python -c \"import secrets; print(secrets.token_hex(32))\"")
-    if not (cert_file().exists() and key_file().exists()):
-        problems.append(
-            f"TLS-Zertifikat fehlt ({cert_file()}).\n"
-            "      Erzeugen mit: python generate_cert.py <servername-oder-ip>\n"
-            "      oder im Web-Adminbereich → „Zertifikat“ importieren.")
-    else:
-        # Present? Then check whether cert+key are readable, matching and not
-        # expired – otherwise cheroot would crash cryptically on bind.
-        try:
-            import cert_manager
-            error = cert_manager.check_active_loadable()
-        except Exception as exc:  # cert_manager/cryptography import problems
-            error = f"Zertifikat konnte nicht geprüft werden: {exc}"
-        if error:
-            problems.append(
-                f"TLS-Zertifikat unbrauchbar: {error}\n"
-                "      Neues Zertifikat importieren/erzeugen "
-                "(Web-Adminbereich → „Zertifikat“ oder generate_cert.py).")
     try:
         users = json.loads(USERS_FILE.read_text(encoding="utf-8")) \
             if USERS_FILE.exists() else {}
@@ -166,42 +141,20 @@ def startup_checks():
 
 
 # ---------------------------------------------------------------------------
-# Build the server (cheroot WSGI + TLS) and the HTTP->HTTPS redirect
+# Build the server (cheroot WSGI, plain HTTP – TLS is terminated by Azure)
 # ---------------------------------------------------------------------------
 
-def build_https_server(app):
-    """Creates the TLS WSGI server. server.start() blocks until server.stop()."""
-    from cheroot import wsgi
-    from cheroot.ssl.builtin import BuiltinSSLAdapter
-
-    server = wsgi.Server(("0.0.0.0", https_port()), app)
-    server.ssl_adapter = BuiltinSSLAdapter(
-        str(cert_file()), str(key_file()))
-    return server
-
-
-def start_http_redirect(hp, sp):
-    """Small HTTP server (daemon thread) that only redirects to HTTPS."""
+def build_server(app):
+    """Creates the plain-HTTP WSGI server. server.start() blocks until
+    server.stop(). HTTPS is handled upstream by Azure App Service / a reverse
+    proxy, so no SSL adapter is attached here."""
     from cheroot import wsgi
 
-    def redirect_app(environ, start_response):
-        host = (environ.get("HTTP_HOST", "") or
-                environ.get("SERVER_NAME", "")).split(":")[0]
-        target = f"https://{host}:{sp}{environ.get('PATH_INFO', '/')}"
-        query = environ.get("QUERY_STRING")
-        if query:  # keep deep links intact across the 301
-            target += "?" + query
-        start_response("301 Moved Permanently",
-                       [("Location", target), ("Content-Length", "0")])
-        return [b""]
-
-    server = wsgi.Server(("0.0.0.0", int(hp)), redirect_app)
-    threading.Thread(target=server.start, daemon=True).start()
-    return server
+    return wsgi.Server(("0.0.0.0", port()), app)
 
 
 # ---------------------------------------------------------------------------
-# Network and certificate info (for the status display)
+# Network info (for the status display)
 # ---------------------------------------------------------------------------
 
 def local_ip_addresses():
@@ -224,30 +177,6 @@ def local_ip_addresses():
     return sorted(ips)
 
 
-def cert_info(path=None):
-    """Reads subject, SANs and validity from the certificate. Delegates the
-    x509 field extraction (SANs + validity, incl. the not_valid_*_utc fallback)
-    to cert_manager so that crypto parsing lives in exactly one place.
-    Returns a dict or {'fehler': ...} on problems."""
-    path = Path(path) if path else cert_file()
-    if not path.exists():
-        return {"fehler": f"Zertifikat nicht gefunden: {path}"}
-    try:
-        import cert_manager
-        cert = cert_manager.load_cert(path.read_bytes())
-    except Exception as exc:  # not readable / cryptography import problems
-        return {"fehler": f"Zertifikat nicht lesbar: {exc}"}
-    val = cert_manager.cert_validity(cert)
-    return {
-        "subject": cert.subject.rfc4514_string(),
-        "gueltig_fuer": cert_manager.cert_sans(cert),
-        "gueltig_ab": val["not_before"],
-        "gueltig_bis": val["not_after"],
-        "tage_uebrig": val["days_left"],
-        "datei": str(path),
-    }
-
-
 # ---------------------------------------------------------------------------
 # Status file (written by the running server, read by the console)
 # ---------------------------------------------------------------------------
@@ -258,9 +187,7 @@ def write_status_file(mode):
         "pid": os.getpid(),
         "mode": mode,                       # 'service' or 'interactive'
         "host": socket.gethostname(),
-        "https_port": https_port(),
-        "http_port": http_port(),
-        "cert": str(cert_file()),
+        "port": port(),
         "data_dir": str(DATA_DIR),
         "started": datetime.now().isoformat(),
     }
@@ -360,19 +287,11 @@ def port_owner(port):
     return {"pid": pid, "name": name, "service": service}
 
 
-def https_is_up(port, host="127.0.0.1", timeout=0.8):
-    """Liveness check of the HTTPS server via a full TLS handshake.
-    The certificate is NOT verified here (self-signed) – it is only about
-    whether our server responds. A clean handshake avoids the
-    'TLS handshake' warnings that a bare TCP connect produces in the log."""
-    import ssl
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+def server_is_up(p, host="127.0.0.1", timeout=0.8):
+    """Liveness check of the HTTP server via a plain TCP connect."""
     try:
-        with socket.create_connection((host, port), timeout=timeout) as raw:
-            with ctx.wrap_socket(raw, server_hostname=host):
-                return True
+        with socket.create_connection((host, p), timeout=timeout):
+            return True
     except OSError:
         return False
 
@@ -564,11 +483,10 @@ def service_status():
 
 
 # ---------------------------------------------------------------------------
-# Trigger a restart (so a newly imported certificate becomes active)
+# Trigger a restart (so changed config.ini settings, e.g. the port, take effect)
 # ---------------------------------------------------------------------------
-# cheroot loads the certificate only on server start (BuiltinSSLAdapter). A
-# hot swap at runtime is not supported/race-prone – therefore a clean restart
-# is triggered instead. In interactive mode server.py registers
+# cheroot reads config (port) only on server start. A clean restart is therefore
+# triggered when settings change. In interactive mode server.py registers
 # InProcessServer.restart as the callback for this.
 
 _reload_callback = None

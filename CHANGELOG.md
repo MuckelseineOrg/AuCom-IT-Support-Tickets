@@ -5,6 +5,51 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [SemVer](https://semver.org/lang/de/). Die Versionsnummer wird beim
 Installer-Build gesetzt (`build-installer.bat`), nicht hier von Hand.
 
+## [0.4.0] – 2026-06-18
+
+Azure-Implementierung: Die App terminiert **kein TLS** mehr selbst. Im Betrieb
+läuft sie als **Azure App Service** (oder hinter einem Reverse Proxy), der
+HTTPS am Edge terminiert und einfaches HTTP an die App weiterleitet.
+
+### Entfernt – HTTPS-Zertifikatsverwaltung
+- **Gesamte Zertifikatsverwaltung entfernt:** `cert_manager.py` und
+  `generate_cert.py` gelöscht, ebenso die Web-Seite „Zertifikat"
+  (`templates/zertifikat.html`) samt aller `/api/zertifikat/*`-Endpunkte
+  (Status/Import/Validieren/Selbstsigniert/Org-Identität/Neustart).
+- **Konsole:** der Befehl `cert` / `cert renew` entfällt; die Status-Anzeige
+  zeigt keine Zertifikatsinfos mehr.
+- **Abhängigkeit `cryptography` entfernt** (wurde nur für die Zertifikate
+  benötigt).
+- Einstellungen `SSL_CERT`, `SSL_KEY` und der HTTP→HTTPS-Redirect-Port
+  `HTTP_PORT` entfallen.
+
+### Geändert – Betrieb auf HTTP umgestellt
+- Der cheroot-Server läuft jetzt **plain HTTP** (kein `BuiltinSSLAdapter`).
+  `build_https_server` → `build_server`, `https_is_up` → `server_is_up`.
+- **`HTTPS_PORT` → `PORT`** (Standard `8000`). Azure App Service injiziert
+  `PORT` selbst; on-prem aus der `config.ini`.
+- **ProxyFix** (`werkzeug`): die App vertraut den `X-Forwarded-*`-Headern, damit
+  Schema/Host/`is_secure` hinter dem TLS-terminierenden Proxy stimmen – nötig
+  für Secure-Session-Cookies und die CSRF-Origin-Prüfung.
+- `SESSION_COOKIE_SECURE` wird **nicht mehr erzwungen**, sondern per
+  `config.ini`/App-Setting gesteuert (auf Azure `true` setzen, „HTTPS Only"
+  aktivieren; für direkten HTTP-On-Prem-Start `false` lassen).
+- Installer (`installer_apply.py`, `SupportTickets.iss`, `bootstrap.cmd`):
+  kein Zertifikatsschritt mehr, Wizard fragt einen **HTTP-Port** ab
+  (`STK_HTTPS_PORT` → `STK_PORT`); URLs/Hinweise auf `http://` umgestellt.
+- Dateien: `server_runtime.py`, `server.py`, `win_service.py`,
+  `admin_console.py`, `dev.py`, `installer_apply.py`, `config.example.ini`,
+  `requirements.txt`, `.gitignore`, `templates/einstellungen.html`,
+  `templates/server_einstellungen.html`, `templates/status.html`,
+  `static/js/common.js`, `installer/SupportTickets.iss`,
+  `installer/New-Release.ps1`, `bootstrap.cmd`, `konsole.bat`, `update.bat`,
+  `README.md`.
+
+### Migrationshinweis
+- Vorhandene `config.ini`: `HTTPS_PORT` in `PORT` umbenennen (bzw. von Azure
+  setzen lassen), `HTTP_PORT`/`SSL_CERT`/`SSL_KEY` entfernen. Der `certs/`-Ordner
+  und die `cert_config.json` werden nicht mehr verwendet.
+
 ## [0.3.0] – 2026-06-17
 
 Vollständiger Code-Review von v0.2.1 (Bugs + Duplikate). Verhalten nach außen

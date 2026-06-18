@@ -2,6 +2,7 @@ from flask import (Flask, render_template, jsonify, request, session,
                    redirect, url_for)
 from datetime import datetime, timedelta
 from functools import wraps
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 import json
 import os
@@ -67,11 +68,20 @@ app.config.update(
     SECRET_KEY=_secret,
     SESSION_COOKIE_HTTPONLY=True,        # no access via JavaScript
     SESSION_COOKIE_SAMESITE="Lax",       # blocks cross-site POSTs (CSRF)
-    SESSION_COOKIE_SECURE=env_bool("SESSION_COOKIE_SECURE", False),  # only send via HTTPS (set by server.py)
+    # The app serves plain HTTP; TLS is terminated by Azure App Service. Set
+    # SESSION_COOKIE_SECURE=true in the Azure app settings (and enable
+    # "HTTPS Only") - ProxyFix below makes request.is_secure reflect the real
+    # https scheme so the Secure cookie is actually sent.
+    SESSION_COOKIE_SECURE=env_bool("SESSION_COOKIE_SECURE", False),
     PERMANENT_SESSION_LIFETIME=timedelta(hours=SESSION_HOURS),
-    # Limits upload size (certificate import) - PEM files are tiny.
     MAX_CONTENT_LENGTH=1024 * 1024,
 )
+
+# Behind Azure App Service / a reverse proxy that terminates TLS: trust the
+# X-Forwarded-* headers so request.scheme/host/is_secure reflect the original
+# client request. Without this, secure session cookies and the CSRF Origin
+# check (which compares against request.host) break behind the proxy.
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 
 _CSRF_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
@@ -1101,143 +1111,6 @@ def get_config():
     })
 
 # ---------------------------------------------------------------------------
-# Certificate management (admins only)
-# ---------------------------------------------------------------------------
-# Main path: import of a certificate issued by a CA / the UniFi OS Console.
-# Fallback: generate self-signed. The actual logic lives
-# in cert_manager (lazily imported so the dev start without 'cryptography'
-# keeps working as long as no certificate page is accessed).
-
-@app.route('/zertifikat')
-@admin_required
-def zertifikat():
-    return render_template('zertifikat.html',
-                           current_user=session.get('user'),
-                           is_admin=user_is_admin())
-
-def _cert_actor():
-    return current_user() or 'unbekannt'
-
-def _read_pem_field(name):
-    """Reads a PEM field: prefers file upload (<name>_file), otherwise textarea."""
-    f = request.files.get(name + '_file')
-    if f and f.filename:
-        return f.read()
-    text = (request.form.get(name) or '').strip()
-    return text.encode('utf-8') if text else b''
-
-@app.route('/api/zertifikat/status')
-@admin_required
-def api_cert_status():
-    import cert_manager
-    info = cert_manager.jsonify_cert_info(cert_manager.active_cert_info())
-    mode, restart = None, 'manual'
-    try:
-        import server_runtime as rt
-        status = rt.read_status_file()
-        mode = (status or {}).get('mode')
-        restart = rt.restart_capability()
-    except Exception:
-        app.logger.exception("Server-Status für Zertifikatsseite nicht lesbar")
-    return jsonify({
-        "cert": info,
-        "org": cert_manager.load_org_config(),
-        "registry": cert_manager.registry(),
-        "mode": mode,
-        "restart_capability": restart,
-        "ssl_cert_path": str(cert_manager.cert_path()),
-        "ssl_key_path": str(cert_manager.key_path()),
-        "onedrive_warning": cert_manager.is_onedrive_path(cert_manager.key_path()),
-    })
-
-@app.route('/api/zertifikat/org', methods=['GET', 'POST'])
-@admin_required
-def api_cert_org():
-    import cert_manager
-    if request.method == 'GET':
-        return jsonify(cert_manager.load_org_config())
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Ungültiger JSON-Body"}), 400
-    try:
-        clean = cert_manager.save_org_config(data)
-    except cert_manager.CertValidationError as exc:
-        return jsonify({"error": exc.message}), 400
-    audit("Org-Identität (Zertifikat) geändert",
-          f"O={clean.get('organization')}, OU={clean.get('organizational_unit')}, "
-          f"C={clean.get('country')}, ST={clean.get('state')}, L={clean.get('locality')}")
-    return jsonify({"ok": True, "org": clean})
-
-@app.route('/api/zertifikat/validate', methods=['POST'])
-@admin_required
-def api_cert_validate():
-    """Dry run: only check, do not write (preview in the form)."""
-    import cert_manager
-    try:
-        res = cert_manager.validate_import(
-            _read_pem_field('cert'), _read_pem_field('key'),
-            request.form.get('passphrase') or None)
-    except cert_manager.CertValidationError as exc:
-        return jsonify({"ok": False, "errors": [exc.message], "warnings": []})
-    return jsonify({"ok": res["ok"], "errors": res["errors"],
-                    "warnings": res["warnings"],
-                    "info": cert_manager.jsonify_cert_info(res["info"])})
-
-@app.route('/api/zertifikat/import', methods=['POST'])
-@admin_required
-def api_cert_import():
-    import cert_manager
-    try:
-        info = cert_manager.import_certificate(
-            _read_pem_field('cert'), _read_pem_field('key'),
-            request.form.get('passphrase') or None,
-            actor=_cert_actor())
-    except cert_manager.CertValidationError as exc:
-        return jsonify({"error": exc.message}), 400
-    except OSError as exc:
-        app.logger.exception("Zertifikat-Import fehlgeschlagen")
-        return jsonify({"error": f"Schreiben fehlgeschlagen: {exc}"}), 500
-    valid_until = info.get('not_after')
-    valid_until = valid_until.strftime('%d.%m.%Y') if hasattr(valid_until, 'strftime') else valid_until
-    audit("Zertifikat importiert",
-          f"{info.get('kind')}: {info.get('subject')} (gültig bis {valid_until})")
-    return jsonify({"ok": True, "info": cert_manager.jsonify_cert_info(info),
-                    "permission_warning": info.get("permission_warning")})
-
-@app.route('/api/zertifikat/selfsigned', methods=['POST'])
-@admin_required
-def api_cert_selfsigned():
-    import cert_manager
-    data = request.get_json(silent=True) or {}
-    names = data.get('names') or []
-    if isinstance(names, str):
-        names = names.split()
-    try:
-        days = int(data.get('days') or 825)
-    except (TypeError, ValueError):
-        days = 825
-    try:
-        info = cert_manager.create_self_signed_and_import(
-            names, days, actor=_cert_actor())
-    except cert_manager.CertValidationError as exc:
-        return jsonify({"error": exc.message}), 400
-    except OSError as exc:
-        app.logger.exception("Selbstsigniertes Zertifikat fehlgeschlagen")
-        return jsonify({"error": f"Schreiben fehlgeschlagen: {exc}"}), 500
-    audit("Selbstsigniertes Zertifikat erzeugt",
-          f"{info.get('subject')} (SANs: {', '.join(info.get('sans', []))})")
-    return jsonify({"ok": True, "info": cert_manager.jsonify_cert_info(info),
-                    "permission_warning": info.get("permission_warning")})
-
-@app.route('/api/zertifikat/restart', methods=['POST'])
-@admin_required
-def api_cert_restart():
-    import server_runtime as rt
-    result = rt.request_restart()
-    audit("Server-Neustart angefordert", f"Modus: {result.get('mode')}")
-    return jsonify(result), (200 if result.get("ok") else 409)
-
-# ---------------------------------------------------------------------------
 # Settings hub (admins only): status overview, server/network config, restart
 # ---------------------------------------------------------------------------
 
@@ -1269,25 +1142,13 @@ def api_server_status():
     import socket
     import server_runtime as rt
     st = rt.read_status_file()
-    port = (st or {}).get('https_port', rt.https_port())
+    port = (st or {}).get('port', rt.port())
     host = (st or {}).get('host') or socket.gethostname()
-    http_p = (st or {}).get('http_port', rt.http_port())
     ips = rt.local_ip_addresses()
-    urls = [f"https://localhost:{port}"]
-    urls += [f"https://{ip}:{port}" for ip in ips]
+    urls = [f"http://localhost:{port}"]
+    urls += [f"http://{ip}:{port}" for ip in ips]
     if host:
-        urls.append(f"https://{host}:{port}")
-
-    ci = rt.cert_info()
-    if 'fehler' in ci:
-        cert = {"fehler": ci['fehler']}
-    else:
-        cert = {
-            "subject": ci['subject'],
-            "gueltig_fuer": ci['gueltig_fuer'],
-            "gueltig_bis": ci['gueltig_bis'].strftime('%d.%m.%Y'),
-            "tage_uebrig": ci['tage_uebrig'],
-        }
+        urls.append(f"http://{host}:{port}")
 
     try:
         users = load_users()
@@ -1311,17 +1172,15 @@ def api_server_status():
     svc = rt.service_status()
     return jsonify({
         "version": APP_VERSION,
-        "running": rt.https_is_up(port),
+        "running": rt.server_is_up(port),
         "mode": (st or {}).get('mode'),
         "pid": (st or {}).get('pid'),
         "started": (st or {}).get('started'),
         "host": host,
-        "https_port": port,
-        "http_port": http_p,
+        "port": port,
         "ips": ips,
         "urls": urls,
         "service": {"installed": svc.get('installed'), "state": svc.get('state')},
-        "cert": cert,
         "data_dir": str(rt.DATA_DIR),
         "users": len(users),
         "admins": admin_count,
@@ -1333,8 +1192,7 @@ def api_server_status():
     })
 
 # Keys editable from the web (SECRET_KEY has its own regenerate action).
-_WEB_SETTINGS = ("HTTPS_PORT", "HTTP_PORT", "SESSION_HOURS",
-                 "DATA_DIR", "SSL_CERT", "SSL_KEY")
+_WEB_SETTINGS = ("PORT", "SESSION_HOURS", "DATA_DIR")
 
 @app.route('/api/server/config')
 @admin_required
@@ -1344,12 +1202,9 @@ def api_server_config_get():
     secret = _env_value("SECRET_KEY")
     settings = {k: (_env_value(k) or "") for k in _WEB_SETTINGS}
     effective = {
-        "HTTPS_PORT": str(rt.https_port()),
-        "HTTP_PORT": str(rt.http_port()) if rt.http_port() else "(aus)",
+        "PORT": str(rt.port()),
         "SESSION_HOURS": str(rt.session_hours()),
         "DATA_DIR": str(rt.DATA_DIR),
-        "SSL_CERT": str(rt.cert_file()),
-        "SSL_KEY": str(rt.key_file()),
     }
     cfg = rt.BASE_DIR / "config.ini"
     writable = os.access(cfg, os.W_OK) if cfg.exists() \

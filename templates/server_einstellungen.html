@@ -92,13 +92,9 @@
 
             <div class="form-grid">
                 <div class="form-field">
-                    <label for="HTTPS_PORT">HTTPS-Port</label>
-                    <input type="text" id="HTTPS_PORT" inputmode="numeric">
-                </div>
-                <div class="form-field">
-                    <label for="HTTP_PORT">HTTP-Umleitungs-Port</label>
-                    <input type="text" id="HTTP_PORT" inputmode="numeric">
-                    <span class="sub">Leer = aus (kein HTTP→HTTPS-Redirect).</span>
+                    <label for="PORT">HTTP-Port</label>
+                    <input type="text" id="PORT" inputmode="numeric">
+                    <span class="sub">Azure App Service setzt den Port selbst.</span>
                 </div>
                 <div class="form-field">
                     <label for="SESSION_HOURS">Session-Dauer (Stunden)</label>
@@ -108,14 +104,6 @@
                     <label for="DATA_DIR">Datenverzeichnis</label>
                     <input type="text" id="DATA_DIR">
                     <span class="sub">Tickets, Benutzer, Protokoll, Log. Außerhalb von OneDrive wählen.</span>
-                </div>
-                <div class="form-field wide">
-                    <label for="SSL_CERT">Pfad Zertifikat (cert.pem)</label>
-                    <input type="text" id="SSL_CERT">
-                </div>
-                <div class="form-field wide">
-                    <label for="SSL_KEY">Pfad privater Schlüssel (key.pem)</label>
-                    <input type="text" id="SSL_KEY">
                 </div>
             </div>
             <div class="btn-bar">
@@ -150,7 +138,7 @@
 
     <script src="/static/js/common.js"></script>
     <script>
-        const KEYS = ['HTTPS_PORT','HTTP_PORT','SESSION_HOURS','DATA_DIR','SSL_CERT','SSL_KEY'];
+        const KEYS = ['PORT','SESSION_HOURS','DATA_DIR'];
         // apiFetch + showMsg stammen aus common.js.
 
         async function loadCfg() {

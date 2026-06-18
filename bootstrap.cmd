@@ -6,16 +6,16 @@ REM
 REM  Ablauf (nicht-interaktiv):
 REM    1. funktionierendes Python 3.8+ finden
 REM    2. virtuelle Umgebung (venv) anlegen + Abhaengigkeiten installieren
-REM    3. installer_apply.py: config.ini, Zertifikat, erster Admin
+REM    3. installer_apply.py: config.ini, erster Admin
 REM    4. optional Windows-Dienst installieren + starten
 REM
 REM  Eingaben kommen aus Umgebungsvariablen (setzt der Installer):
-REM    STK_HTTPS_PORT STK_DATA_DIR STK_ADMIN_USER STK_ADMIN_PW
-REM    STK_CERT_HOSTS STK_INSTALL_SERVICE (1 = Dienst installieren)
+REM    STK_PORT STK_DATA_DIR STK_ADMIN_USER STK_ADMIN_PW
+REM    STK_INSTALL_SERVICE (1 = Dienst installieren)
 REM ====================================================================
 chcp 65001>nul
-REM UTF-8 fuer alle Python-Aufrufe erzwingen (sonst druckt z.B. generate_cert.py
-REM mit cp1252 und bricht beim Unicode-Pfeil -> ab; erben die Kindprozesse).
+REM UTF-8 fuer alle Python-Aufrufe erzwingen (sonst druckt Python mit cp1252
+REM und bricht bei Umlauten/Unicode-Zeichen ab; erben die Kindprozesse).
 set "PYTHONUTF8=1"
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
@@ -93,7 +93,7 @@ if not defined INSTALL_OK (
 echo.
 echo  Abhaengigkeiten installiert.
 
-REM --- 3) Konfiguration / Zertifikat / Admin (nicht-interaktiv) -------
+REM --- 3) Konfiguration / Admin (nicht-interaktiv) -------------------
 echo.
 "%VENVPY%" installer_apply.py
 if errorlevel 1 (

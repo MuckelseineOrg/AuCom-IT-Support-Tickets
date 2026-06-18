@@ -16,7 +16,7 @@ function escapeHtml(text) {
    page (returning here afterwards), and surface an admin-only API (403) as an
    error. Other non-OK statuses pass through so callers can inspect them.
    Replaces the per-template copies in dashboard/benutzer/einstellungen/status/
-   server_einstellungen/zertifikat/protokoll. */
+   server_einstellungen/protokoll. */
 async function apiFetch(url, options) {
     const response = await fetch(url, options);
     if (response.status === 401) {

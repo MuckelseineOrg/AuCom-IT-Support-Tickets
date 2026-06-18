@@ -6,17 +6,13 @@
 #  - erzeugt aus dem Logo ein echtes Programm-Icon (app.ico)
 #  - erzeugt das kleine Assistenten-Bild (wizardsmall.bmp)
 #  - kompiliert installer\SupportTickets.iss mit Inno Setup (ISCC.exe)
-#  Ergebnis:  dist\Support-Tickets-Setup.exe
+#  Ergebnis:  dist\Support-Tickets-Setup.exe  (unsigniert)
 # ============================================================================
 [CmdletBinding()]
 param(
     # patch | minor | major | none. Leer => interaktive Abfrage beim Start.
     [ValidateSet('patch', 'minor', 'major', 'none', '')]
-    [string]$Bump = '',
-    # Subject (CN) des Code-Signing-Zertifikats aus New-SigningCert.ps1.
-    [string]$SignSubject = 'AUCOM MCS',
-    # Signatur ueberspringen (z.B. Testbuild). Standard: immer signieren.
-    [switch]$NoSign
+    [string]$Bump = ''
 )
 
 $ErrorActionPreference = "Stop"
@@ -153,64 +149,6 @@ function New-WizardSmallBmp {
 }
 
 # --- 3) ISCC.exe (Inno Setup Compiler) finden ------------------------------
-# --- Code-Signatur ---------------------------------------------------------
-# Findet das Code-Signing-Zertifikat (aus New-SigningCert.ps1) und signiert die
-# fertige EXE. Eine einheitliche Signatur erlaubt der IT die einmalige Freigabe
-# in WatchGuard - danach werden auch neue Versionen nicht mehr blockiert.
-function Find-SigningCert {
-    param([string]$Subject)
-    Get-ChildItem Cert:\CurrentUser\My, Cert:\LocalMachine\My -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.Subject -eq "CN=$Subject" -and $_.HasPrivateKey -and
-            ($_.EnhancedKeyUsageList.FriendlyName -contains 'Code Signing') -and
-            $_.NotAfter -gt (Get-Date)
-        } | Sort-Object NotAfter -Descending | Select-Object -First 1
-}
-
-function Invoke-SignFile {
-    param([string]$Path, [string]$Subject)
-    $cert = Find-SigningCert -Subject $Subject
-    if (-not $cert) {
-        Write-Host ""
-        Write-Host "Kein Code-Signing-Zertifikat 'CN=$Subject' gefunden." -ForegroundColor Red
-        Write-Host "Einmalig erzeugen mit:  installer\New-SigningCert.ps1" -ForegroundColor Yellow
-        Write-Host "(oder Build mit -NoSign starten, um ohne Signatur zu bauen.)"
-        throw "Signatur nicht moeglich - Zertifikat fehlt."
-    }
-    # RFC3161-Zeitstempel: haelt die Signatur auch nach Ablauf des Zertifikats
-    # gueltig. Mehrere Server als Fallback (Netz/Erreichbarkeit).
-    #
-    # WICHTIG: Bei einem selbst-signierten Zertifikat meldet Set-Authenticode-
-    # Signature den Status 'UnknownError' (Windows kennt den Herausgeber nicht) -
-    # das ist KEIN Fehler: die Signatur IST eingebettet, das Vertrauen entsteht
-    # extern (WatchGuard-Freigabe per Fingerabdruck, optional GPO/TrustedPublisher).
-    # Erfolgskriterium ist daher der eingebettete Signer-Fingerabdruck, NICHT der
-    # Trust-Status. Wir signieren genau einmal pro TS-Server und pruefen danach,
-    # ob ein Zeitstempel haengt - so wird ein erfolgreicher Zeitstempel nie wieder
-    # durch eine erneute Signatur verworfen.
-    $tsServers = @(
-        'http://timestamp.digicert.com',
-        'http://timestamp.sectigo.com',
-        'http://time.certum.pl'
-    )
-    foreach ($ts in $tsServers) {
-        Set-AuthenticodeSignature -FilePath $Path -Certificate $cert `
-            -HashAlgorithm SHA256 -TimestampServer $ts -ErrorAction SilentlyContinue | Out-Null
-        $sig = Get-AuthenticodeSignature -FilePath $Path
-        if ($sig.SignerCertificate.Thumbprint -eq $cert.Thumbprint -and $sig.TimeStamperCertificate) {
-            Write-Host "    signiert (Zeitstempel: $ts)" -ForegroundColor Green
-            return
-        }
-    }
-    # Kein TS-Server lieferte einen Zeitstempel - ohne signieren (besser als gar nicht).
-    Set-AuthenticodeSignature -FilePath $Path -Certificate $cert -HashAlgorithm SHA256 | Out-Null
-    $sig = Get-AuthenticodeSignature -FilePath $Path
-    if ($sig.SignerCertificate.Thumbprint -ne $cert.Thumbprint) {
-        throw "Signatur fehlgeschlagen - keine Signatur eingebettet."
-    }
-    Write-Host "    signiert (OHNE Zeitstempel - kein TS-Server erreichbar)" -ForegroundColor Yellow
-}
-
 function Find-ISCC {
     $candidates = @(
         "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
@@ -288,16 +226,8 @@ if ($LASTEXITCODE -ne 0) {
 
 $out = Join-Path $ProjectRoot "dist\Support-Tickets-Setup.exe"
 
-# --- Installer signieren ---------------------------------------------------
-if (-not $NoSign) {
-    Write-Step "Signiere Installer ..."
-    Invoke-SignFile -Path $out -Subject $SignSubject
-} else {
-    Write-Host "==> Signatur uebersprungen (-NoSign)." -ForegroundColor Yellow
-}
-
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Green
-Write-Host " Fertig! Installer Version $NewVersion erstellt:" -ForegroundColor Green
+Write-Host " Fertig! Installer Version $NewVersion erstellt (unsigniert):" -ForegroundColor Green
 Write-Host "   $out" -ForegroundColor White
 Write-Host "============================================================" -ForegroundColor Green

@@ -13,5 +13,3 @@ audit.corrupt-*.json
 # --- Geheimnisse / echte Daten -- NIEMALS einchecken ---
 config.ini
 data/
-installer/signing/*.pfx
-installer/signing/PFX-PASSWORT.txt

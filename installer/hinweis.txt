@@ -10,7 +10,7 @@ NICHT die Microsoft-Store-Version).
 
 Dieser Assistent fuehrt durch die komplette Einrichtung:
   1. Zielordner waehlen.
-  2. Server-Konfiguration: HTTPS-Port und Datenverzeichnis festlegen.
+  2. Server-Konfiguration: HTTP-Port und Datenverzeichnis festlegen.
   3. Ersten Administrator anlegen (Benutzername + Passwort).
   4. Optional: "Als Windows-Dienst installieren" - der Server startet
      dann automatisch beim Systemstart und laeuft im Hintergrund.
@@ -18,11 +18,10 @@ Dieser Assistent fuehrt durch die komplette Einrichtung:
 Nach dem Kopieren richtet der Installer alles automatisch ein
 (in einem Konsolenfenster sichtbar):
   - legt eine isolierte Python-Umgebung (venv) an,
-  - installiert die benoetigten Pakete (Flask, cryptography, ...),
-  - schreibt die Konfiguration und erzeugt das TLS-Zertifikat,
+  - installiert die benoetigten Pakete (Flask, cheroot, ...),
+  - schreibt die Konfiguration,
   - legt den Administrator an und installiert ggf. den Windows-Dienst.
 
 Die Installation benoetigt Administratorrechte (fuer den Dienst und das
-gemeinsame Datenverzeichnis). Beim ersten Start zeigt der Browser bei
-selbstsigniertem Zertifikat einmalig eine Warnung - die Verbindung ist
-trotzdem verschluesselt.
+gemeinsame Datenverzeichnis). Die App lauscht per HTTP; oeffentliches HTTPS
+wird im Betrieb von Azure App Service am Edge terminiert.

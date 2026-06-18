@@ -23,6 +23,15 @@ HTTPS am Edge terminiert und einfaches HTTP an die App weiterleitet.
 - Einstellungen `SSL_CERT`, `SSL_KEY` und der HTTP→HTTPS-Redirect-Port
   `HTTP_PORT` entfallen.
 
+### Entfernt – Code-Signing des Installers
+- **Code-Signing komplett entfernt:** `installer/New-SigningCert.ps1` und der
+  Ordner `installer/signing/` (inkl. `AucomCodeSigning.cer`, `LIESMICH-IT.txt`)
+  gelöscht; die Signier-Logik in `installer/Build-Setup.ps1`
+  (`Find-SigningCert`/`Invoke-SignFile`/`Set-AuthenticodeSignature`, Parameter
+  `-SignSubject`/`-NoSign`) entfernt.
+- Der Installer-Build erzeugt die Setup-EXE jetzt **unsigniert**. Die
+  `.gitignore`-Einträge für `*.pfx`/`PFX-PASSWORT.txt` entfallen.
+
 ### Geändert – Betrieb auf HTTP umgestellt
 - Der cheroot-Server läuft jetzt **plain HTTP** (kein `BuiltinSSLAdapter`).
   `build_https_server` → `build_server`, `https_is_up` → `server_is_up`.
@@ -42,7 +51,8 @@ HTTPS am Edge terminiert und einfaches HTTP an die App weiterleitet.
   `requirements.txt`, `.gitignore`, `templates/einstellungen.html`,
   `templates/server_einstellungen.html`, `templates/status.html`,
   `static/js/common.js`, `installer/SupportTickets.iss`,
-  `installer/New-Release.ps1`, `bootstrap.cmd`, `konsole.bat`, `update.bat`,
+  `installer/New-Release.ps1`, `installer/Build-Setup.ps1`,
+  `installer/hinweis.txt`, `bootstrap.cmd`, `konsole.bat`, `update.bat`,
   `README.md`.
 
 ### Migrationshinweis

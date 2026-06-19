@@ -13,6 +13,12 @@ HTTPS am Edge und serviert die App über seinen eigenen gunicorn. Self-Hosting
 (cheroot), Windows-Dienst, Admin-Konsole, der Inno-Setup-Installer samt
 Code-Signing und alle `.bat`/`.cmd`-Skripte entfallen.
 
+### Hinzugefügt – App-Service-Deployment
+- `startup.sh` (gunicorn-Startup, bewusst **1 Worker** wegen des JSON-Stores),
+  `.deployment` (Oryx-Build aus `requirements.txt`), `.gitattributes`
+  (`*.sh` → LF) und **`DEPLOY-AZURE.md`** (Plan/Region/SKU, App-Settings,
+  Startup Command, TLS, Entra-ID-Easy-Auth, Datenbank-Migration vor Scale-out).
+
 ### Entfernt – HTTPS-Zertifikatsverwaltung
 - `cert_manager.py` und `generate_cert.py` gelöscht, ebenso die Web-Seite
   „Zertifikat" (`templates/zertifikat.html`) samt aller `/api/zertifikat/*`-

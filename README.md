@@ -32,17 +32,16 @@ beim ersten Aufruf anlegen.
 
 ## Betrieb auf Azure App Service
 
-- Code deployen (z.B. Git/Zip-Deploy oder GitHub Actions). App Service erkennt
-  die Python-App und startet die WSGI-App **`dev:app`** automatisch über
-  gunicorn. Ein eigener Server/Runner liegt nicht mehr im Repo.
-- **App-Settings** (Konfiguration → Anwendungseinstellungen) setzen:
-  - `SECRET_KEY` – langer Zufallswert (signiert die Login-Sessions, Pflicht)
-  - `REQUIRE_LOGIN=true` – Login erzwingen
-  - `SESSION_COOKIE_SECURE=true` – Session-Cookie nur über HTTPS
-  - `DATA_DIR` – Pfad auf persistenten Speicher (sonst gehen Daten bei einem
-    Neustart/Redeploy verloren – das App-Service-Dateisystem ist flüchtig)
-- **„HTTPS Only"** aktivieren. Den Port setzt App Service selbst (`PORT`);
-  `ProxyFix` sorgt dafür, dass Schema/Host hinter dem Edge stimmen.
+Vollständige Anleitung: **[`DEPLOY-AZURE.md`](DEPLOY-AZURE.md)** (Plan/Region,
+App Settings, Startup Command, TLS, Auth, Datenbank-Migration).
+
+Kurzfassung:
+- **Linux-Plan, min. B1, West Europe, Always On.** Startup Command: `startup.sh`
+  (gunicorn mit **einem** Worker – der JSON-Store ist nur single-instance sicher).
+- **App-Settings:** `SECRET_KEY` (Pflicht), `REQUIRE_LOGIN=true`,
+  `SESSION_COOKIE_SECURE=true`, `DATA_DIR=/home/data` (persistent – nicht in
+  `wwwroot`, das wird beim Redeploy gelöscht). „HTTPS Only" aktivieren.
+- TLS/Port macht App Service; `ProxyFix` setzt Schema/Host hinter dem Edge richtig.
 
 ## Konfiguration
 

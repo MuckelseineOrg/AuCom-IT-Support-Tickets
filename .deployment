@@ -1,0 +1,4 @@
+[config]
+# Oryx baut beim Deploy aus requirements.txt (pip install) – nötig, da die
+# Abhängigkeiten (Flask, python-dotenv, gunicorn) nicht mitgecheckt werden.
+SCM_DO_BUILD_DURING_DEPLOYMENT=true

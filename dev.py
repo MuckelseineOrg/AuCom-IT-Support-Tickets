@@ -4,7 +4,6 @@ from datetime import datetime, timedelta
 from functools import wraps
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
-import json
 import os
 import re
 import secrets
@@ -16,7 +15,8 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 import config
-from io_utils import (atomic_write_json, read_json, read_json_retry, file_lock)
+import db
+from io_utils import file_lock
 from user_management import (find_user, validate_new_user, new_user_entry,
                              set_password, is_last_admin, MIN_PASSWORD_LEN)
 
@@ -34,10 +34,12 @@ load_dotenv(BASE_DIR / "config.ini")
 # default), so the web app and the recovery CLI agree on the location. On Azure
 # App Service set DATA_DIR explicitly (e.g. to persistent storage).
 DATA_DIR = config.resolve_data_dir()
-DATA_FILE = DATA_DIR / "tickets.json"
+# users.json path kept only as the key for the cross-process file_lock sidecar
+# (users.json.lock); the actual data now lives in the database (see db.py).
 USERS_FILE = DATA_DIR / "users.json"
-AUDIT_FILE = DATA_DIR / "audit.json"
-GUEST_FILE = DATA_DIR / "guest.json"
+
+# Create tables and, on a fresh database, import any legacy JSON files once.
+db.init_db()
 
 def env_bool(name, default=False):
     val = os.environ.get(name)
@@ -218,15 +220,10 @@ def normalize_ticket(ticket):
     return ticket
 
 def load_tickets():
-    if not DATA_FILE.exists():
-        return []
-    # read_json_retry bridges brief Windows/OneDrive sharing violations and
-    # lets a JSONDecodeError propagate (so a corrupt file is NOT silently
-    # replaced by [] on the following save_tickets).
-    return read_json_retry(DATA_FILE)
+    return db.get_tickets()
 
 def save_tickets(tickets):
-    atomic_write_json(DATA_FILE, tickets)
+    db.save_tickets(tickets)
 
 # ---------------------------------------------------------------------------
 # Login / users
@@ -239,73 +236,42 @@ USERS_BROKEN_MSG = ("Die Benutzerdatei ist beschädigt oder nicht lesbar. Aus "
                     "Bitte die Datei users.json wiederherstellen (z.B. aus einer "
                     "Sicherung) oder per manage_users.py einen Benutzer anlegen.")
 
-_users_cache = {"mtime": None, "data": {}}
-_users_cache_lock = threading.Lock()
-# Serializes read-modify-write cycles on users.json (create/update/delete)
+# Serializes read-modify-write cycles on the user accounts (create/update/delete)
 _users_lock = threading.Lock()
 
 def load_users():
     """User accounts (name -> {password_hash, is_admin, session_epoch, ...}).
-    mtime cache: the file is only re-read when it has changed
-    (relieves the login check, which runs on every request)."""
+    Queried fresh from the database on every call (cheap, indexed). Returns {}
+    if the store is unreadable (read path -> fail-closed)."""
     try:
-        mtime = USERS_FILE.stat().st_mtime
-    except OSError:
+        return db.get_users()
+    except Exception:
+        app.logger.warning("Benutzer konnten nicht gelesen werden – leere Menge")
         return {}
-    with _users_cache_lock:
-        if _users_cache["mtime"] != mtime:
-            try:
-                with open(USERS_FILE, 'r', encoding='utf-8') as f:
-                    _users_cache["data"] = json.load(f)
-                _users_cache["mtime"] = mtime
-            except json.JSONDecodeError:
-                app.logger.warning(
-                    "users.json is corrupted (invalid JSON) - using last known state")
-                return _users_cache["data"]
-            except OSError:
-                # File currently being edited - use last known state
-                return _users_cache["data"]
-        return _users_cache["data"]
 
 def _read_users_raw():
-    """Reads users.json fresh from disk (bypassing the cache). Used in the
-    write paths so that the shared cache object is never mutated."""
-    if not USERS_FILE.exists():
-        return {}
-    try:
-        return read_json_retry(USERS_FILE)
-    except json.JSONDecodeError:
-        app.logger.warning("users.json is corrupted (invalid JSON)")
-        return {}
+    """Fresh read for the WRITE paths. Lets a read error propagate (so the
+    mutation aborts) rather than returning {} and clobbering all accounts."""
+    return db.get_users()
 
 def users_state():
-    """State of the users file - fail-closed basis for the setup gate:
-      'none'    : file missing or empty       -> initial setup allowed
-      'present' : at least one user           -> normal login
-      'error'   : file present, but not readable/parsable (corrupted)
-                  -> do NOT offer setup (otherwise someone could create a new
-                     admin while real accounts are corrupted)
+    """State for the setup gate (fail-closed):
+      'none'    : no users         -> initial setup allowed
+      'present' : at least one user -> normal login
+      'error'   : store unreadable  -> do NOT offer setup (otherwise someone
+                  could create a new admin while real accounts are unreachable)
     Returns (state, users dict); for 'error'/'none' the dict is empty."""
-    if not USERS_FILE.exists():
-        return 'none', {}
     try:
-        data = read_json_retry(USERS_FILE)
-    except json.JSONDecodeError:
-        app.logger.warning(
-            "users.json is corrupted (invalid JSON) - setup/login locked (fail-closed)")
-        return 'error', {}
-    except OSError:  # incl. PermissionError after the retries
+        data = db.get_users()
+    except Exception:
+        app.logger.warning("Benutzer nicht lesbar – Setup/Login gesperrt (fail-closed)")
         return 'error', {}
     if not isinstance(data, dict):
         return 'error', {}
     return ('present' if data else 'none'), data
 
 def save_users(users):
-    atomic_write_json(USERS_FILE, users)
-    # Discard the cache so changes are immediately visible (mtime resolution
-    # is coarse depending on the file system - do not rely on it)
-    with _users_cache_lock:
-        _users_cache["mtime"] = None
+    db.save_users(users)
 
 def user_is_admin():
     """True if the current user is an administrator. In dev mode
@@ -443,23 +409,19 @@ def safe_next(target):
 # A single, shared guest access ("Guestuser AuCom"): guests only enter the
 # password distributed by the admin and may exclusively CREATE tickets
 # (no listing/editing/deleting, no dashboard). The guest password lives -
-# separate from the real user accounts - in guest.json. On set/change
-# the epoch is incremented; this invalidates existing guest sessions
+# separate from the real user accounts - in the kv store (key 'guest'). On
+# set/change the epoch is incremented; this invalidates existing guest sessions
 # immediately (analogous to session_epoch for real users).
 
 GUEST_TITLE = "Guestuser AuCom"
 _guest_lock = threading.Lock()
 
 def load_guest():
-    """Reads guest.json (or {} if missing/unreadable/corrupted)."""
-    if not GUEST_FILE.exists():
-        return {}
+    """Guest config dict (or {} if none/unreadable)."""
     try:
-        data = read_json_retry(GUEST_FILE)
-    except json.JSONDecodeError:
-        app.logger.warning("guest.json is corrupted (invalid JSON)")
-        return {}
-    except OSError:  # incl. PermissionError after the retries
+        data = db.get_guest()
+    except Exception:
+        app.logger.warning("Gast-Konfiguration nicht lesbar")
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -478,7 +440,7 @@ def set_guest_password(password):
         data['epoch'] = data.get('epoch', 0) + 1
         data['updated'] = datetime.now().isoformat()
         data['title'] = GUEST_TITLE
-        atomic_write_json(GUEST_FILE, data)
+        db.save_guest(data)
     return data
 
 def clear_guest_password():
@@ -488,7 +450,7 @@ def clear_guest_password():
         data.pop('password_hash', None)
         data['epoch'] = data.get('epoch', 0) + 1
         data['updated'] = datetime.now().isoformat()
-        atomic_write_json(GUEST_FILE, data)
+        db.save_guest(data)
 
 def guest_session_valid():
     """Valid guest session: flag set, guest access active AND epoch matching."""
@@ -518,37 +480,13 @@ def audit(action, details, ticket_id=None, actor=None):
     }
     if ticket_id is not None:
         entry["ticket_id"] = str(ticket_id)
-    # The log is written AFTER the actual action. An error
-    # here (full disk, OneDrive/Windows lock) must not answer the already
-    # performed action with a 500 - so only log, do not raise.
+    # Written AFTER the action: a failure here must not turn an already-performed
+    # action into a 500 - so only log, never raise. append_audit appends one row
+    # and trims the oldest beyond the cap, atomically.
     try:
         with _audit_lock:
-            log = []
-            if AUDIT_FILE.exists():
-                try:
-                    log = read_json_retry(AUDIT_FILE)
-                    if not isinstance(log, list):
-                        log = []
-                except json.JSONDecodeError:
-                    # Genuine corruption: set the unreadable file aside instead of
-                    # overwriting the whole history, then start a fresh log.
-                    try:
-                        AUDIT_FILE.replace(AUDIT_FILE.with_name(
-                            f"audit.corrupt-{datetime.now():%Y%m%d-%H%M%S}.json"))
-                    except OSError:
-                        pass
-                    app.logger.warning("audit.json beschädigt – beiseitegelegt")
-                    log = []
-                except OSError:
-                    # Transient read failure (sharing/lock) AFTER retries: do NOT
-                    # clobber the existing history – skip just this one entry.
-                    app.logger.warning("audit.json nicht lesbar – Eintrag übersprungen")
-                    return
-            log.append(entry)
-            if len(log) > AUDIT_MAX_ENTRIES:
-                log = log[-AUDIT_MAX_ENTRIES:]
-            atomic_write_json(AUDIT_FILE, log)
-    except OSError:
+            db.append_audit(entry, AUDIT_MAX_ENTRIES)
+    except Exception:
         app.logger.exception("Audit-Eintrag konnte nicht geschrieben werden")
 
 def ticket_summary(ticket):
@@ -1094,7 +1032,11 @@ def protokoll():
 @login_required
 def get_audit():
     with _audit_lock:  # do not read against a concurrent audit() write
-        log = read_json(AUDIT_FILE, default=[])
+        try:
+            log = db.get_audit()
+        except Exception:
+            app.logger.warning("Protokoll nicht lesbar")
+            log = []
     if not isinstance(log, list):
         log = []
     # Newest first, limited to a manageable amount

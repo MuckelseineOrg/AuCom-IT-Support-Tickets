@@ -4,10 +4,11 @@ Die App ist eine reine WSGI-App (`dev:app`). App Service terminiert HTTPS am
 Edge und serviert sie über gunicorn. Kein eigener Server, kein Installer, kein
 Windows-Dienst.
 
-> ⚠️ **Wichtigste Einschränkung:** Die Daten liegen als JSON-Dateien mit
-> Datei-Locks. Das ist nur in **EINER Instanz mit EINEM Worker** sicher. Vor
-> jedem Scale-out (mehr Instanzen/Worker) die Datenhaltung auf eine Datenbank
-> umstellen (PostgreSQL Flexible Server / Azure SQL). Siehe unten.
+> ⚠️ **Wichtigste Einschränkung:** Die Daten liegen in einer **SQLite**-Datenbank
+> (`<DATA_DIR>/app.db`). Auf dem Azure-Files-Mount ist das nur in **EINER Instanz
+> mit EINEM Worker** sicher. Vor jedem Scale-out (mehr Instanzen/Worker)
+> `DATABASE_URL` auf eine managed DB setzen (PostgreSQL Flexible Server / Azure
+> SQL). Siehe Abschnitt 8.
 
 ## 1. Plan & Region
 
@@ -24,7 +25,8 @@ Windows-Dienst.
 | `SECRET_KEY` | langer Zufallswert | signiert Login-Sessions (Pflicht). Erzeugen: `python -c "import secrets;print(secrets.token_hex(32))"` |
 | `REQUIRE_LOGIN` | `true` | Login erzwingen |
 | `SESSION_COOKIE_SECURE` | `true` | Cookie nur über HTTPS |
-| `DATA_DIR` | `/home/data` | **persistenter** Pfad. Default läge in `wwwroot` und würde bei jedem Redeploy gelöscht! `/home` bleibt erhalten |
+| `DATA_DIR` | `/home/data` | **persistenter** Pfad – hier liegt die SQLite-DB `app.db`. Default läge in `wwwroot` und würde bei jedem Redeploy gelöscht! `/home` bleibt erhalten |
+| `DATABASE_URL` | *(optional)* | nur für eine managed DB statt SQLite (Scale-out), siehe Abschnitt 8 |
 | `SCM_DO_BUILD_DURING_DEPLOYMENT` | `true` | bereits in `.deployment`; pip-Install beim Deploy |
 
 `SECRET_KEY` idealerweise als **Key-Vault-Reference** (Managed Identity) statt im Klartext.
@@ -82,9 +84,15 @@ Authentication) an statt des eingebauten Logins:
 - Die Plattform übernimmt dann den Login; der eingebaute Login/Setup wird
   überflüssig (separater Umbau, hier noch nicht umgesetzt).
 
-## 8. Skalierung → Datenbank
+## 8. Datenhaltung & Skalierung
 
-Sobald mehr als eine Instanz/Worker nötig ist, **vorher** den JSON-Store
-ersetzen (sonst Lost Updates/Korruption):
-- **Azure Database for PostgreSQL Flexible Server** (empfohlen) oder Azure SQL,
-  in West Europe. Datenzugriff in `dev.py`/`io_utils.py` entsprechend umstellen.
+- **Standard: SQLite** unter `<DATA_DIR>/app.db` (kein Treiber nötig). Beim
+  ersten Start werden vorhandene Alt-Daten aus `tickets.json`/`users.json`/
+  `audit.json`/`guest.json` **einmalig automatisch importiert**.
+- **Nur 1 Instanz / 1 Worker** betreiben (SQLite über Azure Files = unzuverlässiges
+  Locking bei mehreren Schreibern). `startup.sh` erzwingt 1 Worker.
+- **Scale-out:** `DATABASE_URL` auf eine managed DB setzen und den Treiber in
+  `requirements.txt` ergänzen – kein Code-Umbau nötig (SQLAlchemy):
+  - **PostgreSQL Flexible Server:** `postgresql+psycopg://…` + `psycopg[binary]`
+  - **Azure SQL:** `mssql+pyodbc://…?driver=ODBC+Driver+18+for+SQL+Server` + `pyodbc`
+  - beide in West Europe verfügbar.

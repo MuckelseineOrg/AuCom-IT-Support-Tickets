@@ -28,29 +28,28 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 import config
-from io_utils import atomic_write_json, file_lock, read_json_retry
+import db
+from io_utils import file_lock
 from user_management import (apply_remove, apply_set_admin, describe_user,
                              find_user, new_user_entry, prompt_new_password,
                              set_password, validate_new_user)
 
 BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR / "config.ini")
-# DATA_DIR resolution is shared with the web app (single source in config)
+# DATA_DIR resolution is shared with the web app (single source in config).
+# users.json path kept only as the key for the cross-process file_lock sidecar;
+# the accounts themselves live in the database (db.py).
 DATA_DIR = config.resolve_data_dir()
 USERS_FILE = DATA_DIR / "users.json"
 
 
 def load_users():
-    """Fresh read of users.json. Raises on corruption (so a following write does
-    NOT replace a corrupt-but-real file with {})."""
-    if not USERS_FILE.exists():
-        return {}
-    return read_json_retry(USERS_FILE)
+    """Read the user accounts from the database (shared with the web app)."""
+    return db.get_users()
 
 
 def save_users(users):
-    # Atomic write shared with the server (write temp + fsync + replace)
-    atomic_write_json(USERS_FILE, users)
+    db.save_users(users)
 
 
 def prompt_password():
@@ -148,6 +147,8 @@ def main():
     sub.add_parser("list", help="Alle Benutzer anzeigen")
 
     args = parser.parse_args()
+    # Ensure tables exist (and import any legacy JSON once) before any command.
+    db.init_db()
     if args.command == "add":
         cmd_add(args.name.strip(), make_admin=args.admin)
     elif args.command == "password":

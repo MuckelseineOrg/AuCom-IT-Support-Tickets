@@ -2,8 +2,37 @@
 
 Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
-[SemVer](https://semver.org/lang/de/). Die Versionsnummer wird beim
-Installer-Build gesetzt (`build-installer.bat`), nicht hier von Hand.
+[SemVer](https://semver.org/lang/de/).
+
+## [0.5.0] – 2026-06-18
+
+Datenhaltung von JSON-Dateien auf **SQLite** (SQLAlchemy) umgestellt – atomare,
+transaktionssichere Speicherung statt Ganzdatei-Rewrites. Verhalten der App nach
+außen unverändert.
+
+### Geändert – Persistenz
+- **Neu `db.py`** (SQLAlchemy Core): Tabellen `tickets`/`users`/`audit`/`kv`
+  (Gast-Konfig), jeweils mit JSON-`data`-Spalte – die App arbeitet weiter mit
+  denselben dicts/lists. Engine über `DATABASE_URL`; Default
+  `sqlite:///<DATA_DIR>/app.db`.
+- **Einmaliger Auto-Import:** beim ersten Start werden vorhandene
+  `tickets.json`/`users.json`/`audit.json`/`guest.json` aus `DATA_DIR` in die DB
+  übernommen (nur wenn die jeweilige Tabelle leer ist).
+- `dev.py`: `load/save_tickets`, `load_users`/`_read_users_raw`/`users_state`/
+  `save_users`, Gast-Funktionen und `audit()` lesen/schreiben jetzt über `db.py`.
+  Der mtime-Cache für `users.json` entfällt (DB-Query pro Request ist günstig);
+  die In-Process- und Cross-Process-Locks bleiben (1 Worker bleibt Pflicht).
+- `manage_users.py`: nutzt dieselbe DB (`db.py`), legt sie bei Bedarf an.
+- **`SQLAlchemy==2.0.36`** in `requirements.txt`. SQLite braucht keinen Treiber;
+  für PostgreSQL/Azure SQL `DATABASE_URL` + passenden Treiber ergänzen.
+
+### Hinweis
+- SQLite ist auf Azure App Service nur bei **1 Instanz / 1 Worker** sicher
+  (Azure-Files-Locking). Für Scale-out `DATABASE_URL` auf PostgreSQL Flexible
+  Server bzw. Azure SQL setzen – kein Code-Umbau nötig (SQLAlchemy). Details in
+  [`DEPLOY-AZURE.md`](DEPLOY-AZURE.md).
+- Dateien: `db.py` (neu), `dev.py`, `manage_users.py`, `requirements.txt`,
+  `config.example.ini`, `DEPLOY-AZURE.md`, `README.md`, `version.py`.
 
 ## [0.4.0] – 2026-06-18
 

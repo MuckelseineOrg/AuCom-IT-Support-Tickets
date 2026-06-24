@@ -208,6 +208,7 @@ def classify_type(text, keywords):
 
 def normalize_ticket(ticket):
     """Fills in missing fields on legacy tickets (backward compatibility)."""
+    ticket.setdefault("nr", None)  # running number (v0.5.1); None on legacy rows
     ticket.setdefault("prioritaet", DEFAULT_PRIORITY)
     ticket.setdefault("bearbeiter", UNASSIGNED)
     ticket.setdefault("status", DEFAULT_STATUS)
@@ -491,7 +492,9 @@ def audit(action, details, ticket_id=None, actor=None):
 
 def ticket_summary(ticket):
     """Short description of a ticket for the log."""
-    return f"„{ticket.get('fehler', '?')}“ von {ticket.get('nutzer', '?')}"
+    nr = ticket.get("nr")
+    prefix = f"#{nr} " if isinstance(nr, int) else ""
+    return f"{prefix}„{ticket.get('fehler', '?')}“ von {ticket.get('nutzer', '?')}"
 
 def extract_keywords(text):
     folded = _fold(text)
@@ -535,6 +538,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual", ass
     }
     with _data_lock:
         tickets = load_tickets()
+        ticket["nr"] = db.next_ticket_nr()  # running number, allocated under lock
         tickets.append(ticket)
         save_tickets(tickets)
     audit("Ticket erstellt", ticket_summary(ticket), ticket["id"])
@@ -1012,7 +1016,7 @@ def api_gast_create_ticket():
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None, source="gast",
                         assignee=fields["assignee"])
-    return jsonify({"ok": True, "id": ticket["id"]}), 201
+    return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 @app.route('/archiv')
 @login_required

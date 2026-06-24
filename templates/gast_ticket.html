@@ -153,6 +153,7 @@
         }
         .success h1 { margin-bottom: 10px; }
         .success p { color: var(--aucom-grey); font-size: 14px; margin-bottom: 24px; }
+        .success .ticket-nr-line { font-weight: 700; font-size: 18px; color: var(--aucom-grey); margin-top: -8px; }
         .success .actions { display: flex; flex-direction: column; gap: 12px; }
         .btn-secondary {
             display: block;
@@ -227,6 +228,7 @@
             <div class="check">✓</div>
             <h1>Vielen Dank!</h1>
             <p>Ihr Ticket wurde übermittelt. Die IT meldet sich bei Ihnen.</p>
+            <p id="ticketNrLine" class="ticket-nr-line hidden"></p>
             <div class="actions">
                 <button class="btn" onclick="resetForm()">Weiteres Ticket erstellen</button>
                 <a class="btn-secondary" href="/">Zur Startseite</a>
@@ -272,6 +274,13 @@
                 }
                 const data = await response.json().catch(() => ({}));
                 if (response.ok) {
+                    const nrLine = document.getElementById('ticketNrLine');
+                    if (Number.isInteger(data.nr)) {
+                        nrLine.textContent = 'Ihre Ticketnummer: #' + data.nr;
+                        nrLine.classList.remove('hidden');
+                    } else {
+                        nrLine.classList.add('hidden');
+                    }
                     document.getElementById('formView').classList.add('hidden');
                     document.getElementById('successView').classList.remove('hidden');
                 } else {

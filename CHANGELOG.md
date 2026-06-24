@@ -4,6 +4,32 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.5.1] – 2026-06-19
+
+Laufende Ticketnummer.
+
+### Hinzugefügt
+- **Laufende Nummerierung** je Ticket (`nr`): monotoner, nie wiederverwendeter
+  Zähler – auch nach dem Löschen eines Tickets zählt er weiter (kein Recycling).
+  Der Zählerstand liegt persistent in der `kv`-Tabelle (`ticket_seq`).
+- `db.next_ticket_nr()` vergibt die nächste Nummer atomar (eine Transaktion);
+  in `add_ticket()` unter dem `_data_lock` aufgerufen, sodass die Reihenfolge der
+  Nummern der Einfügereihenfolge entspricht.
+- **Einmalige Migration** `db._migrate_ticket_nr()` beim Start: vergibt
+  bestehenden Tickets ohne Nummer in rowid-Reihenfolge eine `nr` und setzt den
+  Zähler entsprechend. Idempotent. Läuft nach dem Legacy-Import (schreibt in
+  `kv`, was sonst den „Tabelle leer“-Check des Gast-Imports stören würde).
+- Anzeige der Nummer als `#N` in der Ticket-Karte und im Detail-Modal
+  (`dashboard.html`); die Gast-Bestätigung nennt die vergebene Ticketnummer
+  (`gast_ticket.html`, API `/api/gast/tickets` liefert nun `nr` mit).
+  Das Protokoll-Kürzel (`ticket_summary`) wird mit `#N` vorangestellt.
+
+### Hinweis
+- Backward-kompatibel: Legacy-Tickets ohne `nr` rendern ohne Badge
+  (`normalize_ticket` setzt `nr=None`), erhalten die Nummer aber bei der
+  Migration. Dateien: `db.py`, `dev.py`, `templates/dashboard.html`,
+  `templates/gast_ticket.html`, `version.py`.
+
 ## [0.5.0] – 2026-06-18
 
 Datenhaltung von JSON-Dateien auf **SQLite** (SQLAlchemy) umgestellt – atomare,

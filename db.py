@@ -52,6 +52,9 @@ kv_t = Table(
     Column("data", Text, nullable=False),
 )
 
+# kv key holding the monotonic ticket counter (running number, never reused).
+TICKET_SEQ_KEY = "ticket_seq"
+
 _engine = None
 
 
@@ -97,6 +100,9 @@ def init_db():
     eng = engine()
     metadata.create_all(eng)
     _import_legacy_json(eng)
+    # Must run AFTER the legacy import (it writes to kv, which would otherwise
+    # make the guest-import "table empty" check skip the guest config).
+    _migrate_ticket_nr(eng)
 
 
 def _table_empty(conn, table):
@@ -145,6 +151,64 @@ def _import_legacy_json(eng):
             if isinstance(guest, dict) and guest:
                 conn.execute(insert(kv_t), {"key": "guest", "data": _dumps(guest)})
                 _log.info("Legacy-Import: Gast-Konfiguration übernommen")
+
+
+# ---------------------------------------------------------------------------
+# Running ticket number (monotonic, never reused – survives deletions)
+# ---------------------------------------------------------------------------
+
+def _migrate_ticket_nr(eng):
+    """One-time backfill: assign a running ``nr`` to existing tickets that lack
+    one (in insertion/rowid order) and seed the counter accordingly. Idempotent
+    – does nothing once every ticket has a number."""
+    with eng.begin() as conn:
+        rows = conn.execute(
+            select(tickets_t.c.id, tickets_t.c.data).order_by(text("rowid"))).all()
+        if not rows:
+            return
+        max_nr = 0
+        missing = []
+        for tid, blob in rows:
+            t = json.loads(blob)
+            if isinstance(t.get("nr"), int):
+                max_nr = max(max_nr, t["nr"])
+            else:
+                missing.append((tid, t))
+        nr = max_nr
+        for tid, t in missing:
+            nr += 1
+            t["nr"] = nr
+            conn.execute(update(tickets_t).where(tickets_t.c.id == tid)
+                         .values(data=_dumps(t)))
+        if missing:
+            _log.info("Migration: %d Tickets eine laufende Nummer zugewiesen",
+                      len(missing))
+        # Counter must be at least the highest assigned number.
+        row = conn.execute(
+            select(kv_t.c.data).where(kv_t.c.key == TICKET_SEQ_KEY)).first()
+        cur = int(json.loads(row[0])) if row else 0
+        if nr > cur:
+            if row:
+                conn.execute(update(kv_t).where(kv_t.c.key == TICKET_SEQ_KEY)
+                             .values(data=_dumps(nr)))
+            else:
+                conn.execute(insert(kv_t).values(key=TICKET_SEQ_KEY, data=_dumps(nr)))
+
+
+def next_ticket_nr():
+    """Allocate and persist the next running ticket number atomically.
+    Monotonic across the process; numbers are never reused, even after a ticket
+    is deleted."""
+    with engine().begin() as conn:
+        row = conn.execute(
+            select(kv_t.c.data).where(kv_t.c.key == TICKET_SEQ_KEY)).first()
+        nxt = (int(json.loads(row[0])) if row else 0) + 1
+        if row:
+            conn.execute(update(kv_t).where(kv_t.c.key == TICKET_SEQ_KEY)
+                         .values(data=_dumps(nxt)))
+        else:
+            conn.execute(insert(kv_t).values(key=TICKET_SEQ_KEY, data=_dumps(nxt)))
+        return nxt
 
 
 # ---------------------------------------------------------------------------

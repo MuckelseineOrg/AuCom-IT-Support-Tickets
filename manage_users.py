@@ -14,12 +14,8 @@ Usage:
   python manage_users.py list                    show all users
 
 The first created user automatically becomes administrator.
-The accounts are stored in users.json - passwords are only stored
+The accounts are stored in the database (db.py) - passwords are only stored
 as a hash (scrypt via werkzeug) and are not recoverable.
-
-Every mutation runs inside a cross-process file lock (io_utils.file_lock), the
-same lock the web server uses, so a concurrent edit can no longer overwrite this
-tool's change (and vice versa).
 """
 import argparse
 import sys
@@ -27,20 +23,13 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-import config
 import db
-from io_utils import file_lock
 from user_management import (apply_remove, apply_set_admin, describe_user,
                              find_user, new_user_entry, prompt_new_password,
                              set_password, validate_new_user)
 
 BASE_DIR = Path(__file__).parent
 load_dotenv(BASE_DIR / "config.ini")
-# DATA_DIR resolution is shared with the web app (single source in config).
-# users.json path kept only as the key for the cross-process file_lock sidecar;
-# the accounts themselves live in the database (db.py).
-DATA_DIR = config.resolve_data_dir()
-USERS_FILE = DATA_DIR / "users.json"
 
 
 def load_users():
@@ -60,57 +49,51 @@ def prompt_password():
 
 
 def cmd_add(name, make_admin=False):
-    # Prompt BEFORE taking the lock so the critical section is just
-    # load -> validate -> save (no lock held during the human password input).
     pw = prompt_password()
-    with file_lock(USERS_FILE):
-        users = load_users()
-        existing, _ = find_user(users, name)
-        if existing:
-            sys.exit(f"Abbruch: Benutzer „{existing}“ existiert bereits"
-                     f" (Login ist nicht groß-/kleinschreibungssensitiv)."
-                     f" Passwort ändern mit: python manage_users.py password {existing}")
-        error = validate_new_user(name, pw, users)
-        if error:
-            sys.exit(f"Abbruch: {error}")
-        # The first user always becomes administrator (otherwise nobody could manage)
-        is_admin = make_admin or len(users) == 0
-        users[name] = new_user_entry(pw, is_admin)
-        save_users(users)
+    users = load_users()
+    existing, _ = find_user(users, name)
+    if existing:
+        sys.exit(f"Abbruch: Benutzer „{existing}“ existiert bereits"
+                 f" (Login ist nicht groß-/kleinschreibungssensitiv)."
+                 f" Passwort ändern mit: python manage_users.py password {existing}")
+    error = validate_new_user(name, pw, users)
+    if error:
+        sys.exit(f"Abbruch: {error}")
+    # The first user always becomes administrator (otherwise nobody could manage)
+    is_admin = make_admin or len(users) == 0
+    users[name] = new_user_entry(pw, is_admin)
+    save_users(users)
     role = " (Administrator)" if is_admin else ""
     print(f"Benutzer „{name}“{role} angelegt. ({len(users)} Benutzer gesamt)")
 
 
 def cmd_admin(name, revoke=False):
-    with file_lock(USERS_FILE):
-        users = load_users()
-        stored, error = apply_set_admin(users, name, revoke=revoke)
-        if error:
-            sys.exit(f"Abbruch: {error}")
-        save_users(users)
+    users = load_users()
+    stored, error = apply_set_admin(users, name, revoke=revoke)
+    if error:
+        sys.exit(f"Abbruch: {error}")
+    save_users(users)
     print(f"„{stored}“ ist "
           + ("kein Administrator mehr." if revoke else "jetzt Administrator."))
 
 
 def cmd_password(name):
     pw = prompt_password()
-    with file_lock(USERS_FILE):
-        users = load_users()
-        stored, _ = find_user(users, name)
-        if stored is None:
-            sys.exit("Abbruch: Benutzer nicht gefunden.")
-        set_password(users[stored], pw)
-        save_users(users)
+    users = load_users()
+    stored, _ = find_user(users, name)
+    if stored is None:
+        sys.exit("Abbruch: Benutzer nicht gefunden.")
+    set_password(users[stored], pw)
+    save_users(users)
     print(f"Passwort für „{stored}“ geändert. Bestehende Anmeldungen wurden beendet.")
 
 
 def cmd_remove(name):
-    with file_lock(USERS_FILE):
-        users = load_users()
-        stored, error = apply_remove(users, name)
-        if error:
-            sys.exit(f"Abbruch: {error}")
-        save_users(users)
+    users = load_users()
+    stored, error = apply_remove(users, name)
+    if error:
+        sys.exit(f"Abbruch: {error}")
+    save_users(users)
     print(f"Benutzer „{stored}“ gelöscht. ({len(users)} Benutzer verbleiben)"
           " Eine bestehende Anmeldung wird beim nächsten Aufruf beendet.")
 
@@ -147,8 +130,7 @@ def main():
     sub.add_parser("list", help="Alle Benutzer anzeigen")
 
     args = parser.parse_args()
-    # Ensure tables exist (and import any legacy JSON once) before any command.
-    db.init_db()
+    db.init_db()  # ensure tables exist before any command
     if args.command == "add":
         cmd_add(args.name.strip(), make_admin=args.admin)
     elif args.command == "password":

@@ -16,7 +16,6 @@ unreliable; a single writer is safe. For real scale-out set DATABASE_URL to a
 managed database instead.
 """
 import json
-import logging
 import os
 import uuid
 
@@ -25,8 +24,6 @@ from sqlalchemy import (Column, Integer, MetaData, String, Table, Text,
                         update)
 
 import config
-
-_log = logging.getLogger("db")
 
 metadata = MetaData()
 
@@ -91,109 +88,17 @@ def _dumps(obj):
 
 
 # ---------------------------------------------------------------------------
-# Init + one-time migration of the legacy JSON files
+# Init
 # ---------------------------------------------------------------------------
 
 def init_db():
-    """Create tables (idempotent) and, on a fresh DB, import the legacy JSON
-    files from the data directory exactly once."""
-    eng = engine()
-    metadata.create_all(eng)
-    _import_legacy_json(eng)
-    # Must run AFTER the legacy import (it writes to kv, which would otherwise
-    # make the guest-import "table empty" check skip the guest config).
-    _migrate_ticket_nr(eng)
-
-
-def _table_empty(conn, table):
-    return conn.execute(select(func.count()).select_from(table)).scalar() == 0
-
-
-def _read_json_file(path):
-    try:
-        if path.exists():
-            return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        _log.warning("Legacy-Import: %s nicht lesbar (%s)", path.name, exc)
-    return None
-
-
-def _import_legacy_json(eng):
-    data_dir = config.resolve_data_dir()
-    with eng.begin() as conn:
-        # tickets.json -> list of dicts
-        if _table_empty(conn, tickets_t):
-            items = _read_json_file(data_dir / "tickets.json")
-            if isinstance(items, list) and items:
-                rows = []
-                for t in items:
-                    if not t.get("id"):           # ensure the id lives IN the data too
-                        t["id"] = uuid.uuid4().hex
-                    rows.append({"id": str(t["id"]), "data": _dumps(t)})
-                conn.execute(insert(tickets_t), rows)
-                _log.info("Legacy-Import: %d Tickets übernommen", len(items))
-        # users.json -> {name: {...}}
-        if _table_empty(conn, users_t):
-            users = _read_json_file(data_dir / "users.json")
-            if isinstance(users, dict) and users:
-                conn.execute(insert(users_t), [
-                    {"name": k, "data": _dumps(v)} for k, v in users.items()])
-                _log.info("Legacy-Import: %d Benutzer übernommen", len(users))
-        # audit.json -> list of entries
-        if _table_empty(conn, audit_t):
-            log = _read_json_file(data_dir / "audit.json")
-            if isinstance(log, list) and log:
-                conn.execute(insert(audit_t), [{"data": _dumps(e)} for e in log])
-                _log.info("Legacy-Import: %d Protokoll-Einträge übernommen", len(log))
-        # guest.json -> single dict
-        if _table_empty(conn, kv_t):
-            guest = _read_json_file(data_dir / "guest.json")
-            if isinstance(guest, dict) and guest:
-                conn.execute(insert(kv_t), {"key": "guest", "data": _dumps(guest)})
-                _log.info("Legacy-Import: Gast-Konfiguration übernommen")
+    """Create tables (idempotent)."""
+    metadata.create_all(engine())
 
 
 # ---------------------------------------------------------------------------
 # Running ticket number (monotonic, never reused – survives deletions)
 # ---------------------------------------------------------------------------
-
-def _migrate_ticket_nr(eng):
-    """One-time backfill: assign a running ``nr`` to existing tickets that lack
-    one (in insertion/rowid order) and seed the counter accordingly. Idempotent
-    – does nothing once every ticket has a number."""
-    with eng.begin() as conn:
-        rows = conn.execute(
-            select(tickets_t.c.id, tickets_t.c.data).order_by(text("rowid"))).all()
-        if not rows:
-            return
-        max_nr = 0
-        missing = []
-        for tid, blob in rows:
-            t = json.loads(blob)
-            if isinstance(t.get("nr"), int):
-                max_nr = max(max_nr, t["nr"])
-            else:
-                missing.append((tid, t))
-        nr = max_nr
-        for tid, t in missing:
-            nr += 1
-            t["nr"] = nr
-            conn.execute(update(tickets_t).where(tickets_t.c.id == tid)
-                         .values(data=_dumps(t)))
-        if missing:
-            _log.info("Migration: %d Tickets eine laufende Nummer zugewiesen",
-                      len(missing))
-        # Counter must be at least the highest assigned number.
-        row = conn.execute(
-            select(kv_t.c.data).where(kv_t.c.key == TICKET_SEQ_KEY)).first()
-        cur = int(json.loads(row[0])) if row else 0
-        if nr > cur:
-            if row:
-                conn.execute(update(kv_t).where(kv_t.c.key == TICKET_SEQ_KEY)
-                             .values(data=_dumps(nr)))
-            else:
-                conn.execute(insert(kv_t).values(key=TICKET_SEQ_KEY, data=_dumps(nr)))
-
 
 def next_ticket_nr():
     """Allocate and persist the next running ticket number atomically.

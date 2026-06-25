@@ -1,0 +1,21 @@
+/* AuCom – gemeinsame Stile (aus den Templates dedupliziert).
+   Nur Regeln, die in ALLEN Templates identisch waren. Seitenspezifische
+   Regeln bleiben weiterhin im jeweiligen <style>-Block der Vorlage. */
+
+/* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
+@font-face {
+    font-family: 'DIN Round Pro';
+    src: url('/static/fonts/DINRoundPro.woff2') format('woff2'),
+         url('/static/fonts/DINRoundPro.woff') format('woff');
+    font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+    font-family: 'DIN Round Pro';
+    src: url('/static/fonts/DINRoundPro-Bold.woff2') format('woff2'),
+         url('/static/fonts/DINRoundPro-Bold.woff') format('woff');
+    font-weight: 700; font-style: normal; font-display: swap;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+.btn:hover { opacity: 0.9; }

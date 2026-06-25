@@ -14,9 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
-import config
 import db
-from io_utils import file_lock
 from user_management import (find_user, validate_new_user, new_user_entry,
                              set_password, is_last_admin, MIN_PASSWORD_LEN)
 
@@ -30,15 +28,7 @@ BASE_DIR = Path(__file__).parent
 # (e.g. Azure App Service app settings) take precedence
 load_dotenv(BASE_DIR / "config.ini")
 
-# Data directory: resolved centrally in config (single source for the DATA_DIR
-# default), so the web app and the recovery CLI agree on the location. On Azure
-# App Service set DATA_DIR explicitly (e.g. to persistent storage).
-DATA_DIR = config.resolve_data_dir()
-# users.json path kept only as the key for the cross-process file_lock sidecar
-# (users.json.lock); the actual data now lives in the database (see db.py).
-USERS_FILE = DATA_DIR / "users.json"
-
-# Create tables and, on a fresh database, import any legacy JSON files once.
+# Create tables (idempotent).
 db.init_db()
 
 def env_bool(name, default=False):
@@ -220,12 +210,6 @@ def normalize_ticket(ticket):
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
 
-def load_tickets():
-    return db.get_tickets()
-
-def save_tickets(tickets):
-    db.save_tickets(tickets)
-
 # ---------------------------------------------------------------------------
 # Login / users
 # ---------------------------------------------------------------------------
@@ -270,9 +254,6 @@ def users_state():
     if not isinstance(data, dict):
         return 'error', {}
     return ('present' if data else 'none'), data
-
-def save_users(users):
-    db.save_users(users)
 
 def user_is_admin():
     """True if the current user is an administrator. In dev mode
@@ -537,10 +518,10 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual", ass
         "source": source
     }
     with _data_lock:
-        tickets = load_tickets()
+        tickets = db.get_tickets()
         ticket["nr"] = db.next_ticket_nr()  # running number, allocated under lock
         tickets.append(ticket)
-        save_tickets(tickets)
+        db.save_tickets(tickets)
     audit("Ticket erstellt", ticket_summary(ticket), ticket["id"])
     return ticket
 
@@ -579,9 +560,6 @@ def _parse_ticket_input(data, *, allow_typ):
 # missing/invalid IDs get a fresh server id.
 # ---------------------------------------------------------------------------
 
-def _now_iso():
-    return datetime.now().isoformat()
-
 _SAFE_ID_RE = re.compile(r'\A[A-Za-z0-9_-]{1,%d}\Z' % SUBFIELD_ID_MAX)
 
 def _clean_subfield_id(value):
@@ -611,7 +589,7 @@ def reconcile_steps(old_steps, incoming):
         if done:
             step["erledigt_zeit"] = (
                 prev.get("erledigt_zeit") if prev and prev.get("done") else None
-            ) or _now_iso()
+            ) or datetime.now().isoformat()
         else:
             step["erledigt_zeit"] = None
         result.append(step)
@@ -636,7 +614,7 @@ def reconcile_comments(old_comments, incoming):
         if prev and prev.get("text") == text and prev.get("zeit"):
             comment["zeit"] = prev["zeit"]            # unchanged -> keep stamp
         else:
-            comment["zeit"] = _now_iso()              # new or edited -> update
+            comment["zeit"] = datetime.now().isoformat()              # new or edited -> update
         comment["autor"] = (prev.get("autor") if prev else None) or actor
         result.append(comment)
     return result
@@ -649,7 +627,7 @@ def reconcile_ruecksprache(old, incoming):
     notiz = (incoming.get("notiz") or "").strip()[:MAX_NOTE_LEN]
     result = {"done": done, "notiz": notiz}
     if done:
-        result["zeit"] = old.get("zeit") or _now_iso()
+        result["zeit"] = old.get("zeit") or datetime.now().isoformat()
         result["autor"] = old.get("autor") or current_user() or "unbekannt"
     else:
         result["zeit"] = None
@@ -762,7 +740,7 @@ def setup():
         if not error and password != password2:
             error = "Passwörter stimmen nicht überein."
         if not error:
-            with _users_lock, file_lock(USERS_FILE):
+            with _users_lock:
                 # Re-check under lock with fail-closed state: only create if
                 # truly no users exist AND the file is not corrupted
                 state2, _ = users_state()
@@ -770,7 +748,7 @@ def setup():
                     return redirect(url_for('login'))
                 if state2 == 'error':
                     return render_template('setup.html', error=USERS_BROKEN_MSG, locked=True), 503
-                save_users({username: new_user_entry(password, is_admin=True)})
+                db.save_users({username: new_user_entry(password, is_admin=True)})
             audit("Ersteinrichtung",
                   f"Erster Administrator „{username}“ angelegt von {request.remote_addr}")
             # log in directly
@@ -813,13 +791,13 @@ def api_create_user():
     password = data.get('password') or ''
     is_admin = bool(data.get('is_admin'))
 
-    with _users_lock, file_lock(USERS_FILE):
+    with _users_lock:
         users = _read_users_raw()
         err = validate_new_user(username, password, existing=users)
         if err:
             return jsonify({"error": err}), 400
         users[username] = new_user_entry(password, is_admin)
-        save_users(users)
+        db.save_users(users)
     audit("Benutzer angelegt", f"„{username}“" + (" (Administrator)" if is_admin else ""))
     return jsonify({"ok": True, "username": username}), 201
 
@@ -833,7 +811,7 @@ def api_update_user(name):
         return jsonify({"error": "Keine gültigen Felder (password oder is_admin)"}), 400
 
     actions = []
-    with _users_lock, file_lock(USERS_FILE):
+    with _users_lock:
         users = _read_users_raw()
         user = users.get(name)
         if user is None:
@@ -854,7 +832,7 @@ def api_update_user(name):
             user['is_admin'] = new_admin
             actions.append("zum Administrator gemacht" if new_admin else "Administrator-Rechte entzogen")
 
-        save_users(users)
+        db.save_users(users)
         new_epoch = user.get('session_epoch', 0)
 
     # If an admin reset their OWN password, keep their own session active
@@ -868,7 +846,7 @@ def api_update_user(name):
 @app.route('/api/users/<name>', methods=['DELETE'])
 @admin_required
 def api_delete_user(name):
-    with _users_lock, file_lock(USERS_FILE):
+    with _users_lock:
         users = _read_users_raw()
         if name not in users:
             return jsonify({"error": "Benutzer nicht gefunden"}), 404
@@ -877,7 +855,7 @@ def api_delete_user(name):
         if is_last_admin(users, name):
             return jsonify({"error": "Der letzte Administrator kann nicht gelöscht werden."}), 400
         del users[name]
-        save_users(users)
+        db.save_users(users)
     audit("Benutzer gelöscht", f"„{name}“")  # Session des Benutzers wird ungültig
     return '', 204
 
@@ -892,7 +870,7 @@ def api_self_password():
     current = data.get('current_password') or ''
     new_pw = data.get('new_password') or ''
 
-    with _users_lock, file_lock(USERS_FILE):
+    with _users_lock:
         users = _read_users_raw()
         user = users.get(username)
         if user is None:
@@ -902,7 +880,7 @@ def api_self_password():
         if len(new_pw) < MIN_PASSWORD_LEN:
             return jsonify({"error": f"Neues Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."}), 400
         set_password(user, new_pw)
-        save_users(users)
+        db.save_users(users)
         new_epoch = user['session_epoch']
     # keep own session active, log out others (e.g. on another device)
     session['epoch'] = new_epoch
@@ -1061,7 +1039,7 @@ def get_config():
 def get_tickets():
     allowed = bucket_status(request.args.get('bucket', 'offen'))
     with _data_lock:  # do not read against a concurrent save_tickets() operation
-        tickets = load_tickets()
+        tickets = db.get_tickets()
 
     grouped = {}
     for ticket in tickets:
@@ -1080,7 +1058,7 @@ def get_tickets():
 def get_summary():
     allowed = bucket_status(request.args.get('bucket', 'offen'))
     with _data_lock:  # do not read against a concurrent save_tickets() operation
-        tickets = [t for t in load_tickets() if normalize_ticket(t)['status'] in allowed]
+        tickets = [t for t in db.get_tickets() if normalize_ticket(t)['status'] in allowed]
 
     summary = {
         "total": len(tickets),
@@ -1148,7 +1126,7 @@ def update_ticket(ticket_id):
         return jsonify({"error": detail_err}), 400
 
     with _data_lock:
-        tickets = load_tickets()
+        tickets = db.get_tickets()
         ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
         if ticket is None:
             return jsonify({"error": "Ticket nicht gefunden"}), 404
@@ -1184,7 +1162,7 @@ def update_ticket(ticket_id):
                 ticket['kommentare'] = new_comments
                 changes.append(f"Kommentare aktualisiert ({len(new_comments)})")
 
-        save_tickets(tickets)
+        db.save_tickets(tickets)
 
     if changes:
         audit("Ticket geändert",
@@ -1195,7 +1173,7 @@ def update_ticket(ticket_id):
 @login_required
 def delete_ticket(ticket_id):
     with _data_lock:
-        tickets = load_tickets()
+        tickets = db.get_tickets()
         deleted = next((t for t in tickets if str(t['id']) == ticket_id), None)
         if deleted is None:
             return jsonify({"error": "Ticket nicht gefunden"}), 404
@@ -1206,7 +1184,7 @@ def delete_ticket(ticket_id):
             return jsonify({"error": "Nur archivierte Tickets können gelöscht "
                                      "werden (Erledigt/Nicht lösbar)."}), 409
         tickets.remove(deleted)
-        save_tickets(tickets)
+        db.save_tickets(tickets)
     audit("Ticket gelöscht", ticket_summary(deleted), ticket_id)
     return '', 204
 

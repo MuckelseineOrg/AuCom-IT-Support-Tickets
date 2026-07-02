@@ -4,6 +4,28 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.6.0] – 2026-07-02
+
+Betrieb im AuCom-Azure-Tenant: Easy Auth, CI/CD, Provisionierung, Backup.
+
+### Hinzugefügt
+- **Backup-Download** für Admins: `GET /api/backup` liefert einen konsistenten
+  Snapshot der SQLite-DB (SQLite-Online-Backup-API, `db.backup_sqlite_to()`);
+  neues Panel „Datensicherung" in der Benutzerverwaltung. Jeder Download wird
+  im Protokoll vermerkt. Bei Betrieb mit `DATABASE_URL` (Nicht-SQLite)
+  antwortet der Endpoint 400 — Backups macht dann der Datenbankdienst.
+- **CI/CD:** GitHub-Actions-Workflow `.github/workflows/deploy-azure.yml`
+  (Tests + Zip-Deploy auf App Service, Publish-Profile-Secret).
+- **Provisionierung:** idempotentes Skript `deploy/provision.ps1` (az CLI):
+  Resource Group, Linux-Plan B1, Web App Python 3.12, App Settings,
+  Entra-App-Registrierung und Easy Auth („Require authentication").
+- **Tests:** pytest-Grundlage (`requirements-dev.txt`, `tests/`) mit Tests für
+  Backup-Funktion, Endpoint und UI-Einbindung.
+
+### Geändert
+- `DEPLOY-AZURE.md`/`README.md`: Zwei-Schichten-Anmeldung (Entra vor der App),
+  Provisionierung per Skript, Deploy per GitHub Actions, Backup-Anleitung.
+
 ## [0.5.1] – 2026-06-19
 
 Laufende Ticketnummer.

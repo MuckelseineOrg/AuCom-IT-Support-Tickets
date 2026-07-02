@@ -36,3 +36,28 @@ def test_backup_sqlite_to_rejects_non_sqlite(monkeypatch, tmp_path):
     monkeypatch.setattr(db, "engine", lambda: _FakeEngine())
     with pytest.raises(RuntimeError):
         db.backup_sqlite_to(tmp_path / "snap.db")
+
+
+def test_api_backup_downloads_sqlite_snapshot(client):
+    with dev.app.test_request_context():
+        dev.add_ticket("Tester", "API-Backup-Ticket")
+
+    resp = client.get("/api/backup")
+
+    assert resp.status_code == 200
+    assert resp.data[:16] == b"SQLite format 3\x00"
+    dispo = resp.headers.get("Content-Disposition", "")
+    assert "tickets-backup-" in dispo
+    assert ".db" in dispo
+
+
+def test_api_backup_rejects_non_sqlite(client, monkeypatch):
+    def _boom(_target):
+        raise RuntimeError("Backup-Download gibt es nur bei SQLite-Datenhaltung")
+
+    monkeypatch.setattr(dev.db, "backup_sqlite_to", _boom)
+
+    resp = client.get("/api/backup")
+
+    assert resp.status_code == 400
+    assert "SQLite" in resp.get_json()["error"]

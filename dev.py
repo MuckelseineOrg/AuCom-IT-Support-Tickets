@@ -17,8 +17,6 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 
 import db
-from user_management import (find_user, validate_new_user, new_user_entry,
-                             set_password, is_last_admin, MIN_PASSWORD_LEN)
 
 try:
     from version import __version__ as APP_VERSION
@@ -39,10 +37,13 @@ def env_bool(name, default=False):
         return default
     return val.strip().lower() in ("1", "true", "yes", "on", "ja")
 
-# Login requirement: set REQUIRE_LOGIN=true in production (Azure App Service app
-# setting); off by default for local development - switchable via config.ini /
-# environment variable.
-REQUIRE_LOGIN = env_bool("REQUIRE_LOGIN", False)
+# Production mode: trust the Easy Auth identity header and enforce the role
+# lists (see "Identity & roles" below). Fail-safe default: ON when running on
+# Azure App Service (WEBSITE_SITE_NAME is set by the platform), OFF for local
+# development - so a lost app setting can never fall back to "everyone is
+# admin" in production.
+REQUIRE_LOGIN = env_bool("REQUIRE_LOGIN",
+                         bool(os.environ.get("WEBSITE_SITE_NAME")))
 SESSION_HOURS = int(os.environ.get("SESSION_HOURS", "12"))
 
 app = Flask(__name__)
@@ -97,12 +98,15 @@ def _csrf_origin_guard():
 
 @app.context_processor
 def _inject_version():
-    """Makes the app version available to every template as {{ app_version }}."""
-    return {"app_version": APP_VERSION}
+    """App version for every template, plus the Easy-Auth logout URL (the app
+    has no own session to end for staff; sign-out happens at the platform).
+    None in dev mode - there is no /.auth endpoint locally."""
+    return {"app_version": APP_VERSION,
+            "auth_logout_url": "/.auth/logout" if REQUIRE_LOGIN else None}
 
-# Serializes read+write accesses to the JSON file. The Flask
-# dev server serves requests in multiple threads; without a lock two
-# concurrent PATCH/POST/DELETE could overwrite each other (lost update).
+# Serializes read-modify-write cycles on the ticket list. Requests are served
+# on multiple threads; without a lock two concurrent PATCH/POST/DELETE could
+# overwrite each other (lost update).
 _data_lock = threading.Lock()
 
 MAX_MESSAGE_LEN = 2000
@@ -110,7 +114,7 @@ MAX_USER_LEN = 200
 
 # Limits for the ticket detail fields (v0.1.4): step checklist, comment
 # boxes and the communication note. Kept generous but bounded so a client
-# cannot bloat the JSON file.
+# cannot bloat the database.
 MAX_STEP_LEN = 500
 MAX_STEPS = 50
 MAX_COMMENT_LEN = 2000
@@ -213,76 +217,79 @@ def normalize_ticket(ticket):
     return ticket
 
 # ---------------------------------------------------------------------------
-# Login / users
+# Identity & roles (Azure Entra Easy Auth)
 # ---------------------------------------------------------------------------
+# Easy Auth authenticates every request against the AuCom tenant BEFORE it
+# reaches the app and injects the signed-in user's UPN as
+# X-MS-CLIENT-PRINCIPAL-NAME (App Service strips client-supplied copies of the
+# header at the edge). The app has no login of its own any more; it only maps
+# the UPN to roles via the ADMIN_USERS / TEAM_USERS app settings
+# (comma/semicolon-separated UPN lists, case-insensitive). Admins implicitly
+# belong to the team; everyone else in the tenant only gets the guest flow.
+# The header is trusted ONLY in production mode (REQUIRE_LOGIN) - locally
+# there is no Easy Auth in front, so it must not grant anything.
 
-# MIN_PASSWORD_LEN / USERNAME_MAX_LEN / find_user / validate_new_user come from
-# user_management (shared with manage_users.py and the admin console).
-USERS_BROKEN_MSG = ("Die Benutzerdatei ist beschädigt oder nicht lesbar. Aus "
-                    "Sicherheitsgründen ist die Anmeldung/Einrichtung gesperrt. "
-                    "Bitte die Datei users.json wiederherstellen (z.B. aus einer "
-                    "Sicherung) oder per manage_users.py einen Benutzer anlegen.")
+PRINCIPAL_HEADER = "X-MS-CLIENT-PRINCIPAL-NAME"
 
-# Serializes read-modify-write cycles on the user accounts (create/update/delete)
-_users_lock = threading.Lock()
+MIN_PASSWORD_LEN = 8  # minimum length of the guest password
 
-def load_users():
-    """User accounts (name -> {password_hash, is_admin, session_epoch, ...}).
-    Queried fresh from the database on every call (cheap, indexed). Returns {}
-    if the store is unreadable (read path -> fail-closed)."""
-    try:
-        return db.get_users()
-    except Exception:
-        app.logger.warning("Benutzer konnten nicht gelesen werden – leere Menge")
-        return {}
 
-def _read_users_raw():
-    """Fresh read for the WRITE paths. Lets a read error propagate (so the
-    mutation aborts) rather than returning {} and clobbering all accounts."""
-    return db.get_users()
+def _parse_userlist(value):
+    """'a@x.com, B@x.com;c@x.com' -> frozenset of casefolded UPNs."""
+    return frozenset(part.strip().casefold()
+                     for part in re.split(r"[,;]", value or "")
+                     if part.strip())
 
-def users_state():
-    """State for the setup gate (fail-closed):
-      'none'    : no users         -> initial setup allowed
-      'present' : at least one user -> normal login
-      'error'   : store unreadable  -> do NOT offer setup (otherwise someone
-                  could create a new admin while real accounts are unreachable)
-    Returns (state, users dict); for 'error'/'none' the dict is empty."""
-    try:
-        data = db.get_users()
-    except Exception:
-        app.logger.warning("Benutzer nicht lesbar – Setup/Login gesperrt (fail-closed)")
-        return 'error', {}
-    if not isinstance(data, dict):
-        return 'error', {}
-    return ('present' if data else 'none'), data
+
+ADMIN_USERS = _parse_userlist(os.environ.get("ADMIN_USERS"))
+TEAM_USERS = _parse_userlist(os.environ.get("TEAM_USERS"))
+
+
+def principal_name():
+    """UPN of the Entra-signed-in user, or None (dev mode / header missing)."""
+    if not REQUIRE_LOGIN:
+        return None
+    return (request.headers.get(PRINCIPAL_HEADER) or "").strip() or None
+
 
 def user_is_admin():
-    """True if the current user is an administrator. In dev mode
+    """True if the current user is in ADMIN_USERS. In dev mode
     (REQUIRE_LOGIN off, only reachable locally) full permission applies."""
     if not REQUIRE_LOGIN:
         return True
-    username = session.get('user')
-    if not username:
-        return False
-    return bool(load_users().get(username, {}).get('is_admin'))
+    name = principal_name()
+    return name is not None and name.casefold() in ADMIN_USERS
 
-# Dummy hash: for an unknown username still check a hash,
-# so the response time does not reveal whether the name exists
+
+def user_in_team():
+    """Support-team member (TEAM_USERS) or admin - may use the dashboard."""
+    if not REQUIRE_LOGIN:
+        return True
+    name = principal_name()
+    return name is not None and (name.casefold() in TEAM_USERS
+                                 or name.casefold() in ADMIN_USERS)
+
+
+def display_name(identity):
+    """Short UI name / assignee match: first segment of the UPN's local part,
+    capitalized ('moritz.fleuter@aucom.com' -> 'Moritz'). Non-UPN values
+    ('lokal', 'Gast') pass through unchanged."""
+    if not identity or '@' not in identity:
+        return identity or ''
+    return identity.split('@', 1)[0].split('.', 1)[0].capitalize()
+
+# Dummy hash: when no guest password is configured still check a hash,
+# so the response time does not reveal whether guest access exists
 _DUMMY_HASH = generate_password_hash(secrets.token_hex(16))
 
-# Protection against password guessing: after too many failed attempts the
-# combination of source IP and username is temporarily blocked
+# Protection against guest-password guessing: after too many failed attempts
+# the source IP is temporarily blocked
 LOGIN_MAX_FAILS = 5
 LOGIN_LOCKOUT_SECONDS = 300
 LOGIN_FAILS_MAX_KEYS = 10000  # upper bound against memory exhaustion
 _login_lock = threading.Lock()
 # "ip|user" -> {"count": int, "until": float, "seen": float(monotonic)}
 _login_fails = {}
-
-def _fail_key(username):
-    # casefold: case should not be able to bypass the block
-    return f"{request.remote_addr}|{(username or '').casefold()}"
 
 def _prune_login_fails(now):
     """Removes stale entries (caller already holds _login_lock).
@@ -325,40 +332,35 @@ def _clear_fails(key):
         _login_fails.pop(key, None)
 
 def current_user():
-    """Logged-in user; guest access = 'Gast'; in dev mode without login 'lokal'."""
-    if session.get('user'):
-        return session.get('user')
+    """Actor for audit/comments: the Entra UPN behind Easy Auth; guest access
+    without identity = 'Gast'; in dev mode 'lokal'."""
+    name = principal_name()
+    if name:
+        return name
     if session.get('guest'):
         return 'Gast'
     return 'lokal' if not REQUIRE_LOGIN else None
 
-def session_user_valid():
-    """Checks whether the current session is still valid: the user still exists
-    AND the session epoch matches. This way deletion/password change
-    (manage_users.py) invalidate existing sessions immediately."""
-    username = session.get('user')
-    if not username:
-        return False
-    user = load_users().get(username)
-    if user is None:
-        return False  # user was deleted
-    return session.get('epoch') == user.get('session_epoch', 0)
-
 def _auth_response():
-    """None if access is allowed - otherwise the rejecting response
-    (401/redirect). Shared basis for login_required and admin_required."""
+    """None if access is allowed - otherwise the rejecting response. Behind
+    Easy Auth every request carries an identity; a missing header means the
+    app is NOT behind Easy Auth (misconfiguration) and is rejected fail-closed.
+    Tenant users outside the team lists only get the guest flow."""
     if not REQUIRE_LOGIN:
         return None
-    if 'user' in session and session_user_valid():
-        return None
-    session.clear()  # remove invalid/expired session
-    if request.path.startswith('/api/'):
-        return jsonify({"error": "Nicht angemeldet"}), 401
-    return redirect(url_for('login', next=request.full_path.rstrip('?')))
+    if principal_name() is None:
+        if request.path.startswith('/api/'):
+            return jsonify({"error": "Nicht angemeldet"}), 401
+        return redirect(url_for('landing'))
+    if not user_in_team():
+        if request.path.startswith('/api/'):
+            return jsonify({"error": "Nur für das Support-Team"}), 403
+        return redirect(url_for('landing'))
+    return None
 
-def login_required(view):
-    """Protects pages and API endpoints. Pages redirect to the login page,
-    API calls get a 401 (the frontend then redirects itself)."""
+def team_required(view):
+    """Protects dashboard pages and ticket APIs (support team / admins).
+    Pages redirect to the landing page, API calls get a 401/403."""
     @wraps(view)
     def wrapped(*args, **kwargs):
         resp = _auth_response()
@@ -366,7 +368,7 @@ def login_required(view):
     return wrapped
 
 def admin_required(view):
-    """Like login_required, additionally requires administrator."""
+    """Like team_required, additionally requires administrator."""
     @wraps(view)
     def wrapped(*args, **kwargs):
         resp = _auth_response()
@@ -378,14 +380,6 @@ def admin_required(view):
             return redirect(url_for('dashboard'))
         return view(*args, **kwargs)
     return wrapped
-
-def safe_next(target):
-    """After login allows only relative targets within the app
-    (prevents open redirect to foreign sites)."""
-    if (target and target.startswith('/') and not target.startswith('//')
-            and '\\' not in target and ':' not in target):
-        return target
-    return url_for('dashboard')
 
 # ---------------------------------------------------------------------------
 # Guest access (a single shared password managed by the admin)
@@ -669,225 +663,13 @@ def validate_detail_fields(data):
             return f"Notiz zu lang (max. {MAX_NOTE_LEN} Zeichen)."
     return None
 
-@app.route('/login', methods=['GET', 'POST'])
-def login():
-    if not REQUIRE_LOGIN or 'user' in session:
-        return redirect(url_for('dashboard'))
-    state, _ = users_state()
-    if state == 'none':
-        return redirect(url_for('setup'))  # no users yet -> initial setup
-    if state == 'error':
-        # File corrupted: do NOT redirect to setup (otherwise admin takeover possible)
-        return render_template('login.html', error=USERS_BROKEN_MSG, next=''), 503
-
-    error = None
-    next_target = request.values.get('next', '')
-
-    if request.method == 'POST':
-        username = (request.form.get('username') or '').strip()
-        password = request.form.get('password') or ''
-        key = _fail_key(username)
-
-        blocked = _blocked_seconds(key)
-        if blocked:
-            error = (f"Zu viele Fehlversuche. Bitte in "
-                     f"{blocked} Sekunden erneut versuchen.")
-        else:
-            # Login is not case-sensitive; determine the stored name
-            stored_name, user = find_user(load_users(), username)
-            # Check a hash even for an unknown name (same response time)
-            pw_hash = user["password_hash"] if user else _DUMMY_HASH
-            if user and check_password_hash(pw_hash, password):
-                _clear_fails(key)
-                session.clear()
-                session['user'] = stored_name  # store canonical casing
-                session['epoch'] = user.get('session_epoch', 0)
-                session.permanent = True
-                audit("Anmeldung", f"Anmeldung von {request.remote_addr}")
-                return redirect(safe_next(next_target))
-            _register_fail(key)
-            audit("Anmeldung fehlgeschlagen",
-                  f"Benutzer „{username}“ von {request.remote_addr}")
-            # No blocking sleep here: the deliberately slow password hash plus
-            # the per-IP/user lockout counter throttle brute force without
-            # tying up a worker thread on every failed attempt.
-            error = "Benutzername oder Passwort falsch."
-
-    return render_template('login.html', error=error, next=next_target)
-
-@app.route('/logout')
-def logout():
-    if session.get('user'):
-        audit("Abmeldung", f"Abmeldung von {request.remote_addr}")
-    session.clear()
-    return redirect(url_for('login') if REQUIRE_LOGIN else url_for('dashboard'))
-
-@app.route('/setup', methods=['GET', 'POST'])
-def setup():
-    """Initial setup: creates the FIRST administrator. Only reachable
-    as long as there is no user yet - locked afterwards. With a corrupted
-    users file the setup is NOT offered (fail closed)."""
-    state, _ = users_state()
-    if state == 'present':
-        return redirect(url_for('login') if REQUIRE_LOGIN else url_for('dashboard'))
-    if state == 'error':
-        return render_template('setup.html', error=USERS_BROKEN_MSG, locked=True), 503
-
-    error = None
-    if request.method == 'POST':
-        username = (request.form.get('username') or '').strip()
-        password = request.form.get('password') or ''
-        password2 = request.form.get('password2') or ''
-        error = validate_new_user(username, password, existing={})
-        if not error and password != password2:
-            error = "Passwörter stimmen nicht überein."
-        if not error:
-            with _users_lock:
-                # Re-check under lock with fail-closed state: only create if
-                # truly no users exist AND the file is not corrupted
-                state2, _ = users_state()
-                if state2 == 'present':
-                    return redirect(url_for('login'))
-                if state2 == 'error':
-                    return render_template('setup.html', error=USERS_BROKEN_MSG, locked=True), 503
-                db.save_users({username: new_user_entry(password, is_admin=True)})
-            audit("Ersteinrichtung",
-                  f"Erster Administrator „{username}“ angelegt von {request.remote_addr}")
-            # log in directly
-            session.clear()
-            session['user'] = username
-            session['epoch'] = 0
-            session.permanent = True
-            return redirect(url_for('benutzer'))
-
-    return render_template('setup.html', error=error)
-
 @app.route('/benutzer')
-@login_required
+@admin_required
 def benutzer():
-    """User management. Reachable for all logged-in users (change own password);
-    managing other accounts is reserved for admins (shown/hidden via is_admin
-    in the template, additionally secured server-side)."""
+    """Administration page: guest access and backup. Accounts/roles are managed
+    in Entra resp. via the ADMIN_USERS/TEAM_USERS app settings, not in the app."""
     return render_template('benutzer.html',
-                           current_user=session.get('user'),
-                           is_admin=user_is_admin())
-
-@app.route('/api/users')
-@admin_required
-def api_list_users():
-    users = load_users()
-    out = [{
-        "username": name,
-        "is_admin": bool(u.get("is_admin")),
-        "created": (u.get("created") or "").split("T")[0],
-    } for name, u in sorted(users.items(), key=lambda kv: kv[0].lower())]
-    return jsonify({"users": out, "current_user": session.get('user')})
-
-@app.route('/api/users', methods=['POST'])
-@admin_required
-def api_create_user():
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Ungültiger JSON-Body"}), 400
-    username = (data.get('username') or '').strip()
-    password = data.get('password') or ''
-    is_admin = bool(data.get('is_admin'))
-
-    with _users_lock:
-        users = _read_users_raw()
-        err = validate_new_user(username, password, existing=users)
-        if err:
-            return jsonify({"error": err}), 400
-        users[username] = new_user_entry(password, is_admin)
-        db.save_users(users)
-    audit("Benutzer angelegt", f"„{username}“" + (" (Administrator)" if is_admin else ""))
-    return jsonify({"ok": True, "username": username}), 201
-
-@app.route('/api/users/<name>', methods=['PATCH'])
-@admin_required
-def api_update_user(name):
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Ungültiger JSON-Body"}), 400
-    if 'password' not in data and 'is_admin' not in data:
-        return jsonify({"error": "Keine gültigen Felder (password oder is_admin)"}), 400
-
-    actions = []
-    with _users_lock:
-        users = _read_users_raw()
-        user = users.get(name)
-        if user is None:
-            return jsonify({"error": "Benutzer nicht gefunden"}), 404
-
-        if 'password' in data:
-            pw = data['password'] or ''
-            if len(pw) < MIN_PASSWORD_LEN:
-                return jsonify({"error": f"Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."}), 400
-            # Sets the hash and bumps the epoch -> existing sessions invalid
-            set_password(user, pw)
-            actions.append("Passwort zurückgesetzt")
-
-        if 'is_admin' in data:
-            new_admin = bool(data['is_admin'])
-            if not new_admin and is_last_admin(users, name):
-                return jsonify({"error": "Der letzte Administrator kann nicht herabgestuft werden."}), 400
-            user['is_admin'] = new_admin
-            actions.append("zum Administrator gemacht" if new_admin else "Administrator-Rechte entzogen")
-
-        db.save_users(users)
-        new_epoch = user.get('session_epoch', 0)
-
-    # If an admin reset their OWN password, keep their own session active
-    if name == session.get('user') and 'password' in data:
-        session['epoch'] = new_epoch
-
-    if actions:
-        audit("Benutzer geändert", f"„{name}“: {', '.join(actions)}")
-    return jsonify({"ok": True})
-
-@app.route('/api/users/<name>', methods=['DELETE'])
-@admin_required
-def api_delete_user(name):
-    with _users_lock:
-        users = _read_users_raw()
-        if name not in users:
-            return jsonify({"error": "Benutzer nicht gefunden"}), 404
-        if name == session.get('user'):
-            return jsonify({"error": "Sie können sich nicht selbst löschen."}), 400
-        if is_last_admin(users, name):
-            return jsonify({"error": "Der letzte Administrator kann nicht gelöscht werden."}), 400
-        del users[name]
-        db.save_users(users)
-    audit("Benutzer gelöscht", f"„{name}“")  # Session des Benutzers wird ungültig
-    return '', 204
-
-@app.route('/api/users/self/password', methods=['POST'])
-@login_required
-def api_self_password():
-    """Change own password (requires the current password)."""
-    username = session.get('user')
-    if not username:
-        return jsonify({"error": "Nur für angemeldete Benutzer"}), 400  # dev mode
-    data = request.get_json(silent=True) or {}
-    current = data.get('current_password') or ''
-    new_pw = data.get('new_password') or ''
-
-    with _users_lock:
-        users = _read_users_raw()
-        user = users.get(username)
-        if user is None:
-            return jsonify({"error": "Benutzer nicht gefunden"}), 404
-        if not check_password_hash(user.get('password_hash', _DUMMY_HASH), current):
-            return jsonify({"error": "Aktuelles Passwort ist falsch."}), 400
-        if len(new_pw) < MIN_PASSWORD_LEN:
-            return jsonify({"error": f"Neues Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."}), 400
-        set_password(user, new_pw)
-        db.save_users(users)
-        new_epoch = user['session_epoch']
-    # keep own session active, log out others (e.g. on another device)
-    session['epoch'] = new_epoch
-    audit("Eigenes Passwort geändert", f"„{username}“")
-    return jsonify({"ok": True})
+                           current_user=display_name(current_user()))
 
 # ---------------------------------------------------------------------------
 # Manage guest access (admins only) - set/change/remove password
@@ -925,16 +707,15 @@ def api_guest_disable():
 
 @app.route('/')
 def landing():
-    """Public start page: choice between 'create ticket' (guest) and login."""
-    return render_template('landing.html',
-                           require_login=REQUIRE_LOGIN,
-                           guest_enabled=guest_configured())
+    """Start page behind Easy Auth: guest ticket entry for everyone in the
+    tenant; the dashboard tile only for the support team."""
+    return render_template('landing.html', show_dashboard=user_in_team())
 
 @app.route('/dashboard')
-@login_required
+@team_required
 def dashboard():
     return render_template('dashboard.html', page='main',
-                           current_user=session.get('user'),
+                           current_user=display_name(current_user()),
                            is_admin=user_is_admin())
 
 # ---------------------------------------------------------------------------
@@ -983,11 +764,9 @@ def gast_logout():
 
 @app.route('/api/gast/tickets', methods=['POST'])
 def api_gast_create_ticket():
-    """Public creation of a ticket via guest access - ONLY creation.
-    Allowed for valid guest sessions, normally logged-in users or in dev mode."""
-    if not (guest_session_valid()
-            or ('user' in session and session_user_valid())
-            or not REQUIRE_LOGIN):
+    """Creation of a ticket via guest access - ONLY creation. Allowed for
+    valid guest sessions, support-team members or in dev mode."""
+    if not (guest_session_valid() or user_in_team()):
         return jsonify({"error": "Nicht angemeldet"}), 401
     # Type is detected automatically - guests do not choose a type (allow_typ=False).
     fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=False)
@@ -999,21 +778,21 @@ def api_gast_create_ticket():
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 @app.route('/archiv')
-@login_required
+@team_required
 def archiv():
     return render_template('dashboard.html', page='archiv',
-                           current_user=session.get('user'),
+                           current_user=display_name(current_user()),
                            is_admin=user_is_admin())
 
 @app.route('/protokoll')
-@login_required
+@team_required
 def protokoll():
     return render_template('protokoll.html',
-                           current_user=session.get('user'),
+                           current_user=display_name(current_user()),
                            is_admin=user_is_admin())
 
 @app.route('/api/audit')
-@login_required
+@team_required
 def get_audit():
     with _audit_lock:  # do not read against a concurrent audit() write
         try:
@@ -1055,7 +834,7 @@ def api_backup():
                      mimetype="application/vnd.sqlite3")
 
 @app.route('/api/config')
-@login_required
+@team_required
 def get_config():
     return jsonify({
         "typen": TYPES,
@@ -1065,7 +844,7 @@ def get_config():
     })
 
 @app.route('/api/tickets')
-@login_required
+@team_required
 def get_tickets():
     allowed = bucket_status(request.args.get('bucket', 'offen'))
     with _data_lock:  # do not read against a concurrent save_tickets() operation
@@ -1084,7 +863,7 @@ def get_tickets():
     return jsonify(grouped)
 
 @app.route('/api/tickets/summary')
-@login_required
+@team_required
 def get_summary():
     allowed = bucket_status(request.args.get('bucket', 'offen'))
     with _data_lock:  # do not read against a concurrent save_tickets() operation
@@ -1121,7 +900,7 @@ def get_summary():
     return jsonify(summary)
 
 @app.route('/api/tickets', methods=['POST'])
-@login_required
+@team_required
 def create_ticket():
     fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=True)
     if err:
@@ -1133,7 +912,7 @@ def create_ticket():
     return jsonify(ticket), 201
 
 @app.route('/api/tickets/<ticket_id>', methods=['PATCH'])
-@login_required
+@team_required
 def update_ticket(ticket_id):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -1200,7 +979,7 @@ def update_ticket(ticket_id):
     return jsonify(ticket)
 
 @app.route('/api/tickets/<ticket_id>', methods=['DELETE'])
-@login_required
+@team_required
 def delete_ticket(ticket_id):
     with _data_lock:
         tickets = db.get_tickets()
@@ -1220,9 +999,10 @@ def delete_ticket(ticket_id):
 
 if __name__ == '__main__':
     if not REQUIRE_LOGIN:
-        print("Hinweis: Dev-Modus ohne Login (nur lokal erreichbar)."
-              " Im Betrieb läuft die App als WSGI-App (dev:app) auf Azure App"
-              " Service; REQUIRE_LOGIN=true + SECRET_KEY dort als App-Setting.")
+        print("Hinweis: Dev-Modus ohne Anmeldung (nur lokal erreichbar)."
+              " Im Betrieb läuft die App als WSGI-App (dev:app) hinter Azure"
+              " Easy Auth; REQUIRE_LOGIN=true, SECRET_KEY und die Rollenlisten"
+              " ADMIN_USERS/TEAM_USERS dort als App-Settings.")
     # Local dev only on 127.0.0.1 (Flask dev server). In production Azure App
     # Service serves the WSGI app 'dev:app' via its own gunicorn.
     app.run(debug=False, host='127.0.0.1', port=5000)

@@ -18,7 +18,11 @@ param(
     [string]$AppName       = "aucom-it-tickets",
     [string]$Location      = "westeurope",
     [string]$Runtime       = "PYTHON:3.12",
-    [string]$EntraAppName  = "AuCom IT-Support-Tickets"
+    [string]$EntraAppName  = "AuCom IT-Support-Tickets",
+    # Rollenlisten (UPNs, Komma-getrennt). Nur gesetzt, wenn angegeben -
+    # vorhandene App-Settings bleiben sonst unangetastet.
+    [string]$AdminUsers    = "",
+    [string]$TeamUsers     = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -83,6 +87,18 @@ if (-not $hasSecret) {
 Invoke-Az webapp config appsettings set --name $AppName --resource-group $ResourceGroup `
     --settings REQUIRE_LOGIN=true SESSION_COOKIE_SECURE=true DATA_DIR=/home/data `
     SCM_DO_BUILD_DURING_DEPLOYMENT=true --output none
+# Rollen: Identitaet kommt von Easy Auth; ADMIN_USERS/TEAM_USERS bestimmen, wer
+# Dashboard bzw. Verwaltung/Backup sieht. Ohne diese Settings hat NIEMAND
+# Team-/Adminrechte (fail closed) - beim Erstlauf also mit uebergeben:
+#   .\deploy\provision.ps1 -AdminUsers "a.b@aucom.com" -TeamUsers "c.d@aucom.com"
+if ($AdminUsers) {
+    Invoke-Az webapp config appsettings set --name $AppName `
+        --resource-group $ResourceGroup --settings "ADMIN_USERS=$AdminUsers" --output none
+}
+if ($TeamUsers) {
+    Invoke-Az webapp config appsettings set --name $AppName `
+        --resource-group $ResourceGroup --settings "TEAM_USERS=$TeamUsers" --output none
+}
 
 Write-Host "== 6/7 Entra-App-Registrierung '$EntraAppName'"
 $tenantId = (Invoke-Az account show --query tenantId --output tsv | Out-String).Trim()
@@ -125,3 +141,9 @@ if ($action -ne "RedirectToLoginPage") { throw "Unangemeldete Nutzer werden nich
 Write-Host ""
 Write-Host "Fertig. App-URL: https://$AppName.azurewebsites.net"
 Write-Host "Naechste Schritte: DEPLOY-AZURE.md -> 'Deploy per GitHub Actions'."
+Write-Host "Hinweis: Der Easy-Auth-Client-Secret laeuft nach 2 Jahren ab -"
+Write-Host "vor Ablauf dieses Skript erneut ausfuehren (rotiert das Secret)."
+if (-not $AdminUsers) {
+    Write-Host "ACHTUNG: -AdminUsers nicht angegeben. Ohne das App-Setting"
+    Write-Host "ADMIN_USERS kann niemand Verwaltung/Backup nutzen."
+}

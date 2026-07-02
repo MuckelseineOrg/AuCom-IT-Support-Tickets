@@ -4,6 +4,48 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.7.0] – 2026-07-02
+
+Anmeldung vollständig auf Azure Entra ID (Easy Auth) umgestellt; der lokale
+Passwort-Login ist entfernt. Das einzige verbleibende Passwort ist das
+Gast-Passwort für Mitarbeitende.
+
+### Entfernt
+- **Lokaler Passwort-Login**: Routen `/login`, `/logout`, `/setup`, die
+  komplette `/api/users`-Familie inkl. „Eigenes Passwort ändern", die
+  Templates `login.html`/`setup.html`, die Benutzer-Panels in `benutzer.html`,
+  das Notfall-CLI `manage_users.py` und das Regelmodul `user_management.py`.
+- `db.get_users()`/`db.save_users()` und die `users`-Tabellendefinition.
+  Bestehende Datenbanken behalten die (nun ungenutzte) Tabelle; sie kann
+  manuell gelöscht werden (`DROP TABLE users;`).
+
+### Hinzugefügt
+- **Identität aus Easy Auth**: Die App liest den UPN aus
+  `X-MS-CLIENT-PRINCIPAL-NAME` (nur im Produktionsmodus vertraut; App Service
+  entfernt clientseitige Kopien am Edge). Audit-Einträge und Kommentar-Autoren
+  tragen den UPN; die UI zeigt den Kurznamen (Vorname aus dem UPN).
+- **Rollen per App-Setting**: `ADMIN_USERS` (Verwaltung: Gastzugang, Backup)
+  und `TEAM_USERS` (Dashboard/Archiv/Protokoll) als UPN-Listen
+  (Komma/Semikolon, case-insensitiv); Admins zählen automatisch zum Team.
+  Tenant-Konten ohne Rolle sehen nur die Startseite und den Gast-Flow.
+  `provision.ps1` nimmt die Listen per `-AdminUsers`/`-TeamUsers` entgegen.
+- **Tests** für die Auth-Grenze (`tests/test_auth.py`): 401 ohne Identität,
+  403 ohne Rolle, Admin-Pflicht für `/api/backup`, Case-Insensitivität,
+  Gast-Flow mit richtigem/falschem Passwort, entfernte Login-Routen.
+
+### Geändert
+- **Fail-safe-Default**: `REQUIRE_LOGIN` ist auf App Service automatisch aktiv
+  (`WEBSITE_SITE_NAME` gesetzt) — ein fehlendes App-Setting führt nicht mehr
+  in den „jeder ist Admin"-Dev-Modus.
+- **CI/CD**: Deploy-Workflow triggert auf `main` (statt des gemergten
+  Feature-Branches `Azure-implementation`).
+- „Abmelden" führt auf `/.auth/logout` (Entra-Sitzung), `benutzer.html` ist
+  jetzt die admin-only Seite „Verwaltung" (Gastzugang + Datensicherung),
+  Startseite verlinkt das Dashboard nur noch für Team-Mitglieder.
+- Doku/Kommentare bereinigt (JSON-Store-Reste in `startup.sh`/`dev.py`/
+  `.deployment`, `README.md`, `DEPLOY-AZURE.md`, `config.example.ini`);
+  Hinweis auf den 2-Jahres-Ablauf des Easy-Auth-Client-Secrets ergänzt.
+
 ## [0.6.0] – 2026-07-02
 
 Betrieb im AuCom-Azure-Tenant: Easy Auth, CI/CD, Provisionierung, Backup.

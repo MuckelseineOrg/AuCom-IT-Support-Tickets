@@ -12,19 +12,18 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
-/* Central fetch wrapper: if the session expired (401) redirect to the login
-   page (returning here afterwards), and surface an admin-only API (403) as an
-   error. Other non-OK statuses pass through so callers can inspect them.
-   Replaces the per-template copies in dashboard/benutzer/protokoll. */
+/* Central fetch wrapper: on 401 (Anmeldung abgelaufen/fehlend) reload the
+   page - Easy Auth intercepts the navigation and sends the user through the
+   Microsoft login and back. 403 (keine Team-/Admin-Rolle) surfaces as an
+   error. Other non-OK statuses pass through so callers can inspect them. */
 async function apiFetch(url, options) {
     const response = await fetch(url, options);
     if (response.status === 401) {
-        window.location.href = '/login?next=' +
-            encodeURIComponent(window.location.pathname);
+        window.location.reload();
         throw new Error('Nicht angemeldet');
     }
     if (response.status === 403) {
-        throw new Error('Nur für Administratoren');
+        throw new Error('Keine Berechtigung');
     }
     return response;
 }

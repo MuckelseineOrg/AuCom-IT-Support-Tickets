@@ -1,4 +1,4 @@
-"""SQLite-backed persistence (SQLAlchemy Core) for tickets, users, audit, guest.
+"""SQLite-backed persistence (SQLAlchemy Core) for tickets, audit and guest config.
 
 Replaces the previous JSON-file store. Each entity is kept as a row with a JSON
 ``data`` column, so the application keeps working with the same plain dicts/lists
@@ -31,11 +31,6 @@ metadata = MetaData()
 tickets_t = Table(
     "tickets", metadata,
     Column("id", String, primary_key=True),
-    Column("data", Text, nullable=False),
-)
-users_t = Table(
-    "users", metadata,
-    Column("name", String, primary_key=True),
     Column("data", Text, nullable=False),
 )
 audit_t = Table(
@@ -141,26 +136,6 @@ def save_tickets(tickets):
         conn.execute(delete(tickets_t))
         if payload:
             conn.execute(insert(tickets_t), payload)
-
-
-# ---------------------------------------------------------------------------
-# Users
-# ---------------------------------------------------------------------------
-
-def get_users():
-    """User accounts as {name: {...}}."""
-    with engine().connect() as conn:
-        rows = conn.execute(select(users_t.c.name, users_t.c.data)).all()
-    return {r[0]: json.loads(r[1]) for r in rows}
-
-
-def save_users(users):
-    """Persist the full user dict atomically (replace-all)."""
-    payload = [{"name": k, "data": _dumps(v)} for k, v in users.items()]
-    with engine().begin() as conn:
-        conn.execute(delete(users_t))
-        if payload:
-            conn.execute(insert(users_t), payload)
 
 
 # ---------------------------------------------------------------------------

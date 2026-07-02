@@ -3,7 +3,10 @@
 Die App ist eine reine WSGI-App (`dev:app`). App Service terminiert HTTPS am
 Edge und serviert sie über gunicorn (`startup.sh`, bewusst **1 Worker**).
 Davor sitzt **Easy Auth** (Entra ID): nur Konten aus dem AuCom-Tenant erreichen
-die App überhaupt; der eingebaute Login bleibt dahinter für Rollen/Techniker.
+die App überhaupt. Einen eigenen Passwort-Login hat die App nicht mehr — die
+Identität kommt aus dem Easy-Auth-Header, Rollen aus den App-Settings
+`ADMIN_USERS`/`TEAM_USERS`; Mitarbeitende ohne Rolle melden Tickets über
+`/gast` mit dem Gast-Passwort.
 
 > ⚠️ **Wichtigste Einschränkung:** SQLite auf dem `/home`-Share ist nur mit
 > **EINER Instanz und EINEM Worker** sicher. Vor jedem Scale-out `DATABASE_URL`
@@ -16,7 +19,9 @@ die App überhaupt; der eingebaute Login bleibt dahinter für Rollen/Techniker.
 Auf einem Rechner mit Azure CLI (`az login`, AuCom-Tenant):
 
 ```powershell
-.\deploy\provision.ps1
+.\deploy\provision.ps1 `
+  -AdminUsers "jonathan.huerkamp@aucom.com, moritz.fleuter@aucom.com, tobias.steltig@aucom.com" `
+  -TeamUsers "alex.neemann@aucom.com"
 ```
 
 Das Skript ist idempotent und legt an bzw. konfiguriert:
@@ -24,16 +29,18 @@ Resource Group `rg-aucom-it-tickets`, Linux-Plan **B1** (Always On),
 Web App `aucom-it-tickets` (Python 3.12, Startup `startup.sh`, HTTPS Only,
 FTP aus), App Settings (`SECRET_KEY` nur beim ersten Lauf erzeugt,
 `REQUIRE_LOGIN=true`, `SESSION_COOKIE_SECURE=true`, `DATA_DIR=/home/data`,
-`SCM_DO_BUILD_DURING_DEPLOYMENT=true`), Entra-App-Registrierung
-"AuCom IT-Support-Tickets" (Single Tenant) und Easy Auth mit
-"Require authentication". Andere Namen: Parameter des Skripts.
+`SCM_DO_BUILD_DURING_DEPLOYMENT=true`, `ADMIN_USERS`/`TEAM_USERS` wenn
+angegeben), Entra-App-Registrierung "AuCom IT-Support-Tickets" (Single Tenant)
+und Easy Auth mit "Require authentication". Andere Namen: Parameter des Skripts.
+
+**Hinweis:** Der Easy-Auth-Client-Secret ist 2 Jahre gültig. Vor Ablauf das
+Skript erneut ausführen — es rotiert das Secret und setzt es sofort neu.
 
 ## 2. Deploy per GitHub Actions
 
-Workflow: `.github/workflows/deploy-azure.yml` — läuft bei Push auf
-`Azure-implementation` (nach Produktivgang auf `main` umstellen) und per
-"Run workflow". Er führt erst die Tests aus und deployt dann per Zip-Deploy;
-den pip-Build macht App Service (Oryx).
+Workflow: `.github/workflows/deploy-azure.yml` — läuft bei Push auf `main`
+und per "Run workflow". Er führt erst die Tests aus und deployt dann per
+Zip-Deploy; den pip-Build macht App Service (Oryx).
 
 Einmalig das Publish-Profil als Repo-Secret hinterlegen:
 
@@ -47,25 +54,35 @@ Actions* als Secret **`AZURE_WEBAPP_PUBLISH_PROFILE`** speichern.
 
 ## 3. Erster Start
 
-1. `https://aucom-it-tickets.azurewebsites.net` aufrufen → Microsoft-Login
-   (Entra) → Einrichtungsseite: ersten Administrator anlegen.
-2. In der Benutzerverwaltung das Gast-Passwort setzen (Panel „Gastzugang"),
-   damit Mitarbeiter über `/gast` Tickets melden können.
+1. Prüfen, dass die App-Settings `ADMIN_USERS` (und ggf. `TEAM_USERS`) die
+   richtigen UPNs enthalten — ohne Eintrag hat niemand Dashboard-/Adminrechte.
+   Aktuelle Belegung: Admins = Jonathan Hürkamp, Moritz Fleuter, Tobias
+   Steltig; Team (IT-Support) = Alex Neemann; alle übrigen Konten sind
+   Gast-Nutzer.
+2. `https://aucom-it-tickets.azurewebsites.net` aufrufen → Microsoft-Login
+   (Entra) → als Admin unter „Verwaltung" das Gast-Passwort setzen, damit
+   Mitarbeitende über `/gast` Tickets melden können.
 
 ## 4. Datensicherung
 
-Benutzerverwaltung → Panel **„Datensicherung"** → *Backup herunterladen* lädt
+Verwaltung → Panel **„Datensicherung"** → *Backup herunterladen* lädt
 einen konsistenten Snapshot der SQLite-DB (`GET /api/backup`, nur Admins,
 wird im Protokoll vermerkt). Regelmäßig ausführen und sicher ablegen — der
 B1-Plan enthält keine automatische Sicherung. Wiederherstellen: App stoppen,
 Datei per SSH/Kudu nach `/home/data/app.db` legen, App starten.
 
-## 5. Zwei-Schichten-Anmeldung
+## 5. Anmeldung & Rollen
 
 1. **Easy Auth (Entra ID):** Plattform-Login vor der App — inklusive `/gast`.
-   Externe ohne AuCom-Konto haben keinen Zugriff (gewollt).
-2. **App-Login:** Techniker-Konten/Rollen wie gehabt; Melder nutzen nach dem
-   Entra-Login das Gast-Passwort.
+   Externe ohne AuCom-Konto haben keinen Zugriff (gewollt). Die App liest die
+   Identität aus `X-MS-CLIENT-PRINCIPAL-NAME` (von App Service gesetzt;
+   clientseitig mitgeschickte Kopien werden am Edge entfernt).
+2. **Rollen:** `ADMIN_USERS` = Verwaltung (Gastzugang, Backup) + Dashboard;
+   `TEAM_USERS` = Dashboard/Archiv/Protokoll. Änderungen wirken nach dem
+   Neustart der App (App-Settings-Änderung startet die App automatisch neu).
+3. **Alle übrigen Tenant-Konten** sehen nur die Startseite und können mit dem
+   Gast-Passwort Tickets erstellen — das einzige Passwort der App.
+4. **Abmelden** führt auf `/.auth/logout` (beendet die Entra-Sitzung der App).
 
 ## 6. TLS / Custom Domain (optional)
 
@@ -77,5 +94,5 @@ Custom Domain binden, kostenloses App Service Managed Certificate ausstellen,
 
 - Logs: `az webapp log tail -g rg-aucom-it-tickets -n aucom-it-tickets`
 - SSH auf die Instanz: `az webapp ssh -g rg-aucom-it-tickets -n aucom-it-tickets`
-- Notfall-CLI (z. B. Passwort-Reset): per SSH `python manage_users.py ...`
-  (nutzt dieselbe DB über `DATA_DIR`).
+- Zugriff verloren (falscher/fehlender `ADMIN_USERS`-Eintrag): App-Setting im
+  Portal korrigieren — kein CLI-Werkzeug nötig.

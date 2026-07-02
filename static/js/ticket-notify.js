@@ -30,7 +30,7 @@
     const MAX_SEEN = 5000;
 
     let knownIds = loadSeen();  // Set oder null (= noch nie ein Bestand gespeichert)
-    let stopped = false;   // 401 -> Polling beenden (Seite leitet selbst zum Login)
+    let stopped = false;   // 401 -> Polling beenden (Anmeldung abgelaufen)
     let polling = false;   // verhindert überlappende Abrufe bei langsamem Netz
     let queue = [];        // gemeldete, noch nicht bestätigte Tickets
     let lastFocus = null;  // Fokus nach dem Schließen wiederherstellen

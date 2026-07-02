@@ -2,4 +2,4 @@
 
 Read at runtime (web footer). Bump by hand for a release and tag the commit.
 """
-__version__ = "0.6.0"
+__version__ = "0.7.0"

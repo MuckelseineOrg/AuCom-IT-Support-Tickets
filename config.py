@@ -2,8 +2,8 @@
 
 The app is a pure WSGI application (dev:app) served by Azure App Service. There
 is no in-repo server, Windows service or installer any more; this module only
-resolves the data directory so the web app (dev.py) and the recovery CLI
-(manage_users.py) agree on where tickets/users/audit live.
+resolves the data directory that db.py places the SQLite database in
+(tickets/audit/guest config).
 """
 import os
 from pathlib import Path

@@ -580,8 +580,8 @@
             {% if current_user or is_admin %}
             <div class="user-bar">
                 {% if current_user %}👤 Angemeldet als <strong>{{ current_user }}</strong>{% endif %}
-                {% if is_admin %}<a href="/benutzer">Benutzer verwalten</a>{% elif current_user %}<a href="/benutzer">Mein Konto</a>{% endif %}
-                {% if current_user %}<a href="/logout">Abmelden</a>{% endif %}
+                {% if is_admin %}<a href="/benutzer">Verwaltung</a>{% endif %}
+                {% if auth_logout_url %}<a href="{{ auth_logout_url }}">Abmelden</a>{% endif %}
             </div>
             {% endif %}
             {% if page == 'archiv' %}

@@ -125,10 +125,12 @@
                 Ticket erstellen
                 <span class="desc">Anliegen melden – mit dem Gast-Passwort</span>
             </a>
-            <a class="choice secondary" href="/login">
-                Login
-                <span class="desc">Für das Support-Team mit eigenem Konto</span>
+            {% if show_dashboard %}
+            <a class="choice secondary" href="/dashboard">
+                Dashboard
+                <span class="desc">Für das IT-Support-Team</span>
             </a>
+            {% endif %}
         </div>
 
         <p class="hint">

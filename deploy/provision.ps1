@@ -56,7 +56,7 @@ Invoke-Az webapp update --name $AppName --resource-group $ResourceGroup `
 Write-Host "== 5/7 App Settings"
 $settingsJson = Invoke-Az webapp config appsettings list --name $AppName `
     --resource-group $ResourceGroup --output json
-$settings = $settingsJson | ConvertFrom-Json
+$settings = ($settingsJson | Out-String) | ConvertFrom-Json
 $hasSecret = $false
 foreach ($s in $settings) { if ($s.name -eq "SECRET_KEY") { $hasSecret = $true } }
 if (-not $hasSecret) {
@@ -77,7 +77,7 @@ Invoke-Az webapp config appsettings set --name $AppName --resource-group $Resour
 Write-Host "== 6/7 Entra-App-Registrierung '$EntraAppName'"
 $tenantId = (Invoke-Az account show --query tenantId --output tsv | Out-String).Trim()
 $redirect = "https://$AppName.azurewebsites.net/.auth/login/aad/callback"
-$appId = (az ad app list --display-name $EntraAppName --query "[0].appId" --output tsv | Out-String).Trim()
+$appId = (Invoke-Az ad app list --display-name $EntraAppName --query "[0].appId" --output tsv | Out-String).Trim()
 if (-not $appId) {
     $appId = (Invoke-Az ad app create --display-name $EntraAppName `
         --sign-in-audience AzureADMyOrg --web-redirect-uris $redirect `
@@ -102,6 +102,7 @@ Write-Host ""
 Write-Host ("Auth aktiviert:        {0}" -f $enabled)
 Write-Host ("Unangemeldete Nutzer:  {0}" -f $action)
 if (-not $enabled) { throw "Easy Auth ist NICHT aktiv - bitte Ausgabe oben pruefen." }
+if ($action -ne "RedirectToLoginPage") { throw "Unangemeldete Nutzer werden nicht zum Login umgeleitet (Ist: '$action')." }
 Write-Host ""
 Write-Host "Fertig. App-URL: https://$AppName.azurewebsites.net"
 Write-Host "Naechste Schritte: DEPLOY-AZURE.md -> 'Deploy per GitHub Actions'."

@@ -293,6 +293,16 @@
         .ticket-typ.typ-fehler  { background: var(--aucom-grey); color: var(--white); }
         .ticket-typ.typ-aufgabe { background: var(--white); color: var(--aucom-grey); border: 1px solid var(--aucom-grey); }
 
+        .ticket-nr {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            color: #8a847b;
+            margin-right: 6px;
+            margin-bottom: 6px;
+            font-variant-numeric: tabular-nums;
+        }
+
         .ticket-controls {
             display: flex;
             gap: 16px;
@@ -983,10 +993,12 @@
                     const typ = ticket.typ || 'Fehler';
                     const typClass = typ.toLowerCase();
                     const prioClass = escapeHtml((ticket.prioritaet || 'Mittel').toLowerCase());
+                    const nrBadge = Number.isInteger(ticket.nr) ? `<span class="ticket-nr">#${ticket.nr}</span>` : '';
                     html += `
                     <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" onclick="openTicketModal('${ticket.id}', event)">
                         <div class="ticket-header">
                             <div>
+                                ${nrBadge}
                                 ${PAGE === 'archiv' ? '' : `<span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>`}
                                 ${PAGE === 'archiv' ? `<span class="ticket-status status-${STATUS_CLASS[ticket.status] || ''}">${STATUS_ICON[ticket.status] || ''} ${escapeHtml(ticket.status || '')}</span>` : ''}
                                 <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
@@ -1185,6 +1197,7 @@
             const typ = t.typ || 'Fehler';
             document.getElementById('modalHead').innerHTML = `
                 <div>
+                    ${Number.isInteger(t.nr) ? `<span class="ticket-nr">#${t.nr}</span>` : ''}
                     <span class="ticket-typ typ-${escapeHtml(typ.toLowerCase())}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>
                     ${t.status ? `<span class="ticket-status status-${STATUS_CLASS[t.status] || ''}">${STATUS_ICON[t.status] || ''} ${escapeHtml(t.status)}</span>` : ''}
                     <h2>${escapeHtml(t.fehler || '')}</h2>

@@ -1,7 +1,8 @@
 # IT-Support-Tickets
 
 Schlankes Ticket-Dashboard für den internen IT-Support. Reine **WSGI-Anwendung**
-(Flask), mit Login-Pflicht – ohne externe Datenbank (Speicherung in JSON).
+(Flask), mit Login-Pflicht. Datenhaltung in **SQLite** (SQLAlchemy); für
+Scale-out per `DATABASE_URL` auf PostgreSQL/Azure SQL umstellbar.
 Betrieb als **Azure App Service** (Python/Linux): App Service terminiert HTTPS
 am Edge und serviert die WSGI-App `dev:app` über seinen eigenen gunicorn.
 
@@ -47,13 +48,13 @@ Kurzfassung:
 
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
 (Vorlage: `config.example.ini`): `SECRET_KEY`, `REQUIRE_LOGIN`, `SESSION_HOURS`,
-`DATA_DIR`, `SESSION_COOKIE_SECURE`, lokal `PORT`.
+`DATA_DIR`, `SESSION_COOKIE_SECURE`, optional `DATABASE_URL`.
 
 ## Voraussetzungen
 
 Python 3.11+, Abhängigkeiten siehe [`requirements.txt`](requirements.txt)
-(Flask, python-dotenv).
+(Flask, python-dotenv, SQLAlchemy).
 
 ## Versionierung
 
-SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.4.0**.
+SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.5.0**.

@@ -84,6 +84,21 @@ Datei per SSH/Kudu nach `/home/data/app.db` legen, App starten.
    Mitarbeiter-Passwort Tickets erstellen — das einzige Passwort der App.
 4. **Abmelden** führt auf `/.auth/logout` (beendet die Entra-Sitzung der App).
 
+## Teams-Benachrichtigung (optional)
+
+Bei jedem neuen Ticket postet die App eine Karte in einen Teams-Kanal.
+Einmalige Einrichtung:
+
+1. In Teams zum Zielkanal → „…" → **Workflows** → Vorlage
+   **„Webhookbenachrichtigungen an einen Kanal senden"** wählen, Namen
+   vergeben, anlegen.
+2. Die angezeigte HTTP-URL kopieren (enthält `sig=…` — geheim halten).
+3. Als App-Setting setzen:
+   `az webapp config appsettings set -n <app> -g <rg> --settings TEAMS_WEBHOOK_URL="<URL>"`
+
+Ohne das Setting ist die Funktion aus. Fehler beim Versand landen nur im
+App-Log; die Ticket-Erstellung ist davon nie betroffen.
+
 ## 6. TLS / Custom Domain (optional)
 
 Custom Domain binden, kostenloses App Service Managed Certificate ausstellen,

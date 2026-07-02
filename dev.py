@@ -6,12 +6,14 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
 import io
+import json
 import os
 import re
 import secrets
 import tempfile
 import threading
 import time
+import urllib.request
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -46,6 +48,11 @@ def env_bool(name, default=False):
 REQUIRE_LOGIN = env_bool("REQUIRE_LOGIN",
                          bool(os.environ.get("WEBSITE_SITE_NAME")))
 SESSION_HOURS = int(os.environ.get("SESSION_HOURS", "12"))
+
+# Teams notification for new tickets: URL of a Teams workflow ("When a Teams
+# webhook request is received"). Empty = feature off. The URL is a secret -
+# app setting only, never in the repo.
+TEAMS_WEBHOOK_URL = (os.environ.get("TEAMS_WEBHOOK_URL") or "").strip()
 
 app = Flask(__name__)
 
@@ -597,6 +604,73 @@ def extract_keywords(text):
               if not any(kw != other and kw in other for other in found)]
     return result
 
+# ---------------------------------------------------------------------------
+# Teams notification (fire-and-forget; ticket creation never fails on this)
+# ---------------------------------------------------------------------------
+
+TEAMS_MESSAGE_MAX = 300
+
+
+def _teams_payload(ticket, base_url):
+    """Adaptive Card in the Bot-Framework envelope the Teams workflow
+    template expects. Plain ticket data only - no secrets."""
+    msg = (ticket.get('nachricht') or '')
+    if len(msg) > TEAMS_MESSAGE_MAX:
+        msg = msg[:TEAMS_MESSAGE_MAX].rstrip() + "…"
+    nr = ticket.get('nr')
+    facts = [
+        {"title": "Art", "value": str(ticket.get('typ') or '')},
+        {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
+        {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
+    ]
+    if ticket.get('bearbeiter'):
+        facts.append({"title": "Bearbeiter", "value": str(ticket['bearbeiter'])})
+    card = {
+        "type": "AdaptiveCard",
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "version": "1.4",
+        "body": [
+            {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
+             "text": f"Neues Support-Ticket #{nr}" if isinstance(nr, int)
+                     else "Neues Support-Ticket"},
+            {"type": "FactSet", "facts": facts},
+            {"type": "TextBlock", "wrap": True, "text": msg},
+        ],
+    }
+    if base_url:
+        card["actions"] = [{"type": "Action.OpenUrl",
+                            "title": "Im Dashboard öffnen",
+                            "url": base_url.rstrip('/') + "/dashboard"}]
+    return {"type": "message",
+            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
+                             "content": card}]}
+
+
+def _post_teams(url, payload):
+    """One delivery attempt, 5 s timeout. Failures are logged, never raised."""
+    try:
+        req = urllib.request.Request(
+            url, data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=5).read()
+    except Exception:
+        app.logger.warning("Teams-Benachrichtigung fehlgeschlagen", exc_info=True)
+
+
+def notify_teams(ticket):
+    """Sends the new-ticket card in a background thread. No-op without URL."""
+    url = TEAMS_WEBHOOK_URL
+    if not url:
+        return
+    try:
+        base_url = request.url_root
+    except RuntimeError:  # called outside a request (tests, console)
+        base_url = None
+    payload = _teams_payload(ticket, base_url)
+    threading.Thread(target=_post_teams, args=(url, payload),
+                     daemon=True).start()
+
+
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None):
     keywords = extract_keywords(message)
@@ -643,6 +717,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
             db.insert_attachment(att)
     suffix = f" ({len(attachments)} Bild(er))" if attachments else ""
     audit("Ticket erstellt", ticket_summary(ticket) + suffix, ticket["id"])
+    notify_teams(ticket)
     return ticket
 
 

@@ -1027,16 +1027,23 @@ def get_audit():
 @admin_required
 def api_backup():
     """Konsistenter Snapshot der SQLite-DB als Download (nur Admins).
-    Der Snapshot wird in eine Temp-Datei geschrieben, komplett in den Speicher
-    geladen und die Temp-Datei sofort geloescht - die DB ist klein (internes
-    Ticket-Tool), so bleibt kein Temp-Muell liegen und send_file braucht
-    keinen Aufraeum-Hook."""
+    ?archiv=1 liefert stattdessen das Langzeitarchiv. Der Snapshot wird in
+    eine Temp-Datei geschrieben, komplett in den Speicher geladen und die
+    Temp-Datei sofort geloescht - die DB ist klein (internes Ticket-Tool),
+    so bleibt kein Temp-Muell liegen und send_file braucht keinen
+    Aufraeum-Hook."""
+    want_archive = request.args.get('archiv') in ('1', 'true')
     fd, tmp_name = tempfile.mkstemp(prefix="tickets-backup.", suffix=".db")
     os.close(fd)
     tmp = Path(tmp_name)
     try:
         try:
-            db.backup_sqlite_to(tmp)
+            if want_archive:
+                db.backup_archive_to(tmp)
+            else:
+                db.backup_sqlite_to(tmp)
+        except FileNotFoundError as exc:
+            return jsonify({"error": str(exc)}), 404
         except RuntimeError as exc:
             return jsonify({"error": str(exc)}), 400
         payload = io.BytesIO(tmp.read_bytes())
@@ -1046,9 +1053,11 @@ def api_backup():
         except OSError:
             pass
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    audit("Backup", "Datenbank-Backup heruntergeladen")
+    name = "langzeitarchiv-backup" if want_archive else "tickets-backup"
+    audit("Backup", ("Langzeitarchiv" if want_archive else "Datenbank")
+          + "-Backup heruntergeladen")
     return send_file(payload, as_attachment=True,
-                     download_name=f"tickets-backup-{stamp}.db",
+                     download_name=f"{name}-{stamp}.db",
                      mimetype="application/vnd.sqlite3")
 
 @app.route('/api/config')

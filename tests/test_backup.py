@@ -68,3 +68,23 @@ def test_benutzer_page_has_backup_button(client):
 
     assert resp.status_code == 200
     assert "Backup herunterladen" in resp.get_data(as_text=True)
+    assert "Langzeitarchiv sichern" in resp.get_data(as_text=True)
+
+
+def test_api_backup_archiv_404_without_archive(client, monkeypatch):
+    def _missing(_target):
+        raise FileNotFoundError("Noch kein Langzeitarchiv vorhanden.")
+    monkeypatch.setattr(dev.db, "backup_archive_to", _missing)
+
+    resp = client.get("/api/backup?archiv=1")
+    assert resp.status_code == 404
+
+
+def test_api_backup_archiv_downloads_snapshot(client):
+    dev.db.archive_engine()  # legt archive.db an
+
+    resp = client.get("/api/backup?archiv=1")
+
+    assert resp.status_code == 200
+    assert resp.data[:16] == b"SQLite format 3\x00"
+    assert "langzeitarchiv-backup-" in resp.headers.get("Content-Disposition", "")

@@ -17,6 +17,13 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
   werden serverseitig vergeben (Client-Uhr wird nicht vertraut).
 - **Mitarbeiter-Erfassung** (`/mitarbeiter`): Mitarbeitende melden Tickets mit
   einem gemeinsamen **Mitarbeiter-Passwort** — das einzige Passwort der App.
+- **Screenshots** an Kommentaren und Meldungen (Einfügen per Strg+V oder
+  Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB).
+- **Langzeitarchiv** (`/langzeitarchiv`): Gelöste Tickets werden 90 Tage
+  nach Lösung automatisch samt Bildern in eine separate `archive.db`
+  ausgelagert und bleiben dort read-only durchsuchbar.
+- **Teams-Benachrichtigung** bei neuen Tickets über einen
+  Workflows-Webhook (`TEAMS_WEBHOOK_URL`, optional).
 - **Archiv** für erledigte / nicht lösbare Tickets (Löschen nur hier möglich).
 - **Rollen** über App-Settings: `ADMIN_USERS` (Verwaltung: Mitarbeiter-Zugang, Backup)
   und `TEAM_USERS` (Dashboard/Archiv/Protokoll) — UPN-Listen aus Entra.
@@ -54,7 +61,7 @@ Kurzfassung:
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
 (Vorlage: `config.example.ini`): `SECRET_KEY`, `REQUIRE_LOGIN`, `ADMIN_USERS`,
 `TEAM_USERS`, `SESSION_HOURS`, `DATA_DIR`, `SESSION_COOKIE_SECURE`,
-optional `DATABASE_URL`.
+optional `DATABASE_URL` und `TEAMS_WEBHOOK_URL`.
 
 ## Voraussetzungen
 
@@ -63,4 +70,4 @@ Python 3.11+, Abhängigkeiten siehe [`requirements.txt`](requirements.txt)
 
 ## Versionierung
 
-SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.7.0**.
+SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.8.0**.

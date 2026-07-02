@@ -1,7 +1,8 @@
 # Umbenennung „Gast" → „Mitarbeiter-Zugang" — Design
 
-Datum: 2026-07-02 · Zielversion: **v0.7.1** (Patch: Umbenennung, keine neue
-Funktionalität)
+Datum: 2026-07-02 · Zielversion: **v0.8.0** (gemeinsames Release mit
+Screenshots in Kommentaren und Langzeitarchiv — siehe die beiden
+Schwester-Specs vom selben Datum)
 
 ## Problem
 
@@ -73,9 +74,10 @@ neu einrichten.
 ### 5. Doku & Release
 
 - `README.md`, `DEPLOY-AZURE.md`, `config.example.ini`-Kommentare anpassen.
-- `CHANGELOG.md`: neuer Eintrag `## [0.7.1]` (Geändert); alte Einträge bleiben
-  unangetastet.
-- `version.py` → `0.7.1`; Release-Commit `v0.7.1: …`; Tag `v0.7.1`.
+- Release als Teil von **v0.8.0** (gemeinsam mit Screenshots und
+  Langzeitarchiv): ein CHANGELOG-Eintrag `## [0.8.0]`, `version.py` → `0.8.0`,
+  Release-Commit `v0.8.0: …`, Tag `v0.8.0` — erst wenn alle drei Teile
+  umgesetzt sind.
 
 ## Fehlerbehandlung / Randfälle
 

@@ -20,9 +20,9 @@ import os
 import sqlite3
 import uuid
 
-from sqlalchemy import (Column, Integer, MetaData, String, Table, Text,
-                        create_engine, delete, func, insert, select, text,
-                        update)
+from sqlalchemy import (Column, Integer, LargeBinary, MetaData, String, Table,
+                        Text, create_engine, delete, func, insert, select,
+                        text, update)
 
 import config
 
@@ -44,6 +44,20 @@ kv_t = Table(
     "kv", metadata,
     Column("key", String, primary_key=True),
     Column("data", Text, nullable=False),
+)
+
+# Image attachments for tickets/comments. Blobs live in the DB so the admin
+# backup snapshot covers them; growth is bounded by the 90-day archive sweep.
+attachments_t = Table(
+    "attachments", metadata,
+    Column("id", String, primary_key=True),
+    Column("ticket_id", String, nullable=False),
+    Column("kommentar_id", String, nullable=True),  # NULL = attached to the report
+    Column("filename", String, nullable=False),
+    Column("mime", String, nullable=False),
+    Column("size", Integer, nullable=False),
+    Column("zeit", String, nullable=False),
+    Column("data", LargeBinary, nullable=False),
 )
 
 # kv key holding the monotonic ticket counter (running number, never reused).
@@ -156,6 +170,85 @@ def save_tickets(tickets):
         conn.execute(delete(tickets_t))
         if payload:
             conn.execute(insert(tickets_t), payload)
+
+
+# ---------------------------------------------------------------------------
+# Attachments (image blobs)
+# ---------------------------------------------------------------------------
+
+_ATT_META_COLS = [attachments_t.c.id, attachments_t.c.ticket_id,
+                  attachments_t.c.kommentar_id, attachments_t.c.filename,
+                  attachments_t.c.mime, attachments_t.c.size,
+                  attachments_t.c.zeit]
+
+
+def insert_attachment(att):
+    with engine().begin() as conn:
+        conn.execute(insert(attachments_t).values(**att))
+
+
+def get_attachment(att_id):
+    """Full attachment row (including blob) or None."""
+    with engine().connect() as conn:
+        row = conn.execute(select(attachments_t)
+                           .where(attachments_t.c.id == att_id)).mappings().first()
+    return dict(row) if row else None
+
+
+def get_attachments_meta(ticket_id):
+    """All attachment rows of one ticket, without the blob."""
+    with engine().connect() as conn:
+        rows = conn.execute(select(*_ATT_META_COLS)
+                            .where(attachments_t.c.ticket_id == str(ticket_id))
+                            ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def count_attachments(ticket_id, kommentar_id):
+    cond = (attachments_t.c.kommentar_id.is_(None) if kommentar_id is None
+            else attachments_t.c.kommentar_id == kommentar_id)
+    with engine().connect() as conn:
+        return conn.execute(
+            select(func.count()).select_from(attachments_t)
+            .where(attachments_t.c.ticket_id == str(ticket_id)).where(cond)
+        ).scalar()
+
+
+def delete_attachments(ids):
+    ids = list(ids)
+    if not ids:
+        return
+    with engine().begin() as conn:
+        conn.execute(delete(attachments_t).where(attachments_t.c.id.in_(ids)))
+
+
+def delete_attachments_by_comment(ticket_id, comment_ids):
+    comment_ids = list(comment_ids)
+    if not comment_ids:
+        return
+    with engine().begin() as conn:
+        conn.execute(delete(attachments_t)
+                     .where(attachments_t.c.ticket_id == str(ticket_id))
+                     .where(attachments_t.c.kommentar_id.in_(comment_ids)))
+
+
+def delete_attachments_for_tickets(ticket_ids):
+    ticket_ids = [str(t) for t in ticket_ids]
+    if not ticket_ids:
+        return
+    with engine().begin() as conn:
+        conn.execute(delete(attachments_t)
+                     .where(attachments_t.c.ticket_id.in_(ticket_ids)))
+
+
+def get_attachments_index():
+    """Slim index of all attachments (id, ticket_id, kommentar_id, zeit) for
+    the orphan sweep."""
+    with engine().connect() as conn:
+        rows = conn.execute(select(attachments_t.c.id, attachments_t.c.ticket_id,
+                                   attachments_t.c.kommentar_id,
+                                   attachments_t.c.zeit)).mappings().all()
+    return [dict(r) for r in rows]
 
 
 # ---------------------------------------------------------------------------

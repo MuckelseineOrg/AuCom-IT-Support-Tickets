@@ -134,3 +134,35 @@ def test_daily_sweep_runs_once_per_day(client, monkeypatch):
 
     assert len(calls) == 1
     assert db.get_kv("last_sweep") == datetime.now().date().isoformat()
+
+
+def test_langzeitarchiv_requires_team(client, monkeypatch):
+    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
+    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset())
+    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({"team@aucom.com"}))
+    hdr = {"X-MS-CLIENT-PRINCIPAL-NAME": "fremd@aucom.com"}
+    assert client.get("/api/archiv/tickets", headers=hdr).status_code == 403
+    ok = {"X-MS-CLIENT-PRINCIPAL-NAME": "team@aucom.com"}
+    assert client.get("/api/archiv/tickets", headers=ok).status_code == 200
+
+
+def test_archive_api_and_image(client):
+    t = _make_ticket()
+    db.insert_attachment({"id": "la-att", "ticket_id": t["id"],
+                          "kommentar_id": None, "filename": "l.png",
+                          "mime": "image/png", "size": 3,
+                          "zeit": datetime.now().isoformat(), "data": b"la"})
+    _resolve_days_ago(client, t, 91)
+    dev.run_sweep()
+
+    grouped = client.get("/api/archiv/tickets").get_json()
+    all_ids = [x["id"] for lst in grouped.values() for x in lst]
+    assert t["id"] in all_ids
+
+    img = client.get("/api/archiv/bilder/la-att")
+    assert img.status_code == 200
+    assert img.data == b"la"
+
+    page = client.get("/langzeitarchiv")
+    assert page.status_code == 200
+    assert "Langzeitarchiv" in page.get_data(as_text=True)

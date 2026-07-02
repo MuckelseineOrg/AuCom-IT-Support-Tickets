@@ -969,6 +969,39 @@ def archiv():
                            current_user=display_name(current_user()),
                            is_admin=user_is_admin())
 
+@app.route('/langzeitarchiv')
+@team_required
+def langzeitarchiv():
+    return render_template('langzeitarchiv.html',
+                           current_user=display_name(current_user()),
+                           is_admin=user_is_admin())
+
+
+@app.route('/api/archiv/tickets')
+@team_required
+def api_archive_tickets():
+    """Read-only view of the long-term archive, grouped like /api/tickets."""
+    grouped = {}
+    for t in db.get_archive_tickets():
+        normalize_ticket(t)
+        date = t['datum'].split('T')[0]
+        grouped.setdefault(date, []).append(t)
+    return jsonify(grouped)
+
+
+@app.route('/api/archiv/bilder/<att_id>')
+@team_required
+def api_archive_image(att_id):
+    att = db.get_archive_attachment(att_id)
+    if att is None:
+        return jsonify({"error": "Bild nicht gefunden"}), 404
+    resp = app.response_class(att["data"], mimetype=att["mime"])
+    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
 @app.route('/protokoll')
 @team_required
 def protokoll():

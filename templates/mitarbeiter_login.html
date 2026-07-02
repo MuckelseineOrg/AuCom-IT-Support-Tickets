@@ -161,11 +161,11 @@
     <div class="login-card">
         <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
         <h1>Ticket erstellen</h1>
-        <p class="subtitle">Bitte das Gast-Passwort eingeben</p>
+        <p class="subtitle">Bitte das Mitarbeiter-Passwort eingeben</p>
 
         {% if not configured %}
         <div class="info">
-            Der Gastzugang ist noch nicht eingerichtet.<br>
+            Der Mitarbeiter-Zugang ist noch nicht eingerichtet.<br>
             Bitte wenden Sie sich an die IT.
         </div>
         {% else %}
@@ -175,7 +175,7 @@
 
         <form method="POST" action="/mitarbeiter">
             <div class="form-group">
-                <label for="password">Gast-Passwort</label>
+                <label for="password">Mitarbeiter-Passwort</label>
                 <input type="password" id="password" name="password"
                        autocomplete="off" autofocus required>
             </div>
@@ -184,7 +184,7 @@
         {% endif %}
 
         <p class="hint">
-            Gast-Passwort benötigt? Bitte bei <strong>Moritz Fleuter</strong> melden
+            Mitarbeiter-Passwort benötigt? Bitte bei <strong>Moritz Fleuter</strong> melden
             (erreichbar über Teams).
         </p>
 

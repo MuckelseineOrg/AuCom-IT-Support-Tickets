@@ -146,3 +146,13 @@ def test_old_gast_url_redirects_to_mitarbeiter(client):
     resp = client.get("/gast")
     assert resp.status_code == 302
     assert resp.headers["Location"].endswith("/mitarbeiter")
+
+
+def test_ui_texts_say_mitarbeiter_not_gast(client):
+    landing = client.get("/").get_data(as_text=True)
+    assert "Mitarbeiter-Passwort" in landing
+    assert "Gast-Passwort" not in landing
+
+    login = client.get("/mitarbeiter").get_data(as_text=True)
+    assert "Mitarbeiter-Passwort" in login
+    assert "Gast" not in login

@@ -107,31 +107,31 @@
         <header>
             <div>
                 <h1>Verwaltung</h1>
-                <p>Gastzugang und Datensicherung. Konten und Rollen werden in
+                <p>Mitarbeiter-Zugang und Datensicherung. Konten und Rollen werden in
                    Entra bzw. über die App-Settings <code>ADMIN_USERS</code>/<code>TEAM_USERS</code> gepflegt.</p>
             </div>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
         </header>
 
         <div class="panel">
-            <h2>Gastzugang („Ticket erstellen" auf der Startseite)</h2>
+            <h2>Mitarbeiter-Zugang („Ticket erstellen" auf der Startseite)</h2>
             <p style="color: var(--aucom-grey); font-size: 13px; margin-bottom: 14px;">
                 Ein gemeinsames Passwort, mit dem Mitarbeitende ohne Team-Rolle
                 Tickets erstellen dürfen. Das Passwort an die betreffenden
                 Personen verteilen. Beim Ändern werden alle laufenden
-                Gast-Sitzungen beendet.
+                Sitzungen des Mitarbeiter-Zugangs beendet.
             </p>
-            <div id="guestMsg" class="msg"></div>
+            <div id="staffMsg" class="msg"></div>
             <p style="font-size: 13px; margin-bottom: 14px;">
-                Status: <strong id="guestStatus">Lade…</strong>
+                Status: <strong id="staffStatus">Lade…</strong>
             </p>
             <div class="form-row">
                 <div class="form-field">
-                    <label for="guestPass">Gast-Passwort (mind. 8)</label>
-                    <input type="password" id="guestPass" autocomplete="new-password">
+                    <label for="staffPass">Mitarbeiter-Passwort (mind. 8)</label>
+                    <input type="password" id="staffPass" autocomplete="new-password">
                 </div>
-                <button class="btn" onclick="setGuestPassword()">Passwort speichern</button>
-                <button class="btn-action" id="guestDisableBtn" onclick="disableGuest()">Gastzugang deaktivieren</button>
+                <button class="btn" onclick="setStaffPassword()">Passwort speichern</button>
+                <button class="btn-action" id="staffDisableBtn" onclick="disableStaff()">Mitarbeiter-Zugang deaktivieren</button>
             </div>
         </div>
 
@@ -139,7 +139,7 @@
             <h2>Datensicherung</h2>
             <p style="color: var(--aucom-grey); font-size: 13px; margin-bottom: 14px;">
                 Lädt einen konsistenten Schnappschuss der Datenbank (Tickets,
-                Protokoll, Gast-Konfiguration) als Datei herunter.
+                Protokoll, Mitarbeiter-Zugang-Konfiguration) als Datei herunter.
                 Regelmäßig ausführen und die Datei sicher ablegen – der
                 App-Service-Plan enthält keine automatische Sicherung.
                 Jeder Download wird im Protokoll vermerkt.
@@ -155,49 +155,49 @@
     <script>
         // showMsg (boolean-kompatibel) + apiFetch stammen aus common.js.
 
-        async function loadGuest() {
+        async function loadStaff() {
             try {
                 const r = await apiFetch('/api/mitarbeiter');
                 if (!r.ok) return;
                 const data = await r.json();
-                const el = document.getElementById('guestStatus');
+                const el = document.getElementById('staffStatus');
                 el.textContent = data.configured
                     ? `aktiv (zuletzt geändert: ${data.updated || 'unbekannt'})`
                     : 'nicht eingerichtet';
-                document.getElementById('guestDisableBtn').disabled = !data.configured;
+                document.getElementById('staffDisableBtn').disabled = !data.configured;
             } catch (e) { /* Neuladen bei 401 bereits ausgelöst */ }
         }
 
-        async function setGuestPassword() {
-            const password = document.getElementById('guestPass').value;
-            if (!password) { showMsg('guestMsg', 'Bitte ein Passwort eingeben.', false); return; }
+        async function setStaffPassword() {
+            const password = document.getElementById('staffPass').value;
+            if (!password) { showMsg('staffMsg', 'Bitte ein Passwort eingeben.', false); return; }
             const r = await apiFetch('/api/mitarbeiter/password', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ password })
             });
             const data = await r.json().catch(() => ({}));
             if (r.ok) {
-                showMsg('guestMsg', 'Gast-Passwort gespeichert. Laufende Gast-Sitzungen wurden beendet.', true);
-                document.getElementById('guestPass').value = '';
-                loadGuest();
+                showMsg('staffMsg', 'Mitarbeiter-Passwort gespeichert. Laufende Sitzungen wurden beendet.', true);
+                document.getElementById('staffPass').value = '';
+                loadStaff();
             } else {
-                showMsg('guestMsg', data.error || 'Speichern fehlgeschlagen.', false);
+                showMsg('staffMsg', data.error || 'Speichern fehlgeschlagen.', false);
             }
         }
 
-        async function disableGuest() {
-            if (!confirm('Gastzugang wirklich deaktivieren? Das „Ticket erstellen" auf der Startseite ist dann gesperrt.')) return;
+        async function disableStaff() {
+            if (!confirm('Mitarbeiter-Zugang wirklich deaktivieren? Das „Ticket erstellen" auf der Startseite ist dann gesperrt.')) return;
             const r = await apiFetch('/api/mitarbeiter', { method: 'DELETE' });
             const data = await r.json().catch(() => ({}));
             if (r.ok) {
-                showMsg('guestMsg', 'Gastzugang deaktiviert.', true);
-                loadGuest();
+                showMsg('staffMsg', 'Mitarbeiter-Zugang deaktiviert.', true);
+                loadStaff();
             } else {
-                showMsg('guestMsg', data.error || 'Fehlgeschlagen.', false);
+                showMsg('staffMsg', data.error || 'Fehlgeschlagen.', false);
             }
         }
 
-        loadGuest();
+        loadStaff();
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>

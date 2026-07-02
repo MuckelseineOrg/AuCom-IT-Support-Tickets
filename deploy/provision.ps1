@@ -25,12 +25,22 @@ $ErrorActionPreference = "Stop"
 
 function Invoke-Az {
     # az wirft selbst keine PowerShell-Fehler -> ExitCode pruefen und abbrechen.
+    # stderr NICHT in den Rueckgabewert mergen: az schreibt Warnungen (z. B.
+    # "The output includes credentials...") auf stderr, Nutzdaten auf stdout.
+    # Ein 2>&1-Merge wuerde sonst Warnungen in Werte wie $clientSecret ziehen.
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$AzArgs)
-    $out = az @AzArgs 2>&1
-    if ($LASTEXITCODE -ne 0) {
-        throw ("az {0} fehlgeschlagen:`n{1}" -f ($AzArgs -join " "), ($out | Out-String))
+    $errFile = New-TemporaryFile
+    try {
+        $out = az @AzArgs 2>$errFile
+        if ($LASTEXITCODE -ne 0) {
+            $errText = (Get-Content $errFile -Raw)
+            throw ("az {0} fehlgeschlagen:`n{1}" -f ($AzArgs -join " "), $errText)
+        }
+        return $out
     }
-    return $out
+    finally {
+        Remove-Item $errFile -ErrorAction SilentlyContinue
+    }
 }
 
 Write-Host "== 1/7 Resource Group '$ResourceGroup' ($Location)"
@@ -87,11 +97,20 @@ $clientSecret = (Invoke-Az ad app credential reset --id $appId `
     --display-name "easyauth" --years 2 --query password --output tsv | Out-String).Trim()
 
 Write-Host "== 7/7 Easy Auth (Anmeldung mit Entra ID erzwingen)"
+# Neue Web Apps starten auf Auth-configVersion v1; die v2-Befehle unten
+# verlangen v2. Nur bei v1 hochstufen - 'upgrade' auf bereits-v2 wirft Fehler.
+$authVer = (Invoke-Az webapp auth config-version show --name $AppName `
+    --resource-group $ResourceGroup --query configVersion --output tsv | Out-String).Trim()
+if ($authVer -eq "v1") {
+    Invoke-Az webapp auth config-version upgrade --name $AppName `
+        --resource-group $ResourceGroup --output none
+}
 Invoke-Az webapp auth microsoft update --name $AppName --resource-group $ResourceGroup `
-    --client-id $appId --client-secret $clientSecret --tenant-id $tenantId `
+    --client-id $appId --client-secret $clientSecret `
     --issuer "https://login.microsoftonline.com/$tenantId/v2.0" --yes --output none
 Invoke-Az webapp auth update --name $AppName --resource-group $ResourceGroup `
-    --enabled true --action LoginWithAzureActiveDirectory --output none
+    --enabled true --action RedirectToLoginPage `
+    --redirect-provider azureActiveDirectory --output none
 
 # Verifikation: Auth muss aktiv sein und auf den Login umleiten.
 $auth = (Invoke-Az webapp auth show --name $AppName --resource-group $ResourceGroup `

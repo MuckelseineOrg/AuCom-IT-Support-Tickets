@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from functools import wraps
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 import io
 import os
 import re
@@ -69,7 +70,9 @@ app.config.update(
     # https scheme so the Secure cookie is actually sent.
     SESSION_COOKIE_SECURE=env_bool("SESSION_COOKIE_SECURE", False),
     PERMANENT_SESSION_LIFETIME=timedelta(hours=SESSION_HOURS),
-    MAX_CONTENT_LENGTH=1024 * 1024,
+    # Generous enough for a report with up to 5 images of 5 MB each plus
+    # multipart overhead; JSON endpoints stay protected by field-level limits.
+    MAX_CONTENT_LENGTH=27 * 1024 * 1024,
 )
 
 # Behind Azure App Service / a reverse proxy that terminates TLS: trust the
@@ -121,6 +124,12 @@ MAX_COMMENT_LEN = 2000
 MAX_COMMENTS = 50
 MAX_NOTE_LEN = 500
 SUBFIELD_ID_MAX = 64
+
+# Image attachments (v0.8.0): allowed formats are checked by magic bytes,
+# never by filename or client-supplied MIME. SVG stays out (scriptable).
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_IMAGES_PER_COMMENT = 3
+MAX_IMAGES_PER_REPORT = 5
 
 # Keywords grouped by type - controls the automatic classification.
 # Longer/more specific variants are deduplicated automatically in
@@ -663,6 +672,33 @@ def validate_detail_fields(data):
             return f"Notiz zu lang (max. {MAX_NOTE_LEN} Zeichen)."
     return None
 
+def _sniff_image(data):
+    """MIME type by magic bytes for the allowed image formats, else None."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _read_image_upload(file_storage):
+    """Validates one uploaded image. Returns (att, None) with att containing
+    filename/mime/size/data, or (None, error_message)."""
+    data = file_storage.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        return None, f"Bild zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
+    mime = _sniff_image(data)
+    if mime is None:
+        return None, "Nur Bilder (PNG, JPEG, WebP, GIF) sind erlaubt."
+    filename = secure_filename(file_storage.filename or "") or "bild"
+    return {"filename": filename[:200], "mime": mime,
+            "size": len(data), "data": data}, None
+
+
 @app.route('/benutzer')
 @admin_required
 def benutzer():
@@ -983,6 +1019,57 @@ def update_ticket(ticket_id):
         audit("Ticket geändert",
               f"{ticket_summary(ticket)}: {', '.join(changes)}", ticket_id)
     return jsonify(ticket)
+
+@app.route('/api/tickets/<ticket_id>/bilder', methods=['POST'])
+@team_required
+def api_upload_ticket_image(ticket_id):
+    """Uploads one image for a ticket, optionally bound to a comment box
+    (kommentar_id = client-side comment id). The comment references the
+    returned id in its 'bilder' list on the next save."""
+    file_storage = request.files.get('bild')
+    if file_storage is None:
+        return jsonify({"error": "Kein Bild übermittelt."}), 400
+    kommentar_id = (request.form.get('kommentar_id') or '').strip() or None
+    if kommentar_id is not None and not _SAFE_ID_RE.match(kommentar_id):
+        return jsonify({"error": "Ungültige Kommentar-Referenz."}), 400
+
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+    if ticket is None:
+        return jsonify({"error": "Ticket nicht gefunden"}), 404
+
+    att, err = _read_image_upload(file_storage)
+    if err:
+        return jsonify({"error": err}), 400
+    limit = MAX_IMAGES_PER_COMMENT if kommentar_id else MAX_IMAGES_PER_REPORT
+    if db.count_attachments(ticket_id, kommentar_id) >= limit:
+        return jsonify({"error": f"Zu viele Bilder (max. {limit})."}), 400
+
+    att.update({"id": uuid.uuid4().hex, "ticket_id": str(ticket_id),
+                "kommentar_id": kommentar_id,
+                "zeit": datetime.now().isoformat()})
+    db.insert_attachment(att)
+    audit("Bild hochgeladen",
+          f"{ticket_summary(ticket)}: {att['filename']} ({att['size']} Bytes)",
+          ticket_id)
+    return jsonify({"id": att["id"], "filename": att["filename"]}), 201
+
+
+@app.route('/api/bilder/<att_id>')
+@team_required
+def api_get_image(att_id):
+    """Serves an attachment inline. Team only - reporters can upload but not
+    browse attachments (no probing of foreign ids)."""
+    att = db.get_attachment(att_id)
+    if att is None:
+        return jsonify({"error": "Bild nicht gefunden"}), 404
+    resp = app.response_class(att["data"], mimetype=att["mime"])
+    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
 
 @app.route('/api/tickets/<ticket_id>', methods=['DELETE'])
 @team_required

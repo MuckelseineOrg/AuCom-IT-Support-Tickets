@@ -1,0 +1,74 @@
+"""Tests fuer Bild-Upload/-Abruf (Team-Weg) inkl. Magic-Bytes und Limits."""
+import base64
+import io
+
+import db
+import dev
+
+# 1x1 transparentes PNG (gueltige Magic Bytes + Struktur)
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
+    "AAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+
+
+def _make_ticket():
+    with dev.app.test_request_context():
+        return dev.add_ticket("Tester", "Bild-Testticket")
+
+
+def _upload(client, ticket_id, data=PNG, name="shot.png", kommentar_id=None):
+    form = {"bild": (io.BytesIO(data), name)}
+    if kommentar_id:
+        form["kommentar_id"] = kommentar_id
+    return client.post(f"/api/tickets/{ticket_id}/bilder", data=form,
+                       content_type="multipart/form-data")
+
+
+def test_upload_and_fetch_roundtrip(client):
+    t = _make_ticket()
+    resp = _upload(client, t["id"])
+    assert resp.status_code == 201
+    att_id = resp.get_json()["id"]
+
+    img = client.get(f"/api/bilder/{att_id}")
+    assert img.status_code == 200
+    assert img.data == PNG
+    assert img.mimetype == "image/png"
+    assert img.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_fetch_unknown_image_404(client):
+    assert client.get("/api/bilder/gibtsnicht").status_code == 404
+
+
+def test_upload_to_unknown_ticket_404(client):
+    assert _upload(client, "gibtsnicht").status_code == 404
+
+
+def test_upload_rejects_non_image(client):
+    t = _make_ticket()
+    resp = _upload(client, t["id"], data=b"MZ\x90\x00 keine grafik",
+                   name="virus.png")
+    assert resp.status_code == 400
+
+
+def test_upload_rejects_oversize(client, monkeypatch):
+    monkeypatch.setattr(dev, "MAX_IMAGE_BYTES", 10)
+    t = _make_ticket()
+    resp = _upload(client, t["id"])  # PNG ist groesser als 10 Bytes
+    assert resp.status_code == 400
+
+
+def test_comment_image_limit(client, monkeypatch):
+    monkeypatch.setattr(dev, "MAX_IMAGES_PER_COMMENT", 1)
+    t = _make_ticket()
+    assert _upload(client, t["id"], kommentar_id="c1").status_code == 201
+    assert _upload(client, t["id"], kommentar_id="c1").status_code == 400
+
+
+def test_sniff_image_formats():
+    assert dev._sniff_image(PNG) == "image/png"
+    assert dev._sniff_image(b"\xff\xd8\xff\xe0rest") == "image/jpeg"
+    assert dev._sniff_image(b"GIF89a rest") == "image/gif"
+    assert dev._sniff_image(b"RIFF\x00\x00\x00\x00WEBPrest") == "image/webp"
+    assert dev._sniff_image(b"<svg></svg>") is None

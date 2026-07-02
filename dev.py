@@ -222,9 +222,29 @@ def normalize_ticket(ticket):
     ticket.setdefault("schritte", [])
     ticket.setdefault("kommentare", [])
     ticket.setdefault("bilder", [])
+    ticket.setdefault("geloest_am", None)
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
+
+
+def _backfill_geloest_am():
+    """v0.8.0 migration: tickets that were already archived before geloest_am
+    existed get stamped NOW - they expire 90 days after this deploy instead of
+    disappearing immediately."""
+    with _data_lock:
+        tickets = db.get_tickets()
+        stamp = datetime.now().isoformat()
+        changed = False
+        for t in tickets:
+            if t.get('status') in ARCHIVE_STATUS and not t.get('geloest_am'):
+                t['geloest_am'] = stamp
+                changed = True
+        if changed:
+            db.save_tickets(tickets)
+
+
+_backfill_geloest_am()
 
 # ---------------------------------------------------------------------------
 # Identity & roles (Azure Entra Easy Auth)
@@ -1032,6 +1052,15 @@ def update_ticket(ticket_id):
                 new = data[field] or "–"
                 changes.append(f"{field}: {old} → {new}")
                 ticket[field] = data[field]
+
+        # geloest_am: server-side stamp for the 90-day archive sweep. Set when
+        # the ticket enters an archive status, cleared when it is reopened.
+        if 'status' in data:
+            if data['status'] in ARCHIVE_STATUS:
+                if not ticket.get('geloest_am'):
+                    ticket['geloest_am'] = datetime.now().isoformat()
+            else:
+                ticket['geloest_am'] = None
 
         # Detail fields (v0.1.4): reconcile full value, timestamps server-side
         if 'ruecksprache' in data:

@@ -1,0 +1,2 @@
+# Nur fuer Entwicklung/CI (Tests). Runtime-Abhaengigkeiten: requirements.txt.
+pytest>=8

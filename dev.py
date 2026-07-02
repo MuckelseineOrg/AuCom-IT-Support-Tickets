@@ -221,6 +221,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
     ticket.setdefault("schritte", [])
     ticket.setdefault("kommentare", [])
+    ticket.setdefault("bilder", [])
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
@@ -495,7 +496,8 @@ def extract_keywords(text):
               if not any(kw != other and kw in other for other in found)]
     return result
 
-def add_ticket(user, message, error=None, ticket_type=None, source="manual", assignee=UNASSIGNED):
+def add_ticket(user, message, error=None, ticket_type=None, source="manual",
+               assignee=UNASSIGNED, images=None):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -520,14 +522,26 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual", ass
         "ruecksprache": {"done": False, "zeit": None, "autor": None, "notiz": ""},
         "schritte": [],
         "kommentare": [],
+        "bilder": [],
         "source": source
     }
+    attachments = []
     with _data_lock:
         tickets = db.get_tickets()
         ticket["nr"] = db.next_ticket_nr()  # running number, allocated under lock
+        for img in (images or []):
+            att = dict(img)
+            att.update({"id": uuid.uuid4().hex, "ticket_id": ticket["id"],
+                        "kommentar_id": None,
+                        "zeit": datetime.now().isoformat()})
+            attachments.append(att)
+            ticket["bilder"].append(att["id"])
         tickets.append(ticket)
         db.save_tickets(tickets)
-    audit("Ticket erstellt", ticket_summary(ticket), ticket["id"])
+        for att in attachments:
+            db.insert_attachment(att)
+    suffix = f" ({len(attachments)} Bild(er))" if attachments else ""
+    audit("Ticket erstellt", ticket_summary(ticket) + suffix, ticket["id"])
     return ticket
 
 
@@ -806,17 +820,34 @@ def mitarbeiter_logout():
 
 @app.route('/api/mitarbeiter/tickets', methods=['POST'])
 def api_mitarbeiter_create_ticket():
-    """Creation of a ticket via staff access - ONLY creation. Allowed for
-    valid staff sessions, support-team members or in dev mode."""
+    """Ticket creation via the staff access - ONLY creation. Allowed for valid
+    staff sessions, support-team members or in dev mode. Accepts JSON (legacy)
+    or multipart/form-data with up to MAX_IMAGES_PER_REPORT screenshots."""
     if not (staff_session_valid() or user_in_team()):
         return jsonify({"error": "Nicht angemeldet"}), 401
+
+    images = []
+    if request.content_type and request.content_type.startswith('multipart/'):
+        payload = request.form.to_dict()
+        files = [f for f in request.files.getlist('bilder') if f and f.filename]
+        if len(files) > MAX_IMAGES_PER_REPORT:
+            return jsonify({"error": f"Zu viele Bilder "
+                                     f"(max. {MAX_IMAGES_PER_REPORT})."}), 400
+        for f in files:
+            img, img_err = _read_image_upload(f)
+            if img_err:
+                return jsonify({"error": img_err}), 400
+            images.append(img)
+    else:
+        payload = request.get_json(silent=True)
+
     # Type is detected automatically - reporters do not choose a type (allow_typ=False).
-    fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=False)
+    fields, err = _parse_ticket_input(payload, allow_typ=False)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None, source="mitarbeiter",
-                        assignee=fields["assignee"])
+                        assignee=fields["assignee"], images=images)
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 @app.route('/archiv')

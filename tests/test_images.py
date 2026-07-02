@@ -72,3 +72,33 @@ def test_sniff_image_formats():
     assert dev._sniff_image(b"GIF89a rest") == "image/gif"
     assert dev._sniff_image(b"RIFF\x00\x00\x00\x00WEBPrest") == "image/webp"
     assert dev._sniff_image(b"<svg></svg>") is None
+
+
+def test_mitarbeiter_multipart_with_images(client):
+    resp = client.post("/api/mitarbeiter/tickets", data={
+        "user": "Max", "message": "Bildschirm flackert",
+        "bilder": [(io.BytesIO(PNG), "eins.png"), (io.BytesIO(PNG), "zwei.png")],
+    }, content_type="multipart/form-data")
+    assert resp.status_code == 201
+    ticket_id = resp.get_json()["id"]
+
+    with dev._data_lock:
+        ticket = next(t for t in db.get_tickets() if t["id"] == ticket_id)
+    assert len(ticket["bilder"]) == 2
+    img = client.get(f"/api/bilder/{ticket['bilder'][0]}")
+    assert img.status_code == 200
+
+
+def test_mitarbeiter_multipart_rejects_too_many_images(client, monkeypatch):
+    monkeypatch.setattr(dev, "MAX_IMAGES_PER_REPORT", 1)
+    resp = client.post("/api/mitarbeiter/tickets", data={
+        "user": "Max", "message": "Zu viele Bilder",
+        "bilder": [(io.BytesIO(PNG), "1.png"), (io.BytesIO(PNG), "2.png")],
+    }, content_type="multipart/form-data")
+    assert resp.status_code == 400
+
+
+def test_mitarbeiter_json_still_works(client):
+    resp = client.post("/api/mitarbeiter/tickets",
+                       json={"user": "Max", "message": "Ohne Bild"})
+    assert resp.status_code == 201

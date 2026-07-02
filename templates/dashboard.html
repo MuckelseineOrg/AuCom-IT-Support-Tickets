@@ -566,6 +566,26 @@
             font-size: 11px; color: #8a847b; margin-top: 3px;
         }
 
+        /* Bild-Anhänge */
+        .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+        .att-thumb { position: relative; }
+        .att-thumb img {
+            width: 72px; height: 72px; object-fit: cover;
+            border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer;
+        }
+        .att-thumb .att-del {
+            position: absolute; top: -6px; right: -6px;
+            background: var(--aucom-grey); color: var(--white);
+            border: none; border-radius: 50%; width: 18px; height: 18px;
+            font-size: 11px; line-height: 18px; cursor: pointer; padding: 0;
+        }
+        .att-add {
+            background: none; border: 1px dashed #cfcac3; border-radius: 4px;
+            color: var(--aucom-grey); font-family: inherit; font-size: 12px;
+            padding: 4px 10px; cursor: pointer;
+        }
+        .att-add:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+
         /* Archiv: read-only */
         .modal.readonly input, .modal.readonly textarea { background: #f4f3f1; color: #555; }
     </style>
@@ -1157,7 +1177,8 @@
                 schritte: (ticket.schritte || []).map(s => ({
                     id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null })),
                 kommentare: (ticket.kommentare || []).map(c => ({
-                    id: c.id, text: c.text || '', zeit: c.zeit || null, autor: c.autor || null }))
+                    id: c.id, text: c.text || '', zeit: c.zeit || null,
+                    autor: c.autor || null, bilder: (c.bilder || []).slice() }))
             };
             renderModal();
             document.getElementById('ticketModal').classList.add('open');
@@ -1189,6 +1210,7 @@
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     <div class="modal-message">${escapeHtml(t.nachricht || '')}</div>
+                    ${renderThumbs(t.bilder || [], null)}
                     ${kw ? `<div class="keywords" style="margin-top:8px;">${kw}</div>` : ''}
                 </div>
                 <div class="modal-section" id="sec-ruecksprache"></div>
@@ -1282,9 +1304,23 @@
             await saveModal();
         }
 
+        function renderThumbs(ids, commentId) {
+            if (!ids.length) return '';
+            const del = (attId) => (READONLY || commentId === null) ? '' :
+                `<button class="att-del" title="Bild entfernen"
+                         onclick="removeCommentImage('${escapeHtml(commentId)}','${escapeHtml(attId)}')">×</button>`;
+            const items = ids.map(attId => `
+                <span class="att-thumb">
+                    <img src="/api/bilder/${escapeHtml(attId)}" alt="Anhang" loading="lazy"
+                         onclick="window.open('/api/bilder/${escapeHtml(attId)}', '_blank')">
+                    ${del(attId)}
+                </span>`).join('');
+            return `<div class="att-thumbs">${items}</div>`;
+        }
+
         function fillComments() {
             if (!READONLY && modalState.kommentare.length === 0) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null });
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
             }
             const dis = READONLY ? 'disabled' : '';
             const boxes = modalState.kommentare.map(c => {
@@ -1294,15 +1330,65 @@
                 const stampTxt = c.zeit ? ((c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit))) : '';
                 const meta = `<span data-cstamp="${idE}">${stampTxt}</span>`;
                 const del = READONLY ? '' : `<button class="row-del" title="Kommentar entfernen" onclick="deleteComment('${idE}')">×</button>`;
+                const attach = READONLY ? '' : `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
                 return `<div class="comment-box">
                     <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info…" ${dis}
-                              oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')">${escapeHtml(c.text)}</textarea>
-                    <div class="comment-meta"><span>${meta}</span>${del}</div>
+                              oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')"
+                              onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
+                    ${renderThumbs(c.bilder || [], c.id)}
+                    <div class="comment-meta"><span>${meta}</span><span>${attach}${del}</span></div>
                 </div>`;
             }).join('');
             const addBtn = READONLY ? '' : `<button class="add-row" onclick="addComment()">+ Kommentar hinzufügen</button>`;
             document.getElementById('sec-comments').innerHTML =
                 `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}${addBtn}`;
+        }
+
+        async function uploadCommentImage(commentId, file) {
+            const c = modalState && modalState.kommentare.find(x => x.id === commentId);
+            if (!c || !file) return;
+            if ((c.bilder || []).length >= 3) { alert('Maximal 3 Bilder je Kommentar.'); return; }
+            if (file.size > 5 * 1024 * 1024) { alert('Bild zu groß (max. 5 MB).'); return; }
+            const fd = new FormData();
+            fd.append('bild', file, file.name || 'screenshot.png');
+            fd.append('kommentar_id', commentId);
+            try {
+                const r = await apiFetch(`${API_BASE}/tickets/${modalState.id}/bilder`,
+                                         { method: 'POST', body: fd });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) { alert(data.error || 'Upload fehlgeschlagen.'); return; }
+                c.bilder = c.bilder || [];
+                c.bilder.push(data.id);
+                fillComments();
+                await saveModal();
+            } catch (e) { alert('Netzwerkfehler beim Upload.'); }
+        }
+
+        function pickCommentImage(commentId) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/png,image/jpeg,image/webp,image/gif';
+            input.onchange = () => uploadCommentImage(commentId, input.files[0]);
+            input.click();
+        }
+
+        function commentPaste(ev, commentId) {
+            const items = (ev.clipboardData || {}).items || [];
+            for (const item of items) {
+                if (item.type && item.type.startsWith('image/')) {
+                    ev.preventDefault();
+                    uploadCommentImage(commentId, item.getAsFile());
+                    return;
+                }
+            }
+        }
+
+        async function removeCommentImage(commentId, attId) {
+            const c = modalState && modalState.kommentare.find(x => x.id === commentId);
+            if (!c) return;
+            c.bilder = (c.bilder || []).filter(b => b !== attId);
+            fillComments();
+            await saveModal();  // Server löscht das Attachment (Referenz-Diff)
         }
 
         function setCommentText(id, val) {
@@ -1311,9 +1397,9 @@
         }
 
         function addComment() {
-            let idx = modalState.kommentare.findIndex(c => !(c.text || '').trim());
+            let idx = modalState.kommentare.findIndex(c => !(c.text || '').trim() && !(c.bilder || []).length);
             if (idx === -1) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null });
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
                 idx = modalState.kommentare.length - 1;
             }
             fillComments();
@@ -1356,8 +1442,8 @@
                     .filter(s => (s.text || '').trim())
                     .map(s => ({ id: s.id, text: s.text, done: s.done })),
                 kommentare: modalState.kommentare
-                    .filter(c => (c.text || '').trim())
-                    .map(c => ({ id: c.id, text: c.text }))
+                    .filter(c => (c.text || '').trim() || (c.bilder || []).length)
+                    .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [] }))
             };
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
@@ -1390,7 +1476,8 @@
             const srvCom = {}; (updated.kommentare || []).forEach(c => { srvCom[c.id] = c; });
             modalState.kommentare.forEach(c => {
                 const srv = srvCom[c.id];
-                if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null; }
+                if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null;
+                           c.bilder = (srv.bilder || []).slice(); }
             });
             modalState.ticket = Object.assign({}, modalState.ticket, updated);
         }
@@ -1417,7 +1504,8 @@
             let comAdded = false;
             (t.kommentare || []).forEach(c => {
                 if (!haveCom.has(c.id)) {
-                    modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null, autor: c.autor || null });
+                    modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null,
+                                                 autor: c.autor || null, bilder: (c.bilder || []).slice() });
                     comAdded = true;
                 }
             });

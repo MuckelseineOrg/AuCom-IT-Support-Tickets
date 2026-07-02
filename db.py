@@ -333,3 +333,92 @@ def backup_sqlite_to(target):
             raw.close()
     finally:
         dest.close()
+
+
+# ---------------------------------------------------------------------------
+# Long-term archive: second SQLite file in DATA_DIR. Deliberately always
+# SQLite (even with DATABASE_URL set) - see the langzeitarchiv design spec.
+# ---------------------------------------------------------------------------
+
+archive_metadata = MetaData()
+archive_tickets_t = tickets_t.to_metadata(archive_metadata)
+archive_attachments_t = attachments_t.to_metadata(archive_metadata)
+
+_archive_engine = None
+
+
+def archive_db_path():
+    return config.resolve_data_dir() / "archive.db"
+
+
+def archive_engine():
+    """Lazily created engine for archive.db; creates file + tables on first use."""
+    global _archive_engine
+    if _archive_engine is None:
+        config.resolve_data_dir().mkdir(parents=True, exist_ok=True)
+        _archive_engine = create_engine(
+            "sqlite:///" + archive_db_path().as_posix(), future=True,
+            connect_args={"check_same_thread": False, "timeout": 30})
+        archive_metadata.create_all(_archive_engine)
+    return _archive_engine
+
+
+def copy_to_archive(tickets):
+    """Copy tickets and their attachments into archive.db. Idempotent (rows
+    that already exist are skipped); does NOT delete anything from the live
+    DB - the caller removes live rows only after this returns."""
+    ids = [str(t["id"]) for t in tickets]
+    if not ids:
+        return 0
+    with engine().connect() as conn:
+        att_rows = conn.execute(
+            select(attachments_t).where(attachments_t.c.ticket_id.in_(ids))
+        ).mappings().all()
+    with archive_engine().begin() as conn:
+        have = set(conn.execute(select(archive_tickets_t.c.id)
+                                .where(archive_tickets_t.c.id.in_(ids))).scalars())
+        payload = [{"id": str(t["id"]), "data": _dumps(t)}
+                   for t in tickets if str(t["id"]) not in have]
+        if payload:
+            conn.execute(insert(archive_tickets_t), payload)
+        att_ids = [r["id"] for r in att_rows]
+        have_att = set()
+        if att_ids:
+            have_att = set(conn.execute(
+                select(archive_attachments_t.c.id)
+                .where(archive_attachments_t.c.id.in_(att_ids))).scalars())
+        new_att = [dict(r) for r in att_rows if r["id"] not in have_att]
+        if new_att:
+            conn.execute(insert(archive_attachments_t), new_att)
+    return len(ids)
+
+
+def get_archive_tickets():
+    with archive_engine().connect() as conn:
+        rows = conn.execute(
+            select(archive_tickets_t.c.data).order_by(text("rowid"))).all()
+    return [json.loads(r[0]) for r in rows]
+
+
+def get_archive_attachment(att_id):
+    with archive_engine().connect() as conn:
+        row = conn.execute(select(archive_attachments_t)
+                           .where(archive_attachments_t.c.id == att_id)
+                           ).mappings().first()
+    return dict(row) if row else None
+
+
+def backup_archive_to(target):
+    """Consistent snapshot of archive.db (same online-backup mechanism as the
+    live DB). FileNotFoundError if no archive exists yet."""
+    if not archive_db_path().exists():
+        raise FileNotFoundError("Noch kein Langzeitarchiv vorhanden.")
+    dest = sqlite3.connect(str(target))
+    try:
+        raw = archive_engine().raw_connection()
+        try:
+            raw.driver_connection.backup(dest)
+        finally:
+            raw.close()
+    finally:
+        dest.close()

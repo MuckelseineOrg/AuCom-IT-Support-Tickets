@@ -157,7 +157,7 @@
 
         async function loadGuest() {
             try {
-                const r = await apiFetch('/api/guest');
+                const r = await apiFetch('/api/mitarbeiter');
                 if (!r.ok) return;
                 const data = await r.json();
                 const el = document.getElementById('guestStatus');
@@ -171,7 +171,7 @@
         async function setGuestPassword() {
             const password = document.getElementById('guestPass').value;
             if (!password) { showMsg('guestMsg', 'Bitte ein Passwort eingeben.', false); return; }
-            const r = await apiFetch('/api/guest/password', {
+            const r = await apiFetch('/api/mitarbeiter/password', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ password })
             });
@@ -187,7 +187,7 @@
 
         async function disableGuest() {
             if (!confirm('Gastzugang wirklich deaktivieren? Das „Ticket erstellen" auf der Startseite ist dann gesperrt.')) return;
-            const r = await apiFetch('/api/guest', { method: 'DELETE' });
+            const r = await apiFetch('/api/mitarbeiter', { method: 'DELETE' });
             const data = await r.json().catch(() => ({}));
             if (r.ok) {
                 showMsg('guestMsg', 'Gastzugang deaktiviert.', true);

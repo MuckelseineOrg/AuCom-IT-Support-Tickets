@@ -221,11 +221,6 @@ def save_staff(data):
 # Backup (SQLite-Snapshot fuer den Admin-Download)
 # ---------------------------------------------------------------------------
 
-# Transitional aliases, removed in the dev.py rename task:
-get_guest = get_staff
-save_guest = save_staff
-
-
 def backup_sqlite_to(target):
     """Schreibt einen konsistenten Snapshot der SQLite-Datenbank nach `target`
     (SQLite-Online-Backup-API statt Datei-Kopie - keine Torn Reads, auch wenn

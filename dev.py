@@ -225,13 +225,13 @@ def normalize_ticket(ticket):
 # header at the edge). The app has no login of its own any more; it only maps
 # the UPN to roles via the ADMIN_USERS / TEAM_USERS app settings
 # (comma/semicolon-separated UPN lists, case-insensitive). Admins implicitly
-# belong to the team; everyone else in the tenant only gets the guest flow.
+# belong to the team; everyone else in the tenant only gets the staff flow.
 # The header is trusted ONLY in production mode (REQUIRE_LOGIN) - locally
 # there is no Easy Auth in front, so it must not grant anything.
 
 PRINCIPAL_HEADER = "X-MS-CLIENT-PRINCIPAL-NAME"
 
-MIN_PASSWORD_LEN = 8  # minimum length of the guest password
+MIN_PASSWORD_LEN = 8  # minimum length of the staff password
 
 
 def _parse_userlist(value):
@@ -273,16 +273,16 @@ def user_in_team():
 def display_name(identity):
     """Short UI name / assignee match: first segment of the UPN's local part,
     capitalized ('moritz.fleuter@aucom.com' -> 'Moritz'). Non-UPN values
-    ('lokal', 'Gast') pass through unchanged."""
+    ('lokal', 'Mitarbeiter') pass through unchanged."""
     if not identity or '@' not in identity:
         return identity or ''
     return identity.split('@', 1)[0].split('.', 1)[0].capitalize()
 
-# Dummy hash: when no guest password is configured still check a hash,
-# so the response time does not reveal whether guest access exists
+# Dummy hash: when no staff password is configured still check a hash,
+# so the response time does not reveal whether staff access exists
 _DUMMY_HASH = generate_password_hash(secrets.token_hex(16))
 
-# Protection against guest-password guessing: after too many failed attempts
+# Protection against staff-password guessing: after too many failed attempts
 # the source IP is temporarily blocked
 LOGIN_MAX_FAILS = 5
 LOGIN_LOCKOUT_SECONDS = 300
@@ -332,20 +332,20 @@ def _clear_fails(key):
         _login_fails.pop(key, None)
 
 def current_user():
-    """Actor for audit/comments: the Entra UPN behind Easy Auth; guest access
-    without identity = 'Gast'; in dev mode 'lokal'."""
+    """Actor for audit/comments: the Entra UPN behind Easy Auth; staff access
+    without identity = 'Mitarbeiter'; in dev mode 'lokal'."""
     name = principal_name()
     if name:
         return name
-    if session.get('guest'):
-        return 'Gast'
+    if session.get('staff'):
+        return 'Mitarbeiter'
     return 'lokal' if not REQUIRE_LOGIN else None
 
 def _auth_response():
     """None if access is allowed - otherwise the rejecting response. Behind
     Easy Auth every request carries an identity; a missing header means the
     app is NOT behind Easy Auth (misconfiguration) and is rejected fail-closed.
-    Tenant users outside the team lists only get the guest flow."""
+    Tenant users outside the team lists only get the staff flow."""
     if not REQUIRE_LOGIN:
         return None
     if principal_name() is None:
@@ -382,61 +382,61 @@ def admin_required(view):
     return wrapped
 
 # ---------------------------------------------------------------------------
-# Guest access (a single shared password managed by the admin)
+# Staff access (a single shared password managed by the admin)
 # ---------------------------------------------------------------------------
-# A single, shared guest access ("Guestuser AuCom"): guests only enter the
+# A single, shared staff access ("Mitarbeiter AuCom"): employees only enter the
 # password distributed by the admin and may exclusively CREATE tickets
-# (no listing/editing/deleting, no dashboard). The guest password lives -
-# separate from the real user accounts - in the kv store (key 'guest'). On
-# set/change the epoch is incremented; this invalidates existing guest sessions
+# (no listing/editing/deleting, no dashboard). The staff password lives -
+# separate from the real user accounts - in the kv store (key 'staff'). On
+# set/change the epoch is incremented; this invalidates existing staff sessions
 # immediately (analogous to session_epoch for real users).
 
-GUEST_TITLE = "Guestuser AuCom"
-_guest_lock = threading.Lock()
+STAFF_TITLE = "Mitarbeiter AuCom"
+_staff_lock = threading.Lock()
 
-def load_guest():
-    """Guest config dict (or {} if none/unreadable)."""
+def load_staff():
+    """Staff config dict (or {} if none/unreadable)."""
     try:
-        data = db.get_guest()
+        data = db.get_staff()
     except Exception:
-        app.logger.warning("Gast-Konfiguration nicht lesbar")
+        app.logger.warning("Mitarbeiter-Zugang-Konfiguration nicht lesbar")
         return {}
     return data if isinstance(data, dict) else {}
 
-def guest_configured():
-    """True if a guest password is set."""
-    return bool(load_guest().get('password_hash'))
+def staff_configured():
+    """True if a staff password is set."""
+    return bool(load_staff().get('password_hash'))
 
-def guest_epoch():
-    return load_guest().get('epoch', 0)
+def staff_epoch():
+    return load_staff().get('epoch', 0)
 
-def set_guest_password(password):
-    """Sets/changes the guest password and increments the epoch (ends old sessions)."""
-    with _guest_lock:
-        data = load_guest()
+def set_staff_password(password):
+    """Sets/changes the staff password and increments the epoch (ends old sessions)."""
+    with _staff_lock:
+        data = load_staff()
         data['password_hash'] = generate_password_hash(password)
         data['epoch'] = data.get('epoch', 0) + 1
         data['updated'] = datetime.now().isoformat()
-        data['title'] = GUEST_TITLE
-        db.save_guest(data)
+        data['title'] = STAFF_TITLE
+        db.save_staff(data)
     return data
 
-def clear_guest_password():
-    """Disables guest access (removes the hash, increments the epoch)."""
-    with _guest_lock:
-        data = load_guest()
+def clear_staff_password():
+    """Disables staff access (removes the hash, increments the epoch)."""
+    with _staff_lock:
+        data = load_staff()
         data.pop('password_hash', None)
         data['epoch'] = data.get('epoch', 0) + 1
         data['updated'] = datetime.now().isoformat()
-        db.save_guest(data)
+        db.save_staff(data)
 
-def guest_session_valid():
-    """Valid guest session: flag set, guest access active AND epoch matching."""
-    if not session.get('guest'):
+def staff_session_valid():
+    """Valid staff session: flag set, staff access active AND epoch matching."""
+    if not session.get('staff'):
         return False
-    if not guest_configured():
+    if not staff_configured():
         return False
-    return session.get('guest_epoch') == guest_epoch()
+    return session.get('staff_epoch') == staff_epoch()
 
 # ---------------------------------------------------------------------------
 # Action log (audit log)
@@ -523,7 +523,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual", ass
 
 
 def _parse_ticket_input(data, *, allow_typ):
-    """Shared validation for the two ticket-creation endpoints (manual + guest).
+    """Shared validation for the two ticket-creation endpoints (manual + staff).
     Returns (fields, None) on success or (None, (response, status)) on error, so
     the length limits / assignee check / error strings live in one place."""
     if not isinstance(data, dict):
@@ -666,48 +666,48 @@ def validate_detail_fields(data):
 @app.route('/benutzer')
 @admin_required
 def benutzer():
-    """Administration page: guest access and backup. Accounts/roles are managed
+    """Administration page: staff access and backup. Accounts/roles are managed
     in Entra resp. via the ADMIN_USERS/TEAM_USERS app settings, not in the app."""
     return render_template('benutzer.html',
                            current_user=display_name(current_user()))
 
 # ---------------------------------------------------------------------------
-# Manage guest access (admins only) - set/change/remove password
+# Manage staff access (admins only) - set/change/remove password
 # ---------------------------------------------------------------------------
 
-@app.route('/api/guest')
+@app.route('/api/mitarbeiter')
 @admin_required
-def api_guest_status():
-    g = load_guest()
+def api_mitarbeiter_status():
+    g = load_staff()
     return jsonify({
         "configured": bool(g.get('password_hash')),
-        "title": g.get('title') or GUEST_TITLE,
+        "title": g.get('title') or STAFF_TITLE,
         "updated": (g.get('updated') or '').split('T')[0],
     })
 
-@app.route('/api/guest/password', methods=['POST'])
+@app.route('/api/mitarbeiter/password', methods=['POST'])
 @admin_required
-def api_guest_set_password():
+def api_mitarbeiter_set_password():
     data = request.get_json(silent=True) or {}
     pw = data.get('password') or ''
     if len(pw) < MIN_PASSWORD_LEN:
         return jsonify({"error": f"Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."}), 400
-    set_guest_password(pw)
-    audit("Gastpasswort gesetzt",
-          "Gastzugang aktiviert/aktualisiert; bestehende Gast-Sitzungen beendet")
+    set_staff_password(pw)
+    audit("Mitarbeiter-Passwort gesetzt",
+          "Mitarbeiter-Zugang aktiviert/aktualisiert; bestehende Sitzungen beendet")
     return jsonify({"ok": True})
 
-@app.route('/api/guest', methods=['DELETE'])
+@app.route('/api/mitarbeiter', methods=['DELETE'])
 @admin_required
-def api_guest_disable():
-    clear_guest_password()
-    audit("Gastzugang deaktiviert",
-          "Gastpasswort entfernt; bestehende Gast-Sitzungen beendet")
+def api_mitarbeiter_disable():
+    clear_staff_password()
+    audit("Mitarbeiter-Zugang deaktiviert",
+          "Mitarbeiter-Passwort entfernt; bestehende Sitzungen beendet")
     return jsonify({"ok": True})
 
 @app.route('/')
 def landing():
-    """Start page behind Easy Auth: guest ticket entry for everyone in the
+    """Start page behind Easy Auth: staff ticket entry for everyone in the
     tenant; the dashboard tile only for the support team."""
     return render_template('landing.html', show_dashboard=user_in_team())
 
@@ -719,61 +719,67 @@ def dashboard():
                            is_admin=user_is_admin())
 
 # ---------------------------------------------------------------------------
-# Guest flow: password prompt and simplified ticket form
+# Staff flow: password prompt and simplified ticket form
 # ---------------------------------------------------------------------------
 
-@app.route('/gast', methods=['GET', 'POST'])
-def gast():
-    """Guest access: first the password prompt, then the simplified ticket form.
+@app.route('/gast')
+def gast_redirect():
+    """Old bookmark URL from the days this was called guest access."""
+    return redirect(url_for('mitarbeiter'))
+
+
+@app.route('/mitarbeiter', methods=['GET', 'POST'])
+def mitarbeiter():
+    """Staff access: first the password prompt, then the simplified ticket form.
     Protects the password check with the same block as the normal login."""
     if request.method == 'GET':
-        if guest_session_valid():
-            return render_template('gast_ticket.html', title=GUEST_TITLE,
+        if staff_session_valid():
+            return render_template('mitarbeiter_ticket.html', title=STAFF_TITLE,
                                    bearbeiter=ASSIGNEES)
-        return render_template('gast_login.html',
-                               configured=guest_configured(), error=None)
+        return render_template('mitarbeiter_login.html',
+                               configured=staff_configured(), error=None)
 
-    # POST: check guest password
-    if not guest_configured():
-        return render_template('gast_login.html', configured=False, error=None)
+    # POST: check staff password
+    if not staff_configured():
+        return render_template('mitarbeiter_login.html', configured=False, error=None)
     password = request.form.get('password') or ''
-    key = f"{request.remote_addr}|__guest__"
+    key = f"{request.remote_addr}|__staff__"
     blocked = _blocked_seconds(key)
     if blocked:
-        return render_template('gast_login.html', configured=True,
+        return render_template('mitarbeiter_login.html', configured=True,
                                error=f"Zu viele Fehlversuche. Bitte in "
                                      f"{blocked} Sekunden erneut versuchen.")
-    if check_password_hash(load_guest().get('password_hash', _DUMMY_HASH), password):
+    if check_password_hash(load_staff().get('password_hash', _DUMMY_HASH), password):
         _clear_fails(key)
         session.clear()
-        session['guest'] = True
-        session['guest_epoch'] = guest_epoch()
+        session['staff'] = True
+        session['staff_epoch'] = staff_epoch()
         session.permanent = True
-        audit("Gast-Anmeldung", f"Gastzugang von {request.remote_addr}")
-        return redirect(url_for('gast'))
+        audit("Mitarbeiter-Anmeldung", f"Mitarbeiter-Zugang von {request.remote_addr}")
+        return redirect(url_for('mitarbeiter'))
     _register_fail(key)
     # No blocking sleep (see login): lockout counter + slow hash throttle this.
-    return render_template('gast_login.html', configured=True,
+    return render_template('mitarbeiter_login.html', configured=True,
                            error="Passwort falsch.")
 
-@app.route('/gast/logout')
-def gast_logout():
-    session.pop('guest', None)
-    session.pop('guest_epoch', None)
+@app.route('/mitarbeiter/logout')
+def mitarbeiter_logout():
+    session.pop('staff', None)
+    session.pop('staff_epoch', None)
     return redirect(url_for('landing'))
 
-@app.route('/api/gast/tickets', methods=['POST'])
-def api_gast_create_ticket():
-    """Creation of a ticket via guest access - ONLY creation. Allowed for
-    valid guest sessions, support-team members or in dev mode."""
-    if not (guest_session_valid() or user_in_team()):
+@app.route('/api/mitarbeiter/tickets', methods=['POST'])
+def api_mitarbeiter_create_ticket():
+    """Creation of a ticket via staff access - ONLY creation. Allowed for
+    valid staff sessions, support-team members or in dev mode."""
+    if not (staff_session_valid() or user_in_team()):
         return jsonify({"error": "Nicht angemeldet"}), 401
-    # Type is detected automatically - guests do not choose a type (allow_typ=False).
+    # Type is detected automatically - reporters do not choose a type (allow_typ=False).
     fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=False)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
-                        error=fields["error"] or None, source="gast",
+                        error=fields["error"] or None, source="mitarbeiter",
                         assignee=fields["assignee"])
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 

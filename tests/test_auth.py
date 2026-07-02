@@ -5,7 +5,7 @@ liest die Identitaet aus X-MS-CLIENT-PRINCIPAL-NAME (von App Service gesetzt,
 clientseitige Kopien werden am Edge entfernt) - aber NUR bei REQUIRE_LOGIN=true.
 Rollen kommen aus den App-Settings ADMIN_USERS/TEAM_USERS (UPN-Listen,
 case-insensitiv). Einen lokalen Passwort-Login gibt es nicht mehr; das einzige
-verbleibende Passwort ist das Gast-Passwort fuer Mitarbeiter.
+verbleibende Passwort ist das Mitarbeiter-Passwort.
 """
 import pytest
 
@@ -112,31 +112,37 @@ def test_landing_has_no_local_login_link(client):
 
 
 # ---------------------------------------------------------------------------
-# Gast-Flow (bleibt: das einzige Passwort fuer Mitarbeiter)
+# Mitarbeiter-Flow (das einzige Passwort der App)
 # ---------------------------------------------------------------------------
 
-def test_guest_flow_with_guest_password(client, prod):
+def test_staff_flow_with_staff_password(client, prod):
     with dev.app.test_request_context():
-        dev.set_guest_password("streng-geheim")
+        dev.set_staff_password("streng-geheim")
 
-    resp = client.post("/gast", data={"password": "streng-geheim"},
+    resp = client.post("/mitarbeiter", data={"password": "streng-geheim"},
                        headers={PRINCIPAL: STRANGER})
     assert resp.status_code == 302  # eingeloggt -> Ticketformular
 
-    resp = client.post("/api/gast/tickets", headers={PRINCIPAL: STRANGER},
+    resp = client.post("/api/mitarbeiter/tickets", headers={PRINCIPAL: STRANGER},
                        json={"user": "Max", "message": "Maus defekt"})
     assert resp.status_code == 201
 
 
-def test_guest_wrong_password_rejected(client, prod):
+def test_staff_wrong_password_rejected(client, prod):
     with dev.app.test_request_context():
-        dev.set_guest_password("streng-geheim")
+        dev.set_staff_password("streng-geheim")
 
-    resp = client.post("/gast", data={"password": "falsch"},
+    resp = client.post("/mitarbeiter", data={"password": "falsch"},
                        headers={PRINCIPAL: STRANGER})
     assert resp.status_code == 200
     assert "Passwort falsch" in resp.get_data(as_text=True)
 
-    resp = client.post("/api/gast/tickets", headers={PRINCIPAL: STRANGER},
+    resp = client.post("/api/mitarbeiter/tickets", headers={PRINCIPAL: STRANGER},
                        json={"user": "Max", "message": "Maus defekt"})
     assert resp.status_code == 401
+
+
+def test_old_gast_url_redirects_to_mitarbeiter(client):
+    resp = client.get("/gast")
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/mitarbeiter")

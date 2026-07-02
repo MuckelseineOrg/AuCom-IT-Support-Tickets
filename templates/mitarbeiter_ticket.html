@@ -205,7 +205,7 @@
 
             <div class="links">
                 <a href="/">← Startseite</a>
-                <a href="/gast/logout">Beenden</a>
+                <a href="/mitarbeiter/logout">Beenden</a>
             </div>
         </div>
 
@@ -248,14 +248,14 @@
             const btn = document.getElementById('submitBtn');
             btn.disabled = true;
             try {
-                const response = await fetch('/api/gast/tickets', {
+                const response = await fetch('/api/mitarbeiter/tickets', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ user, message, fehler, bearbeiter })
                 });
                 if (response.status === 401) {
-                    // Gast-Sitzung abgelaufen -> erneut Passwort eingeben
-                    window.location.href = '/gast';
+                    // Sitzung abgelaufen -> erneut Passwort eingeben
+                    window.location.href = '/mitarbeiter';
                     return;
                 }
                 const data = await response.json().catch(() => ({}));

@@ -61,3 +61,10 @@ def test_api_backup_rejects_non_sqlite(client, monkeypatch):
 
     assert resp.status_code == 400
     assert "SQLite" in resp.get_json()["error"]
+
+
+def test_benutzer_page_has_backup_button(client):
+    resp = client.get("/benutzer")
+
+    assert resp.status_code == 200
+    assert "Backup herunterladen" in resp.get_data(as_text=True)

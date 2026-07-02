@@ -247,6 +247,87 @@ def _backfill_geloest_am():
 _backfill_geloest_am()
 
 # ---------------------------------------------------------------------------
+# Long-term archive sweep: once per day (on the first request), resolved
+# tickets older than SWEEP_AFTER_DAYS move - with their attachments - into
+# archive.db. No external cron needed (single instance / single worker).
+# ---------------------------------------------------------------------------
+
+SWEEP_AFTER_DAYS = 90
+ORPHAN_ATTACHMENT_HOURS = 24  # grace period for uploads never saved to a comment
+
+_sweep_lock = threading.Lock()
+_last_sweep_date = None  # process-local cache to spare a kv read per request
+
+
+def _cleanup_orphan_attachments(tickets):
+    """Deletes attachments nothing points to any more: their ticket is gone,
+    or their comment upload was never saved (older than the grace period)."""
+    by_id = {str(t["id"]): t for t in tickets}
+    referenced = set()
+    for t in tickets:
+        referenced.update(t.get("bilder") or [])
+        for c in (t.get("kommentare") or []):
+            if isinstance(c, dict):
+                referenced.update(c.get("bilder") or [])
+    grace = (datetime.now() - timedelta(hours=ORPHAN_ATTACHMENT_HOURS)).isoformat()
+    doomed = []
+    for att in db.get_attachments_index():
+        if att["id"] in referenced:
+            continue
+        ticket = by_id.get(att["ticket_id"])
+        if ticket is None:
+            doomed.append(att["id"])
+        elif att["kommentar_id"] is not None and att["zeit"] < grace:
+            doomed.append(att["id"])
+    db.delete_attachments(doomed)
+    return len(doomed)
+
+
+def run_sweep():
+    """Moves resolved tickets older than SWEEP_AFTER_DAYS into the long-term
+    archive and cleans up orphaned attachments."""
+    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    with _data_lock:
+        tickets = db.get_tickets()
+        keep, move = [], []
+        for t in tickets:
+            normalize_ticket(t)
+            if (t['status'] in ARCHIVE_STATUS and t.get('geloest_am')
+                    and t['geloest_am'] < cutoff):
+                move.append(t)
+            else:
+                keep.append(t)
+        if move:
+            db.copy_to_archive(move)  # copy first - a crash here just retries
+            db.delete_attachments_for_tickets([str(t['id']) for t in move])
+            db.save_tickets(keep)
+        _cleanup_orphan_attachments(keep)
+    if move:
+        nrs = ", ".join(f"#{t['nr']}" for t in move if isinstance(t.get('nr'), int))
+        audit("Langzeitarchiv",
+              f"{len(move)} Ticket(s) ausgelagert" + (f" ({nrs})" if nrs else ""),
+              actor="System")
+
+
+@app.before_request
+def _daily_sweep():
+    global _last_sweep_date
+    today = datetime.now().date().isoformat()
+    if _last_sweep_date == today:
+        return None
+    with _sweep_lock:
+        if _last_sweep_date == today:
+            return None
+        if db.get_kv("last_sweep") != today:
+            try:
+                run_sweep()
+            except Exception:
+                app.logger.exception("Langzeitarchiv-Sweep fehlgeschlagen")
+            db.set_kv("last_sweep", today)
+        _last_sweep_date = today
+    return None
+
+# ---------------------------------------------------------------------------
 # Identity & roles (Azure Entra Easy Auth)
 # ---------------------------------------------------------------------------
 # Easy Auth authenticates every request against the AuCom tenant BEFORE it

@@ -33,16 +33,17 @@ beim ersten Aufruf anlegen.
 
 ## Betrieb auf Azure App Service
 
-Vollständige Anleitung: **[`DEPLOY-AZURE.md`](DEPLOY-AZURE.md)** (Plan/Region,
-App Settings, Startup Command, TLS, Auth, Datenbank-Migration).
+Vollständige Anleitung: **[`DEPLOY-AZURE.md`](DEPLOY-AZURE.md)**.
 
 Kurzfassung:
-- **Linux-Plan, min. B1, West Europe, Always On.** Startup Command: `startup.sh`
-  (gunicorn mit **einem** Worker – der JSON-Store ist nur single-instance sicher).
-- **App-Settings:** `SECRET_KEY` (Pflicht), `REQUIRE_LOGIN=true`,
-  `SESSION_COOKIE_SECURE=true`, `DATA_DIR=/home/data` (persistent – nicht in
-  `wwwroot`, das wird beim Redeploy gelöscht). „HTTPS Only" aktivieren.
-- TLS/Port macht App Service; `ProxyFix` setzt Schema/Host hinter dem Edge richtig.
+- **Provisionieren:** `deploy/provision.ps1` (az CLI) legt Plan (Linux B1),
+  Web App (Python 3.12), App Settings und **Entra-ID-Easy-Auth** an — nur
+  AuCom-Konten erreichen die App, der eingebaute Login bleibt dahinter.
+- **Deploy:** GitHub Actions (`.github/workflows/deploy-azure.yml`) testet und
+  deployt bei jedem Push; einmalig das Publish-Profil als Secret hinterlegen.
+- **Daten:** SQLite unter `DATA_DIR=/home/data` (persistent). Nur
+  **1 Instanz / 1 Worker** — vor Scale-out auf `DATABASE_URL` mit verwalteter
+  DB umstellen. **Backup:** Benutzerverwaltung → „Datensicherung".
 
 ## Konfiguration
 
@@ -57,4 +58,4 @@ Python 3.11+, Abhängigkeiten siehe [`requirements.txt`](requirements.txt)
 
 ## Versionierung
 
-SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.5.0**.
+SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.6.0**.

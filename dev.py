@@ -1,12 +1,14 @@
 from flask import (Flask, render_template, jsonify, request, session,
-                   redirect, url_for)
+                   redirect, url_for, send_file)
 from datetime import datetime, timedelta
 from functools import wraps
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
+import io
 import os
 import re
 import secrets
+import tempfile
 import threading
 import time
 import uuid
@@ -1023,6 +1025,34 @@ def get_audit():
         log = []
     # Newest first, limited to a manageable amount
     return jsonify(list(reversed(log))[:500])
+
+@app.route('/api/backup')
+@admin_required
+def api_backup():
+    """Konsistenter Snapshot der SQLite-DB als Download (nur Admins).
+    Der Snapshot wird in eine Temp-Datei geschrieben, komplett in den Speicher
+    geladen und die Temp-Datei sofort geloescht - die DB ist klein (internes
+    Ticket-Tool), so bleibt kein Temp-Muell liegen und send_file braucht
+    keinen Aufraeum-Hook."""
+    fd, tmp_name = tempfile.mkstemp(prefix="tickets-backup.", suffix=".db")
+    os.close(fd)
+    tmp = Path(tmp_name)
+    try:
+        try:
+            db.backup_sqlite_to(tmp)
+        except RuntimeError as exc:
+            return jsonify({"error": str(exc)}), 400
+        payload = io.BytesIO(tmp.read_bytes())
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+    stamp = datetime.now().strftime("%Y%m%d-%H%M")
+    audit("Backup", "Datenbank-Backup heruntergeladen")
+    return send_file(payload, as_attachment=True,
+                     download_name=f"tickets-backup-{stamp}.db",
+                     mimetype="application/vnd.sqlite3")
 
 @app.route('/api/config')
 @login_required

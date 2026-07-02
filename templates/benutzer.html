@@ -188,6 +188,19 @@
                 <button class="btn-action" id="guestDisableBtn" onclick="disableGuest()">Gastzugang deaktivieren</button>
             </div>
         </div>
+
+        <div class="panel">
+            <h2>Datensicherung</h2>
+            <p style="color: var(--aucom-grey); font-size: 13px; margin-bottom: 14px;">
+                Lädt einen konsistenten Schnappschuss der Datenbank (Tickets,
+                Benutzer, Protokoll, Gast-Konfiguration) als Datei herunter.
+                Regelmäßig ausführen und die Datei sicher ablegen – der
+                App-Service-Plan enthält keine automatische Sicherung.
+                Jeder Download wird im Protokoll vermerkt.
+            </p>
+            <a class="btn" style="display: inline-block; text-decoration: none;"
+               href="/api/backup" download>Backup herunterladen</a>
+        </div>
         {% endif %}
 
         {% if current_user %}

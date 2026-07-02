@@ -17,6 +17,7 @@ managed database instead.
 """
 import json
 import os
+import sqlite3
 import uuid
 
 from sqlalchemy import (Column, Integer, MetaData, String, Table, Text,
@@ -208,3 +209,28 @@ def save_guest(data):
             conn.execute(update(kv_t).where(kv_t.c.key == "guest").values(data=blob))
         else:
             conn.execute(insert(kv_t).values(key="guest", data=blob))
+
+
+# ---------------------------------------------------------------------------
+# Backup (SQLite-Snapshot fuer den Admin-Download)
+# ---------------------------------------------------------------------------
+
+def backup_sqlite_to(target):
+    """Schreibt einen konsistenten Snapshot der SQLite-Datenbank nach `target`
+    (SQLite-Online-Backup-API statt Datei-Kopie - keine Torn Reads, auch wenn
+    parallel geschrieben wird). Wirft RuntimeError, wenn die App nicht auf
+    SQLite laeuft (DATABASE_URL zeigt auf eine verwaltete DB; Backups macht
+    dort der Datenbankdienst selbst)."""
+    eng = engine()
+    if eng.url.get_backend_name() != "sqlite":
+        raise RuntimeError("Backup-Download gibt es nur bei SQLite-Datenhaltung")
+    dest = sqlite3.connect(str(target))
+    try:
+        raw = eng.raw_connection()
+        try:
+            # .driver_connection = das rohe sqlite3.Connection hinter dem Pool
+            raw.driver_connection.backup(dest)
+        finally:
+            raw.close()
+    finally:
+        dest.close()

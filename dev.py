@@ -614,9 +614,11 @@ def reconcile_steps(old_steps, incoming):
         result.append(step)
     return result
 
-def reconcile_comments(old_comments, incoming):
-    """zeit = time of last change (set on create and whenever the text
-    changes); autor is captured on creation and kept. Empty comments dropped."""
+def reconcile_comments(old_comments, incoming, valid_attachment_ids):
+    """zeit = time of last change (set on create and whenever text or images
+    change); autor is captured on creation and kept. Comments without text AND
+    without images are dropped. Image refs are kept only if they point to an
+    attachment of this ticket (valid_attachment_ids)."""
     prev_by_id = {c.get("id"): c for c in old_comments if isinstance(c, dict)}
     actor = current_user() or "unbekannt"
     result = []
@@ -624,16 +626,20 @@ def reconcile_comments(old_comments, incoming):
         if not isinstance(item, dict):
             continue
         text = (item.get("text") or "").strip()
-        if not text:
+        bilder = [b for b in (item.get("bilder") or [])
+                  if isinstance(b, str) and b in valid_attachment_ids]
+        if not text and not bilder:
             continue
         cid = _clean_subfield_id(item.get("id"))
         prev = prev_by_id.get(cid)
         text = text[:MAX_COMMENT_LEN]
-        comment = {"id": cid, "text": text}
-        if prev and prev.get("text") == text and prev.get("zeit"):
+        comment = {"id": cid, "text": text, "bilder": bilder}
+        prev_bilder = (prev.get("bilder") if prev else None) or []
+        if (prev and prev.get("text") == text and prev_bilder == bilder
+                and prev.get("zeit")):
             comment["zeit"] = prev["zeit"]            # unchanged -> keep stamp
         else:
-            comment["zeit"] = datetime.now().isoformat()              # new or edited -> update
+            comment["zeit"] = datetime.now().isoformat()  # new or edited
         comment["autor"] = (prev.get("autor") if prev else None) or actor
         result.append(comment)
     return result
@@ -678,6 +684,11 @@ def validate_detail_fields(data):
                 return "Ungültiger Kommentar."
             if len(c.get("text", "").strip()) > MAX_COMMENT_LEN:
                 return f"Kommentar zu lang (max. {MAX_COMMENT_LEN} Zeichen)."
+            bilder = c.get("bilder", [])
+            if not isinstance(bilder, list) or len(bilder) > MAX_IMAGES_PER_COMMENT:
+                return f"Zu viele Bilder je Kommentar (max. {MAX_IMAGES_PER_COMMENT})."
+            if any(not isinstance(b, str) for b in bilder):
+                return "Ungültige Bild-Referenz."
     if 'ruecksprache' in data:
         rs = data['ruecksprache']
         if not isinstance(rs, dict):
@@ -1039,10 +1050,25 @@ def update_ticket(ticket_id):
                 ticket['schritte'] = new_steps
                 changes.append(f"Schritte aktualisiert ({done_n}/{len(new_steps)} erledigt)")
         if 'kommentare' in data:
-            new_comments = reconcile_comments(ticket.get('kommentare') or [], data['kommentare'])
-            if new_comments != (ticket.get('kommentare') or []):
+            valid_ids = {a["id"] for a in db.get_attachments_meta(ticket_id)}
+            old_comments = ticket.get('kommentare') or []
+            new_comments = reconcile_comments(old_comments, data['kommentare'],
+                                              valid_ids)
+            if new_comments != old_comments:
+                old_ids = {c.get("id") for c in old_comments
+                           if isinstance(c, dict)}
+                removed_comment_ids = old_ids - {c["id"] for c in new_comments}
+                old_refs = {b for c in old_comments if isinstance(c, dict)
+                            for b in (c.get("bilder") or [])}
+                dropped_refs = old_refs - {b for c in new_comments
+                                           for b in c["bilder"]}
                 ticket['kommentare'] = new_comments
                 changes.append(f"Kommentare aktualisiert ({len(new_comments)})")
+                # Cascade: a deleted comment takes its images along, a removed
+                # image reference deletes the stored blob.
+                db.delete_attachments_by_comment(str(ticket['id']),
+                                                 removed_comment_ids)
+                db.delete_attachments(dropped_refs)
 
         db.save_tickets(tickets)
 
@@ -1117,6 +1143,7 @@ def delete_ticket(ticket_id):
             return jsonify({"error": "Nur archivierte Tickets können gelöscht "
                                      "werden (Erledigt/Nicht lösbar)."}), 409
         tickets.remove(deleted)
+        db.delete_attachments_for_tickets([str(deleted['id'])])
         db.save_tickets(tickets)
     audit("Ticket gelöscht", ticket_summary(deleted), ticket_id)
     return '', 204

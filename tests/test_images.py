@@ -102,3 +102,49 @@ def test_mitarbeiter_json_still_works(client):
     resp = client.post("/api/mitarbeiter/tickets",
                        json={"user": "Max", "message": "Ohne Bild"})
     assert resp.status_code == 201
+
+
+def _patch_comments(client, ticket_id, comments):
+    return client.patch(f"/api/tickets/{ticket_id}",
+                        json={"kommentare": comments})
+
+
+def test_comment_keeps_image_reference_and_deletes_on_remove(client):
+    t = _make_ticket()
+    up = _upload(client, t["id"], kommentar_id="c-bild")
+    att_id = up.get_json()["id"]
+
+    resp = _patch_comments(client, t["id"],
+                           [{"id": "c-bild", "text": "", "bilder": [att_id]}])
+    assert resp.status_code == 200
+    saved = resp.get_json()["kommentare"]
+    assert saved[0]["bilder"] == [att_id]  # bildonly-Kommentar bleibt
+
+    resp = _patch_comments(client, t["id"], [])  # Kommentar geloescht
+    assert resp.status_code == 200
+    assert client.get(f"/api/bilder/{att_id}").status_code == 404
+
+
+def test_removing_image_ref_deletes_attachment(client):
+    t = _make_ticket()
+    att_id = _upload(client, t["id"], kommentar_id="c2").get_json()["id"]
+    _patch_comments(client, t["id"],
+                    [{"id": "c2", "text": "mit bild", "bilder": [att_id]}])
+    _patch_comments(client, t["id"],
+                    [{"id": "c2", "text": "mit bild", "bilder": []}])
+    assert client.get(f"/api/bilder/{att_id}").status_code == 404
+
+
+def test_unknown_image_refs_are_dropped(client):
+    t = _make_ticket()
+    resp = _patch_comments(client, t["id"],
+                           [{"id": "c3", "text": "x", "bilder": ["fremd"]}])
+    assert resp.get_json()["kommentare"][0]["bilder"] == []
+
+
+def test_ticket_delete_removes_attachments(client):
+    t = _make_ticket()
+    att_id = _upload(client, t["id"]).get_json()["id"]
+    client.patch(f"/api/tickets/{t['id']}", json={"status": "Erledigt"})
+    assert client.delete(f"/api/tickets/{t['id']}").status_code == 204
+    assert client.get(f"/api/bilder/{att_id}").status_code == 404

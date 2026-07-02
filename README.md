@@ -15,10 +15,10 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
 - **Ticket-Detail-Popup**: Schritte-Checkliste mit Erledigt-Zeitstempeln,
   frei editierbare Kommentar-/Infoboxen, Rücksprache-Vermerk. Alle Zeitstempel
   werden serverseitig vergeben (Client-Uhr wird nicht vertraut).
-- **Gast-Erfassung** (`/gast`): Mitarbeitende melden Tickets mit einem
-  gemeinsamen **Gast-Passwort** — das einzige Passwort der App.
+- **Mitarbeiter-Erfassung** (`/mitarbeiter`): Mitarbeitende melden Tickets mit
+  einem gemeinsamen **Mitarbeiter-Passwort** — das einzige Passwort der App.
 - **Archiv** für erledigte / nicht lösbare Tickets (Löschen nur hier möglich).
-- **Rollen** über App-Settings: `ADMIN_USERS` (Verwaltung: Gastzugang, Backup)
+- **Rollen** über App-Settings: `ADMIN_USERS` (Verwaltung: Mitarbeiter-Zugang, Backup)
   und `TEAM_USERS` (Dashboard/Archiv/Protokoll) — UPN-Listen aus Entra.
 - **Audit-Protokoll** aller Aktionen (Akteur = Entra-UPN).
 

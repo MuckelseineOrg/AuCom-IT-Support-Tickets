@@ -5,6 +5,18 @@ Anmeldung über Azure Entra ID (Easy Auth), Datenhaltung SQLite (SQLAlchemy
 Core), Betrieb als Azure App Service. Details: [README.md](README.md) und
 [DEPLOY-AZURE.md](DEPLOY-AZURE.md).
 
+## Team
+
+An der App arbeiten **zwei** Personen:
+
+- **Moritz Fleuter** — Haupt-Entwickler und Repo-Eigentümer.
+- **Jonathan Huerkamp** — M365-/IT-Manager bei AuCom; unterstützt gelegentlich
+  bei der Entwicklung und betreut den Azure-/M365-Betrieb (Tenant, Entra,
+  Hosting).
+
+Änderungen können von beiden Seiten kommen — vor größeren Umbauten den
+Remote-Stand prüfen.
+
 ## Befehle
 
 ```bash

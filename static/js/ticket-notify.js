@@ -19,9 +19,11 @@
 (function () {
     'use strict';
 
-    const CURRENT_USER = ((document.currentScript &&
-        document.currentScript.getAttribute('data-current-user')) || '')
-        .trim().toLowerCase();
+    // Original-Anzeigename ("Moritz") als PATCH-Wert beim Übernehmen; der
+    // kleingeschriebene Wert dient wie bisher nur dem Relevanz-Vergleich.
+    const CURRENT_USER_RAW = ((document.currentScript &&
+        document.currentScript.getAttribute('data-current-user')) || '').trim();
+    const CURRENT_USER = CURRENT_USER_RAW.toLowerCase();
     const POLL_MS = 5000;
     const STORE_KEY = 'tn_seen_ids_v1';
     // Obergrenze gegen unbegrenztes Wachsen (bucket=alle enthält auch das
@@ -186,6 +188,25 @@
             -webkit-box-orient: vertical; overflow: hidden;
             overflow-wrap: anywhere;
         }
+        .tn-claim {
+            background: transparent;
+            color: var(--aucom-grey, #696158);
+            border: 1px solid #cfcac3; border-radius: 4px;
+            padding: 5px 12px; margin-top: 8px;
+            font-family: inherit; font-size: 12px; font-weight: 700;
+            cursor: pointer;
+            transition: color 0.15s, border-color 0.15s;
+        }
+        .tn-claim:hover:enabled {
+            color: var(--aucom-orange, #EB5D0B);
+            border-color: var(--aucom-orange, #EB5D0B);
+        }
+        .tn-claim:disabled { opacity: 0.6; cursor: default; }
+        .tn-claimed {
+            display: inline-block; margin-top: 8px;
+            font-size: 12px; font-weight: 700;
+            color: var(--aucom-orange, #EB5D0B);
+        }
         .tn-footer { padding: 12px 20px 18px; text-align: right; }
         .tn-ok {
             background: var(--aucom-orange, #EB5D0B);
@@ -297,7 +318,44 @@
         item.appendChild(head);
         item.appendChild(meta);
         item.appendChild(message);
+        // Nicht zugewiesen -> direkt aus dem Pop-up übernehmen (ein Klick).
+        // Der Server validiert den Namen gegen die Bearbeiter-Liste.
+        if (bearbeiter === '' && CURRENT_USER_RAW !== '') {
+            const claim = document.createElement('button');
+            claim.type = 'button';
+            claim.className = 'tn-claim';
+            claim.textContent = '👤 Übernehmen';
+            claim.addEventListener('click', () => claimTicket(ticket, claim));
+            item.appendChild(claim);
+        }
         return item;
+    }
+
+    async function claimTicket(ticket, button) {
+        button.disabled = true;
+        button.textContent = 'Übernehme…';
+        let failure = 'Übernehmen fehlgeschlagen – erneut versuchen';
+        try {
+            const response = await fetch('/api/tickets/' +
+                    encodeURIComponent(String(ticket.id)), {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bearbeiter: CURRENT_USER_RAW })
+            });
+            if (response.ok) {
+                const done = document.createElement('span');
+                done.className = 'tn-claimed';
+                done.textContent = '✓ Übernommen (' + CURRENT_USER_RAW + ')';
+                button.replaceWith(done);
+                return;
+            }
+            try {
+                const data = await response.json();
+                if (data && data.error) failure = data.error;
+            } catch (error) { /* Fehlertext ist optional */ }
+        } catch (error) { /* Netzwerkfehler -> Standardtext */ }
+        button.disabled = false;
+        button.textContent = failure;
     }
 
     function showPopup(fresh) {

@@ -1,0 +1,64 @@
+"""Tests fuer die Teams-Benachrichtigung bei neuen Tickets."""
+import threading
+
+import dev
+
+
+def test_payload_contains_ticket_facts_and_truncates():
+    ticket = {"nr": 42, "typ": "Fehler", "fehler": "Drucker offline",
+              "nutzer": "Max", "bearbeiter": "Moritz",
+              "nachricht": "x" * 500}
+    payload = dev._teams_payload(ticket, "http://localhost/")
+
+    card = payload["attachments"][0]["content"]
+    text = str(card)
+    assert "#42" in text
+    assert "Drucker offline" in text
+    assert "Max" in text
+    assert "x" * 301 not in text  # gekuerzt auf ~300
+    assert card["actions"][0]["url"] == "http://localhost/dashboard"
+
+
+def test_payload_without_base_url_has_no_action():
+    card = dev._teams_payload({"nr": 1, "nachricht": "kurz"}, None)
+    assert "actions" not in card["attachments"][0]["content"]
+
+
+def test_no_send_without_configured_url(client, monkeypatch):
+    sent = []
+    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "")
+    monkeypatch.setattr(dev, "_post_teams", lambda u, p: sent.append(p))
+
+    client.post("/api/tickets", json={"user": "Max", "message": "Testfall"})
+
+    assert sent == []
+
+
+def test_new_ticket_triggers_teams_post(client, monkeypatch):
+    done = threading.Event()
+    sent = []
+
+    def fake_post(url, payload):
+        sent.append((url, payload))
+        done.set()
+
+    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "https://flow.example/hook")
+    monkeypatch.setattr(dev, "_post_teams", fake_post)
+
+    resp = client.post("/api/tickets",
+                       json={"user": "Max", "message": "Teams-Testticket"})
+    assert resp.status_code == 201
+    assert done.wait(timeout=3)
+    url, payload = sent[0]
+    assert url == "https://flow.example/hook"
+    assert payload["type"] == "message"
+
+
+def test_post_teams_swallows_errors(monkeypatch):
+    import urllib.request
+
+    def boom(*a, **kw):
+        raise OSError("kein Netz")
+
+    monkeypatch.setattr(urllib.request, "urlopen", boom)
+    dev._post_teams("https://flow.example/hook", {"type": "message"})  # darf nicht werfen

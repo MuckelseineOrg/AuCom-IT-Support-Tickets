@@ -4,13 +4,16 @@ from datetime import datetime, timedelta
 from functools import wraps
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.utils import secure_filename
 import io
+import json
 import os
 import re
 import secrets
 import tempfile
 import threading
 import time
+import urllib.request
 import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -46,6 +49,11 @@ REQUIRE_LOGIN = env_bool("REQUIRE_LOGIN",
                          bool(os.environ.get("WEBSITE_SITE_NAME")))
 SESSION_HOURS = int(os.environ.get("SESSION_HOURS", "12"))
 
+# Teams notification for new tickets: URL of a Teams workflow ("When a Teams
+# webhook request is received"). Empty = feature off. The URL is a secret -
+# app setting only, never in the repo.
+TEAMS_WEBHOOK_URL = (os.environ.get("TEAMS_WEBHOOK_URL") or "").strip()
+
 app = Flask(__name__)
 
 # SECRET_KEY signs the session cookies. Mandatory in server mode (otherwise
@@ -69,7 +77,9 @@ app.config.update(
     # https scheme so the Secure cookie is actually sent.
     SESSION_COOKIE_SECURE=env_bool("SESSION_COOKIE_SECURE", False),
     PERMANENT_SESSION_LIFETIME=timedelta(hours=SESSION_HOURS),
-    MAX_CONTENT_LENGTH=1024 * 1024,
+    # Generous enough for a report with up to 5 images of 5 MB each plus
+    # multipart overhead; JSON endpoints stay protected by field-level limits.
+    MAX_CONTENT_LENGTH=27 * 1024 * 1024,
 )
 
 # Behind Azure App Service / a reverse proxy that terminates TLS: trust the
@@ -122,6 +132,12 @@ MAX_COMMENTS = 50
 MAX_NOTE_LEN = 500
 SUBFIELD_ID_MAX = 64
 
+# Image attachments (v0.8.0): allowed formats are checked by magic bytes,
+# never by filename or client-supplied MIME. SVG stays out (scriptable).
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_IMAGES_PER_COMMENT = 3
+MAX_IMAGES_PER_REPORT = 5
+
 # Keywords grouped by type - controls the automatic classification.
 # Longer/more specific variants are deduplicated automatically in
 # extract_keywords (a generic match contained in a specific one is dropped).
@@ -168,9 +184,11 @@ def first_sentence(text, limit=60):
         snippet = snippet[:limit].rstrip() + "…"
     return snippet
 
-# Status / buckets
-STATUS = ["Offen", "Erledigt", "Nicht lösbar"]
+# Status / buckets. "In Arbeit" and "Wartet" (v0.9.0) still count as open:
+# they never set geloest_am and are untouched by the archive sweep.
+STATUS = ["Offen", "In Arbeit", "Wartet", "Erledigt", "Nicht lösbar"]
 DEFAULT_STATUS = "Offen"
+OPEN_STATUS = ["Offen", "In Arbeit", "Wartet"]
 ARCHIVE_STATUS = ["Erledigt", "Nicht lösbar"]  # buckets on the archive page
 
 def bucket_status(bucket):
@@ -179,7 +197,7 @@ def bucket_status(bucket):
         return ARCHIVE_STATUS
     if bucket == "alle":
         return STATUS
-    return ["Offen"]  # default: only open tickets
+    return OPEN_STATUS  # default: only open tickets
 
 # Selection lists for the ticket dropdowns
 PRIORITIES = ["Niedrig", "Mittel", "Hoch", "Dringend"]
@@ -212,9 +230,111 @@ def normalize_ticket(ticket):
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
     ticket.setdefault("schritte", [])
     ticket.setdefault("kommentare", [])
+    ticket.setdefault("bilder", [])
+    ticket.setdefault("geloest_am", None)
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
+
+
+def _backfill_geloest_am():
+    """v0.8.0 migration: tickets that were already archived before geloest_am
+    existed get stamped NOW - they expire 90 days after this deploy instead of
+    disappearing immediately."""
+    with _data_lock:
+        tickets = db.get_tickets()
+        stamp = datetime.now().isoformat()
+        changed = False
+        for t in tickets:
+            if t.get('status') in ARCHIVE_STATUS and not t.get('geloest_am'):
+                t['geloest_am'] = stamp
+                changed = True
+        if changed:
+            db.save_tickets(tickets)
+
+
+_backfill_geloest_am()
+
+# ---------------------------------------------------------------------------
+# Long-term archive sweep: once per day (on the first request), resolved
+# tickets older than SWEEP_AFTER_DAYS move - with their attachments - into
+# archive.db. No external cron needed (single instance / single worker).
+# ---------------------------------------------------------------------------
+
+SWEEP_AFTER_DAYS = 90
+ORPHAN_ATTACHMENT_HOURS = 24  # grace period for uploads never saved to a comment
+
+_sweep_lock = threading.Lock()
+_last_sweep_date = None  # process-local cache to spare a kv read per request
+
+
+def _cleanup_orphan_attachments(tickets):
+    """Deletes attachments nothing points to any more: their ticket is gone,
+    or their comment upload was never saved (older than the grace period)."""
+    by_id = {str(t["id"]): t for t in tickets}
+    referenced = set()
+    for t in tickets:
+        referenced.update(t.get("bilder") or [])
+        for c in (t.get("kommentare") or []):
+            if isinstance(c, dict):
+                referenced.update(c.get("bilder") or [])
+    grace = (datetime.now() - timedelta(hours=ORPHAN_ATTACHMENT_HOURS)).isoformat()
+    doomed = []
+    for att in db.get_attachments_index():
+        if att["id"] in referenced:
+            continue
+        ticket = by_id.get(att["ticket_id"])
+        if ticket is None:
+            doomed.append(att["id"])
+        elif att["kommentar_id"] is not None and att["zeit"] < grace:
+            doomed.append(att["id"])
+    db.delete_attachments(doomed)
+    return len(doomed)
+
+
+def run_sweep():
+    """Moves resolved tickets older than SWEEP_AFTER_DAYS into the long-term
+    archive and cleans up orphaned attachments."""
+    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    with _data_lock:
+        tickets = db.get_tickets()
+        keep, move = [], []
+        for t in tickets:
+            normalize_ticket(t)
+            if (t['status'] in ARCHIVE_STATUS and t.get('geloest_am')
+                    and t['geloest_am'] < cutoff):
+                move.append(t)
+            else:
+                keep.append(t)
+        if move:
+            db.copy_to_archive(move)  # copy first - a crash here just retries
+            db.delete_attachments_for_tickets([str(t['id']) for t in move])
+            db.save_tickets(keep)
+        _cleanup_orphan_attachments(keep)
+    if move:
+        nrs = ", ".join(f"#{t['nr']}" for t in move if isinstance(t.get('nr'), int))
+        audit("Langzeitarchiv",
+              f"{len(move)} Ticket(s) ausgelagert" + (f" ({nrs})" if nrs else ""),
+              actor="System")
+
+
+@app.before_request
+def _daily_sweep():
+    global _last_sweep_date
+    today = datetime.now().date().isoformat()
+    if _last_sweep_date == today:
+        return None
+    with _sweep_lock:
+        if _last_sweep_date == today:
+            return None
+        if db.get_kv("last_sweep") != today:
+            try:
+                run_sweep()
+            except Exception:
+                app.logger.exception("Langzeitarchiv-Sweep fehlgeschlagen")
+            db.set_kv("last_sweep", today)
+        _last_sweep_date = today
+    return None
 
 # ---------------------------------------------------------------------------
 # Identity & roles (Azure Entra Easy Auth)
@@ -225,13 +345,13 @@ def normalize_ticket(ticket):
 # header at the edge). The app has no login of its own any more; it only maps
 # the UPN to roles via the ADMIN_USERS / TEAM_USERS app settings
 # (comma/semicolon-separated UPN lists, case-insensitive). Admins implicitly
-# belong to the team; everyone else in the tenant only gets the guest flow.
+# belong to the team; everyone else in the tenant only gets the staff flow.
 # The header is trusted ONLY in production mode (REQUIRE_LOGIN) - locally
 # there is no Easy Auth in front, so it must not grant anything.
 
 PRINCIPAL_HEADER = "X-MS-CLIENT-PRINCIPAL-NAME"
 
-MIN_PASSWORD_LEN = 8  # minimum length of the guest password
+MIN_PASSWORD_LEN = 8  # minimum length of the staff password
 
 
 def _parse_userlist(value):
@@ -273,16 +393,16 @@ def user_in_team():
 def display_name(identity):
     """Short UI name / assignee match: first segment of the UPN's local part,
     capitalized ('moritz.fleuter@aucom.com' -> 'Moritz'). Non-UPN values
-    ('lokal', 'Gast') pass through unchanged."""
+    ('lokal', 'Mitarbeiter') pass through unchanged."""
     if not identity or '@' not in identity:
         return identity or ''
     return identity.split('@', 1)[0].split('.', 1)[0].capitalize()
 
-# Dummy hash: when no guest password is configured still check a hash,
-# so the response time does not reveal whether guest access exists
+# Dummy hash: when no staff password is configured still check a hash,
+# so the response time does not reveal whether staff access exists
 _DUMMY_HASH = generate_password_hash(secrets.token_hex(16))
 
-# Protection against guest-password guessing: after too many failed attempts
+# Protection against staff-password guessing: after too many failed attempts
 # the source IP is temporarily blocked
 LOGIN_MAX_FAILS = 5
 LOGIN_LOCKOUT_SECONDS = 300
@@ -332,20 +452,20 @@ def _clear_fails(key):
         _login_fails.pop(key, None)
 
 def current_user():
-    """Actor for audit/comments: the Entra UPN behind Easy Auth; guest access
-    without identity = 'Gast'; in dev mode 'lokal'."""
+    """Actor for audit/comments: the Entra UPN behind Easy Auth; staff access
+    without identity = 'Mitarbeiter'; in dev mode 'lokal'."""
     name = principal_name()
     if name:
         return name
-    if session.get('guest'):
-        return 'Gast'
+    if session.get('staff'):
+        return 'Mitarbeiter'
     return 'lokal' if not REQUIRE_LOGIN else None
 
 def _auth_response():
     """None if access is allowed - otherwise the rejecting response. Behind
     Easy Auth every request carries an identity; a missing header means the
     app is NOT behind Easy Auth (misconfiguration) and is rejected fail-closed.
-    Tenant users outside the team lists only get the guest flow."""
+    Tenant users outside the team lists only get the staff flow."""
     if not REQUIRE_LOGIN:
         return None
     if principal_name() is None:
@@ -382,61 +502,61 @@ def admin_required(view):
     return wrapped
 
 # ---------------------------------------------------------------------------
-# Guest access (a single shared password managed by the admin)
+# Staff access (a single shared password managed by the admin)
 # ---------------------------------------------------------------------------
-# A single, shared guest access ("Guestuser AuCom"): guests only enter the
+# A single, shared staff access ("Mitarbeiter AuCom"): employees only enter the
 # password distributed by the admin and may exclusively CREATE tickets
-# (no listing/editing/deleting, no dashboard). The guest password lives -
-# separate from the real user accounts - in the kv store (key 'guest'). On
-# set/change the epoch is incremented; this invalidates existing guest sessions
+# (no listing/editing/deleting, no dashboard). The staff password lives -
+# separate from the real user accounts - in the kv store (key 'staff'). On
+# set/change the epoch is incremented; this invalidates existing staff sessions
 # immediately (analogous to session_epoch for real users).
 
-GUEST_TITLE = "Guestuser AuCom"
-_guest_lock = threading.Lock()
+STAFF_TITLE = "Mitarbeiter AuCom"
+_staff_lock = threading.Lock()
 
-def load_guest():
-    """Guest config dict (or {} if none/unreadable)."""
+def load_staff():
+    """Staff config dict (or {} if none/unreadable)."""
     try:
-        data = db.get_guest()
+        data = db.get_staff()
     except Exception:
-        app.logger.warning("Gast-Konfiguration nicht lesbar")
+        app.logger.warning("Mitarbeiter-Zugang-Konfiguration nicht lesbar")
         return {}
     return data if isinstance(data, dict) else {}
 
-def guest_configured():
-    """True if a guest password is set."""
-    return bool(load_guest().get('password_hash'))
+def staff_configured():
+    """True if a staff password is set."""
+    return bool(load_staff().get('password_hash'))
 
-def guest_epoch():
-    return load_guest().get('epoch', 0)
+def staff_epoch():
+    return load_staff().get('epoch', 0)
 
-def set_guest_password(password):
-    """Sets/changes the guest password and increments the epoch (ends old sessions)."""
-    with _guest_lock:
-        data = load_guest()
+def set_staff_password(password):
+    """Sets/changes the staff password and increments the epoch (ends old sessions)."""
+    with _staff_lock:
+        data = load_staff()
         data['password_hash'] = generate_password_hash(password)
         data['epoch'] = data.get('epoch', 0) + 1
         data['updated'] = datetime.now().isoformat()
-        data['title'] = GUEST_TITLE
-        db.save_guest(data)
+        data['title'] = STAFF_TITLE
+        db.save_staff(data)
     return data
 
-def clear_guest_password():
-    """Disables guest access (removes the hash, increments the epoch)."""
-    with _guest_lock:
-        data = load_guest()
+def clear_staff_password():
+    """Disables staff access (removes the hash, increments the epoch)."""
+    with _staff_lock:
+        data = load_staff()
         data.pop('password_hash', None)
         data['epoch'] = data.get('epoch', 0) + 1
         data['updated'] = datetime.now().isoformat()
-        db.save_guest(data)
+        db.save_staff(data)
 
-def guest_session_valid():
-    """Valid guest session: flag set, guest access active AND epoch matching."""
-    if not session.get('guest'):
+def staff_session_valid():
+    """Valid staff session: flag set, staff access active AND epoch matching."""
+    if not session.get('staff'):
         return False
-    if not guest_configured():
+    if not staff_configured():
         return False
-    return session.get('guest_epoch') == guest_epoch()
+    return session.get('staff_epoch') == staff_epoch()
 
 # ---------------------------------------------------------------------------
 # Action log (audit log)
@@ -486,7 +606,75 @@ def extract_keywords(text):
               if not any(kw != other and kw in other for other in found)]
     return result
 
-def add_ticket(user, message, error=None, ticket_type=None, source="manual", assignee=UNASSIGNED):
+# ---------------------------------------------------------------------------
+# Teams notification (fire-and-forget; ticket creation never fails on this)
+# ---------------------------------------------------------------------------
+
+TEAMS_MESSAGE_MAX = 300
+
+
+def _teams_payload(ticket, base_url):
+    """Adaptive Card in the Bot-Framework envelope the Teams workflow
+    template expects. Plain ticket data only - no secrets."""
+    msg = (ticket.get('nachricht') or '')
+    if len(msg) > TEAMS_MESSAGE_MAX:
+        msg = msg[:TEAMS_MESSAGE_MAX].rstrip() + "…"
+    nr = ticket.get('nr')
+    facts = [
+        {"title": "Art", "value": str(ticket.get('typ') or '')},
+        {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
+        {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
+    ]
+    if ticket.get('bearbeiter'):
+        facts.append({"title": "Bearbeiter", "value": str(ticket['bearbeiter'])})
+    card = {
+        "type": "AdaptiveCard",
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "version": "1.4",
+        "body": [
+            {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
+             "text": f"Neues Support-Ticket #{nr}" if isinstance(nr, int)
+                     else "Neues Support-Ticket"},
+            {"type": "FactSet", "facts": facts},
+            {"type": "TextBlock", "wrap": True, "text": msg},
+        ],
+    }
+    if base_url:
+        card["actions"] = [{"type": "Action.OpenUrl",
+                            "title": "Im Dashboard öffnen",
+                            "url": base_url.rstrip('/') + "/dashboard"}]
+    return {"type": "message",
+            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
+                             "content": card}]}
+
+
+def _post_teams(url, payload):
+    """One delivery attempt, 5 s timeout. Failures are logged, never raised."""
+    try:
+        req = urllib.request.Request(
+            url, data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=5).read()
+    except Exception:
+        app.logger.warning("Teams-Benachrichtigung fehlgeschlagen", exc_info=True)
+
+
+def notify_teams(ticket):
+    """Sends the new-ticket card in a background thread. No-op without URL."""
+    url = TEAMS_WEBHOOK_URL
+    if not url:
+        return
+    try:
+        base_url = request.url_root
+    except RuntimeError:  # called outside a request (tests, console)
+        base_url = None
+    payload = _teams_payload(ticket, base_url)
+    threading.Thread(target=_post_teams, args=(url, payload),
+                     daemon=True).start()
+
+
+def add_ticket(user, message, error=None, ticket_type=None, source="manual",
+               assignee=UNASSIGNED, images=None):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -511,19 +699,32 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual", ass
         "ruecksprache": {"done": False, "zeit": None, "autor": None, "notiz": ""},
         "schritte": [],
         "kommentare": [],
+        "bilder": [],
         "source": source
     }
+    attachments = []
     with _data_lock:
         tickets = db.get_tickets()
         ticket["nr"] = db.next_ticket_nr()  # running number, allocated under lock
+        for img in (images or []):
+            att = dict(img)
+            att.update({"id": uuid.uuid4().hex, "ticket_id": ticket["id"],
+                        "kommentar_id": None,
+                        "zeit": datetime.now().isoformat()})
+            attachments.append(att)
+            ticket["bilder"].append(att["id"])
         tickets.append(ticket)
         db.save_tickets(tickets)
-    audit("Ticket erstellt", ticket_summary(ticket), ticket["id"])
+        for att in attachments:
+            db.insert_attachment(att)
+    suffix = f" ({len(attachments)} Bild(er))" if attachments else ""
+    audit("Ticket erstellt", ticket_summary(ticket) + suffix, ticket["id"])
+    notify_teams(ticket)
     return ticket
 
 
 def _parse_ticket_input(data, *, allow_typ):
-    """Shared validation for the two ticket-creation endpoints (manual + guest).
+    """Shared validation for the two ticket-creation endpoints (manual + staff).
     Returns (fields, None) on success or (None, (response, status)) on error, so
     the length limits / assignee check / error strings live in one place."""
     if not isinstance(data, dict):
@@ -591,9 +792,11 @@ def reconcile_steps(old_steps, incoming):
         result.append(step)
     return result
 
-def reconcile_comments(old_comments, incoming):
-    """zeit = time of last change (set on create and whenever the text
-    changes); autor is captured on creation and kept. Empty comments dropped."""
+def reconcile_comments(old_comments, incoming, valid_attachment_ids):
+    """zeit = time of last change (set on create and whenever text or images
+    change); autor is captured on creation and kept. Comments without text AND
+    without images are dropped. Image refs are kept only if they point to an
+    attachment of this ticket (valid_attachment_ids)."""
     prev_by_id = {c.get("id"): c for c in old_comments if isinstance(c, dict)}
     actor = current_user() or "unbekannt"
     result = []
@@ -601,16 +804,20 @@ def reconcile_comments(old_comments, incoming):
         if not isinstance(item, dict):
             continue
         text = (item.get("text") or "").strip()
-        if not text:
+        bilder = [b for b in (item.get("bilder") or [])
+                  if isinstance(b, str) and b in valid_attachment_ids]
+        if not text and not bilder:
             continue
         cid = _clean_subfield_id(item.get("id"))
         prev = prev_by_id.get(cid)
         text = text[:MAX_COMMENT_LEN]
-        comment = {"id": cid, "text": text}
-        if prev and prev.get("text") == text and prev.get("zeit"):
+        comment = {"id": cid, "text": text, "bilder": bilder}
+        prev_bilder = (prev.get("bilder") if prev else None) or []
+        if (prev and prev.get("text") == text and prev_bilder == bilder
+                and prev.get("zeit")):
             comment["zeit"] = prev["zeit"]            # unchanged -> keep stamp
         else:
-            comment["zeit"] = datetime.now().isoformat()              # new or edited -> update
+            comment["zeit"] = datetime.now().isoformat()  # new or edited
         comment["autor"] = (prev.get("autor") if prev else None) or actor
         result.append(comment)
     return result
@@ -655,6 +862,11 @@ def validate_detail_fields(data):
                 return "Ungültiger Kommentar."
             if len(c.get("text", "").strip()) > MAX_COMMENT_LEN:
                 return f"Kommentar zu lang (max. {MAX_COMMENT_LEN} Zeichen)."
+            bilder = c.get("bilder", [])
+            if not isinstance(bilder, list) or len(bilder) > MAX_IMAGES_PER_COMMENT:
+                return f"Zu viele Bilder je Kommentar (max. {MAX_IMAGES_PER_COMMENT})."
+            if any(not isinstance(b, str) for b in bilder):
+                return "Ungültige Bild-Referenz."
     if 'ruecksprache' in data:
         rs = data['ruecksprache']
         if not isinstance(rs, dict):
@@ -663,51 +875,78 @@ def validate_detail_fields(data):
             return f"Notiz zu lang (max. {MAX_NOTE_LEN} Zeichen)."
     return None
 
+def _sniff_image(data):
+    """MIME type by magic bytes for the allowed image formats, else None."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _read_image_upload(file_storage):
+    """Validates one uploaded image. Returns (att, None) with att containing
+    filename/mime/size/data, or (None, error_message)."""
+    data = file_storage.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        return None, f"Bild zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
+    mime = _sniff_image(data)
+    if mime is None:
+        return None, "Nur Bilder (PNG, JPEG, WebP, GIF) sind erlaubt."
+    filename = secure_filename(file_storage.filename or "") or "bild"
+    return {"filename": filename[:200], "mime": mime,
+            "size": len(data), "data": data}, None
+
+
 @app.route('/benutzer')
 @admin_required
 def benutzer():
-    """Administration page: guest access and backup. Accounts/roles are managed
+    """Administration page: staff access and backup. Accounts/roles are managed
     in Entra resp. via the ADMIN_USERS/TEAM_USERS app settings, not in the app."""
     return render_template('benutzer.html',
                            current_user=display_name(current_user()))
 
 # ---------------------------------------------------------------------------
-# Manage guest access (admins only) - set/change/remove password
+# Manage staff access (admins only) - set/change/remove password
 # ---------------------------------------------------------------------------
 
-@app.route('/api/guest')
+@app.route('/api/mitarbeiter')
 @admin_required
-def api_guest_status():
-    g = load_guest()
+def api_mitarbeiter_status():
+    g = load_staff()
     return jsonify({
         "configured": bool(g.get('password_hash')),
-        "title": g.get('title') or GUEST_TITLE,
+        "title": g.get('title') or STAFF_TITLE,
         "updated": (g.get('updated') or '').split('T')[0],
     })
 
-@app.route('/api/guest/password', methods=['POST'])
+@app.route('/api/mitarbeiter/password', methods=['POST'])
 @admin_required
-def api_guest_set_password():
+def api_mitarbeiter_set_password():
     data = request.get_json(silent=True) or {}
     pw = data.get('password') or ''
     if len(pw) < MIN_PASSWORD_LEN:
         return jsonify({"error": f"Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."}), 400
-    set_guest_password(pw)
-    audit("Gastpasswort gesetzt",
-          "Gastzugang aktiviert/aktualisiert; bestehende Gast-Sitzungen beendet")
+    set_staff_password(pw)
+    audit("Mitarbeiter-Passwort gesetzt",
+          "Mitarbeiter-Zugang aktiviert/aktualisiert; bestehende Sitzungen beendet")
     return jsonify({"ok": True})
 
-@app.route('/api/guest', methods=['DELETE'])
+@app.route('/api/mitarbeiter', methods=['DELETE'])
 @admin_required
-def api_guest_disable():
-    clear_guest_password()
-    audit("Gastzugang deaktiviert",
-          "Gastpasswort entfernt; bestehende Gast-Sitzungen beendet")
+def api_mitarbeiter_disable():
+    clear_staff_password()
+    audit("Mitarbeiter-Zugang deaktiviert",
+          "Mitarbeiter-Passwort entfernt; bestehende Sitzungen beendet")
     return jsonify({"ok": True})
 
 @app.route('/')
 def landing():
-    """Start page behind Easy Auth: guest ticket entry for everyone in the
+    """Start page behind Easy Auth: staff ticket entry for everyone in the
     tenant; the dashboard tile only for the support team."""
     return render_template('landing.html', show_dashboard=user_in_team())
 
@@ -719,62 +958,85 @@ def dashboard():
                            is_admin=user_is_admin())
 
 # ---------------------------------------------------------------------------
-# Guest flow: password prompt and simplified ticket form
+# Staff flow: password prompt and simplified ticket form
 # ---------------------------------------------------------------------------
 
-@app.route('/gast', methods=['GET', 'POST'])
-def gast():
-    """Guest access: first the password prompt, then the simplified ticket form.
+@app.route('/gast')
+def gast_redirect():
+    """Old bookmark URL from the days this was called guest access."""
+    return redirect(url_for('mitarbeiter'))
+
+
+@app.route('/mitarbeiter', methods=['GET', 'POST'])
+def mitarbeiter():
+    """Staff access: first the password prompt, then the simplified ticket form.
     Protects the password check with the same block as the normal login."""
     if request.method == 'GET':
-        if guest_session_valid():
-            return render_template('gast_ticket.html', title=GUEST_TITLE,
+        if staff_session_valid():
+            return render_template('mitarbeiter_ticket.html', title=STAFF_TITLE,
                                    bearbeiter=ASSIGNEES)
-        return render_template('gast_login.html',
-                               configured=guest_configured(), error=None)
+        return render_template('mitarbeiter_login.html',
+                               configured=staff_configured(), error=None)
 
-    # POST: check guest password
-    if not guest_configured():
-        return render_template('gast_login.html', configured=False, error=None)
+    # POST: check staff password
+    if not staff_configured():
+        return render_template('mitarbeiter_login.html', configured=False, error=None)
     password = request.form.get('password') or ''
-    key = f"{request.remote_addr}|__guest__"
+    key = f"{request.remote_addr}|__staff__"
     blocked = _blocked_seconds(key)
     if blocked:
-        return render_template('gast_login.html', configured=True,
+        return render_template('mitarbeiter_login.html', configured=True,
                                error=f"Zu viele Fehlversuche. Bitte in "
                                      f"{blocked} Sekunden erneut versuchen.")
-    if check_password_hash(load_guest().get('password_hash', _DUMMY_HASH), password):
+    if check_password_hash(load_staff().get('password_hash', _DUMMY_HASH), password):
         _clear_fails(key)
         session.clear()
-        session['guest'] = True
-        session['guest_epoch'] = guest_epoch()
+        session['staff'] = True
+        session['staff_epoch'] = staff_epoch()
         session.permanent = True
-        audit("Gast-Anmeldung", f"Gastzugang von {request.remote_addr}")
-        return redirect(url_for('gast'))
+        audit("Mitarbeiter-Anmeldung", f"Mitarbeiter-Zugang von {request.remote_addr}")
+        return redirect(url_for('mitarbeiter'))
     _register_fail(key)
     # No blocking sleep (see login): lockout counter + slow hash throttle this.
-    return render_template('gast_login.html', configured=True,
+    return render_template('mitarbeiter_login.html', configured=True,
                            error="Passwort falsch.")
 
-@app.route('/gast/logout')
-def gast_logout():
-    session.pop('guest', None)
-    session.pop('guest_epoch', None)
+@app.route('/mitarbeiter/logout')
+def mitarbeiter_logout():
+    session.pop('staff', None)
+    session.pop('staff_epoch', None)
     return redirect(url_for('landing'))
 
-@app.route('/api/gast/tickets', methods=['POST'])
-def api_gast_create_ticket():
-    """Creation of a ticket via guest access - ONLY creation. Allowed for
-    valid guest sessions, support-team members or in dev mode."""
-    if not (guest_session_valid() or user_in_team()):
+@app.route('/api/mitarbeiter/tickets', methods=['POST'])
+def api_mitarbeiter_create_ticket():
+    """Ticket creation via the staff access - ONLY creation. Allowed for valid
+    staff sessions, support-team members or in dev mode. Accepts JSON (legacy)
+    or multipart/form-data with up to MAX_IMAGES_PER_REPORT screenshots."""
+    if not (staff_session_valid() or user_in_team()):
         return jsonify({"error": "Nicht angemeldet"}), 401
-    # Type is detected automatically - guests do not choose a type (allow_typ=False).
-    fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=False)
+
+    images = []
+    if request.content_type and request.content_type.startswith('multipart/'):
+        payload = request.form.to_dict()
+        files = [f for f in request.files.getlist('bilder') if f and f.filename]
+        if len(files) > MAX_IMAGES_PER_REPORT:
+            return jsonify({"error": f"Zu viele Bilder "
+                                     f"(max. {MAX_IMAGES_PER_REPORT})."}), 400
+        for f in files:
+            img, img_err = _read_image_upload(f)
+            if img_err:
+                return jsonify({"error": img_err}), 400
+            images.append(img)
+    else:
+        payload = request.get_json(silent=True)
+
+    # Type is detected automatically - reporters do not choose a type (allow_typ=False).
+    fields, err = _parse_ticket_input(payload, allow_typ=False)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
-                        error=fields["error"] or None, source="gast",
-                        assignee=fields["assignee"])
+                        error=fields["error"] or None, source="mitarbeiter",
+                        assignee=fields["assignee"], images=images)
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 @app.route('/archiv')
@@ -783,6 +1045,39 @@ def archiv():
     return render_template('dashboard.html', page='archiv',
                            current_user=display_name(current_user()),
                            is_admin=user_is_admin())
+
+@app.route('/langzeitarchiv')
+@team_required
+def langzeitarchiv():
+    return render_template('langzeitarchiv.html',
+                           current_user=display_name(current_user()),
+                           is_admin=user_is_admin())
+
+
+@app.route('/api/archiv/tickets')
+@team_required
+def api_archive_tickets():
+    """Read-only view of the long-term archive, grouped like /api/tickets."""
+    grouped = {}
+    for t in db.get_archive_tickets():
+        normalize_ticket(t)
+        date = t['datum'].split('T')[0]
+        grouped.setdefault(date, []).append(t)
+    return jsonify(grouped)
+
+
+@app.route('/api/archiv/bilder/<att_id>')
+@team_required
+def api_archive_image(att_id):
+    att = db.get_archive_attachment(att_id)
+    if att is None:
+        return jsonify({"error": "Bild nicht gefunden"}), 404
+    resp = app.response_class(att["data"], mimetype=att["mime"])
+    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
 
 @app.route('/protokoll')
 @team_required
@@ -809,16 +1104,23 @@ def get_audit():
 @admin_required
 def api_backup():
     """Konsistenter Snapshot der SQLite-DB als Download (nur Admins).
-    Der Snapshot wird in eine Temp-Datei geschrieben, komplett in den Speicher
-    geladen und die Temp-Datei sofort geloescht - die DB ist klein (internes
-    Ticket-Tool), so bleibt kein Temp-Muell liegen und send_file braucht
-    keinen Aufraeum-Hook."""
+    ?archiv=1 liefert stattdessen das Langzeitarchiv. Der Snapshot wird in
+    eine Temp-Datei geschrieben, komplett in den Speicher geladen und die
+    Temp-Datei sofort geloescht - die DB ist klein (internes Ticket-Tool),
+    so bleibt kein Temp-Muell liegen und send_file braucht keinen
+    Aufraeum-Hook."""
+    want_archive = request.args.get('archiv') in ('1', 'true')
     fd, tmp_name = tempfile.mkstemp(prefix="tickets-backup.", suffix=".db")
     os.close(fd)
     tmp = Path(tmp_name)
     try:
         try:
-            db.backup_sqlite_to(tmp)
+            if want_archive:
+                db.backup_archive_to(tmp)
+            else:
+                db.backup_sqlite_to(tmp)
+        except FileNotFoundError as exc:
+            return jsonify({"error": str(exc)}), 404
         except RuntimeError as exc:
             return jsonify({"error": str(exc)}), 400
         payload = io.BytesIO(tmp.read_bytes())
@@ -828,9 +1130,11 @@ def api_backup():
         except OSError:
             pass
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    audit("Backup", "Datenbank-Backup heruntergeladen")
+    name = "langzeitarchiv-backup" if want_archive else "tickets-backup"
+    audit("Backup", ("Langzeitarchiv" if want_archive else "Datenbank")
+          + "-Backup heruntergeladen")
     return send_file(payload, as_attachment=True,
-                     download_name=f"tickets-backup-{stamp}.db",
+                     download_name=f"{name}-{stamp}.db",
                      mimetype="application/vnd.sqlite3")
 
 @app.route('/api/config')
@@ -942,12 +1246,34 @@ def update_ticket(ticket_id):
 
         normalize_ticket(ticket)
         changes = []
+        old_status = ticket.get('status')
         for field in ('typ', 'status', 'prioritaet', 'bearbeiter'):
             if field in data and ticket.get(field) != data[field]:
                 old = ticket.get(field) or "–"
                 new = data[field] or "–"
                 changes.append(f"{field}: {old} → {new}")
                 ticket[field] = data[field]
+
+        # Switching to "In Arbeit" claims the ticket for the acting supporter
+        # unless someone is already assigned (an explicit bearbeiter in the
+        # same request was applied above and wins). Only display names from
+        # the fixed assignee list qualify - the dev-mode actor "lokal" or an
+        # unlisted team member never auto-assigns.
+        if (ticket['status'] == "In Arbeit" and old_status != "In Arbeit"
+                and not ticket.get('bearbeiter')):
+            actor = display_name(current_user() or '')
+            if actor in ASSIGNEES:
+                ticket['bearbeiter'] = actor
+                changes.append(f"bearbeiter: – → {actor} (automatisch)")
+
+        # geloest_am: server-side stamp for the 90-day archive sweep. Set when
+        # the ticket enters an archive status, cleared when it is reopened.
+        if 'status' in data:
+            if data['status'] in ARCHIVE_STATUS:
+                if not ticket.get('geloest_am'):
+                    ticket['geloest_am'] = datetime.now().isoformat()
+            else:
+                ticket['geloest_am'] = None
 
         # Detail fields (v0.1.4): reconcile full value, timestamps server-side
         if 'ruecksprache' in data:
@@ -966,10 +1292,25 @@ def update_ticket(ticket_id):
                 ticket['schritte'] = new_steps
                 changes.append(f"Schritte aktualisiert ({done_n}/{len(new_steps)} erledigt)")
         if 'kommentare' in data:
-            new_comments = reconcile_comments(ticket.get('kommentare') or [], data['kommentare'])
-            if new_comments != (ticket.get('kommentare') or []):
+            valid_ids = {a["id"] for a in db.get_attachments_meta(ticket_id)}
+            old_comments = ticket.get('kommentare') or []
+            new_comments = reconcile_comments(old_comments, data['kommentare'],
+                                              valid_ids)
+            if new_comments != old_comments:
+                old_ids = {c.get("id") for c in old_comments
+                           if isinstance(c, dict)}
+                removed_comment_ids = old_ids - {c["id"] for c in new_comments}
+                old_refs = {b for c in old_comments if isinstance(c, dict)
+                            for b in (c.get("bilder") or [])}
+                dropped_refs = old_refs - {b for c in new_comments
+                                           for b in c["bilder"]}
                 ticket['kommentare'] = new_comments
                 changes.append(f"Kommentare aktualisiert ({len(new_comments)})")
+                # Cascade: a deleted comment takes its images along, a removed
+                # image reference deletes the stored blob.
+                db.delete_attachments_by_comment(str(ticket['id']),
+                                                 removed_comment_ids)
+                db.delete_attachments(dropped_refs)
 
         db.save_tickets(tickets)
 
@@ -977,6 +1318,57 @@ def update_ticket(ticket_id):
         audit("Ticket geändert",
               f"{ticket_summary(ticket)}: {', '.join(changes)}", ticket_id)
     return jsonify(ticket)
+
+@app.route('/api/tickets/<ticket_id>/bilder', methods=['POST'])
+@team_required
+def api_upload_ticket_image(ticket_id):
+    """Uploads one image for a ticket, optionally bound to a comment box
+    (kommentar_id = client-side comment id). The comment references the
+    returned id in its 'bilder' list on the next save."""
+    file_storage = request.files.get('bild')
+    if file_storage is None:
+        return jsonify({"error": "Kein Bild übermittelt."}), 400
+    kommentar_id = (request.form.get('kommentar_id') or '').strip() or None
+    if kommentar_id is not None and not _SAFE_ID_RE.match(kommentar_id):
+        return jsonify({"error": "Ungültige Kommentar-Referenz."}), 400
+
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+    if ticket is None:
+        return jsonify({"error": "Ticket nicht gefunden"}), 404
+
+    att, err = _read_image_upload(file_storage)
+    if err:
+        return jsonify({"error": err}), 400
+    limit = MAX_IMAGES_PER_COMMENT if kommentar_id else MAX_IMAGES_PER_REPORT
+    if db.count_attachments(ticket_id, kommentar_id) >= limit:
+        return jsonify({"error": f"Zu viele Bilder (max. {limit})."}), 400
+
+    att.update({"id": uuid.uuid4().hex, "ticket_id": str(ticket_id),
+                "kommentar_id": kommentar_id,
+                "zeit": datetime.now().isoformat()})
+    db.insert_attachment(att)
+    audit("Bild hochgeladen",
+          f"{ticket_summary(ticket)}: {att['filename']} ({att['size']} Bytes)",
+          ticket_id)
+    return jsonify({"id": att["id"], "filename": att["filename"]}), 201
+
+
+@app.route('/api/bilder/<att_id>')
+@team_required
+def api_get_image(att_id):
+    """Serves an attachment inline. Team only - reporters can upload but not
+    browse attachments (no probing of foreign ids)."""
+    att = db.get_attachment(att_id)
+    if att is None:
+        return jsonify({"error": "Bild nicht gefunden"}), 404
+    resp = app.response_class(att["data"], mimetype=att["mime"])
+    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
 
 @app.route('/api/tickets/<ticket_id>', methods=['DELETE'])
 @team_required
@@ -993,6 +1385,7 @@ def delete_ticket(ticket_id):
             return jsonify({"error": "Nur archivierte Tickets können gelöscht "
                                      "werden (Erledigt/Nicht lösbar)."}), 409
         tickets.remove(deleted)
+        db.delete_attachments_for_tickets([str(deleted['id'])])
         db.save_tickets(tickets)
     audit("Ticket gelöscht", ticket_summary(deleted), ticket_id)
     return '', 204

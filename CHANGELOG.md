@@ -4,6 +4,69 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.9.0] – 2026-07-06
+
+Supporter-Workflow: Tickets zeigen jetzt, ob jemand aktiv daran arbeitet
+oder auf eine Rückmeldung wartet; Übernehmen und Filtern der eigenen
+Tickets geht mit einem Klick; liegen gebliebene Tickets fallen auf.
+
+### Hinzugefügt
+- **Status „In Arbeit" und „Wartet"**: zählen weiterhin als offen (kein
+  Langzeitarchiv-Sweep). Neues Status-Dropdown auf der Ticketkarte,
+  Status-Badges (🔧/⏸) und ein Status-Filter auch im Dashboard. Der
+  Wechsel auf „In Arbeit" trägt automatisch den handelnden Supporter als
+  Bearbeiter ein, wenn noch niemand zugewiesen ist (im Audit als
+  „automatisch" gekennzeichnet).
+- **Triage mit einem Klick**: „Mir zuweisen"-Button auf nicht zugewiesenen
+  Ticketkarten, „Übernehmen"-Button im Benachrichtigungs-Popup,
+  Quick-Filter-Chips „Alle / Meine / Nicht zugewiesen" über der Ticketliste
+  und zwei neue, klickbare Kacheln „Nicht zugewiesen" und „Meine offenen".
+- **Alters-Anzeige**: offene Tickets zeigen „offen seit X Tagen", ab
+  7 Tagen hervorgehoben (⏰).
+- **Sortierung „Nach Priorität"**: gruppiert die Liste nach Dringend →
+  Niedrig statt nach Tagen.
+
+### Geändert
+- Der Standard-Bucket „offen" umfasst jetzt Offen, In Arbeit und Wartet;
+  Bestandstickets behalten unverändert „Offen".
+
+## [0.8.0] – 2026-07-02
+
+Der Gast-Zugang heißt jetzt Mitarbeiter-Zugang; Tickets können Screenshots
+tragen; gelöste Tickets wandern nach 90 Tagen automatisch in ein
+Langzeitarchiv; neue Tickets werden optional nach Teams gemeldet.
+
+### Hinzugefügt
+- **Screenshots**: Bild-Anhänge (PNG/JPEG/WebP/GIF, max. 5 MB) an
+  Kommentaren (max. 3, Datei-Auswahl oder Strg+V) und an Meldungen über den
+  Mitarbeiter-Zugang (max. 5). Ablage als Blob in der neuen
+  `attachments`-Tabelle — vom Backup mit abgedeckt; Formatprüfung an den
+  Magic Bytes, Anzeige nur fürs Team (`/api/bilder/<id>`).
+- **Langzeitarchiv**: Neuer Zeitstempel `geloest_am` (bei Statuswechsel auf
+  Erledigt/Nicht lösbar; Alt-Tickets erhalten ihn beim ersten Start). Ein
+  täglicher Sweep verschiebt Tickets 90 Tage nach Lösung samt Bildern in
+  `archive.db` (DATA_DIR). Read-only-Seite `/langzeitarchiv` mit Suche;
+  Backup-Download über `/api/backup?archiv=1` („Langzeitarchiv sichern" in
+  der Verwaltung).
+- **Teams-Benachrichtigung**: Bei jedem neuen Ticket (beide Erstellwege)
+  postet die App eine Adaptive Card an einen Teams-Workflow-Webhook
+  (App-Setting `TEAMS_WEBHOOK_URL`; leer = aus). Fire-and-forget mit 5 s
+  Timeout — die Ticket-Erstellung schlägt nie an Teams fehl.
+
+### Geändert
+- **Umbenennung Gast → Mitarbeiter-Zugang**: Seiten `/mitarbeiter`,
+  `/mitarbeiter/logout` (alte URL `/gast` leitet um), APIs
+  `/api/mitarbeiter*`, UI-Texte („Mitarbeiter-Passwort"), Anzeigename
+  „Mitarbeiter AuCom", Audit-Actor „Mitarbeiter", Code `staff_*`,
+  Session-Keys `staff`/`staff_epoch` (laufende Sitzungen müssen sich einmal
+  neu anmelden), kv-Schlüssel `guest` → `staff` (Migration erhält Passwort
+  und Epoch). Historische Daten (Audit-Texte, `source: "gast"`) bleiben
+  unverändert.
+- Kommentare dürfen jetzt auch ohne Text bestehen, wenn sie Bilder tragen;
+  gelöschte Kommentare/Referenzen räumen ihre Bilder mit ab.
+- Upload-Limit der App (`MAX_CONTENT_LENGTH`) von 1 MB auf 27 MB erhöht
+  (Meldung mit bis zu 5 Bildern).
+
 ## [0.7.0] – 2026-07-02
 
 Anmeldung vollständig auf Azure Entra ID (Easy Auth) umgestellt; der lokale

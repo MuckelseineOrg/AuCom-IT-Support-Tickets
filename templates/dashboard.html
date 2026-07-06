@@ -441,6 +441,35 @@
         }
         .ticket-status.status-erledigt     { background: var(--white); color: var(--aucom-orange); border: 1px solid var(--aucom-orange); }
         .ticket-status.status-nichtloesbar { background: var(--aucom-grey); color: var(--white); }
+        .ticket-status.status-inarbeit     { background: var(--aucom-orange); color: var(--white); }
+        .ticket-status.status-wartet      { background: var(--white); color: var(--aucom-grey); border: 1px dashed var(--aucom-grey); }
+
+        /* Quick-Filter-Chips über der Ticketliste (v0.9.0) */
+        .quick-chips {
+            display: flex; gap: 8px; flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .chip {
+            background: var(--white); color: var(--aucom-grey);
+            border: 1px solid #cfcac3; border-radius: 16px;
+            padding: 6px 14px;
+            font-family: inherit; font-size: 13px; font-weight: 700;
+            cursor: pointer;
+            transition: color 0.15s, border-color 0.15s, background 0.15s;
+        }
+        .chip:hover { color: var(--aucom-orange); border-color: var(--aucom-orange); }
+        .chip.active {
+            background: var(--aucom-grey); color: var(--white);
+            border-color: var(--aucom-grey);
+        }
+
+        /* Alters-Anzeige (v0.9.0): dezent, ab 7 Tagen orange */
+        .ticket-age { color: #8a847b; font-size: 12px; }
+        .ticket-age.old { color: var(--aucom-orange); font-weight: 700; }
+
+        /* Klickbare Stat-Kacheln (Filter-Shortcut) */
+        .stat-box.clickable { cursor: pointer; transition: opacity 0.15s; }
+        .stat-box.clickable:hover { opacity: 0.88; }
 
         @media (max-width: 768px) {
             .main-content {
@@ -566,6 +595,26 @@
             font-size: 11px; color: #8a847b; margin-top: 3px;
         }
 
+        /* Bild-Anhänge */
+        .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+        .att-thumb { position: relative; }
+        .att-thumb img {
+            width: 72px; height: 72px; object-fit: cover;
+            border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer;
+        }
+        .att-thumb .att-del {
+            position: absolute; top: -6px; right: -6px;
+            background: var(--aucom-grey); color: var(--white);
+            border: none; border-radius: 50%; width: 18px; height: 18px;
+            font-size: 11px; line-height: 18px; cursor: pointer; padding: 0;
+        }
+        .att-add {
+            background: none; border: 1px dashed #cfcac3; border-radius: 4px;
+            color: var(--aucom-grey); font-family: inherit; font-size: 12px;
+            padding: 4px 10px; cursor: pointer;
+        }
+        .att-add:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+
         /* Archiv: read-only */
         .modal.readonly input, .modal.readonly textarea { background: #f4f3f1; color: #555; }
     </style>
@@ -589,6 +638,7 @@
             <p>Erledigte und nicht lösbare Tickets</p>
             <div class="header-nav">
                 <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+                <a href="/langzeitarchiv" class="btn-nav">🗄️ Langzeitarchiv</a>
             </div>
             {% else %}
             <h1>IT-Support Tickets</h1>
@@ -611,6 +661,18 @@
                     <div class="number" id="count-aufgabe">0</div>
                     <div class="label">🗒️ Aufgaben</div>
                 </div>
+                {% if page != 'archiv' %}
+                <div class="stat-box clickable" onclick="setQuickFilter('frei')"
+                     title="Klick filtert auf nicht zugewiesene Tickets">
+                    <div class="number" id="count-unassigned">0</div>
+                    <div class="label">📥 Nicht zugewiesen</div>
+                </div>
+                <div class="stat-box clickable" onclick="setQuickFilter('meine')"
+                     title="Klick filtert auf meine Tickets">
+                    <div class="number" id="count-mine">0</div>
+                    <div class="label">👤 Meine offenen</div>
+                </div>
+                {% endif %}
             </div>
         </header>
 
@@ -661,15 +723,14 @@
                     <select id="sortOrder" class="search-input" onchange="setSort(this.value)">
                         <option value="neu">Neueste zuerst</option>
                         <option value="alt">Älteste zuerst</option>
+                        <option value="prio">Nach Priorität</option>
                     </select>
                 </div>
 
-                {% if page == 'archiv' %}
                 <div class="filter-section">
                     <h3>Nach Status</h3>
                     <div id="statusFilters"></div>
                 </div>
-                {% endif %}
 
                 <div class="filter-section">
                     <h3>Nach Art</h3>
@@ -700,6 +761,13 @@
             </div>
 
             <div class="tickets-panel">
+                {% if page != 'archiv' %}
+                <div class="quick-chips" id="quickChips">
+                    <button class="chip active" data-chip="alle" onclick="setQuickFilter('alle')">Alle</button>
+                    <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">👤 Meine</button>
+                    <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">📥 Nicht zugewiesen</button>
+                </div>
+                {% endif %}
                 <div id="ticketsContainer">
                     <p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>
                 </div>
@@ -726,6 +794,9 @@
         // Seiten-Modus (von Flask gesetzt) und zugehöriger Bucket
         const PAGE = "{{ page }}";
         const BUCKET = PAGE === 'archiv' ? 'archiv' : 'offen';
+        // Anzeigename des angemeldeten Supporters ("Moritz") für
+        // "Mir zuweisen" / Quick-Filter; leer im Mitarbeiter-Kontext.
+        const CURRENT_USER_NAME = {{ (current_user or '')|tojson }};
 
         // Filterzustand bleibt über Auto-Refresh hinweg erhalten
         const activeFilters = { status: new Set(), typ: new Set(), prioritaet: new Set(), error: new Set(), user: new Set(), bearbeiter: new Set() };
@@ -747,9 +818,11 @@
 
         // Icons je Art / Status
         const TYP_ICON = { 'Fehler': '⚠️', 'Aufgabe': '🗒️' };
-        const STATUS_ICON = { 'Offen': '🟠', 'Erledigt': '✅', 'Nicht lösbar': '⊘' };
-        const STATUS_CLASS = { 'Offen': 'offen', 'Erledigt': 'erledigt', 'Nicht lösbar': 'nichtloesbar' };
+        const STATUS_ICON = { 'Offen': '🟠', 'In Arbeit': '🔧', 'Wartet': '⏸', 'Erledigt': '✅', 'Nicht lösbar': '⊘' };
+        const STATUS_CLASS = { 'Offen': 'offen', 'In Arbeit': 'inarbeit', 'Wartet': 'wartet', 'Erledigt': 'erledigt', 'Nicht lösbar': 'nichtloesbar' };
         const ARCHIV_STATUS = ['Erledigt', 'Nicht lösbar'];
+        const OPEN_STATUS = ['Offen', 'In Arbeit', 'Wartet'];
+        const PRIO_ORDER = ['Dringend', 'Hoch', 'Mittel', 'Niedrig'];
 
         // Aktions-Buttons je nach Seite. Löschen NUR im Archiv (Sicherheit).
         function renderActions(ticket) {
@@ -757,8 +830,16 @@
                 return `<button class="btn-action" onclick="moveTicket('${ticket.id}', 'Offen')">↩ Wieder öffnen</button>` +
                        `<button class="btn-action" onclick="deleteTicket('${ticket.id}')">✕ Löschen</button>`;
             }
-            return `<button class="btn-action act-done" onclick="moveTicket('${ticket.id}', 'Erledigt')">✓ Erledigt</button>` +
+            const claim = (!ticket.bearbeiter && CURRENT_USER_NAME &&
+                           (config.bearbeiter || []).includes(CURRENT_USER_NAME))
+                ? `<button class="btn-action" onclick="assignToMe('${ticket.id}')">👤 Mir zuweisen</button>` : '';
+            return claim +
+                   `<button class="btn-action act-done" onclick="moveTicket('${ticket.id}', 'Erledigt')">✓ Erledigt</button>` +
                    `<button class="btn-action act-unsolvable" onclick="moveTicket('${ticket.id}', 'Nicht lösbar')">⊘ Nicht lösbar</button>`;
+        }
+
+        function assignToMe(id) {
+            updateTicket(id, 'bearbeiter', CURRENT_USER_NAME);
         }
 
         async function moveTicket(id, status) {
@@ -818,6 +899,33 @@
                 activeFilters[type].delete(value);
             }
             renderTickets(lastGrouped);
+            if (type === 'bearbeiter') updateChips();
+        }
+
+        // Quick-Filter-Chips (v0.9.0): Kurzwege für den Bearbeiter-Filter.
+        // Chips und Sidebar-Checkboxen teilen sich activeFilters.bearbeiter.
+        function setQuickFilter(kind) {
+            activeFilters.bearbeiter.clear();
+            if (kind === 'meine' && CURRENT_USER_NAME) {
+                activeFilters.bearbeiter.add(CURRENT_USER_NAME);
+            } else if (kind === 'frei') {
+                activeFilters.bearbeiter.add('');
+            }
+            renderTickets(lastGrouped);
+            if (lastSummary) renderFilters(lastSummary);  // Checkboxen synchron halten
+            updateChips();
+        }
+
+        function updateChips() {
+            const chips = document.querySelectorAll('#quickChips .chip');
+            if (!chips.length) return;
+            const sel = activeFilters.bearbeiter;
+            let active = null;  // abweichende Kombinationen -> kein Chip aktiv
+            if (sel.size === 0) active = 'alle';
+            else if (sel.size === 1 && sel.has('')) active = 'frei';
+            else if (sel.size === 1 && CURRENT_USER_NAME && sel.has(CURRENT_USER_NAME)) active = 'meine';
+            chips.forEach(chip =>
+                chip.classList.toggle('active', chip.dataset.chip === active));
         }
 
         async function loadSummary() {
@@ -830,11 +938,21 @@
             }
         }
 
+        let lastSummary = null;
+
         function updateSummary(summary) {
+            lastSummary = summary;
             const byTyp = summary.by_typ || {};
             document.getElementById('total-tickets').textContent = summary.total;
             document.getElementById('count-fehler').textContent = byTyp['Fehler'] || 0;
             document.getElementById('count-aufgabe').textContent = byTyp['Aufgabe'] || 0;
+
+            // Triage-Kacheln (nur Dashboard): nicht zugewiesen / eigene Tickets
+            const byBearb = summary.by_bearbeiter || {};
+            const unassignedEl = document.getElementById('count-unassigned');
+            if (unassignedEl) unassignedEl.textContent = byBearb[''] || 0;
+            const mineEl = document.getElementById('count-mine');
+            if (mineEl) mineEl.textContent = (CURRENT_USER_NAME && byBearb[CURRENT_USER_NAME]) || 0;
 
             renderFilters(summary);
         }
@@ -853,11 +971,13 @@
             activeFilters.error.forEach(v => { if (!(v in summary.by_error)) activeFilters.error.delete(v); });
             activeFilters.user.forEach(v => { if (!(v in summary.by_user)) activeFilters.user.delete(v); });
 
-            // Status-Filter (nur im Archiv vorhanden): Erledigt / Nicht lösbar
+            // Status-Filter: im Archiv Erledigt/Nicht lösbar, im Dashboard
+            // die drei offenen Status (v0.9.0)
             const statusEl = document.getElementById('statusFilters');
             if (statusEl) {
                 const byStatus = summary.by_status || {};
-                statusEl.innerHTML = ARCHIV_STATUS.map(s => {
+                const statusList = PAGE === 'archiv' ? ARCHIV_STATUS : OPEN_STATUS;
+                statusEl.innerHTML = statusList.map(s => {
                     const checked = activeFilters.status.has(s) ? ' checked' : '';
                     const e = escapeHtml(s);
                     return `<label><input type="checkbox"${checked} ` +
@@ -946,42 +1066,51 @@
             container.innerHTML = html;
         }
 
-        function renderTickets(grouped) {
-            const container = document.getElementById('ticketsContainer');
+        // Kalendertage seit Erstellung (0 = heute erstellt)
+        const AGE_HIGHLIGHT_DAYS = 7;
+        function ticketAgeDays(iso) {
+            const created = new Date(iso);
+            if (isNaN(created)) return 0;
+            const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+            return Math.round((day(new Date()) - day(created)) / 86400000);
+        }
 
-            if (Object.keys(grouped).length === 0) {
-                commitRender(container, '<p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>');
-                return;
-            }
+        function renderAge(ticket) {
+            if (PAGE === 'archiv') return '';
+            const days = ticketAgeDays(ticket.datum);
+            if (days < 1) return '';
+            const old = days >= AGE_HIGHLIGHT_DAYS;
+            return ` · <span class="ticket-age${old ? ' old' : ''}">${old ? '⏰ ' : ''}offen seit ${days} Tag${days === 1 ? '' : 'en'}</span>`;
+        }
 
-            let html = '';
-            const dates = Object.keys(grouped).sort();
-            if (sortOrder === 'neu') dates.reverse();
-
-            for (const date of dates) {
-                const tickets = grouped[date].filter(passesFilter).sort((a, b) =>
-                    sortOrder === 'neu'
-                        ? (b.datum || '').localeCompare(a.datum || '')
-                        : (a.datum || '').localeCompare(b.datum || ''));
-                if (tickets.length === 0) continue;
-
-                html += `<div class="ticket-date">
-                    <div class="ticket-date-header">📅 ${formatDate(date)}</div>`;
-
-                for (const ticket of tickets) {
-                    const typ = ticket.typ || 'Fehler';
-                    const typClass = typ.toLowerCase();
-                    const prioClass = escapeHtml((ticket.prioritaet || 'Mittel').toLowerCase());
-                    const nrBadge = Number.isInteger(ticket.nr) ? `<span class="ticket-nr">#${ticket.nr}</span>` : '';
-                    html += `
+        // Eine Ticketkarte. withDate: Datum statt nur Uhrzeit anzeigen
+        // (Prioritäts-Sortierung hat keine Tagesgruppen als Kontext).
+        function ticketCardHTML(ticket, withDate) {
+            const typ = ticket.typ || 'Fehler';
+            const typClass = typ.toLowerCase();
+            const prioClass = escapeHtml((ticket.prioritaet || 'Mittel').toLowerCase());
+            const nrBadge = Number.isInteger(ticket.nr) ? `<span class="ticket-nr">#${ticket.nr}</span>` : '';
+            // Status-Badge: im Archiv immer, im Dashboard nur wenn nicht "Offen"
+            const showStatus = PAGE === 'archiv' || (ticket.status && ticket.status !== 'Offen');
+            const statusBadge = showStatus
+                ? `<span class="ticket-status status-${STATUS_CLASS[ticket.status] || ''}">${STATUS_ICON[ticket.status] || ''} ${escapeHtml(ticket.status || '')}</span>`
+                : '';
+            const statusControl = PAGE === 'archiv' ? '' : `
+                            <label class="control">
+                                <span>Status</span>
+                                <select onchange="updateTicket('${ticket.id}', 'status', this.value)">
+                                    ${buildOptions(OPEN_STATUS, ticket.status, null)}
+                                </select>
+                            </label>`;
+            return `
                     <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" onclick="openTicketModal('${ticket.id}', event)">
                         <div class="ticket-header">
                             <div>
                                 ${nrBadge}
                                 ${PAGE === 'archiv' ? '' : `<span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>`}
-                                ${PAGE === 'archiv' ? `<span class="ticket-status status-${STATUS_CLASS[ticket.status] || ''}">${STATUS_ICON[ticket.status] || ''} ${escapeHtml(ticket.status || '')}</span>` : ''}
+                                ${statusBadge}
                                 <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
-                                <div class="ticket-time">${formatTime(ticket.datum)}</div>
+                                <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
                             </div>
                             <div class="ticket-actions">${renderActions(ticket)}</div>
                         </div>
@@ -1003,6 +1132,7 @@
                                     ${buildOptions(config.prioritaeten, ticket.prioritaet, null)}
                                 </select>
                             </label>
+                            ${statusControl}
                             <label class="control">
                                 <span>Bearbeiter</span>
                                 <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">
@@ -1011,9 +1141,49 @@
                             </label>
                         </div>
                     </div>`;
-                }
+        }
 
-                html += '</div>';
+        function renderTickets(grouped) {
+            const container = document.getElementById('ticketsContainer');
+
+            if (Object.keys(grouped).length === 0) {
+                commitRender(container, '<p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>');
+                return;
+            }
+
+            let html = '';
+            if (sortOrder === 'prio') {
+                // Prioritätsgruppen (Dringend -> Niedrig) statt Tagesgruppen
+                const all = [];
+                for (const date of Object.keys(grouped)) {
+                    for (const t of grouped[date]) if (passesFilter(t)) all.push(t);
+                }
+                for (const prio of PRIO_ORDER) {
+                    const tickets = all
+                        .filter(t => (t.prioritaet || 'Mittel') === prio)
+                        .sort((a, b) => (b.datum || '').localeCompare(a.datum || ''));
+                    if (tickets.length === 0) continue;
+                    html += `<div class="ticket-date">
+                        <div class="ticket-date-header">${escapeHtml(prio)} (${tickets.length})</div>`;
+                    for (const ticket of tickets) html += ticketCardHTML(ticket, true);
+                    html += '</div>';
+                }
+            } else {
+                const dates = Object.keys(grouped).sort();
+                if (sortOrder === 'neu') dates.reverse();
+
+                for (const date of dates) {
+                    const tickets = grouped[date].filter(passesFilter).sort((a, b) =>
+                        sortOrder === 'neu'
+                            ? (b.datum || '').localeCompare(a.datum || '')
+                            : (a.datum || '').localeCompare(b.datum || ''));
+                    if (tickets.length === 0) continue;
+
+                    html += `<div class="ticket-date">
+                        <div class="ticket-date-header">📅 ${formatDate(date)}</div>`;
+                    for (const ticket of tickets) html += ticketCardHTML(ticket, false);
+                    html += '</div>';
+                }
             }
 
             commitRender(container, html ||
@@ -1157,7 +1327,8 @@
                 schritte: (ticket.schritte || []).map(s => ({
                     id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null })),
                 kommentare: (ticket.kommentare || []).map(c => ({
-                    id: c.id, text: c.text || '', zeit: c.zeit || null, autor: c.autor || null }))
+                    id: c.id, text: c.text || '', zeit: c.zeit || null,
+                    autor: c.autor || null, bilder: (c.bilder || []).slice() }))
             };
             renderModal();
             document.getElementById('ticketModal').classList.add('open');
@@ -1189,6 +1360,7 @@
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     <div class="modal-message">${escapeHtml(t.nachricht || '')}</div>
+                    ${renderThumbs(t.bilder || [], null)}
                     ${kw ? `<div class="keywords" style="margin-top:8px;">${kw}</div>` : ''}
                 </div>
                 <div class="modal-section" id="sec-ruecksprache"></div>
@@ -1282,9 +1454,23 @@
             await saveModal();
         }
 
+        function renderThumbs(ids, commentId) {
+            if (!ids.length) return '';
+            const del = (attId) => (READONLY || commentId === null) ? '' :
+                `<button class="att-del" title="Bild entfernen"
+                         onclick="removeCommentImage('${escapeHtml(commentId)}','${escapeHtml(attId)}')">×</button>`;
+            const items = ids.map(attId => `
+                <span class="att-thumb">
+                    <img src="/api/bilder/${escapeHtml(attId)}" alt="Anhang" loading="lazy"
+                         onclick="window.open('/api/bilder/${escapeHtml(attId)}', '_blank')">
+                    ${del(attId)}
+                </span>`).join('');
+            return `<div class="att-thumbs">${items}</div>`;
+        }
+
         function fillComments() {
             if (!READONLY && modalState.kommentare.length === 0) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null });
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
             }
             const dis = READONLY ? 'disabled' : '';
             const boxes = modalState.kommentare.map(c => {
@@ -1294,15 +1480,65 @@
                 const stampTxt = c.zeit ? ((c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit))) : '';
                 const meta = `<span data-cstamp="${idE}">${stampTxt}</span>`;
                 const del = READONLY ? '' : `<button class="row-del" title="Kommentar entfernen" onclick="deleteComment('${idE}')">×</button>`;
+                const attach = READONLY ? '' : `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
                 return `<div class="comment-box">
                     <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info…" ${dis}
-                              oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')">${escapeHtml(c.text)}</textarea>
-                    <div class="comment-meta"><span>${meta}</span>${del}</div>
+                              oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')"
+                              onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
+                    ${renderThumbs(c.bilder || [], c.id)}
+                    <div class="comment-meta"><span>${meta}</span><span>${attach}${del}</span></div>
                 </div>`;
             }).join('');
             const addBtn = READONLY ? '' : `<button class="add-row" onclick="addComment()">+ Kommentar hinzufügen</button>`;
             document.getElementById('sec-comments').innerHTML =
                 `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}${addBtn}`;
+        }
+
+        async function uploadCommentImage(commentId, file) {
+            const c = modalState && modalState.kommentare.find(x => x.id === commentId);
+            if (!c || !file) return;
+            if ((c.bilder || []).length >= 3) { alert('Maximal 3 Bilder je Kommentar.'); return; }
+            if (file.size > 5 * 1024 * 1024) { alert('Bild zu groß (max. 5 MB).'); return; }
+            const fd = new FormData();
+            fd.append('bild', file, file.name || 'screenshot.png');
+            fd.append('kommentar_id', commentId);
+            try {
+                const r = await apiFetch(`${API_BASE}/tickets/${modalState.id}/bilder`,
+                                         { method: 'POST', body: fd });
+                const data = await r.json().catch(() => ({}));
+                if (!r.ok) { alert(data.error || 'Upload fehlgeschlagen.'); return; }
+                c.bilder = c.bilder || [];
+                c.bilder.push(data.id);
+                fillComments();
+                await saveModal();
+            } catch (e) { alert('Netzwerkfehler beim Upload.'); }
+        }
+
+        function pickCommentImage(commentId) {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/png,image/jpeg,image/webp,image/gif';
+            input.onchange = () => uploadCommentImage(commentId, input.files[0]);
+            input.click();
+        }
+
+        function commentPaste(ev, commentId) {
+            const items = (ev.clipboardData || {}).items || [];
+            for (const item of items) {
+                if (item.type && item.type.startsWith('image/')) {
+                    ev.preventDefault();
+                    uploadCommentImage(commentId, item.getAsFile());
+                    return;
+                }
+            }
+        }
+
+        async function removeCommentImage(commentId, attId) {
+            const c = modalState && modalState.kommentare.find(x => x.id === commentId);
+            if (!c) return;
+            c.bilder = (c.bilder || []).filter(b => b !== attId);
+            fillComments();
+            await saveModal();  // Server löscht das Attachment (Referenz-Diff)
         }
 
         function setCommentText(id, val) {
@@ -1311,9 +1547,9 @@
         }
 
         function addComment() {
-            let idx = modalState.kommentare.findIndex(c => !(c.text || '').trim());
+            let idx = modalState.kommentare.findIndex(c => !(c.text || '').trim() && !(c.bilder || []).length);
             if (idx === -1) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null });
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
                 idx = modalState.kommentare.length - 1;
             }
             fillComments();
@@ -1356,8 +1592,8 @@
                     .filter(s => (s.text || '').trim())
                     .map(s => ({ id: s.id, text: s.text, done: s.done })),
                 kommentare: modalState.kommentare
-                    .filter(c => (c.text || '').trim())
-                    .map(c => ({ id: c.id, text: c.text }))
+                    .filter(c => (c.text || '').trim() || (c.bilder || []).length)
+                    .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [] }))
             };
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
@@ -1390,7 +1626,8 @@
             const srvCom = {}; (updated.kommentare || []).forEach(c => { srvCom[c.id] = c; });
             modalState.kommentare.forEach(c => {
                 const srv = srvCom[c.id];
-                if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null; }
+                if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null;
+                           c.bilder = (srv.bilder || []).slice(); }
             });
             modalState.ticket = Object.assign({}, modalState.ticket, updated);
         }
@@ -1417,7 +1654,8 @@
             let comAdded = false;
             (t.kommentare || []).forEach(c => {
                 if (!haveCom.has(c.id)) {
-                    modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null, autor: c.autor || null });
+                    modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null,
+                                                 autor: c.autor || null, bilder: (c.bilder || []).slice() });
                     comAdded = true;
                 }
             });

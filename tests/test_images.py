@@ -1,0 +1,150 @@
+"""Tests fuer Bild-Upload/-Abruf (Team-Weg) inkl. Magic-Bytes und Limits."""
+import base64
+import io
+
+import db
+import dev
+
+# 1x1 transparentes PNG (gueltige Magic Bytes + Struktur)
+PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
+    "AAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
+
+
+def _make_ticket():
+    with dev.app.test_request_context():
+        return dev.add_ticket("Tester", "Bild-Testticket")
+
+
+def _upload(client, ticket_id, data=PNG, name="shot.png", kommentar_id=None):
+    form = {"bild": (io.BytesIO(data), name)}
+    if kommentar_id:
+        form["kommentar_id"] = kommentar_id
+    return client.post(f"/api/tickets/{ticket_id}/bilder", data=form,
+                       content_type="multipart/form-data")
+
+
+def test_upload_and_fetch_roundtrip(client):
+    t = _make_ticket()
+    resp = _upload(client, t["id"])
+    assert resp.status_code == 201
+    att_id = resp.get_json()["id"]
+
+    img = client.get(f"/api/bilder/{att_id}")
+    assert img.status_code == 200
+    assert img.data == PNG
+    assert img.mimetype == "image/png"
+    assert img.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_fetch_unknown_image_404(client):
+    assert client.get("/api/bilder/gibtsnicht").status_code == 404
+
+
+def test_upload_to_unknown_ticket_404(client):
+    assert _upload(client, "gibtsnicht").status_code == 404
+
+
+def test_upload_rejects_non_image(client):
+    t = _make_ticket()
+    resp = _upload(client, t["id"], data=b"MZ\x90\x00 keine grafik",
+                   name="virus.png")
+    assert resp.status_code == 400
+
+
+def test_upload_rejects_oversize(client, monkeypatch):
+    monkeypatch.setattr(dev, "MAX_IMAGE_BYTES", 10)
+    t = _make_ticket()
+    resp = _upload(client, t["id"])  # PNG ist groesser als 10 Bytes
+    assert resp.status_code == 400
+
+
+def test_comment_image_limit(client, monkeypatch):
+    monkeypatch.setattr(dev, "MAX_IMAGES_PER_COMMENT", 1)
+    t = _make_ticket()
+    assert _upload(client, t["id"], kommentar_id="c1").status_code == 201
+    assert _upload(client, t["id"], kommentar_id="c1").status_code == 400
+
+
+def test_sniff_image_formats():
+    assert dev._sniff_image(PNG) == "image/png"
+    assert dev._sniff_image(b"\xff\xd8\xff\xe0rest") == "image/jpeg"
+    assert dev._sniff_image(b"GIF89a rest") == "image/gif"
+    assert dev._sniff_image(b"RIFF\x00\x00\x00\x00WEBPrest") == "image/webp"
+    assert dev._sniff_image(b"<svg></svg>") is None
+
+
+def test_mitarbeiter_multipart_with_images(client):
+    resp = client.post("/api/mitarbeiter/tickets", data={
+        "user": "Max", "message": "Bildschirm flackert",
+        "bilder": [(io.BytesIO(PNG), "eins.png"), (io.BytesIO(PNG), "zwei.png")],
+    }, content_type="multipart/form-data")
+    assert resp.status_code == 201
+    ticket_id = resp.get_json()["id"]
+
+    with dev._data_lock:
+        ticket = next(t for t in db.get_tickets() if t["id"] == ticket_id)
+    assert len(ticket["bilder"]) == 2
+    img = client.get(f"/api/bilder/{ticket['bilder'][0]}")
+    assert img.status_code == 200
+
+
+def test_mitarbeiter_multipart_rejects_too_many_images(client, monkeypatch):
+    monkeypatch.setattr(dev, "MAX_IMAGES_PER_REPORT", 1)
+    resp = client.post("/api/mitarbeiter/tickets", data={
+        "user": "Max", "message": "Zu viele Bilder",
+        "bilder": [(io.BytesIO(PNG), "1.png"), (io.BytesIO(PNG), "2.png")],
+    }, content_type="multipart/form-data")
+    assert resp.status_code == 400
+
+
+def test_mitarbeiter_json_still_works(client):
+    resp = client.post("/api/mitarbeiter/tickets",
+                       json={"user": "Max", "message": "Ohne Bild"})
+    assert resp.status_code == 201
+
+
+def _patch_comments(client, ticket_id, comments):
+    return client.patch(f"/api/tickets/{ticket_id}",
+                        json={"kommentare": comments})
+
+
+def test_comment_keeps_image_reference_and_deletes_on_remove(client):
+    t = _make_ticket()
+    up = _upload(client, t["id"], kommentar_id="c-bild")
+    att_id = up.get_json()["id"]
+
+    resp = _patch_comments(client, t["id"],
+                           [{"id": "c-bild", "text": "", "bilder": [att_id]}])
+    assert resp.status_code == 200
+    saved = resp.get_json()["kommentare"]
+    assert saved[0]["bilder"] == [att_id]  # bildonly-Kommentar bleibt
+
+    resp = _patch_comments(client, t["id"], [])  # Kommentar geloescht
+    assert resp.status_code == 200
+    assert client.get(f"/api/bilder/{att_id}").status_code == 404
+
+
+def test_removing_image_ref_deletes_attachment(client):
+    t = _make_ticket()
+    att_id = _upload(client, t["id"], kommentar_id="c2").get_json()["id"]
+    _patch_comments(client, t["id"],
+                    [{"id": "c2", "text": "mit bild", "bilder": [att_id]}])
+    _patch_comments(client, t["id"],
+                    [{"id": "c2", "text": "mit bild", "bilder": []}])
+    assert client.get(f"/api/bilder/{att_id}").status_code == 404
+
+
+def test_unknown_image_refs_are_dropped(client):
+    t = _make_ticket()
+    resp = _patch_comments(client, t["id"],
+                           [{"id": "c3", "text": "x", "bilder": ["fremd"]}])
+    assert resp.get_json()["kommentare"][0]["bilder"] == []
+
+
+def test_ticket_delete_removes_attachments(client):
+    t = _make_ticket()
+    att_id = _upload(client, t["id"]).get_json()["id"]
+    client.patch(f"/api/tickets/{t['id']}", json={"status": "Erledigt"})
+    assert client.delete(f"/api/tickets/{t['id']}").status_code == 204
+    assert client.get(f"/api/bilder/{att_id}").status_code == 404

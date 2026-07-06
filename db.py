@@ -1,4 +1,4 @@
-"""SQLite-backed persistence (SQLAlchemy Core) for tickets, audit and guest config.
+"""SQLite-backed persistence (SQLAlchemy Core) for tickets, audit and staff config.
 
 Replaces the previous JSON-file store. Each entity is kept as a row with a JSON
 ``data`` column, so the application keeps working with the same plain dicts/lists
@@ -20,9 +20,9 @@ import os
 import sqlite3
 import uuid
 
-from sqlalchemy import (Column, Integer, MetaData, String, Table, Text,
-                        create_engine, delete, func, insert, select, text,
-                        update)
+from sqlalchemy import (Column, Integer, LargeBinary, MetaData, String, Table,
+                        Text, create_engine, delete, func, insert, select,
+                        text, update)
 
 import config
 
@@ -38,11 +38,26 @@ audit_t = Table(
     Column("seq", Integer, primary_key=True, autoincrement=True),
     Column("data", Text, nullable=False),
 )
-# Generic single-row store for small singletons (currently the guest config).
+# Generic single-row store for small singletons (currently the staff config
+# and small counters).
 kv_t = Table(
     "kv", metadata,
     Column("key", String, primary_key=True),
     Column("data", Text, nullable=False),
+)
+
+# Image attachments for tickets/comments. Blobs live in the DB so the admin
+# backup snapshot covers them; growth is bounded by the 90-day archive sweep.
+attachments_t = Table(
+    "attachments", metadata,
+    Column("id", String, primary_key=True),
+    Column("ticket_id", String, nullable=False),
+    Column("kommentar_id", String, nullable=True),  # NULL = attached to the report
+    Column("filename", String, nullable=False),
+    Column("mime", String, nullable=False),
+    Column("size", Integer, nullable=False),
+    Column("zeit", String, nullable=False),
+    Column("data", LargeBinary, nullable=False),
 )
 
 # kv key holding the monotonic ticket counter (running number, never reused).
@@ -88,8 +103,27 @@ def _dumps(obj):
 # ---------------------------------------------------------------------------
 
 def init_db():
-    """Create tables (idempotent)."""
+    """Create tables (idempotent) and run one-time migrations."""
     metadata.create_all(engine())
+    _migrate_guest_key()
+
+
+def _migrate_guest_key():
+    """v0.8.0: the shared employee password used to live under kv key 'guest'
+    (the flow was called guest access). Rename the row to 'staff' once,
+    keeping hash and epoch so nobody has to reconfigure after the deploy."""
+    with engine().begin() as conn:
+        staff = conn.execute(
+            select(kv_t.c.key).where(kv_t.c.key == "staff")).first()
+        guest = conn.execute(
+            select(kv_t.c.data).where(kv_t.c.key == "guest")).first()
+        if guest is not None and staff is None:
+            data = json.loads(guest[0])
+            if isinstance(data, dict):
+                data["title"] = "Mitarbeiter AuCom"
+            conn.execute(insert(kv_t).values(key="staff", data=_dumps(data)))
+        if guest is not None:
+            conn.execute(delete(kv_t).where(kv_t.c.key == "guest"))
 
 
 # ---------------------------------------------------------------------------
@@ -139,6 +173,85 @@ def save_tickets(tickets):
 
 
 # ---------------------------------------------------------------------------
+# Attachments (image blobs)
+# ---------------------------------------------------------------------------
+
+_ATT_META_COLS = [attachments_t.c.id, attachments_t.c.ticket_id,
+                  attachments_t.c.kommentar_id, attachments_t.c.filename,
+                  attachments_t.c.mime, attachments_t.c.size,
+                  attachments_t.c.zeit]
+
+
+def insert_attachment(att):
+    with engine().begin() as conn:
+        conn.execute(insert(attachments_t).values(**att))
+
+
+def get_attachment(att_id):
+    """Full attachment row (including blob) or None."""
+    with engine().connect() as conn:
+        row = conn.execute(select(attachments_t)
+                           .where(attachments_t.c.id == att_id)).mappings().first()
+    return dict(row) if row else None
+
+
+def get_attachments_meta(ticket_id):
+    """All attachment rows of one ticket, without the blob."""
+    with engine().connect() as conn:
+        rows = conn.execute(select(*_ATT_META_COLS)
+                            .where(attachments_t.c.ticket_id == str(ticket_id))
+                            ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def count_attachments(ticket_id, kommentar_id):
+    cond = (attachments_t.c.kommentar_id.is_(None) if kommentar_id is None
+            else attachments_t.c.kommentar_id == kommentar_id)
+    with engine().connect() as conn:
+        return conn.execute(
+            select(func.count()).select_from(attachments_t)
+            .where(attachments_t.c.ticket_id == str(ticket_id)).where(cond)
+        ).scalar()
+
+
+def delete_attachments(ids):
+    ids = list(ids)
+    if not ids:
+        return
+    with engine().begin() as conn:
+        conn.execute(delete(attachments_t).where(attachments_t.c.id.in_(ids)))
+
+
+def delete_attachments_by_comment(ticket_id, comment_ids):
+    comment_ids = list(comment_ids)
+    if not comment_ids:
+        return
+    with engine().begin() as conn:
+        conn.execute(delete(attachments_t)
+                     .where(attachments_t.c.ticket_id == str(ticket_id))
+                     .where(attachments_t.c.kommentar_id.in_(comment_ids)))
+
+
+def delete_attachments_for_tickets(ticket_ids):
+    ticket_ids = [str(t) for t in ticket_ids]
+    if not ticket_ids:
+        return
+    with engine().begin() as conn:
+        conn.execute(delete(attachments_t)
+                     .where(attachments_t.c.ticket_id.in_(ticket_ids)))
+
+
+def get_attachments_index():
+    """Slim index of all attachments (id, ticket_id, kommentar_id, zeit) for
+    the orphan sweep."""
+    with engine().connect() as conn:
+        rows = conn.execute(select(attachments_t.c.id, attachments_t.c.ticket_id,
+                                   attachments_t.c.kommentar_id,
+                                   attachments_t.c.zeit)).mappings().all()
+    return [dict(r) for r in rows]
+
+
+# ---------------------------------------------------------------------------
 # Audit log (append + cap)
 # ---------------------------------------------------------------------------
 
@@ -165,25 +278,36 @@ def append_audit(entry, max_entries):
 
 
 # ---------------------------------------------------------------------------
-# Guest config (single row in kv)
+# Generic kv access + staff config (single row in kv, key 'staff')
 # ---------------------------------------------------------------------------
 
-def get_guest():
+def get_kv(key):
+    """Value stored under `key` in the kv table, or None."""
     with engine().connect() as conn:
         row = conn.execute(
-            select(kv_t.c.data).where(kv_t.c.key == "guest")).first()
-    return json.loads(row[0]) if row else {}
+            select(kv_t.c.data).where(kv_t.c.key == key)).first()
+    return json.loads(row[0]) if row else None
 
 
-def save_guest(data):
-    blob = _dumps(data)
+def set_kv(key, value):
+    """Insert or update `key` in the kv table."""
+    blob = _dumps(value)
     with engine().begin() as conn:
         exists = conn.execute(
-            select(kv_t.c.key).where(kv_t.c.key == "guest")).first()
+            select(kv_t.c.key).where(kv_t.c.key == key)).first()
         if exists:
-            conn.execute(update(kv_t).where(kv_t.c.key == "guest").values(data=blob))
+            conn.execute(update(kv_t).where(kv_t.c.key == key).values(data=blob))
         else:
-            conn.execute(insert(kv_t).values(key="guest", data=blob))
+            conn.execute(insert(kv_t).values(key=key, data=blob))
+
+
+def get_staff():
+    """Staff-access config dict (shared password for employees), or {}."""
+    return get_kv("staff") or {}
+
+
+def save_staff(data):
+    set_kv("staff", data)
 
 
 # ---------------------------------------------------------------------------
@@ -204,6 +328,95 @@ def backup_sqlite_to(target):
         raw = eng.raw_connection()
         try:
             # .driver_connection = das rohe sqlite3.Connection hinter dem Pool
+            raw.driver_connection.backup(dest)
+        finally:
+            raw.close()
+    finally:
+        dest.close()
+
+
+# ---------------------------------------------------------------------------
+# Long-term archive: second SQLite file in DATA_DIR. Deliberately always
+# SQLite (even with DATABASE_URL set) - see the langzeitarchiv design spec.
+# ---------------------------------------------------------------------------
+
+archive_metadata = MetaData()
+archive_tickets_t = tickets_t.to_metadata(archive_metadata)
+archive_attachments_t = attachments_t.to_metadata(archive_metadata)
+
+_archive_engine = None
+
+
+def archive_db_path():
+    return config.resolve_data_dir() / "archive.db"
+
+
+def archive_engine():
+    """Lazily created engine for archive.db; creates file + tables on first use."""
+    global _archive_engine
+    if _archive_engine is None:
+        config.resolve_data_dir().mkdir(parents=True, exist_ok=True)
+        _archive_engine = create_engine(
+            "sqlite:///" + archive_db_path().as_posix(), future=True,
+            connect_args={"check_same_thread": False, "timeout": 30})
+        archive_metadata.create_all(_archive_engine)
+    return _archive_engine
+
+
+def copy_to_archive(tickets):
+    """Copy tickets and their attachments into archive.db. Idempotent (rows
+    that already exist are skipped); does NOT delete anything from the live
+    DB - the caller removes live rows only after this returns."""
+    ids = [str(t["id"]) for t in tickets]
+    if not ids:
+        return 0
+    with engine().connect() as conn:
+        att_rows = conn.execute(
+            select(attachments_t).where(attachments_t.c.ticket_id.in_(ids))
+        ).mappings().all()
+    with archive_engine().begin() as conn:
+        have = set(conn.execute(select(archive_tickets_t.c.id)
+                                .where(archive_tickets_t.c.id.in_(ids))).scalars())
+        payload = [{"id": str(t["id"]), "data": _dumps(t)}
+                   for t in tickets if str(t["id"]) not in have]
+        if payload:
+            conn.execute(insert(archive_tickets_t), payload)
+        att_ids = [r["id"] for r in att_rows]
+        have_att = set()
+        if att_ids:
+            have_att = set(conn.execute(
+                select(archive_attachments_t.c.id)
+                .where(archive_attachments_t.c.id.in_(att_ids))).scalars())
+        new_att = [dict(r) for r in att_rows if r["id"] not in have_att]
+        if new_att:
+            conn.execute(insert(archive_attachments_t), new_att)
+    return len(ids)
+
+
+def get_archive_tickets():
+    with archive_engine().connect() as conn:
+        rows = conn.execute(
+            select(archive_tickets_t.c.data).order_by(text("rowid"))).all()
+    return [json.loads(r[0]) for r in rows]
+
+
+def get_archive_attachment(att_id):
+    with archive_engine().connect() as conn:
+        row = conn.execute(select(archive_attachments_t)
+                           .where(archive_attachments_t.c.id == att_id)
+                           ).mappings().first()
+    return dict(row) if row else None
+
+
+def backup_archive_to(target):
+    """Consistent snapshot of archive.db (same online-backup mechanism as the
+    live DB). FileNotFoundError if no archive exists yet."""
+    if not archive_db_path().exists():
+        raise FileNotFoundError("Noch kein Langzeitarchiv vorhanden.")
+    dest = sqlite3.connect(str(target))
+    try:
+        raw = archive_engine().raw_connection()
+        try:
             raw.driver_connection.backup(dest)
         finally:
             raw.close()

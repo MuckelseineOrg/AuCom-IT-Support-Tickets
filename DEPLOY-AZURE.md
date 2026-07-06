@@ -6,7 +6,7 @@ Davor sitzt **Easy Auth** (Entra ID): nur Konten aus dem AuCom-Tenant erreichen
 die App überhaupt. Einen eigenen Passwort-Login hat die App nicht mehr — die
 Identität kommt aus dem Easy-Auth-Header, Rollen aus den App-Settings
 `ADMIN_USERS`/`TEAM_USERS`; Mitarbeitende ohne Rolle melden Tickets über
-`/gast` mit dem Gast-Passwort.
+`/mitarbeiter` mit dem Mitarbeiter-Passwort.
 
 > ⚠️ **Wichtigste Einschränkung:** SQLite auf dem `/home`-Share ist nur mit
 > **EINER Instanz und EINEM Worker** sicher. Vor jedem Scale-out `DATABASE_URL`
@@ -58,10 +58,10 @@ Actions* als Secret **`AZURE_WEBAPP_PUBLISH_PROFILE`** speichern.
    richtigen UPNs enthalten — ohne Eintrag hat niemand Dashboard-/Adminrechte.
    Aktuelle Belegung: Admins = Jonathan Hürkamp, Moritz Fleuter, Tobias
    Steltig; Team (IT-Support) = Alex Neemann; alle übrigen Konten sind
-   Gast-Nutzer.
+   Melder.
 2. `https://aucom-it-tickets.azurewebsites.net` aufrufen → Microsoft-Login
-   (Entra) → als Admin unter „Verwaltung" das Gast-Passwort setzen, damit
-   Mitarbeitende über `/gast` Tickets melden können.
+   (Entra) → als Admin unter „Verwaltung" das Mitarbeiter-Passwort setzen,
+   damit Mitarbeitende über `/mitarbeiter` Tickets melden können.
 
 ## 4. Datensicherung
 
@@ -73,16 +73,31 @@ Datei per SSH/Kudu nach `/home/data/app.db` legen, App starten.
 
 ## 5. Anmeldung & Rollen
 
-1. **Easy Auth (Entra ID):** Plattform-Login vor der App — inklusive `/gast`.
+1. **Easy Auth (Entra ID):** Plattform-Login vor der App — inklusive `/mitarbeiter`.
    Externe ohne AuCom-Konto haben keinen Zugriff (gewollt). Die App liest die
    Identität aus `X-MS-CLIENT-PRINCIPAL-NAME` (von App Service gesetzt;
    clientseitig mitgeschickte Kopien werden am Edge entfernt).
-2. **Rollen:** `ADMIN_USERS` = Verwaltung (Gastzugang, Backup) + Dashboard;
+2. **Rollen:** `ADMIN_USERS` = Verwaltung (Mitarbeiter-Zugang, Backup) + Dashboard;
    `TEAM_USERS` = Dashboard/Archiv/Protokoll. Änderungen wirken nach dem
    Neustart der App (App-Settings-Änderung startet die App automatisch neu).
 3. **Alle übrigen Tenant-Konten** sehen nur die Startseite und können mit dem
-   Gast-Passwort Tickets erstellen — das einzige Passwort der App.
+   Mitarbeiter-Passwort Tickets erstellen — das einzige Passwort der App.
 4. **Abmelden** führt auf `/.auth/logout` (beendet die Entra-Sitzung der App).
+
+## Teams-Benachrichtigung (optional)
+
+Bei jedem neuen Ticket postet die App eine Karte in einen Teams-Kanal.
+Einmalige Einrichtung:
+
+1. In Teams zum Zielkanal → „…" → **Workflows** → Vorlage
+   **„Webhookbenachrichtigungen an einen Kanal senden"** wählen, Namen
+   vergeben, anlegen.
+2. Die angezeigte HTTP-URL kopieren (enthält `sig=…` — geheim halten).
+3. Als App-Setting setzen:
+   `az webapp config appsettings set -n <app> -g <rg> --settings TEAMS_WEBHOOK_URL="<URL>"`
+
+Ohne das Setting ist die Funktion aus. Fehler beim Versand landen nur im
+App-Log; die Ticket-Erstellung ist davon nie betroffen.
 
 ## 6. TLS / Custom Domain (optional)
 

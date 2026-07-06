@@ -1,0 +1,86 @@
+# CLAUDE.md
+
+Internes IT-Support-Ticketsystem der AuCom: reine WSGI-App (Flask, `dev:app`),
+Anmeldung über Azure Entra ID (Easy Auth), Datenhaltung SQLite (SQLAlchemy
+Core), Betrieb als Azure App Service. Details: [README.md](README.md) und
+[DEPLOY-AZURE.md](DEPLOY-AZURE.md).
+
+## Team
+
+An der App arbeiten **zwei** Personen:
+
+- **Moritz Fleuter** — Haupt-Entwickler und Repo-Eigentümer.
+- **Jonathan Huerkamp** — M365-/IT-Manager bei AuCom; unterstützt gelegentlich
+  bei der Entwicklung und betreut den Azure-/M365-Betrieb (Tenant, Entra,
+  Hosting).
+
+Änderungen können von beiden Seiten kommen — vor größeren Umbauten den
+Remote-Stand prüfen.
+
+## Befehle
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt   # Abhängigkeiten
+python dev.py                                             # Dev-Server auf http://127.0.0.1:5000
+python -m pytest                                          # Tests
+```
+
+Lokal läuft die App im Dev-Modus ohne Anmeldung (volle Rechte); Easy Auth gibt
+es nur auf App Service (`REQUIRE_LOGIN` dort automatisch aktiv).
+
+## Architektur
+
+| Datei/Ordner | Zweck |
+|---|---|
+| [dev.py](dev.py) | Die gesamte App: Routen, Auth/Rollen, Ticket-Logik, Audit |
+| [db.py](db.py) | Persistenz (SQLAlchemy Core): Tickets, Audit, kv-Store |
+| [config.py](config.py) | Nur Auflösung des Datenverzeichnisses (`DATA_DIR`) |
+| [version.py](version.py) | Einzige Quelle der Versionsnummer |
+| [templates/](templates/) | Server-gerendertes HTML, JS inline in den Templates |
+| [tests/](tests/) | pytest; `conftest.py` stellt App-Fixtures (u. a. Prod-Modus) |
+| [deploy/provision.ps1](deploy/provision.ps1) | Azure-Provisionierung (az CLI) |
+| [.github/workflows/deploy-azure.yml](.github/workflows/deploy-azure.yml) | CI/CD: Tests + Deploy bei Push auf `main` |
+
+Rollenmodell: `ADMIN_USERS` (Verwaltung: Zugangs-Passwort, Backup) und
+`TEAM_USERS` (Dashboard/Archiv/Protokoll) als UPN-Listen in App-Settings;
+alle übrigen Tenant-Konten können nur Tickets melden. Alle Zeitstempel werden
+serverseitig vergeben; Aktionen landen im Audit-Protokoll.
+
+## Arbeitsregeln
+
+- **`main` deployt automatisch in die Produktion** (GitHub Actions bei jedem
+  Push). Änderungen laufen immer über Feature-Branch + Pull Request.
+- **Nie eigenständig nach `main` mergen oder pushen** — vorher immer
+  rückfragen.
+- **Pushen und Pull Requests nie automatisch** — egal auf welchen Branch:
+  vor jedem `git push` und vor jedem Anlegen eines Pull Requests den Nutzer
+  fragen.
+- **Vor jedem Commit `python -m pytest` ausführen**; nur mit grünen Tests
+  committen.
+- **Sprachen:** Doku, UI-Texte, CHANGELOG und Commit-Messages auf Deutsch;
+  Code-Identifier und Code-Kommentare auf Englisch.
+
+## Versionierung
+
+[version.py](version.py) ist die einzige Quelle der Versionsnummer (von Hand
+erhöhen). Versionierung nach [SemVer](https://semver.org/lang/de/) mit
+folgenden projektspezifischen Regeln:
+
+| Stufe | Wann |
+|---|---|
+| **Patch** (`0.0.x`) | Kleine Änderungen: Umbenennungen, UI-/Text-Anpassungen, Bugfixes, Doku, kleine Refactorings |
+| **Minor** (`0.x.0`) | Größere Code-Änderungen: neue Features, neue Seiten/Endpoints, Architektur-Änderungen |
+| **Major** (`x.0.0`) | **Nur auf ausdrückliche Anfrage** — niemals eigenständig erhöhen |
+
+Im Zweifel die kleinere Stufe wählen.
+
+## Release-Ablauf
+
+1. Version in `version.py` erhöhen.
+2. Eintrag in [CHANGELOG.md](CHANGELOG.md) ergänzen: Format
+   [Keep a Changelog](https://keepachangelog.com/de/), auf Deutsch, mit
+   Datum, kurzem Einleitungsabsatz und den Kategorien
+   **Hinzugefügt / Geändert / Entfernt** (nur die, die zutreffen).
+   Alte Einträge bleiben unangetastet.
+3. Release-Commit im Format `vX.Y.Z: <Kurzbeschreibung>`.
+4. Commit taggen: `git tag vX.Y.Z`.

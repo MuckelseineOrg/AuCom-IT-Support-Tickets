@@ -4,6 +4,32 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.9.0] – 2026-07-06
+
+Supporter-Workflow: Tickets zeigen jetzt, ob jemand aktiv daran arbeitet
+oder auf eine Rückmeldung wartet; Übernehmen und Filtern der eigenen
+Tickets geht mit einem Klick; liegen gebliebene Tickets fallen auf.
+
+### Hinzugefügt
+- **Status „In Arbeit" und „Wartet"**: zählen weiterhin als offen (kein
+  Langzeitarchiv-Sweep). Neues Status-Dropdown auf der Ticketkarte,
+  Status-Badges (🔧/⏸) und ein Status-Filter auch im Dashboard. Der
+  Wechsel auf „In Arbeit" trägt automatisch den handelnden Supporter als
+  Bearbeiter ein, wenn noch niemand zugewiesen ist (im Audit als
+  „automatisch" gekennzeichnet).
+- **Triage mit einem Klick**: „Mir zuweisen"-Button auf nicht zugewiesenen
+  Ticketkarten, „Übernehmen"-Button im Benachrichtigungs-Popup,
+  Quick-Filter-Chips „Alle / Meine / Nicht zugewiesen" über der Ticketliste
+  und zwei neue, klickbare Kacheln „Nicht zugewiesen" und „Meine offenen".
+- **Alters-Anzeige**: offene Tickets zeigen „offen seit X Tagen", ab
+  7 Tagen hervorgehoben (⏰).
+- **Sortierung „Nach Priorität"**: gruppiert die Liste nach Dringend →
+  Niedrig statt nach Tagen.
+
+### Geändert
+- Der Standard-Bucket „offen" umfasst jetzt Offen, In Arbeit und Wartet;
+  Bestandstickets behalten unverändert „Offen".
+
 ## [0.8.0] – 2026-07-02
 
 Der Gast-Zugang heißt jetzt Mitarbeiter-Zugang; Tickets können Screenshots

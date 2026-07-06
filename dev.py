@@ -184,9 +184,11 @@ def first_sentence(text, limit=60):
         snippet = snippet[:limit].rstrip() + "…"
     return snippet
 
-# Status / buckets
-STATUS = ["Offen", "Erledigt", "Nicht lösbar"]
+# Status / buckets. "In Arbeit" and "Wartet" (v0.9.0) still count as open:
+# they never set geloest_am and are untouched by the archive sweep.
+STATUS = ["Offen", "In Arbeit", "Wartet", "Erledigt", "Nicht lösbar"]
 DEFAULT_STATUS = "Offen"
+OPEN_STATUS = ["Offen", "In Arbeit", "Wartet"]
 ARCHIVE_STATUS = ["Erledigt", "Nicht lösbar"]  # buckets on the archive page
 
 def bucket_status(bucket):
@@ -195,7 +197,7 @@ def bucket_status(bucket):
         return ARCHIVE_STATUS
     if bucket == "alle":
         return STATUS
-    return ["Offen"]  # default: only open tickets
+    return OPEN_STATUS  # default: only open tickets
 
 # Selection lists for the ticket dropdowns
 PRIORITIES = ["Niedrig", "Mittel", "Hoch", "Dringend"]
@@ -1244,12 +1246,25 @@ def update_ticket(ticket_id):
 
         normalize_ticket(ticket)
         changes = []
+        old_status = ticket.get('status')
         for field in ('typ', 'status', 'prioritaet', 'bearbeiter'):
             if field in data and ticket.get(field) != data[field]:
                 old = ticket.get(field) or "–"
                 new = data[field] or "–"
                 changes.append(f"{field}: {old} → {new}")
                 ticket[field] = data[field]
+
+        # Switching to "In Arbeit" claims the ticket for the acting supporter
+        # unless someone is already assigned (an explicit bearbeiter in the
+        # same request was applied above and wins). Only display names from
+        # the fixed assignee list qualify - the dev-mode actor "lokal" or an
+        # unlisted team member never auto-assigns.
+        if (ticket['status'] == "In Arbeit" and old_status != "In Arbeit"
+                and not ticket.get('bearbeiter')):
+            actor = display_name(current_user() or '')
+            if actor in ASSIGNEES:
+                ticket['bearbeiter'] = actor
+                changes.append(f"bearbeiter: – → {actor} (automatisch)")
 
         # geloest_am: server-side stamp for the 90-day archive sweep. Set when
         # the ticket enters an archive status, cleared when it is reopened.

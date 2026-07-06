@@ -1,10 +1,12 @@
 # Deployt die WSGI-App auf Azure App Service (Zip-Deploy). Den pip-Build macht
 # App Service selbst (Oryx, siehe .deployment / SCM_DO_BUILD_DURING_DEPLOYMENT).
 #
-# Einmalige Voraussetzung: Publish-Profil des Web Apps als Repo-Secret
-# AZURE_WEBAPP_PUBLISH_PROFILE hinterlegen. XML holen mit:
-#   az webapp deployment list-publishing-profiles `
-#     -g rg-aucom-it-tickets -n aucom-it-tickets --xml
+# Authentifizierung per OIDC (Workload Identity Federation) - kein Dauer-Secret,
+# kein Basic Auth. Voraussetzungen (einmalig, siehe DEPLOY-AZURE.md):
+#   - Entra-App-Registrierung fuer den Deploy mit Federated Credential auf
+#     subject "repo:MuckelseineOrg/AuCom-IT-Support-Tickets:ref:refs/heads/main"
+#   - Rolle "Website Contributor" fuer deren Service Principal auf der Web App
+#   - Repo-Variablen AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_SUBSCRIPTION_ID
 name: Deploy Azure App Service
 
 on:
@@ -13,6 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  id-token: write   # fuer OIDC-Token-Anforderung durch azure/login
   contents: read
 
 concurrency:
@@ -37,9 +40,15 @@ jobs:
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pytest -q
 
+      - name: Azure Login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
       - name: Deploy
         uses: azure/webapps-deploy@v3
         with:
           app-name: ${{ env.AZURE_WEBAPP_NAME }}
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: .

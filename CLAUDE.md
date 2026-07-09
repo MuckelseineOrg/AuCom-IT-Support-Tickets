@@ -88,6 +88,9 @@ Grundsätze für jede Arbeit an diesem Code (gelten für alle Beiträge).
 
 - **[TODO.md](TODO.md) beachten** — dort stehen offene Aufgaben und Ideen. Vor
   der Arbeit reinschauen; Umgesetztes direkt abhaken.
+- **[HANDOVER.md](HANDOVER.md) pflegen** — am Ende jeder Arbeitssitzung das
+  Handover aktualisieren (aktueller Stand + nächste Schritte), in place und
+  egal wer gearbeitet hat, damit die/der andere nahtlos weitermachen kann.
 - **`main` deployt automatisch in die Produktion** (GitHub Actions bei jedem
   Push). Änderungen laufen immer über Feature-Branch + Pull Request.
 - **Nie eigenständig nach `main` mergen oder pushen** — vorher immer

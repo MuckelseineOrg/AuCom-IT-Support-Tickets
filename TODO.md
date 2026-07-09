@@ -7,7 +7,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
-- [ ] **Hashtags entfernen** — auf Tickets etc.
+- [x] **Hashtags entfernen** — auf Tickets etc. *(v0.9.4: Anzeige entfernt)*
   - Nur die **Anzeige** entfernen: `#`-Pills im Dashboard und im Detail-Modal
     raus (`templates/dashboard.html`).
   - `keywords` bleiben **intern** erhalten — sie speisen die automatische

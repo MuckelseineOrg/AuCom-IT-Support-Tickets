@@ -246,22 +246,6 @@
             line-height: 1.5;
         }
 
-        .keywords {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-            margin-top: 8px;
-        }
-
-        .keyword {
-            background: var(--white);
-            color: var(--aucom-grey);
-            border: 1px solid #d8d4ce;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 11px;
-        }
-
         /* Art-Badge je Ticket */
         .ticket-typ {
             display: inline-block;
@@ -1116,9 +1100,6 @@
                         </div>
                         <div class="ticket-error">${escapeHtml(ticket.fehler)}</div>
                         <div class="ticket-message">${escapeHtml(ticket.nachricht)}</div>
-                        <div class="keywords">
-                            ${ticket.keywords.map(kw => `<span class="keyword">#${escapeHtml(kw)}</span>`).join('')}
-                        </div>
                         <div class="ticket-controls">
                             <label class="control">
                                 <span>Art</span>
@@ -1355,13 +1336,11 @@
                 </div>
                 <button class="modal-close" onclick="closeModal()" title="Schließen">×</button>`;
 
-            const kw = (t.keywords || []).map(k => `<span class="keyword">#${escapeHtml(k)}</span>`).join('');
             document.getElementById('modalBody').innerHTML = `
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     <div class="modal-message">${escapeHtml(t.nachricht || '')}</div>
                     ${renderThumbs(t.bilder || [], null)}
-                    ${kw ? `<div class="keywords" style="margin-top:8px;">${kw}</div>` : ''}
                 </div>
                 <div class="modal-section" id="sec-ruecksprache"></div>
                 <div class="modal-section" id="sec-steps"></div>

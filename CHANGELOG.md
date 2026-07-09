@@ -4,6 +4,15 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.9.4] – 2026-07-09
+
+Kleinere UI-Anpassung.
+
+### Entfernt
+- **Hashtag-Anzeige** (die `#`-Stichwort-Pills) auf den Ticketkarten und im
+  Detail-Dialog. Die Stichwörter (`keywords`) bleiben intern erhalten und
+  fließen weiterhin in die automatische Typ-Klassifizierung und die Suche ein.
+
 ## [0.9.3] – 2026-07-09
 
 Beim neuen Ticket wird der zugewiesene Bearbeiter im Teams-Kanal per @Mention

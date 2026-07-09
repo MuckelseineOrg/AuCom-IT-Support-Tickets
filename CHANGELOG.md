@@ -1,0 +1,544 @@
+# Changelog
+
+Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
+[Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
+[SemVer](https://semver.org/lang/de/).
+
+## [1.0.0] – 2026-07-09
+
+Erste stabile Version. Gelöste Tickets werden zur durchsuchbaren
+Wissensdatenbank: Beim Abschließen ist ein Lösungstext Pflicht, und gelöste
+Tickets werden samt Lösung durchsuchbar — auch im Langzeitarchiv.
+
+### Hinzugefügt
+- **Wissensdatenbank** unter `/wissen` (Team): durchsucht gelöste Tickets samt
+  Lösungstext über Betreff/Nachricht/Lösung, **inklusive Langzeitarchiv**.
+  Verlinkt aus dem Dashboard.
+- **Lösungstext** (`loesung`) je Ticket, erfassbar im Detail-Dialog.
+
+### Geändert
+- **„Erledigt" verlangt einen Lösungstext**: Der Statuswechsel auf „Erledigt"
+  wird serverseitig abgelehnt, solange keine Lösung erfasst ist (im
+  Detail-Dialog eintragen). „Nicht lösbar" bleibt ohne Lösungspflicht.
+
+## [0.11.0] – 2026-07-09
+
+Neue Tickets bekommen die Priorität automatisch nach Schwere des Problems —
+regelbasiert und deterministisch, ohne externen Dienst.
+
+### Hinzugefügt
+- **Automatische Prio-Einschätzung**: Ein neues **Fehler**-Ticket wird auf
+  **„Hoch"** gesetzt, wenn die Nachricht ein Schwere-Stichwort enthält (z. B.
+  „Ausfall", „geht nicht", „kein Zugriff", „abgestürzt", „dringend", „kritisch");
+  sonst „Mittel". **Aufgaben** bleiben immer „Mittel". Die Einschätzung greift
+  nur bei der Erstellung; eine manuelle Prio-Änderung durch das Team bleibt
+  erhalten. Die Priorität „Dringend" wird weiterhin nur manuell vergeben.
+
+## [0.10.0] – 2026-07-09
+
+MS-Login für alle: Das geteilte Mitarbeiter-Passwort entfällt. Da Easy Auth
+(Entra) ohnehin jede*n im Tenant authentifiziert, kann jede angemeldete Person
+direkt Tickets melden. Der Melder ist die feste Entra-Identität.
+
+### Hinzugefügt
+- **Ansprechpartner** – optionales Freitextfeld beim Anlegen (Melder-Formular
+  *und* Team-/Dashboard-Formular) als zusätzlicher Rückfrage-Kontakt (z. B.
+  Name/Abteilung/Telefon). Wird im Detail-Dialog und in der Teams-Karte
+  angezeigt, sofern gefüllt.
+- **Melder-Name aus der Identität**: Das Meldeformular zeigt den angemeldeten
+  Namen (voller Anzeigename aus den Easy-Auth-Claims, Fallback UPN) fest an;
+  der Server setzt ihn autoritativ (Client-Eingaben werden ignoriert).
+
+### Geändert
+- **Ticket melden ohne Passwort**: `/mitarbeiter` zeigt direkt das Formular;
+  jede*r im Tenant kann melden.
+
+### Entfernt
+- **Geteiltes Mitarbeiter-Passwort** samt Verwaltung (Login-Seite, Passwort-
+  Setzen/-Deaktivieren unter „Verwaltung", Fehlversuch-Sperre, kv-Speicher).
+
+## [0.9.4] – 2026-07-09
+
+Kleinere UI-Anpassung.
+
+### Entfernt
+- **Hashtag-Anzeige** (die `#`-Stichwort-Pills) auf den Ticketkarten und im
+  Detail-Dialog. Die Stichwörter (`keywords`) bleiben intern erhalten und
+  fließen weiterhin in die automatische Typ-Klassifizierung und die Suche ein.
+
+## [0.9.3] – 2026-07-09
+
+Beim neuen Ticket wird der zugewiesene Bearbeiter im Teams-Kanal per @Mention
+markiert, sofern seine Identität hinterlegt ist.
+
+### Hinzugefügt
+- **Bearbeiter-@Mention in der Teams-Ticketkarte**: Ist der Bearbeiter in der
+  neuen Zuordnung `ASSIGNEE_UPNS` (App-Setting, Format `Name=upn;…`) hinterlegt,
+  markiert die Karte ihn per Mention. Ohne Eintrag erscheint der Name wie bisher
+  nur als Text. Ob der Ping tatsächlich zugestellt wird, hängt vom
+  Power-Automate-Flow ab (muss die Mention-Entities durchreichen).
+
+## [0.9.2] – 2026-07-09
+
+Entwickler-Benachrichtigung: Bei jedem Push meldet ein GitHub-Actions-Workflow
+eine kurze Zusammenfassung nach Microsoft Teams, damit der jeweils andere
+Entwickler sieht, was sich getan hat.
+
+### Hinzugefügt
+- **Teams-Push-Benachrichtigung**: Neuer Workflow
+  `.github/workflows/notify-push.yml` postet bei Push auf jeden Branch
+  (inkl. main, ohne Tags) eine Adaptive Card mit Autor, Branch,
+  Commit-Messages und geänderten Dateien in einen eigenen Teams-Kanal
+  (Repo-Secret `TEAMS_DEV_WEBHOOK_URL`; ohne Secret ein No-op). Kartenaufbau
+  in `scripts/notify_push.py`, per pytest abgedeckt.
+
+## [0.9.1] – 2026-07-09
+
+Kleinere Doku-Anpassung.
+
+### Hinzugefügt
+- **Abschnitt „Arbeitsrichtlinie" in [CLAUDE.md](CLAUDE.md)**: allgemeine
+  Grundsätze für die Arbeit am Code (Think Before Coding, Simplicity First,
+  Surgical Changes, Goal-Driven Execution) — gelten damit projektweit für
+  beide Entwickler.
+- **[TODO.md](TODO.md)** als gepflegte Liste offener Aufgaben, plus Verweis
+  darauf in den Arbeitsregeln.
+
+## [0.9.0] – 2026-07-06
+
+Supporter-Workflow: Tickets zeigen jetzt, ob jemand aktiv daran arbeitet
+oder auf eine Rückmeldung wartet; Übernehmen und Filtern der eigenen
+Tickets geht mit einem Klick; liegen gebliebene Tickets fallen auf.
+
+### Hinzugefügt
+- **Status „In Arbeit" und „Wartet"**: zählen weiterhin als offen (kein
+  Langzeitarchiv-Sweep). Neues Status-Dropdown auf der Ticketkarte,
+  Status-Badges (🔧/⏸) und ein Status-Filter auch im Dashboard. Der
+  Wechsel auf „In Arbeit" trägt automatisch den handelnden Supporter als
+  Bearbeiter ein, wenn noch niemand zugewiesen ist (im Audit als
+  „automatisch" gekennzeichnet).
+- **Triage mit einem Klick**: „Mir zuweisen"-Button auf nicht zugewiesenen
+  Ticketkarten, „Übernehmen"-Button im Benachrichtigungs-Popup,
+  Quick-Filter-Chips „Alle / Meine / Nicht zugewiesen" über der Ticketliste
+  und zwei neue, klickbare Kacheln „Nicht zugewiesen" und „Meine offenen".
+- **Alters-Anzeige**: offene Tickets zeigen „offen seit X Tagen", ab
+  7 Tagen hervorgehoben (⏰).
+- **Sortierung „Nach Priorität"**: gruppiert die Liste nach Dringend →
+  Niedrig statt nach Tagen.
+
+### Geändert
+- Der Standard-Bucket „offen" umfasst jetzt Offen, In Arbeit und Wartet;
+  Bestandstickets behalten unverändert „Offen".
+
+## [0.8.0] – 2026-07-02
+
+Der Gast-Zugang heißt jetzt Mitarbeiter-Zugang; Tickets können Screenshots
+tragen; gelöste Tickets wandern nach 90 Tagen automatisch in ein
+Langzeitarchiv; neue Tickets werden optional nach Teams gemeldet.
+
+### Hinzugefügt
+- **Screenshots**: Bild-Anhänge (PNG/JPEG/WebP/GIF, max. 5 MB) an
+  Kommentaren (max. 3, Datei-Auswahl oder Strg+V) und an Meldungen über den
+  Mitarbeiter-Zugang (max. 5). Ablage als Blob in der neuen
+  `attachments`-Tabelle — vom Backup mit abgedeckt; Formatprüfung an den
+  Magic Bytes, Anzeige nur fürs Team (`/api/bilder/<id>`).
+- **Langzeitarchiv**: Neuer Zeitstempel `geloest_am` (bei Statuswechsel auf
+  Erledigt/Nicht lösbar; Alt-Tickets erhalten ihn beim ersten Start). Ein
+  täglicher Sweep verschiebt Tickets 90 Tage nach Lösung samt Bildern in
+  `archive.db` (DATA_DIR). Read-only-Seite `/langzeitarchiv` mit Suche;
+  Backup-Download über `/api/backup?archiv=1` („Langzeitarchiv sichern" in
+  der Verwaltung).
+- **Teams-Benachrichtigung**: Bei jedem neuen Ticket (beide Erstellwege)
+  postet die App eine Adaptive Card an einen Teams-Workflow-Webhook
+  (App-Setting `TEAMS_WEBHOOK_URL`; leer = aus). Fire-and-forget mit 5 s
+  Timeout — die Ticket-Erstellung schlägt nie an Teams fehl.
+
+### Geändert
+- **Umbenennung Gast → Mitarbeiter-Zugang**: Seiten `/mitarbeiter`,
+  `/mitarbeiter/logout` (alte URL `/gast` leitet um), APIs
+  `/api/mitarbeiter*`, UI-Texte („Mitarbeiter-Passwort"), Anzeigename
+  „Mitarbeiter AuCom", Audit-Actor „Mitarbeiter", Code `staff_*`,
+  Session-Keys `staff`/`staff_epoch` (laufende Sitzungen müssen sich einmal
+  neu anmelden), kv-Schlüssel `guest` → `staff` (Migration erhält Passwort
+  und Epoch). Historische Daten (Audit-Texte, `source: "gast"`) bleiben
+  unverändert.
+- Kommentare dürfen jetzt auch ohne Text bestehen, wenn sie Bilder tragen;
+  gelöschte Kommentare/Referenzen räumen ihre Bilder mit ab.
+- Upload-Limit der App (`MAX_CONTENT_LENGTH`) von 1 MB auf 27 MB erhöht
+  (Meldung mit bis zu 5 Bildern).
+
+## [0.7.0] – 2026-07-02
+
+Anmeldung vollständig auf Azure Entra ID (Easy Auth) umgestellt; der lokale
+Passwort-Login ist entfernt. Das einzige verbleibende Passwort ist das
+Gast-Passwort für Mitarbeitende.
+
+### Entfernt
+- **Lokaler Passwort-Login**: Routen `/login`, `/logout`, `/setup`, die
+  komplette `/api/users`-Familie inkl. „Eigenes Passwort ändern", die
+  Templates `login.html`/`setup.html`, die Benutzer-Panels in `benutzer.html`,
+  das Notfall-CLI `manage_users.py` und das Regelmodul `user_management.py`.
+- `db.get_users()`/`db.save_users()` und die `users`-Tabellendefinition.
+  Bestehende Datenbanken behalten die (nun ungenutzte) Tabelle; sie kann
+  manuell gelöscht werden (`DROP TABLE users;`).
+
+### Hinzugefügt
+- **Identität aus Easy Auth**: Die App liest den UPN aus
+  `X-MS-CLIENT-PRINCIPAL-NAME` (nur im Produktionsmodus vertraut; App Service
+  entfernt clientseitige Kopien am Edge). Audit-Einträge und Kommentar-Autoren
+  tragen den UPN; die UI zeigt den Kurznamen (Vorname aus dem UPN).
+- **Rollen per App-Setting**: `ADMIN_USERS` (Verwaltung: Gastzugang, Backup)
+  und `TEAM_USERS` (Dashboard/Archiv/Protokoll) als UPN-Listen
+  (Komma/Semikolon, case-insensitiv); Admins zählen automatisch zum Team.
+  Tenant-Konten ohne Rolle sehen nur die Startseite und den Gast-Flow.
+  `provision.ps1` nimmt die Listen per `-AdminUsers`/`-TeamUsers` entgegen.
+- **Tests** für die Auth-Grenze (`tests/test_auth.py`): 401 ohne Identität,
+  403 ohne Rolle, Admin-Pflicht für `/api/backup`, Case-Insensitivität,
+  Gast-Flow mit richtigem/falschem Passwort, entfernte Login-Routen.
+
+### Geändert
+- **Fail-safe-Default**: `REQUIRE_LOGIN` ist auf App Service automatisch aktiv
+  (`WEBSITE_SITE_NAME` gesetzt) — ein fehlendes App-Setting führt nicht mehr
+  in den „jeder ist Admin"-Dev-Modus.
+- **CI/CD**: Deploy-Workflow triggert auf `main` (statt des gemergten
+  Feature-Branches `Azure-implementation`).
+- „Abmelden" führt auf `/.auth/logout` (Entra-Sitzung), `benutzer.html` ist
+  jetzt die admin-only Seite „Verwaltung" (Gastzugang + Datensicherung),
+  Startseite verlinkt das Dashboard nur noch für Team-Mitglieder.
+- Doku/Kommentare bereinigt (JSON-Store-Reste in `startup.sh`/`dev.py`/
+  `.deployment`, `README.md`, `DEPLOY-AZURE.md`, `config.example.ini`);
+  Hinweis auf den 2-Jahres-Ablauf des Easy-Auth-Client-Secrets ergänzt.
+
+## [0.6.0] – 2026-07-02
+
+Betrieb im AuCom-Azure-Tenant: Easy Auth, CI/CD, Provisionierung, Backup.
+
+### Hinzugefügt
+- **Backup-Download** für Admins: `GET /api/backup` liefert einen konsistenten
+  Snapshot der SQLite-DB (SQLite-Online-Backup-API, `db.backup_sqlite_to()`);
+  neues Panel „Datensicherung" in der Benutzerverwaltung. Jeder Download wird
+  im Protokoll vermerkt. Bei Betrieb mit `DATABASE_URL` (Nicht-SQLite)
+  antwortet der Endpoint 400 — Backups macht dann der Datenbankdienst.
+- **CI/CD:** GitHub-Actions-Workflow `.github/workflows/deploy-azure.yml`
+  (Tests + Zip-Deploy auf App Service, Publish-Profile-Secret).
+- **Provisionierung:** idempotentes Skript `deploy/provision.ps1` (az CLI):
+  Resource Group, Linux-Plan B1, Web App Python 3.12, App Settings,
+  Entra-App-Registrierung und Easy Auth („Require authentication").
+- **Tests:** pytest-Grundlage (`requirements-dev.txt`, `tests/`) mit Tests für
+  Backup-Funktion, Endpoint und UI-Einbindung.
+
+### Geändert
+- `DEPLOY-AZURE.md`/`README.md`: Zwei-Schichten-Anmeldung (Entra vor der App),
+  Provisionierung per Skript, Deploy per GitHub Actions, Backup-Anleitung.
+
+## [0.5.1] – 2026-06-19
+
+Laufende Ticketnummer.
+
+### Hinzugefügt
+- **Laufende Nummerierung** je Ticket (`nr`): monotoner, nie wiederverwendeter
+  Zähler – auch nach dem Löschen eines Tickets zählt er weiter (kein Recycling).
+  Der Zählerstand liegt persistent in der `kv`-Tabelle (`ticket_seq`).
+- `db.next_ticket_nr()` vergibt die nächste Nummer atomar (eine Transaktion);
+  in `add_ticket()` unter dem `_data_lock` aufgerufen, sodass die Reihenfolge der
+  Nummern der Einfügereihenfolge entspricht.
+- **Einmalige Migration** `db._migrate_ticket_nr()` beim Start: vergibt
+  bestehenden Tickets ohne Nummer in rowid-Reihenfolge eine `nr` und setzt den
+  Zähler entsprechend. Idempotent. Läuft nach dem Legacy-Import (schreibt in
+  `kv`, was sonst den „Tabelle leer“-Check des Gast-Imports stören würde).
+- Anzeige der Nummer als `#N` in der Ticket-Karte und im Detail-Modal
+  (`dashboard.html`); die Gast-Bestätigung nennt die vergebene Ticketnummer
+  (`gast_ticket.html`, API `/api/gast/tickets` liefert nun `nr` mit).
+  Das Protokoll-Kürzel (`ticket_summary`) wird mit `#N` vorangestellt.
+
+### Hinweis
+- Backward-kompatibel: Legacy-Tickets ohne `nr` rendern ohne Badge
+  (`normalize_ticket` setzt `nr=None`), erhalten die Nummer aber bei der
+  Migration. Dateien: `db.py`, `dev.py`, `templates/dashboard.html`,
+  `templates/gast_ticket.html`, `version.py`.
+
+## [0.5.0] – 2026-06-18
+
+Datenhaltung von JSON-Dateien auf **SQLite** (SQLAlchemy) umgestellt – atomare,
+transaktionssichere Speicherung statt Ganzdatei-Rewrites. Verhalten der App nach
+außen unverändert.
+
+### Geändert – Persistenz
+- **Neu `db.py`** (SQLAlchemy Core): Tabellen `tickets`/`users`/`audit`/`kv`
+  (Gast-Konfig), jeweils mit JSON-`data`-Spalte – die App arbeitet weiter mit
+  denselben dicts/lists. Engine über `DATABASE_URL`; Default
+  `sqlite:///<DATA_DIR>/app.db`.
+- **Einmaliger Auto-Import:** beim ersten Start werden vorhandene
+  `tickets.json`/`users.json`/`audit.json`/`guest.json` aus `DATA_DIR` in die DB
+  übernommen (nur wenn die jeweilige Tabelle leer ist).
+- `dev.py`: `load/save_tickets`, `load_users`/`_read_users_raw`/`users_state`/
+  `save_users`, Gast-Funktionen und `audit()` lesen/schreiben jetzt über `db.py`.
+  Der mtime-Cache für `users.json` entfällt (DB-Query pro Request ist günstig);
+  die In-Process- und Cross-Process-Locks bleiben (1 Worker bleibt Pflicht).
+- `manage_users.py`: nutzt dieselbe DB (`db.py`), legt sie bei Bedarf an.
+- **`SQLAlchemy==2.0.36`** in `requirements.txt`. SQLite braucht keinen Treiber;
+  für PostgreSQL/Azure SQL `DATABASE_URL` + passenden Treiber ergänzen.
+
+### Hinweis
+- SQLite ist auf Azure App Service nur bei **1 Instanz / 1 Worker** sicher
+  (Azure-Files-Locking). Für Scale-out `DATABASE_URL` auf PostgreSQL Flexible
+  Server bzw. Azure SQL setzen – kein Code-Umbau nötig (SQLAlchemy). Details in
+  [`DEPLOY-AZURE.md`](DEPLOY-AZURE.md).
+- Dateien: `db.py` (neu), `dev.py`, `manage_users.py`, `requirements.txt`,
+  `config.example.ini`, `DEPLOY-AZURE.md`, `README.md`, `version.py`.
+
+## [0.4.0] – 2026-06-18
+
+Azure-Implementierung: Aus der selbst gehosteten Windows-Anwendung wird eine
+**reine WSGI-App** (`dev:app`) für **Azure App Service**. App Service terminiert
+HTTPS am Edge und serviert die App über seinen eigenen gunicorn. Self-Hosting
+(cheroot), Windows-Dienst, Admin-Konsole, der Inno-Setup-Installer samt
+Code-Signing und alle `.bat`/`.cmd`-Skripte entfallen.
+
+### Hinzugefügt – App-Service-Deployment
+- `startup.sh` (gunicorn-Startup, bewusst **1 Worker** wegen des JSON-Stores),
+  `.deployment` (Oryx-Build aus `requirements.txt`), `.gitattributes`
+  (`*.sh` → LF) und **`DEPLOY-AZURE.md`** (Plan/Region/SKU, App-Settings,
+  Startup Command, TLS, Entra-ID-Easy-Auth, Datenbank-Migration vor Scale-out).
+
+### Entfernt – HTTPS-Zertifikatsverwaltung
+- `cert_manager.py` und `generate_cert.py` gelöscht, ebenso die Web-Seite
+  „Zertifikat" (`templates/zertifikat.html`) samt aller `/api/zertifikat/*`-
+  Endpunkte. Abhängigkeit `cryptography` entfernt. Einstellungen `SSL_CERT`,
+  `SSL_KEY`, `HTTP_PORT` entfallen. TLS macht jetzt Azure App Service.
+
+### Entfernt – Self-Hosting, Installer, Konsole, Skripte
+- **cheroot-Self-Hosting:** `server.py`, `win_service.py` (Windows-Dienst),
+  `admin_console.py` (Admin-Konsole) und `server_runtime.py` gelöscht. Die
+  Datenpfad-Auflösung lebt jetzt im schlanken `config.py`.
+- **Inno-Setup-Installer komplett entfernt:** `installer/` (`SupportTickets.iss`,
+  `Build-Setup.ps1`, `New-Release.ps1`, `app.ico`, `wizardsmall.bmp`,
+  `hinweis.txt`) und `installer_apply.py` gelöscht – inkl. Code-Signing
+  (`New-SigningCert.ps1`, `installer/signing/`).
+- **Alle Batch-/CMD-Skripte gelöscht:** `bootstrap.cmd`, `build-installer.bat`,
+  `new-release.bat`, `konsole.bat`, `server-und-konsole.bat`, `update.bat`.
+- **Web-Admin „Einstellungen" entfernt:** die Seiten Status / Server & Netzwerk
+  / Neustart (`templates/einstellungen.html`, `status.html`,
+  `server_einstellungen.html`) und ihre APIs (`/api/server/status|config|secret|
+  restart`) hingen am Self-Hosting (Statusdatei, Dienst, Port, Neustart) und sind
+  auf App Service gegenstandslos. Menü-Link „Einstellungen" entfernt.
+  Benutzerverwaltung und Audit-Protokoll bleiben.
+- Abhängigkeiten `cheroot` und `pywin32` aus `requirements.txt` entfernt.
+
+### Geändert
+- **ProxyFix** (`werkzeug`): die App vertraut den `X-Forwarded-*`-Headern, damit
+  Schema/Host/`is_secure` hinter dem TLS-terminierenden App Service stimmen –
+  nötig für Secure-Session-Cookies und die CSRF-Origin-Prüfung.
+- `SESSION_COOKIE_SECURE` wird nicht erzwungen, sondern per App-Setting
+  gesteuert (auf Azure `true` + „HTTPS Only"). Login/`SECRET_KEY` über die
+  App-Settings `REQUIRE_LOGIN=true` / `SECRET_KEY` setzen.
+- `python dev.py` startet weiterhin den Flask-Dev-Server (nur lokal, 127.0.0.1).
+- `README.md` / `config.example.ini` auf das App-Service-Modell umgeschrieben.
+
+### Migrationshinweis
+- **Betrieb:** App als `dev:app` auf Azure App Service deployen; App-Settings
+  `SECRET_KEY`, `REQUIRE_LOGIN=true`, `SESSION_COOKIE_SECURE=true`, `DATA_DIR`
+  (persistenter Speicher!) setzen, „HTTPS Only" aktivieren.
+- Vorhandene `config.ini`: `HTTPS_PORT`/`HTTP_PORT`/`SSL_CERT`/`SSL_KEY` entfernen.
+  `certs/` und `cert_config.json` werden nicht mehr verwendet.
+- Wer bisher den Windows-Dienst/Installer nutzte: dieser Weg entfällt – der
+  Betrieb läuft ausschließlich über Azure App Service.
+
+## [0.3.0] – 2026-06-17
+
+Vollständiger Code-Review von v0.2.1 (Bugs + Duplikate). Verhalten nach außen
+unverändert, abgesehen von den unten genannten Korrekturen.
+
+### Sicherheit / Datensicherheit
+- **users.json prozessübergreifend gesperrt:** Web-Server, Admin-Konsole und
+  `manage_users.py` (Notfall-CLI) sichern jede Lese-Ändern-Schreiben-Sequenz mit
+  einem gemeinsamen Datei-Lock (`io_utils.file_lock`). Bisher umgingen Konsole und
+  CLI den Server-Lock – gleichzeitige Änderungen konnten sich gegenseitig
+  überschreiben (verlorene Benutzer/Rollen).
+- **Audit-Log wird bei transientem Lesefehler nicht mehr geleert:** ein kurzzeitig
+  gesperrtes/unlesbares `audit.json` setzte zuvor den gesamten Verlauf auf einen
+  Eintrag zurück. Jetzt: Retry-Lesen; echte Korruption wird als
+  `audit.corrupt-<zeit>.json` beiseitegelegt, der Hauptverlauf bleibt erhalten.
+- **Atomare Writes kollidieren nicht mehr:** eindeutiger Temp-Dateiname pro
+  Schreibvorgang (statt fixem `.tmp`), sodass parallele Writer dieselbe Zieldatei
+  nicht mehr beschädigen können.
+- **Fehllogin blockiert keinen Worker-Thread mehr:** das feste `time.sleep(0.5)` pro
+  Fehlversuch entfällt (Slow-Hash + Lockout-Zähler genügen).
+
+### Behoben
+- `--service`-Start fängt Fehler beim App-/Server-Aufbau ab (kein kryptischer
+  Absturz, Statusdatei wird zuverlässig aufgeräumt) – analog zum Windows-Dienst.
+- Dienst-Logging kann sich nicht mehr in eine Endlosrekursion verfangen, wenn die
+  Logdatei zur Laufzeit unbeschreibbar wird (`_StreamToLogger` mit Reentrancy-Schutz).
+- `generate_cert.py` schreibt das Zertifikat jetzt an den konfigurierten
+  `SSL_CERT`/`SSL_KEY`-Pfad (vorher immer nach `certs/`, sodass der Server es nicht fand).
+- Windows-Schlüsselrechte (`harden_key_permissions`) gewähren der tatsächlichen
+  Dienst-Identität Lesezugriff und prüfen die Lesbarkeit nach – kein Aussperren mehr,
+  wenn der Dienst unter einem anderen Konto läuft.
+- HTTP→HTTPS-Weiterleitung behält den Query-String.
+- Windows-Dienst-Start nutzt `socket.gethostname()` direkt (kein None-Deref der
+  Statusdatei).
+- Konsole: `log N` lehnt negative/0-Werte ab; `_change_port` lehnt Ports < 1024 ab
+  (passend zur Eingabeaufforderung); belegter Port wertet Stop/Port-Wechsel-Ergebnis aus.
+- Zertifikat-Restlaufzeit rundet auf (kein „läuft in 0 Tagen ab" bei noch gültigem Cert).
+- Ticket-Pop-up: die im Speicher gehaltenen gesehenen IDs werden gekappt wie die
+  persistierte Liste – ein Archiv-Ticket erscheint nach Reload nicht erneut als „neu".
+
+### Geändert – intern (kein Verhaltensunterschied)
+- `io_utils.py` neu: `file_lock` (msvcrt/fcntl), `read_json` (Retry +
+  Korruptionstoleranz, ersetzt vier Kopien in `dev.py` u.a.), eindeutiger Temp-Name.
+- `server_runtime.cert_info()` delegiert SAN-/Gültigkeits-Parsing an `cert_manager`;
+  `write_status_file` nutzt `atomic_write_json`; `is_admin()` an einer Stelle (von
+  Konsole und Dienst genutzt); `cert_manager` stellt `iso`/`jsonify_cert_info` bereit.
+- Benutzerregeln-Orchestrierung (`apply_set_admin`/`apply_remove`/`describe_user`/
+  `prompt_new_password`) in `user_management.py` zusammengeführt (Konsole + CLI).
+- `apiFetch` (401/403-Redirect) und `showMsg` aus den Templates nach
+  `static/js/common.js` gezogen; Ticket-Eingabevalidierung als `_parse_ticket_input`
+  geteilt; Datenpfad-Auflösung an einer Stelle (`server_runtime.resolve_data_dir`).
+
+### Hinweis
+- **`DATA_DIR`-Standard vereinheitlicht:** Web-App und `manage_users.py` nutzen jetzt
+  denselben Default wie der Server (Windows: `%PROGRAMDATA%\IT-Support-Tickets`),
+  vorher `./data` neben dem Code. Im Normalbetrieb setzt der Installer `DATA_DIR`
+  ohnehin explizit. Wer das mitgelieferte `data/` weiterverwenden will, setzt
+  `DATA_DIR` in der `config.ini` auf dessen Pfad.
+
+## [0.2.1] – 2026-06-17
+
+### Sicherheit
+- **Löschen serverseitig auf das Archiv beschränkt:** `DELETE /api/tickets/<id>`
+  lehnt Tickets ab, die nicht den Status „Erledigt"/„Nicht lösbar" tragen (409).
+  Damit greift die in 0.1.3 nur in der UI umgesetzte Beschränkung jetzt auch bei
+  direkten API-Aufrufen.
+- **CSRF-Härtung:** zusätzlich zu `SameSite=Lax` prüft ein `before_request`-Hook
+  bei zustandsändernden Anfragen (POST/PATCH/DELETE) einen vorhandenen
+  `Origin`/`Referer`-Header gegen den Host; fremde Herkunft → 403.
+- **Benutzername-Prüfung:** reine Leerzeichen-Namen werden abgelehnt
+  (`validate_new_user`); gilt jetzt auch für `manage_users.py add`.
+
+### Behoben
+- `cert renew` in der Konsole meldete „Fertig", auch wenn `generate_cert.py`
+  fehlschlug – jetzt wird der Exitcode geprüft.
+- Atomare Schreibvorgänge lassen bei endgültigem Fehlschlag keine `.tmp`-Datei
+  mehr zurück.
+- Beschädigte `users.json`/`guest.json` (ungültiges JSON) wird jetzt geloggt
+  statt still verschluckt (das Fail-closed-Verhalten bleibt unverändert).
+
+### Geändert – intern (kein Verhaltensunterschied)
+- Gemeinsame Module gegen Code-Duplikate: `user_management.py` (Benutzerregeln:
+  Suche/Validierung/Letzter-Admin-Schutz/Passwort+Epoch/Erst-Admin) und
+  `io_utils.py` (atomare Writes). Genutzt von `dev.py`, `manage_users.py`,
+  `admin_console.py` und `cert_manager.py`; Passwort-Abfrage und
+  Letzter-Admin-Schutz liegen damit an genau einer Stelle.
+- `escapeHtml` aus sechs Templates in `static/js/common.js` zusammengeführt.
+- Dateien: `user_management.py` (neu), `io_utils.py` (neu),
+  `static/js/common.js` (neu), `dev.py`, `manage_users.py`, `admin_console.py`,
+  `cert_manager.py`, `templates/*.html`.
+
+### Offen
+- Größerer Frontend-Umbau (gemeinsames `base.html`, ausgelagerte
+  `fonts.css`/`base.css`, Inline-JS in eigene Dateien) steht noch aus – betrifft
+  alle 13 Templates, rein kosmetisch.
+
+## [0.2.0] – 2026-06-16
+
+### Neu – Ticket-Detailansicht (Popup)
+- **Klick auf ein Ticket öffnet ein Detail-Popup** mit erweiterten Infos und
+  Bearbeitungsfeldern. Klicks auf die Inline-Bedienelemente (Erledigt/Nicht
+  lösbar, Art/Priorität/Bearbeiter-Dropdowns) öffnen das Popup nicht.
+- **Rücksprache-Haken** „Bereits mit dem Nutzer gesprochen / kommuniziert":
+  beim Setzen wird automatisch Zeitpunkt und Bearbeiter festgehalten; dazu ein
+  kleines Notizfeld (wann/wie kommuniziert).
+- **Schritte-Checkliste:** Schritte dynamisch über „+ Schritt hinzufügen"
+  ergänzen (zu Beginn ein leeres Feld). Jeder Schritt hat eine
+  Erledigt-Checkbox; beim Abhaken wird automatisch die **Erledigt-Zeit**
+  gesetzt (bleibt erhalten, solange erledigt; wird beim Abwählen geleert).
+- **Kommentar-/Infoboxen:** mehrere frei editierbare Boxen, beliebig
+  hinzufügen/bearbeiten/löschen, jeweils mit Zeitstempel der letzten Änderung
+  und Autor.
+- **Archiv:** das Popup öffnet dort nur lesend (Felder deaktiviert).
+- Zeitstempel werden **serverseitig** vergeben (Client-Uhr wird nicht
+  vertraut). Das Frontend sendet den vollständigen Feldwert; der Server
+  gleicht ihn per Zeilen-ID gegen den gespeicherten Stand ab und setzt die
+  Zeitstempel autoritativ. Leere Schritte/Kommentare werden verworfen.
+- Neue Ticketfelder `ruecksprache`, `schritte`, `kommentare`; für ältere
+  Tickets über `normalize_ticket` rückwärtskompatibel mit Defaults befüllt.
+  `PATCH /api/tickets/<id>` akzeptiert die drei Felder zusätzlich (mit
+  Längen-/Anzahl-Limits) und protokolliert Änderungen im Audit-Log.
+- Dateien: `dev.py`, `templates/dashboard.html`
+
+### Geändert – Dashboard
+- Der **„✓ Erledigt"-Button** ist nicht mehr dunkel hinterlegt, sondern nutzt
+  dieselbe dezente Aufmachung wie „⊘ Nicht lösbar".
+- Dateien: `templates/dashboard.html`
+
+## [0.1.3] – 2026-06-16
+
+### Geändert – Zertifikatsverwaltung
+- **CA-Zwischenkette komplett entfernt.** Es gibt kein separates Upload-Feld,
+  keine `chain.pem` und keine `SSL_CHAIN`-Einstellung mehr. Stattdessen:
+  enthält die hochgeladene Zertifikatsdatei bereits Zwischenzertifikate
+  (Fullchain-PEM), werden diese automatisch erkannt und in die `cert.pem`
+  übernommen – der Server präsentiert die vollständige Kette aus einer Datei.
+- `validate_import()` / `import_certificate()` haben keinen `chain`-Parameter
+  mehr; das Backup/Rollback und der TLS-Adapter arbeiten nur noch mit
+  Zertifikat + Schlüssel.
+- Status-Anzeige „Kette ✓ / keine Kette" und das Feld `chain_vorhanden`
+  entfallen.
+- Migrationshinweis: Wer zuvor ein CA-Zertifikat mit *separater* Kette
+  importiert hatte, muss es einmal neu importieren (Kette jetzt Teil der
+  Zertifikatsdatei).
+- Dateien: `cert_manager.py`, `server_runtime.py`, `dev.py`,
+  `admin_console.py`, `installer_apply.py`, `config.example.ini`,
+  `templates/zertifikat.html`
+
+### Neu – Einstellungen-Bereich
+- **Neue Hub-Seite `/einstellungen`** (nur Admins) mit Kacheln zu Zertifikat,
+  Status und Server & Netzwerk sowie einem Neustart-Button.
+- **Status-Seite `/einstellungen/status`**: Server-Übersicht wie in der
+  Konsole (läuft/gestoppt, Modus/PID, Rechnername, Ports, erreichbare URLs,
+  Windows-Dienst, Zertifikat, Datenordner/Zähler), aktualisiert sich alle
+  5 Sekunden automatisch, inkl. Neustart-Button.
+- **Server & Netzwerk `/einstellungen/server`**: `config.ini` direkt im Web
+  editierbar (`HTTPS_PORT`, `HTTP_PORT`, `SESSION_HOURS`, `DATA_DIR`,
+  `SSL_CERT`, `SSL_KEY`); `SECRET_KEY` neu erzeugen; Anzeige der IP-Adressen
+  und erreichbaren URLs. Änderungen gelten nach einem Neustart.
+- Neue API-Endpunkte: `GET /api/server/status`, `GET|POST /api/server/config`,
+  `POST /api/server/secret`, `POST /api/server/restart`.
+- Schreibzugriff nutzt denselben Mechanismus wie die Konsole
+  (`admin_console._set_env_value`); die Eingabeprüfung wurde als
+  `admin_console.validate_setting()` herausgezogen und wird von Konsole und
+  Web gemeinsam genutzt. Nicht beschreibbare `config.ini` (Dateirechte) wird
+  abgefangen und gemeldet statt zu crashen.
+- Im Kopf-Menü ersetzt **„Einstellungen"** den bisherigen „Zertifikat"-Link;
+  die Zertifikat-Seite verlinkt zurück auf „← Einstellungen".
+  „Benutzer verwalten" bleibt ein eigener Menüpunkt.
+- Dateien: `dev.py`, `admin_console.py`, `templates/einstellungen.html` (neu),
+  `templates/status.html` (neu), `templates/server_einstellungen.html` (neu),
+  `templates/dashboard.html`, `templates/zertifikat.html`
+
+### Neu / Geändert – Dashboard-Filter
+- **Neuer Filter „Nach Priorität"** (Niedrig/Mittel/Hoch/Dringend mit Anzahl),
+  platziert direkt hinter „Nach Art". Backend liefert dafür `by_prioritaet`
+  in der Ticket-Summary.
+- **Neue Sortierung** (Dropdown „↕️ Sortierung"): *Neueste zuerst* (Standard)
+  oder *Älteste zuerst* – sortiert Datumsgruppen und Tickets innerhalb eines
+  Tages; bleibt über den Auto-Refresh erhalten.
+- **Filter-Reihenfolge angepasst:** „Nach Betreff" ans Ende verschoben;
+  „Nach Bearbeiter" und „Nach Nutzer" getauscht.
+  Neue Reihenfolge: Suche → Sortierung → (Status, nur Archiv) → Art →
+  Priorität → Bearbeiter → Nutzer → Betreff.
+- Dateien: `dev.py`, `templates/dashboard.html`
+
+### Sicherheit
+- **„✕ Löschen"-Button im Dashboard entfernt.** Tickets können nur noch über
+  das **Archiv** gelöscht werden, um versehentliches Löschen offener Tickets
+  zu vermeiden.
+- Hinweis: Dies ist eine UI-Maßnahme. Der Endpunkt `DELETE /api/tickets/<id>`
+  löscht weiterhin jedes Ticket, wenn er direkt aufgerufen wird – eine
+  serverseitige Beschränkung auf archivierte Tickets ist noch offen.
+- Dateien: `templates/dashboard.html`
+
+[0.2.1]: #
+[0.2.0]: #
+[0.1.3]: #

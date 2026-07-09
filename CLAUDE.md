@@ -46,8 +46,48 @@ Rollenmodell: `ADMIN_USERS` (Verwaltung: Zugangs-Passwort, Backup) und
 alle übrigen Tenant-Konten können nur Tickets melden. Alle Zeitstempel werden
 serverseitig vergeben; Aktionen landen im Audit-Protokoll.
 
+## Arbeitsrichtlinie
+
+Grundsätze für jede Arbeit an diesem Code (gelten für alle Beiträge).
+
+### 1. Think Before Coding
+- Keine Annahmen raten – bei Unklarheit fragen statt raten.
+- Mehrere Interpretationen offenlegen, nicht stillschweigend eine wählen.
+- Einfachere Alternative vorschlagen, wenn vorhanden.
+- Bei Verwirrung stoppen und konkret benennen, was unklar ist.
+
+### 2. Simplicity First
+- Minimalcode, der das Problem löst. Nichts Spekulatives.
+- Keine Features über die Anfrage hinaus.
+- Keine Abstraktionen für Einmal-Code.
+- Keine Flexibilität/Konfigurierbarkeit, die nicht verlangt wurde.
+- Kein Error-Handling für unmögliche Szenarien.
+- Wenn 200 Zeilen auch 50 sein könnten: umschreiben.
+- Test: Würde ein Senior-Entwickler das als overcomplicated bezeichnen? Wenn ja, vereinfachen.
+
+### 3. Surgical Changes
+- Nur anfassen, was nötig ist.
+- Keine "Verbesserung" von angrenzendem Code, Kommentaren oder Formatierung.
+- Kein Refactoring von Dingen, die nicht kaputt sind.
+- Bestehenden Stil beibehalten, auch wenn man es anders machen würde.
+- Toten Code, der nicht zur Anfrage gehört, nur erwähnen – nicht löschen.
+- Durch eigene Änderungen verwaiste Imports/Variablen/Funktionen entfernen.
+- Test: Jede geänderte Zeile muss sich direkt auf die Anfrage zurückführen lassen.
+
+### 4. Goal-Driven Execution
+- Erfolgskriterien definieren, bis Verifikation loopen.
+- "Validierung hinzufügen" → "Tests für ungültige Inputs schreiben, dann bestehen lassen"
+- "Bug fixen" → "Test schreiben, der ihn reproduziert, dann fixen"
+- "X refactoren" → "Tests vor und nach sicherstellen"
+- Bei Multi-Step-Aufgaben kurzen Plan nennen:
+  1. [Schritt] → verify: [Check]
+  2. [Schritt] → verify: [Check]
+  3. [Schritt] → verify: [Check]
+
 ## Arbeitsregeln
 
+- **[TODO.md](TODO.md) beachten** — dort stehen offene Aufgaben und Ideen. Vor
+  der Arbeit reinschauen; Umgesetztes direkt abhaken.
 - **`main` deployt automatisch in die Produktion** (GitHub Actions bei jedem
   Push). Änderungen laufen immer über Feature-Branch + Pull Request.
 - **Nie eigenständig nach `main` mergen oder pushen** — vorher immer

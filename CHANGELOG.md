@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.9.1] – 2026-07-09
+
+Kleinere Doku-Anpassung.
+
+### Hinzugefügt
+- **Abschnitt „Arbeitsrichtlinie" in [CLAUDE.md](CLAUDE.md)**: allgemeine
+  Grundsätze für die Arbeit am Code (Think Before Coding, Simplicity First,
+  Surgical Changes, Goal-Driven Execution) — gelten damit projektweit für
+  beide Entwickler.
+- **[TODO.md](TODO.md)** als gepflegte Liste offener Aufgaben, plus Verweis
+  darauf in den Arbeitsregeln.
+
 ## [0.9.0] – 2026-07-06
 
 Supporter-Workflow: Tickets zeigen jetzt, ob jemand aktiv daran arbeitet

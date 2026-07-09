@@ -13,16 +13,13 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - `keywords` bleiben **intern** erhalten — sie speisen die automatische
     Typ-Klassifizierung (Fehler/Aufgabe) und die Volltextsuche.
 
-- [ ] **MS-Login für alle Benutzer**
-  - Geteiltes „Mitarbeiter"-Passwort **abschaffen**; jeder Tenant-Nutzer meldet
+- [x] **MS-Login für alle Benutzer** *(v0.10.0: umgesetzt)*
+  - Geteiltes „Mitarbeiter"-Passwort **abgeschafft**; jeder Tenant-Nutzer meldet
     direkt über Entra (Easy Auth steht in Prod ohnehin vor der App).
-  - Melder-Name automatisch aus der Identität (UPN/Anzeigename) vorbelegen
-    statt Freitext.
+  - Melder-Name fest aus der Identität (voller Anzeigename aus den
+    Easy-Auth-Claims, Fallback UPN) statt Freitext.
   - Neues Feld **„Ansprechpartner"** als *zusätzlicher Rückfrage-Kontakt*
-    (freie Angabe, z. B. Name/Telefon/Abteilung) — Melder bleibt die fixe
-    Entra-Identität.
-  - Betrifft u. a.: Staff-Passwort-Flow (`dev.py` `/mitarbeiter*`, kv-Key
-    `staff`), Meldeformular, Admin-Seite `/benutzer`.
+    (freie Angabe, optional) — im Melder- *und* Team-Formular.
 
 - [ ] **Automatische Prio-Einschätzung** nach Schwere des Problems
   - **Regelbasiert**: feste Stichwort-/Muster-Liste im Text hebt die Prio

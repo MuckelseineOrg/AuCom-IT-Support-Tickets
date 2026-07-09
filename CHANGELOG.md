@@ -4,6 +4,29 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.10.0] – 2026-07-09
+
+MS-Login für alle: Das geteilte Mitarbeiter-Passwort entfällt. Da Easy Auth
+(Entra) ohnehin jede*n im Tenant authentifiziert, kann jede angemeldete Person
+direkt Tickets melden. Der Melder ist die feste Entra-Identität.
+
+### Hinzugefügt
+- **Ansprechpartner** – optionales Freitextfeld beim Anlegen (Melder-Formular
+  *und* Team-/Dashboard-Formular) als zusätzlicher Rückfrage-Kontakt (z. B.
+  Name/Abteilung/Telefon). Wird im Detail-Dialog und in der Teams-Karte
+  angezeigt, sofern gefüllt.
+- **Melder-Name aus der Identität**: Das Meldeformular zeigt den angemeldeten
+  Namen (voller Anzeigename aus den Easy-Auth-Claims, Fallback UPN) fest an;
+  der Server setzt ihn autoritativ (Client-Eingaben werden ignoriert).
+
+### Geändert
+- **Ticket melden ohne Passwort**: `/mitarbeiter` zeigt direkt das Formular;
+  jede*r im Tenant kann melden.
+
+### Entfernt
+- **Geteiltes Mitarbeiter-Passwort** samt Verwaltung (Login-Seite, Passwort-
+  Setzen/-Deaktivieren unter „Verwaltung", Fehlversuch-Sperre, kv-Speicher).
+
 ## [0.9.4] – 2026-07-09
 
 Kleinere UI-Anpassung.

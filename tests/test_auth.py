@@ -4,17 +4,38 @@ Modell: Vor der App sitzt Azure Easy Auth (nur AuCom-Entra-Konten). Die App
 liest die Identitaet aus X-MS-CLIENT-PRINCIPAL-NAME (von App Service gesetzt,
 clientseitige Kopien werden am Edge entfernt) - aber NUR bei REQUIRE_LOGIN=true.
 Rollen kommen aus den App-Settings ADMIN_USERS/TEAM_USERS (UPN-Listen,
-case-insensitiv). Einen lokalen Passwort-Login gibt es nicht mehr; das einzige
-verbleibende Passwort ist das Mitarbeiter-Passwort.
+case-insensitiv). Ein Passwort gibt es nicht mehr: jeder Tenant-Nutzer meldet
+Tickets direkt über die Entra-Identität (v0.10.0).
 """
+import base64
+import json
+
 import pytest
 
 import dev
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
+PRINCIPAL_CLAIMS = "X-MS-CLIENT-PRINCIPAL"
 ADMIN = "moritz.fleuter@aucom.com"
 TEAM = "tobias.tester@aucom.com"
 STRANGER = "max.mustermann@aucom.com"
+
+
+def _principal_header(name, upn):
+    """Baut den X-MS-CLIENT-PRINCIPAL-Header, wie Easy Auth ihn liefert
+    (Base64-JSON mit Claims)."""
+    payload = {"auth_typ": "aad", "claims": [
+        {"typ": "name", "val": name},
+        {"typ": "preferred_username", "val": upn},
+    ]}
+    return base64.b64encode(json.dumps(payload).encode()).decode()
+
+
+def _all_tickets(client):
+    """Alle Tickets (flach) über die Team-API, unabhängig von der Datums-
+    Gruppierung."""
+    grouped = client.get("/api/tickets", headers={PRINCIPAL: ADMIN}).get_json()
+    return [t for day in grouped.values() for t in day]
 
 
 @pytest.fixture()
@@ -112,35 +133,8 @@ def test_landing_has_no_local_login_link(client):
 
 
 # ---------------------------------------------------------------------------
-# Mitarbeiter-Flow (das einzige Passwort der App)
+# Melder-Flow (Identität statt Passwort)
 # ---------------------------------------------------------------------------
-
-def test_staff_flow_with_staff_password(client, prod):
-    with dev.app.test_request_context():
-        dev.set_staff_password("streng-geheim")
-
-    resp = client.post("/mitarbeiter", data={"password": "streng-geheim"},
-                       headers={PRINCIPAL: STRANGER})
-    assert resp.status_code == 302  # eingeloggt -> Ticketformular
-
-    resp = client.post("/api/mitarbeiter/tickets", headers={PRINCIPAL: STRANGER},
-                       json={"user": "Max", "message": "Maus defekt"})
-    assert resp.status_code == 201
-
-
-def test_staff_wrong_password_rejected(client, prod):
-    with dev.app.test_request_context():
-        dev.set_staff_password("streng-geheim")
-
-    resp = client.post("/mitarbeiter", data={"password": "falsch"},
-                       headers={PRINCIPAL: STRANGER})
-    assert resp.status_code == 200
-    assert "Passwort falsch" in resp.get_data(as_text=True)
-
-    resp = client.post("/api/mitarbeiter/tickets", headers={PRINCIPAL: STRANGER},
-                       json={"user": "Max", "message": "Maus defekt"})
-    assert resp.status_code == 401
-
 
 def test_old_gast_url_redirects_to_mitarbeiter(client):
     resp = client.get("/gast")
@@ -148,11 +142,70 @@ def test_old_gast_url_redirects_to_mitarbeiter(client):
     assert resp.headers["Location"].endswith("/mitarbeiter")
 
 
-def test_ui_texts_say_mitarbeiter_not_gast(client):
+def test_landing_has_no_password_prompt(client):
     landing = client.get("/").get_data(as_text=True)
-    assert "Mitarbeiter-Passwort" in landing
-    assert "Gast-Passwort" not in landing
+    assert "Passwort" not in landing
+    assert "Gast" not in landing
 
-    login = client.get("/mitarbeiter").get_data(as_text=True)
-    assert "Mitarbeiter-Passwort" in login
-    assert "Gast" not in login
+
+# ---------------------------------------------------------------------------
+# MS-Login für alle (v0.10.0): Identität statt Mitarbeiter-Passwort
+# ---------------------------------------------------------------------------
+
+def test_display_name_from_claims(client, prod):
+    with dev.app.test_request_context(headers={
+            PRINCIPAL: ADMIN,
+            PRINCIPAL_CLAIMS: _principal_header("Moritz Fleuter", ADMIN)}):
+        assert dev.principal_display_name() == "Moritz Fleuter"
+
+
+def test_display_name_falls_back_to_upn(client, prod):
+    with dev.app.test_request_context(headers={PRINCIPAL: ADMIN}):
+        assert dev.principal_display_name() == ADMIN
+
+
+def test_any_identity_can_create_ticket_without_password(client, prod):
+    resp = client.post("/api/mitarbeiter/tickets", headers={PRINCIPAL: STRANGER},
+                       json={"message": "Maus defekt"})
+    assert resp.status_code == 201
+
+
+def test_reporter_name_comes_from_identity(client, prod):
+    client.post("/api/mitarbeiter/tickets",
+                headers={PRINCIPAL: ADMIN,
+                         PRINCIPAL_CLAIMS: _principal_header("Moritz Fleuter", ADMIN)},
+                json={"user": "Fremder Name", "message": "Bildschirm schwarz"})
+    ticket = next(t for t in _all_tickets(client)
+                  if t["nachricht"] == "Bildschirm schwarz")
+    assert ticket["nutzer"] == "Moritz Fleuter"
+
+
+def test_ansprechpartner_stored_via_reporter_form(client, prod):
+    client.post("/api/mitarbeiter/tickets", headers={PRINCIPAL: STRANGER},
+                json={"message": "Telefon klingelt nicht",
+                      "ansprechpartner": "Anna, Buchhaltung, -123"})
+    ticket = next(t for t in _all_tickets(client)
+                  if t["nachricht"] == "Telefon klingelt nicht")
+    assert ticket["ansprechpartner"] == "Anna, Buchhaltung, -123"
+
+
+def test_ansprechpartner_stored_via_team_form(client, prod):
+    resp = client.post("/api/tickets", headers={PRINCIPAL: ADMIN},
+                       json={"user": "Max", "message": "Drucker offline",
+                             "ansprechpartner": "Tom, IT, -456"})
+    assert resp.status_code == 201
+    assert resp.get_json()["ansprechpartner"] == "Tom, IT, -456"
+
+
+def test_staff_admin_endpoints_removed(client, prod):
+    assert client.get("/api/mitarbeiter", headers={PRINCIPAL: ADMIN}).status_code == 404
+    assert client.post("/api/mitarbeiter/password", headers={PRINCIPAL: ADMIN},
+                       json={"password": "x" * 8}).status_code == 404
+    assert client.delete("/api/mitarbeiter", headers={PRINCIPAL: ADMIN}).status_code == 404
+    assert client.get("/mitarbeiter/logout", headers={PRINCIPAL: ADMIN}).status_code == 404
+
+
+def test_mitarbeiter_page_shows_form_without_password(client, prod):
+    html = client.get("/mitarbeiter", headers={PRINCIPAL: STRANGER}).get_data(as_text=True)
+    assert "Ticket erstellen" in html
+    assert "Passwort" not in html

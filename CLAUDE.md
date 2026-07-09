@@ -41,7 +41,7 @@ es nur auf App Service (`REQUIRE_LOGIN` dort automatisch aktiv).
 | [deploy/provision.ps1](deploy/provision.ps1) | Azure-Provisionierung (az CLI) |
 | [.github/workflows/deploy-azure.yml](.github/workflows/deploy-azure.yml) | CI/CD: Tests + Deploy bei Push auf `main` |
 
-Rollenmodell: `ADMIN_USERS` (Verwaltung: Zugangs-Passwort, Backup) und
+Rollenmodell: `ADMIN_USERS` (Verwaltung: Backup) und
 `TEAM_USERS` (Dashboard/Archiv/Protokoll) als UPN-Listen in App-Settings;
 alle übrigen Tenant-Konten können nur Tickets melden. Alle Zeitstempel werden
 serverseitig vergeben; Aktionen landen im Audit-Protokoll.

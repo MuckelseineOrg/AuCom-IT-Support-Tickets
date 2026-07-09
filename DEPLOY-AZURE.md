@@ -3,10 +3,10 @@
 Die App ist eine reine WSGI-App (`dev:app`). App Service terminiert HTTPS am
 Edge und serviert sie über gunicorn (`startup.sh`, bewusst **1 Worker**).
 Davor sitzt **Easy Auth** (Entra ID): nur Konten aus dem AuCom-Tenant erreichen
-die App überhaupt. Einen eigenen Passwort-Login hat die App nicht mehr — die
+die App überhaupt. Einen eigenen Passwort-Login hat die App nicht — die
 Identität kommt aus dem Easy-Auth-Header, Rollen aus den App-Settings
-`ADMIN_USERS`/`TEAM_USERS`; Mitarbeitende ohne Rolle melden Tickets über
-`/mitarbeiter` mit dem Mitarbeiter-Passwort.
+`ADMIN_USERS`/`TEAM_USERS`; Konten ohne Rolle melden Tickets über
+`/mitarbeiter` direkt über ihre Identität.
 
 > ⚠️ **Wichtigste Einschränkung:** SQLite auf dem `/home`-Share ist nur mit
 > **EINER Instanz und EINEM Worker** sicher. Vor jedem Scale-out `DATABASE_URL`
@@ -60,8 +60,8 @@ Actions* als Secret **`AZURE_WEBAPP_PUBLISH_PROFILE`** speichern.
    Steltig; Team (IT-Support) = Alex Neemann; alle übrigen Konten sind
    Melder.
 2. `https://aucom-it-tickets.azurewebsites.net` aufrufen → Microsoft-Login
-   (Entra) → als Admin unter „Verwaltung" das Mitarbeiter-Passwort setzen,
-   damit Mitarbeitende über `/mitarbeiter` Tickets melden können.
+   (Entra). Jede*r im Tenant kann sofort über `/mitarbeiter` Tickets melden —
+   kein Passwort mehr nötig.
 
 ## 4. Datensicherung
 
@@ -77,11 +77,11 @@ Datei per SSH/Kudu nach `/home/data/app.db` legen, App starten.
    Externe ohne AuCom-Konto haben keinen Zugriff (gewollt). Die App liest die
    Identität aus `X-MS-CLIENT-PRINCIPAL-NAME` (von App Service gesetzt;
    clientseitig mitgeschickte Kopien werden am Edge entfernt).
-2. **Rollen:** `ADMIN_USERS` = Verwaltung (Mitarbeiter-Zugang, Backup) + Dashboard;
+2. **Rollen:** `ADMIN_USERS` = Verwaltung (Backup) + Dashboard;
    `TEAM_USERS` = Dashboard/Archiv/Protokoll. Änderungen wirken nach dem
    Neustart der App (App-Settings-Änderung startet die App automatisch neu).
-3. **Alle übrigen Tenant-Konten** sehen nur die Startseite und können mit dem
-   Mitarbeiter-Passwort Tickets erstellen — das einzige Passwort der App.
+3. **Alle übrigen Tenant-Konten** sehen nur die Startseite und können dort
+   direkt über ihre Identität Tickets erstellen — kein Passwort.
 4. **Abmelden** führt auf `/.auth/logout` (beendet die Entra-Sitzung der App).
 
 ## Teams-Benachrichtigung (optional)

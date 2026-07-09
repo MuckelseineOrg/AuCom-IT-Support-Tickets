@@ -672,6 +672,10 @@
                         <input type="text" id="testUser" placeholder="z.B. Max Mustermann">
                     </div>
                     <div class="form-group">
+                        <label>Ansprechpartner (optional)</label>
+                        <input type="text" id="testAnsprechpartner" placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung / Telefon">
+                    </div>
+                    <div class="form-group">
                         <label>Art</label>
                         <select id="testTyp">
                             <option value="">Automatisch erkennen</option>
@@ -1223,6 +1227,7 @@
             const fehler = document.getElementById('testFehler').value.trim();
             const typ = document.getElementById('testTyp').value;
             const bearbeiter = document.getElementById('testBearbeiter').value;
+            const ansprechpartner = document.getElementById('testAnsprechpartner').value.trim();
 
             if (!user || !message) {
                 alert('Bitte Nutzer und Nachricht eingeben');
@@ -1233,11 +1238,12 @@
                 const response = await apiFetch(`${API_BASE}/tickets`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ user, message, fehler, typ, bearbeiter })
+                    body: JSON.stringify({ user, message, fehler, typ, bearbeiter, ansprechpartner })
                 });
 
                 if (response.ok) {
                     document.getElementById('testUser').value = '';
+                    document.getElementById('testAnsprechpartner').value = '';
                     document.getElementById('testFehler').value = '';
                     document.getElementById('testMessage').value = '';
                     document.getElementById('testTyp').value = '';
@@ -1333,6 +1339,7 @@
                     ${t.status ? `<span class="ticket-status status-${STATUS_CLASS[t.status] || ''}">${STATUS_ICON[t.status] || ''} ${escapeHtml(t.status)}</span>` : ''}
                     <h2>${escapeHtml(t.fehler || '')}</h2>
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
+                    ${t.ansprechpartner ? `<div class="modal-meta">📞 Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
                 </div>
                 <button class="modal-close" onclick="closeModal()" title="Schließen">×</button>`;
 

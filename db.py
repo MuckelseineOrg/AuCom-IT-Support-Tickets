@@ -1,4 +1,4 @@
-"""SQLite-backed persistence (SQLAlchemy Core) for tickets, audit and staff config.
+"""SQLite-backed persistence (SQLAlchemy Core) for tickets and audit.
 
 Replaces the previous JSON-file store. Each entity is kept as a row with a JSON
 ``data`` column, so the application keeps working with the same plain dicts/lists
@@ -38,8 +38,7 @@ audit_t = Table(
     Column("seq", Integer, primary_key=True, autoincrement=True),
     Column("data", Text, nullable=False),
 )
-# Generic single-row store for small singletons (currently the staff config
-# and small counters).
+# Generic single-row store for small singletons (e.g. small counters).
 kv_t = Table(
     "kv", metadata,
     Column("key", String, primary_key=True),
@@ -103,27 +102,8 @@ def _dumps(obj):
 # ---------------------------------------------------------------------------
 
 def init_db():
-    """Create tables (idempotent) and run one-time migrations."""
+    """Create tables (idempotent)."""
     metadata.create_all(engine())
-    _migrate_guest_key()
-
-
-def _migrate_guest_key():
-    """v0.8.0: the shared employee password used to live under kv key 'guest'
-    (the flow was called guest access). Rename the row to 'staff' once,
-    keeping hash and epoch so nobody has to reconfigure after the deploy."""
-    with engine().begin() as conn:
-        staff = conn.execute(
-            select(kv_t.c.key).where(kv_t.c.key == "staff")).first()
-        guest = conn.execute(
-            select(kv_t.c.data).where(kv_t.c.key == "guest")).first()
-        if guest is not None and staff is None:
-            data = json.loads(guest[0])
-            if isinstance(data, dict):
-                data["title"] = "Mitarbeiter AuCom"
-            conn.execute(insert(kv_t).values(key="staff", data=_dumps(data)))
-        if guest is not None:
-            conn.execute(delete(kv_t).where(kv_t.c.key == "guest"))
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +258,7 @@ def append_audit(entry, max_entries):
 
 
 # ---------------------------------------------------------------------------
-# Generic kv access + staff config (single row in kv, key 'staff')
+# Generic kv access
 # ---------------------------------------------------------------------------
 
 def get_kv(key):
@@ -299,15 +279,6 @@ def set_kv(key, value):
             conn.execute(update(kv_t).where(kv_t.c.key == key).values(data=blob))
         else:
             conn.execute(insert(kv_t).values(key=key, data=blob))
-
-
-def get_staff():
-    """Staff-access config dict (shared password for employees), or {}."""
-    return get_kv("staff") or {}
-
-
-def save_staff(data):
-    set_kv("staff", data)
 
 
 # ---------------------------------------------------------------------------

@@ -193,14 +193,19 @@
             <div id="errorBox" class="error"></div>
 
             <div class="form-group">
-                <label for="user">Ihr Name</label>
-                <input type="text" id="user" placeholder="z.B. Max Mustermann"
-                       autocomplete="name" maxlength="200" autofocus>
+                <label>Angemeldet als</label>
+                <input type="text" value="{{ melder }}" disabled>
+            </div>
+            <div class="form-group">
+                <label for="ansprechpartner">Ansprechpartner (optional)</label>
+                <input type="text" id="ansprechpartner"
+                       placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung / Telefon"
+                       maxlength="200">
             </div>
             <div class="form-group">
                 <label for="fehler">Betreff (optional)</label>
                 <input type="text" id="fehler" placeholder="z.B. Drucker offline"
-                       maxlength="200">
+                       maxlength="200" autofocus>
             </div>
             <div class="form-group">
                 <label for="bearbeiter">Bearbeiter (optional)</label>
@@ -229,7 +234,7 @@
 
             <div class="links">
                 <a href="/">← Startseite</a>
-                <a href="/mitarbeiter/logout">Beenden</a>
+                {% if auth_logout_url %}<a href="{{ auth_logout_url }}">Abmelden</a>{% endif %}
             </div>
         </div>
 
@@ -307,13 +312,13 @@
 
         async function submitTicket() {
             hideError();
-            const user = document.getElementById('user').value.trim();
+            const ansprechpartner = document.getElementById('ansprechpartner').value.trim();
             const fehler = document.getElementById('fehler').value.trim();
             const message = document.getElementById('message').value.trim();
             const bearbeiter = document.getElementById('bearbeiter').value;
 
-            if (!user || !message) {
-                showError('Bitte Namen und Anliegen ausfüllen.');
+            if (!message) {
+                showError('Bitte Ihr Anliegen ausfüllen.');
                 return;
             }
 
@@ -321,9 +326,9 @@
             btn.disabled = true;
             try {
                 const fd = new FormData();
-                fd.append('user', user);
                 fd.append('message', message);
                 fd.append('fehler', fehler);
+                fd.append('ansprechpartner', ansprechpartner);
                 fd.append('bearbeiter', bearbeiter);
                 pendingImages.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
                 const response = await fetch('/api/mitarbeiter/tickets', {
@@ -331,7 +336,7 @@
                     body: fd
                 });
                 if (response.status === 401) {
-                    // Sitzung abgelaufen -> erneut Passwort eingeben
+                    // Anmeldung abgelaufen -> Seite neu laden (Easy Auth meldet neu an)
                     window.location.href = '/mitarbeiter';
                     return;
                 }
@@ -357,7 +362,7 @@
         }
 
         function resetForm() {
-            document.getElementById('user').value = '';
+            document.getElementById('ansprechpartner').value = '';
             document.getElementById('fehler').value = '';
             document.getElementById('message').value = '';
             document.getElementById('bearbeiter').value = '';
@@ -367,7 +372,7 @@
             document.getElementById('submitBtn').disabled = false;
             document.getElementById('successView').classList.add('hidden');
             document.getElementById('formView').classList.remove('hidden');
-            document.getElementById('user').focus();
+            document.getElementById('fehler').focus();
         }
     </script>
     <div class="app-version">Version {{ app_version }}</div>

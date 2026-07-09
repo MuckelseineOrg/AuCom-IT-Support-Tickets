@@ -15,8 +15,9 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
 - **Ticket-Detail-Popup**: Schritte-Checkliste mit Erledigt-Zeitstempeln,
   frei editierbare Kommentar-/Infoboxen, Rücksprache-Vermerk. Alle Zeitstempel
   werden serverseitig vergeben (Client-Uhr wird nicht vertraut).
-- **Mitarbeiter-Erfassung** (`/mitarbeiter`): Mitarbeitende melden Tickets mit
-  einem gemeinsamen **Mitarbeiter-Passwort** — das einzige Passwort der App.
+- **Melder-Erfassung** (`/mitarbeiter`): Jede*r im Tenant meldet Tickets direkt
+  über die **Entra-Identität** (kein Passwort); der Melder-Name ist fest, ein
+  optionales Feld **„Ansprechpartner"** dient als Rückfrage-Kontakt.
 - **Screenshots** an Kommentaren und Meldungen (Einfügen per Strg+V oder
   Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB).
 - **Langzeitarchiv** (`/langzeitarchiv`): Gelöste Tickets werden 90 Tage
@@ -26,7 +27,7 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
   Workflows-Webhook (`TEAMS_WEBHOOK_URL`, optional); der zugewiesene Bearbeiter
   wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt.
 - **Archiv** für erledigte / nicht lösbare Tickets (Löschen nur hier möglich).
-- **Rollen** über App-Settings: `ADMIN_USERS` (Verwaltung: Mitarbeiter-Zugang, Backup)
+- **Rollen** über App-Settings: `ADMIN_USERS` (Verwaltung: Backup)
   und `TEAM_USERS` (Dashboard/Archiv/Protokoll) — UPN-Listen aus Entra.
 - **Audit-Protokoll** aller Aktionen (Akteur = Entra-UPN).
 

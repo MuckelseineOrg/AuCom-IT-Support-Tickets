@@ -4,6 +4,44 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.9.3] – 2026-07-09
+
+Beim neuen Ticket wird der zugewiesene Bearbeiter im Teams-Kanal per @Mention
+markiert, sofern seine Identität hinterlegt ist.
+
+### Hinzugefügt
+- **Bearbeiter-@Mention in der Teams-Ticketkarte**: Ist der Bearbeiter in der
+  neuen Zuordnung `ASSIGNEE_UPNS` (App-Setting, Format `Name=upn;…`) hinterlegt,
+  markiert die Karte ihn per Mention. Ohne Eintrag erscheint der Name wie bisher
+  nur als Text. Ob der Ping tatsächlich zugestellt wird, hängt vom
+  Power-Automate-Flow ab (muss die Mention-Entities durchreichen).
+
+## [0.9.2] – 2026-07-09
+
+Entwickler-Benachrichtigung: Bei jedem Push meldet ein GitHub-Actions-Workflow
+eine kurze Zusammenfassung nach Microsoft Teams, damit der jeweils andere
+Entwickler sieht, was sich getan hat.
+
+### Hinzugefügt
+- **Teams-Push-Benachrichtigung**: Neuer Workflow
+  `.github/workflows/notify-push.yml` postet bei Push auf jeden Branch
+  (inkl. main, ohne Tags) eine Adaptive Card mit Autor, Branch,
+  Commit-Messages und geänderten Dateien in einen eigenen Teams-Kanal
+  (Repo-Secret `TEAMS_DEV_WEBHOOK_URL`; ohne Secret ein No-op). Kartenaufbau
+  in `scripts/notify_push.py`, per pytest abgedeckt.
+
+## [0.9.1] – 2026-07-09
+
+Kleinere Doku-Anpassung.
+
+### Hinzugefügt
+- **Abschnitt „Arbeitsrichtlinie" in [CLAUDE.md](CLAUDE.md)**: allgemeine
+  Grundsätze für die Arbeit am Code (Think Before Coding, Simplicity First,
+  Surgical Changes, Goal-Driven Execution) — gelten damit projektweit für
+  beide Entwickler.
+- **[TODO.md](TODO.md)** als gepflegte Liste offener Aufgaben, plus Verweis
+  darauf in den Arbeitsregeln.
+
 ## [0.9.0] – 2026-07-06
 
 Supporter-Workflow: Tickets zeigen jetzt, ob jemand aktiv daran arbeitet

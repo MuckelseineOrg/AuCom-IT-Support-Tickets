@@ -1,0 +1,25 @@
+# Postet bei jedem Push (alle Branches inkl. main, ohne Tags) eine kurze
+# Zusammenfassung in einen Teams-Kanal, damit der jeweils andere Entwickler
+# sieht, was sich getan hat. Braucht das Repo-Secret TEAMS_DEV_WEBHOOK_URL;
+# ohne Secret ist der Lauf ein No-op. Laeuft unabhaengig vom Deploy-Workflow.
+name: Teams-Push-Benachrichtigung
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    # Kein Lauf bei Branch-Loeschung oder Push ohne neue Commits.
+    if: ${{ !github.event.deleted && github.event.commits[0] != null }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Teams benachrichtigen
+        env:
+          TEAMS_DEV_WEBHOOK_URL: ${{ secrets.TEAMS_DEV_WEBHOOK_URL }}
+        run: python3 scripts/notify_push.py

@@ -365,6 +365,21 @@ ADMIN_USERS = _parse_userlist(os.environ.get("ADMIN_USERS"))
 TEAM_USERS = _parse_userlist(os.environ.get("TEAM_USERS"))
 
 
+def _parse_assignee_upns(value):
+    """'Name=upn;Name2=upn2' -> {casefolded name: UPN} for Teams @mentions."""
+    mapping = {}
+    for pair in re.split(r"[;\n]", value or ""):
+        name, sep, upn = pair.partition("=")
+        name, upn = name.strip(), upn.strip()
+        if sep and name and upn:
+            mapping[name.casefold()] = upn
+    return mapping
+
+
+# Maps assignee display names to UPNs so the Teams card can @mention them.
+ASSIGNEE_UPNS = _parse_assignee_upns(os.environ.get("ASSIGNEE_UPNS"))
+
+
 def principal_name():
     """UPN of the Entra-signed-in user, or None (dev mode / header missing)."""
     if not REQUIRE_LOGIN:
@@ -639,6 +654,17 @@ def _teams_payload(ticket, base_url):
             {"type": "TextBlock", "wrap": True, "text": msg},
         ],
     }
+    # @mention the assignee in Teams if we know their identity (opt-in via
+    # ASSIGNEE_UPNS). Without a mapping the name still shows as a plain fact.
+    assignee = (ticket.get('bearbeiter') or '').strip()
+    upn = ASSIGNEE_UPNS.get(assignee.casefold()) if assignee else None
+    if upn:
+        mention = f"<at>{assignee}</at>"
+        card["body"].insert(1, {"type": "TextBlock", "wrap": True,
+                                "text": f"🔔 {mention} ist zuständig."})
+        card["msteams"] = {"entities": [
+            {"type": "mention", "text": mention,
+             "mentioned": {"id": upn, "name": assignee}}]}
     if base_url:
         card["actions"] = [{"type": "Action.OpenUrl",
                             "title": "Im Dashboard öffnen",

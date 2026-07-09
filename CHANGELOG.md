@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.9.3] – 2026-07-09
+
+Beim neuen Ticket wird der zugewiesene Bearbeiter im Teams-Kanal per @Mention
+markiert, sofern seine Identität hinterlegt ist.
+
+### Hinzugefügt
+- **Bearbeiter-@Mention in der Teams-Ticketkarte**: Ist der Bearbeiter in der
+  neuen Zuordnung `ASSIGNEE_UPNS` (App-Setting, Format `Name=upn;…`) hinterlegt,
+  markiert die Karte ihn per Mention. Ohne Eintrag erscheint der Name wie bisher
+  nur als Text. Ob der Ping tatsächlich zugestellt wird, hängt vom
+  Power-Automate-Flow ab (muss die Mention-Entities durchreichen).
+
 ## [0.9.2] – 2026-07-09
 
 Entwickler-Benachrichtigung: Bei jedem Push meldet ein GitHub-Actions-Workflow

@@ -104,6 +104,11 @@ Einmalige Einrichtung:
 Ohne das Setting ist die Funktion aus. Fehler beim Versand landen nur im
 App-Log; die Ticket-Erstellung ist davon nie betroffen.
 
+Optional: `ASSIGNEE_UPNS` (App-Setting, Format `Name=upn;…`) markiert den
+zugewiesenen Bearbeiter per @Mention in der Karte — ohne Eintrag nur als Text.
+Ob der Ping ankommt, hängt am Power-Automate-Flow (muss die Mention-Entities
+durchreichen).
+
 ### Entwickler-Push-Benachrichtigung
 
 Der Workflow [notify-push.yml](.github/workflows/notify-push.yml) postet bei

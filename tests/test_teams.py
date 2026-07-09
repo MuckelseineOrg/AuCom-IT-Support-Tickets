@@ -24,6 +24,37 @@ def test_payload_without_base_url_has_no_action():
     assert "actions" not in card["attachments"][0]["content"]
 
 
+def test_parse_assignee_upns_parses_pairs():
+    m = dev._parse_assignee_upns("Alex=a@x.com; Moritz = moritz@x.com;bad;=nope")
+    assert m == {"alex": "a@x.com", "moritz": "moritz@x.com"}
+
+
+def test_payload_mentions_mapped_assignee(monkeypatch):
+    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {"moritz": "moritz.fleuter@aucom.com"})
+    card = dev._teams_payload(
+        {"nr": 7, "nachricht": "x", "bearbeiter": "Moritz"},
+        None)["attachments"][0]["content"]
+    entity = card["msteams"]["entities"][0]
+    assert entity["mentioned"]["id"] == "moritz.fleuter@aucom.com"
+    assert entity["text"] == "<at>Moritz</at>"
+    assert "<at>Moritz</at>" in str(card)
+
+
+def test_payload_no_mention_without_mapping(monkeypatch):
+    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {})
+    card = dev._teams_payload(
+        {"nr": 8, "nachricht": "x", "bearbeiter": "Moritz"},
+        None)["attachments"][0]["content"]
+    assert "msteams" not in card
+
+
+def test_payload_no_mention_without_assignee(monkeypatch):
+    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {"moritz": "m@aucom.com"})
+    card = dev._teams_payload(
+        {"nr": 9, "nachricht": "x"}, None)["attachments"][0]["content"]
+    assert "msteams" not in card
+
+
 def test_no_send_without_configured_url(client, monkeypatch):
     sent = []
     monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "")

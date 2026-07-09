@@ -5,12 +5,12 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-09 · Branch `new-features-v2` · zuletzt: Moritz
+**Stand:** 2026-07-09 · Branch `new-features-v2` (auf `origin` gepusht) · zuletzt: Moritz
 
 ## Aktueller Stand
 
-- Branch `new-features-v2`, **noch nicht gepusht** (kein Upstream), mehrere
-  lokale Commits über `main` (#9):
+- Branch `new-features-v2`, **auf `origin` gepusht**, mehrere Commits über
+  `main` (#9) — PR nach `main` noch offen (erst nach Rücksprache):
   - `v0.9.1` — Abschnitt „Arbeitsrichtlinie" in CLAUDE.md, TODO.md angelegt.
   - `v0.9.2` — Teams-Push-Benachrichtigung (`.github/workflows/notify-push.yml`
     + `scripts/notify_push.py`).

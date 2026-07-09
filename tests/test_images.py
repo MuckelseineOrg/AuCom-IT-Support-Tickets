@@ -145,6 +145,7 @@ def test_unknown_image_refs_are_dropped(client):
 def test_ticket_delete_removes_attachments(client):
     t = _make_ticket()
     att_id = _upload(client, t["id"]).get_json()["id"]
-    client.patch(f"/api/tickets/{t['id']}", json={"status": "Erledigt"})
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"status": "Erledigt", "loesung": "erledigt"})
     assert client.delete(f"/api/tickets/{t['id']}").status_code == 204
     assert client.get(f"/api/bilder/{att_id}").status_code == 404

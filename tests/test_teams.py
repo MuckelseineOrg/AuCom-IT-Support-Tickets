@@ -24,6 +24,16 @@ def test_payload_without_base_url_has_no_action():
     assert "actions" not in card["attachments"][0]["content"]
 
 
+def test_payload_shows_ansprechpartner_only_when_set():
+    with_contact = dev._teams_payload(
+        {"nr": 1, "nachricht": "x", "ansprechpartner": "Anna, -123"}, None)
+    assert "Ansprechpartner" in str(with_contact)
+    assert "Anna, -123" in str(with_contact)
+
+    without = dev._teams_payload({"nr": 2, "nachricht": "x"}, None)
+    assert "Ansprechpartner" not in str(without)
+
+
 def test_parse_assignee_upns_parses_pairs():
     m = dev._parse_assignee_upns("Alex=a@x.com; Moritz = moritz@x.com;bad;=nope")
     assert m == {"alex": "a@x.com", "moritz": "moritz@x.com"}

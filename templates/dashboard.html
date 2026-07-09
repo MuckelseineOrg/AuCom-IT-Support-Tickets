@@ -246,22 +246,6 @@
             line-height: 1.5;
         }
 
-        .keywords {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-            margin-top: 8px;
-        }
-
-        .keyword {
-            background: var(--white);
-            color: var(--aucom-grey);
-            border: 1px solid #d8d4ce;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-size: 11px;
-        }
-
         /* Art-Badge je Ticket */
         .ticket-typ {
             display: inline-block;
@@ -645,6 +629,7 @@
             <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
             <div class="header-nav">
                 <a href="/archiv" class="btn-nav">📦 Archiv ansehen</a>
+                <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
             </div>
             {% endif %}
 
@@ -686,6 +671,10 @@
                     <div class="form-group">
                         <label>Nutzer</label>
                         <input type="text" id="testUser" placeholder="z.B. Max Mustermann">
+                    </div>
+                    <div class="form-group">
+                        <label>Ansprechpartner (optional)</label>
+                        <input type="text" id="testAnsprechpartner" placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung / Telefon">
                     </div>
                     <div class="form-group">
                         <label>Art</label>
@@ -1116,9 +1105,6 @@
                         </div>
                         <div class="ticket-error">${escapeHtml(ticket.fehler)}</div>
                         <div class="ticket-message">${escapeHtml(ticket.nachricht)}</div>
-                        <div class="keywords">
-                            ${ticket.keywords.map(kw => `<span class="keyword">#${escapeHtml(kw)}</span>`).join('')}
-                        </div>
                         <div class="ticket-controls">
                             <label class="control">
                                 <span>Art</span>
@@ -1229,7 +1215,9 @@
                     loadTickets();
                     loadSummary();
                 } else {
-                    console.error('Update fehlgeschlagen:', await response.text());
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.error || 'Änderung fehlgeschlagen.');
+                    loadTickets();  // Dropdown auf tatsächlichen Stand zurücksetzen
                 }
             } catch (error) {
                 console.error('Error updating ticket:', error);
@@ -1242,6 +1230,7 @@
             const fehler = document.getElementById('testFehler').value.trim();
             const typ = document.getElementById('testTyp').value;
             const bearbeiter = document.getElementById('testBearbeiter').value;
+            const ansprechpartner = document.getElementById('testAnsprechpartner').value.trim();
 
             if (!user || !message) {
                 alert('Bitte Nutzer und Nachricht eingeben');
@@ -1252,11 +1241,12 @@
                 const response = await apiFetch(`${API_BASE}/tickets`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ user, message, fehler, typ, bearbeiter })
+                    body: JSON.stringify({ user, message, fehler, typ, bearbeiter, ansprechpartner })
                 });
 
                 if (response.ok) {
                     document.getElementById('testUser').value = '';
+                    document.getElementById('testAnsprechpartner').value = '';
                     document.getElementById('testFehler').value = '';
                     document.getElementById('testMessage').value = '';
                     document.getElementById('testTyp').value = '';
@@ -1323,6 +1313,7 @@
             modalState = {
                 id: ticket.id,
                 ticket: ticket,
+                loesung: ticket.loesung || '',
                 ruecksprache: { done: !!rs.done, zeit: rs.zeit || null, autor: rs.autor || null, notiz: rs.notiz || '' },
                 schritte: (ticket.schritte || []).map(s => ({
                     id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null })),
@@ -1352,23 +1343,35 @@
                     ${t.status ? `<span class="ticket-status status-${STATUS_CLASS[t.status] || ''}">${STATUS_ICON[t.status] || ''} ${escapeHtml(t.status)}</span>` : ''}
                     <h2>${escapeHtml(t.fehler || '')}</h2>
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
+                    ${t.ansprechpartner ? `<div class="modal-meta">📞 Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
                 </div>
                 <button class="modal-close" onclick="closeModal()" title="Schließen">×</button>`;
 
-            const kw = (t.keywords || []).map(k => `<span class="keyword">#${escapeHtml(k)}</span>`).join('');
             document.getElementById('modalBody').innerHTML = `
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     <div class="modal-message">${escapeHtml(t.nachricht || '')}</div>
                     ${renderThumbs(t.bilder || [], null)}
-                    ${kw ? `<div class="keywords" style="margin-top:8px;">${kw}</div>` : ''}
                 </div>
+                <div class="modal-section" id="sec-loesung"></div>
                 <div class="modal-section" id="sec-ruecksprache"></div>
                 <div class="modal-section" id="sec-steps"></div>
                 <div class="modal-section" id="sec-comments"></div>`;
+            fillLoesung();
             fillRuecksprache();
             fillSteps();
             fillComments();
+        }
+
+        function fillLoesung() {
+            const dis = READONLY ? 'disabled' : '';
+            const pflicht = modalState.ticket.status === 'Erledigt'
+                ? '' : ' <span style="font-weight:400;">(nötig für „Erledigt")</span>';
+            document.getElementById('sec-loesung').innerHTML = `
+                <h3>Lösung${pflicht}</h3>
+                <textarea class="note-input" style="min-height:70px;resize:vertical;"
+                    maxlength="2000" placeholder="Wie wurde das Problem gelöst?" ${dis}
+                    oninput="modalState.loesung = this.value" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>`;
         }
 
         function fillRuecksprache() {
@@ -1587,6 +1590,7 @@
             if (!modalState || READONLY) return;
             const id = modalState.id;
             const payload = {
+                loesung: modalState.loesung || '',
                 ruecksprache: { done: modalState.ruecksprache.done, notiz: modalState.ruecksprache.notiz },
                 schritte: modalState.schritte
                     .filter(s => (s.text || '').trim())

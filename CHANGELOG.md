@@ -4,6 +4,68 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [1.0.0] – 2026-07-09
+
+Erste stabile Version. Gelöste Tickets werden zur durchsuchbaren
+Wissensdatenbank: Beim Abschließen ist ein Lösungstext Pflicht, und gelöste
+Tickets werden samt Lösung durchsuchbar — auch im Langzeitarchiv.
+
+### Hinzugefügt
+- **Wissensdatenbank** unter `/wissen` (Team): durchsucht gelöste Tickets samt
+  Lösungstext über Betreff/Nachricht/Lösung, **inklusive Langzeitarchiv**.
+  Verlinkt aus dem Dashboard.
+- **Lösungstext** (`loesung`) je Ticket, erfassbar im Detail-Dialog.
+
+### Geändert
+- **„Erledigt" verlangt einen Lösungstext**: Der Statuswechsel auf „Erledigt"
+  wird serverseitig abgelehnt, solange keine Lösung erfasst ist (im
+  Detail-Dialog eintragen). „Nicht lösbar" bleibt ohne Lösungspflicht.
+
+## [0.11.0] – 2026-07-09
+
+Neue Tickets bekommen die Priorität automatisch nach Schwere des Problems —
+regelbasiert und deterministisch, ohne externen Dienst.
+
+### Hinzugefügt
+- **Automatische Prio-Einschätzung**: Ein neues **Fehler**-Ticket wird auf
+  **„Hoch"** gesetzt, wenn die Nachricht ein Schwere-Stichwort enthält (z. B.
+  „Ausfall", „geht nicht", „kein Zugriff", „abgestürzt", „dringend", „kritisch");
+  sonst „Mittel". **Aufgaben** bleiben immer „Mittel". Die Einschätzung greift
+  nur bei der Erstellung; eine manuelle Prio-Änderung durch das Team bleibt
+  erhalten. Die Priorität „Dringend" wird weiterhin nur manuell vergeben.
+
+## [0.10.0] – 2026-07-09
+
+MS-Login für alle: Das geteilte Mitarbeiter-Passwort entfällt. Da Easy Auth
+(Entra) ohnehin jede*n im Tenant authentifiziert, kann jede angemeldete Person
+direkt Tickets melden. Der Melder ist die feste Entra-Identität.
+
+### Hinzugefügt
+- **Ansprechpartner** – optionales Freitextfeld beim Anlegen (Melder-Formular
+  *und* Team-/Dashboard-Formular) als zusätzlicher Rückfrage-Kontakt (z. B.
+  Name/Abteilung/Telefon). Wird im Detail-Dialog und in der Teams-Karte
+  angezeigt, sofern gefüllt.
+- **Melder-Name aus der Identität**: Das Meldeformular zeigt den angemeldeten
+  Namen (voller Anzeigename aus den Easy-Auth-Claims, Fallback UPN) fest an;
+  der Server setzt ihn autoritativ (Client-Eingaben werden ignoriert).
+
+### Geändert
+- **Ticket melden ohne Passwort**: `/mitarbeiter` zeigt direkt das Formular;
+  jede*r im Tenant kann melden.
+
+### Entfernt
+- **Geteiltes Mitarbeiter-Passwort** samt Verwaltung (Login-Seite, Passwort-
+  Setzen/-Deaktivieren unter „Verwaltung", Fehlversuch-Sperre, kv-Speicher).
+
+## [0.9.4] – 2026-07-09
+
+Kleinere UI-Anpassung.
+
+### Entfernt
+- **Hashtag-Anzeige** (die `#`-Stichwort-Pills) auf den Ticketkarten und im
+  Detail-Dialog. Die Stichwörter (`keywords`) bleiben intern erhalten und
+  fließen weiterhin in die automatische Typ-Klassifizierung und die Suche ein.
+
 ## [0.9.3] – 2026-07-09
 
 Beim neuen Ticket wird der zugewiesene Bearbeiter im Teams-Kanal per @Mention

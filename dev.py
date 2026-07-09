@@ -1,10 +1,10 @@
-from flask import (Flask, render_template, jsonify, request, session,
+from flask import (Flask, render_template, jsonify, request,
                    redirect, url_for, send_file)
 from datetime import datetime, timedelta
 from functools import wraps
 from werkzeug.middleware.proxy_fix import ProxyFix
-from werkzeug.security import check_password_hash, generate_password_hash
 from werkzeug.utils import secure_filename
+import base64
 import io
 import json
 import os
@@ -12,7 +12,6 @@ import re
 import secrets
 import tempfile
 import threading
-import time
 import urllib.request
 import uuid
 from pathlib import Path
@@ -109,7 +108,7 @@ def _csrf_origin_guard():
 @app.context_processor
 def _inject_version():
     """App version for every template, plus the Easy-Auth logout URL (the app
-    has no own session to end for staff; sign-out happens at the platform).
+    has no own login session to end; sign-out happens at the platform).
     None in dev mode - there is no /.auth endpoint locally."""
     return {"app_version": APP_VERSION,
             "auth_logout_url": "/.auth/logout" if REQUIRE_LOGIN else None}
@@ -130,6 +129,7 @@ MAX_STEPS = 50
 MAX_COMMENT_LEN = 2000
 MAX_COMMENTS = 50
 MAX_NOTE_LEN = 500
+MAX_LOESUNG_LEN = 2000  # solution text captured when a ticket is resolved
 SUBFIELD_ID_MAX = 64
 
 # Image attachments (v0.8.0): allowed formats are checked by magic bytes,
@@ -164,6 +164,17 @@ TASK_KEYWORDS = [
     "neuer mitarbeiter", "neue mitarbeiterin", "umziehen",
 ]
 KEYWORDS = ERROR_KEYWORDS + TASK_KEYWORDS
+
+# Severity signals that raise a malfunction to "Hoch" - a curated list,
+# deliberately narrower than ERROR_KEYWORDS ("sehr langsam"/"bug" must not
+# escalate). The priority level "Dringend" is never auto-assigned; the team
+# sets it manually.
+SEVERITY_KEYWORDS = [
+    "ausfall", "geht nicht mehr", "geht nicht", "kein zugriff", "kein zugang",
+    "keine verbindung", "abgestürzt", "stürzt ab", "bluescreen", "bsod",
+    "produktion steht", "alle betroffen", "niemand kann", "dringend", "sofort",
+    "kritisch", "notfall",
+]
 
 # Ticket type
 TYPES = ["Fehler", "Aufgabe"]
@@ -220,12 +231,26 @@ def classify_type(text, keywords):
         return "Fehler"
     return "Aufgabe" if "?" in text else DEFAULT_TYPE
 
+def classify_priority(text, type_value):
+    """Rule-based severity: a malfunction ('Fehler') containing a severity
+    keyword becomes 'Hoch', everything else stays DEFAULT_PRIORITY. Tasks are
+    never auto-escalated. Matched like extract_keywords (folded + word
+    boundary). Runs only at creation; manual changes are never overwritten."""
+    if type_value != "Fehler":
+        return DEFAULT_PRIORITY
+    folded = _fold(text)
+    if any(re.search(r'\b' + re.escape(_fold(kw)), folded) for kw in SEVERITY_KEYWORDS):
+        return "Hoch"
+    return DEFAULT_PRIORITY
+
 def normalize_ticket(ticket):
     """Fills in missing fields on legacy tickets (backward compatibility)."""
     ticket.setdefault("nr", None)  # running number (v0.5.1); None on legacy rows
     ticket.setdefault("prioritaet", DEFAULT_PRIORITY)
     ticket.setdefault("bearbeiter", UNASSIGNED)
     ticket.setdefault("status", DEFAULT_STATUS)
+    ticket.setdefault("ansprechpartner", "")  # v0.10.0
+    ticket.setdefault("loesung", "")  # v1.0.0
     # Detail fields (v0.1.4) - backward compatible defaults for older tickets
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
     ticket.setdefault("schritte", [])
@@ -345,13 +370,14 @@ def _daily_sweep():
 # header at the edge). The app has no login of its own any more; it only maps
 # the UPN to roles via the ADMIN_USERS / TEAM_USERS app settings
 # (comma/semicolon-separated UPN lists, case-insensitive). Admins implicitly
-# belong to the team; everyone else in the tenant only gets the staff flow.
+# belong to the team; everyone else in the tenant may only report tickets.
 # The header is trusted ONLY in production mode (REQUIRE_LOGIN) - locally
 # there is no Easy Auth in front, so it must not grant anything.
 
 PRINCIPAL_HEADER = "X-MS-CLIENT-PRINCIPAL-NAME"
-
-MIN_PASSWORD_LEN = 8  # minimum length of the staff password
+# Easy Auth also forwards the full ID-token claims here (base64 JSON); we read
+# the display name from it and fall back to the UPN.
+PRINCIPAL_CLAIMS_HEADER = "X-MS-CLIENT-PRINCIPAL"
 
 
 def _parse_userlist(value):
@@ -387,6 +413,39 @@ def principal_name():
     return (request.headers.get(PRINCIPAL_HEADER) or "").strip() or None
 
 
+# Claim types under which Entra exposes the display name in the principal header.
+_NAME_CLAIM_TYPES = (
+    "name",
+    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name",
+)
+
+
+def principal_display_name():
+    """Full display name of the signed-in user ('Moritz Fleuter'), read from the
+    X-MS-CLIENT-PRINCIPAL claims. Falls back to the UPN, then None (dev mode)."""
+    if not REQUIRE_LOGIN:
+        return None
+    raw = request.headers.get(PRINCIPAL_CLAIMS_HEADER)
+    if raw:
+        try:
+            data = json.loads(base64.b64decode(raw))
+            claims = {c.get("typ"): c.get("val")
+                      for c in (data.get("claims") or []) if isinstance(c, dict)}
+            for typ in _NAME_CLAIM_TYPES:
+                val = (claims.get(typ) or "").strip()
+                if val:
+                    return val
+        except Exception:
+            app.logger.warning("X-MS-CLIENT-PRINCIPAL nicht lesbar")
+    return principal_name()
+
+
+def reporter_name():
+    """Name stored as a ticket's 'nutzer' for the self-service form: the
+    signed-in identity's display name; 'lokal' in dev mode (no identity)."""
+    return principal_display_name() or 'lokal'
+
+
 def user_is_admin():
     """True if the current user is in ADMIN_USERS. In dev mode
     (REQUIRE_LOGIN off, only reachable locally) full permission applies."""
@@ -408,79 +467,24 @@ def user_in_team():
 def display_name(identity):
     """Short UI name / assignee match: first segment of the UPN's local part,
     capitalized ('moritz.fleuter@aucom.com' -> 'Moritz'). Non-UPN values
-    ('lokal', 'Mitarbeiter') pass through unchanged."""
+    ('lokal') pass through unchanged."""
     if not identity or '@' not in identity:
         return identity or ''
     return identity.split('@', 1)[0].split('.', 1)[0].capitalize()
 
-# Dummy hash: when no staff password is configured still check a hash,
-# so the response time does not reveal whether staff access exists
-_DUMMY_HASH = generate_password_hash(secrets.token_hex(16))
-
-# Protection against staff-password guessing: after too many failed attempts
-# the source IP is temporarily blocked
-LOGIN_MAX_FAILS = 5
-LOGIN_LOCKOUT_SECONDS = 300
-LOGIN_FAILS_MAX_KEYS = 10000  # upper bound against memory exhaustion
-_login_lock = threading.Lock()
-# "ip|user" -> {"count": int, "until": float, "seen": float(monotonic)}
-_login_fails = {}
-
-def _prune_login_fails(now):
-    """Removes stale entries (caller already holds _login_lock).
-    Prevents unbounded growth from changing IPs/usernames -
-    entries with only 1-4 failed attempts also expire after the lockout time."""
-    stale = [k for k, e in _login_fails.items()
-                if now - e.get("seen", 0) > LOGIN_LOCKOUT_SECONDS]
-    for k in stale:
-        del _login_fails[k]
-    # Emergency brake: on overflow remove the oldest entries
-    if len(_login_fails) > LOGIN_FAILS_MAX_KEYS:
-        for k in sorted(_login_fails, key=lambda k: _login_fails[k].get("seen", 0)
-                        )[:len(_login_fails) - LOGIN_FAILS_MAX_KEYS]:
-            del _login_fails[k]
-
-def _blocked_seconds(key):
-    """Remaining lockout time in seconds (0 = not blocked)."""
-    with _login_lock:
-        entry = _login_fails.get(key)
-        if not entry or entry["count"] < LOGIN_MAX_FAILS:
-            return 0
-        remaining = entry["until"] - time.monotonic()
-        if remaining <= 0:
-            del _login_fails[key]  # lockout expired
-            return 0
-        return int(remaining) + 1
-
-def _register_fail(key):
-    now = time.monotonic()
-    with _login_lock:
-        _prune_login_fails(now)
-        entry = _login_fails.setdefault(key, {"count": 0, "until": 0.0, "seen": now})
-        entry["count"] += 1
-        entry["seen"] = now
-        if entry["count"] >= LOGIN_MAX_FAILS:
-            entry["until"] = now + LOGIN_LOCKOUT_SECONDS
-
-def _clear_fails(key):
-    with _login_lock:
-        _login_fails.pop(key, None)
-
 def current_user():
-    """Actor for audit/comments: the Entra UPN behind Easy Auth; staff access
-    without identity = 'Mitarbeiter'; in dev mode 'lokal'."""
+    """Actor for audit/comments: the Entra UPN behind Easy Auth; in dev mode
+    'lokal'."""
     name = principal_name()
     if name:
         return name
-    if session.get('staff'):
-        return 'Mitarbeiter'
     return 'lokal' if not REQUIRE_LOGIN else None
 
 def _auth_response():
     """None if access is allowed - otherwise the rejecting response. Behind
     Easy Auth every request carries an identity; a missing header means the
     app is NOT behind Easy Auth (misconfiguration) and is rejected fail-closed.
-    Tenant users outside the team lists only get the staff flow."""
+    Tenant users outside the team lists may only report tickets."""
     if not REQUIRE_LOGIN:
         return None
     if principal_name() is None:
@@ -515,63 +519,6 @@ def admin_required(view):
             return redirect(url_for('dashboard'))
         return view(*args, **kwargs)
     return wrapped
-
-# ---------------------------------------------------------------------------
-# Staff access (a single shared password managed by the admin)
-# ---------------------------------------------------------------------------
-# A single, shared staff access ("Mitarbeiter AuCom"): employees only enter the
-# password distributed by the admin and may exclusively CREATE tickets
-# (no listing/editing/deleting, no dashboard). The staff password lives -
-# separate from the real user accounts - in the kv store (key 'staff'). On
-# set/change the epoch is incremented; this invalidates existing staff sessions
-# immediately (analogous to session_epoch for real users).
-
-STAFF_TITLE = "Mitarbeiter AuCom"
-_staff_lock = threading.Lock()
-
-def load_staff():
-    """Staff config dict (or {} if none/unreadable)."""
-    try:
-        data = db.get_staff()
-    except Exception:
-        app.logger.warning("Mitarbeiter-Zugang-Konfiguration nicht lesbar")
-        return {}
-    return data if isinstance(data, dict) else {}
-
-def staff_configured():
-    """True if a staff password is set."""
-    return bool(load_staff().get('password_hash'))
-
-def staff_epoch():
-    return load_staff().get('epoch', 0)
-
-def set_staff_password(password):
-    """Sets/changes the staff password and increments the epoch (ends old sessions)."""
-    with _staff_lock:
-        data = load_staff()
-        data['password_hash'] = generate_password_hash(password)
-        data['epoch'] = data.get('epoch', 0) + 1
-        data['updated'] = datetime.now().isoformat()
-        data['title'] = STAFF_TITLE
-        db.save_staff(data)
-    return data
-
-def clear_staff_password():
-    """Disables staff access (removes the hash, increments the epoch)."""
-    with _staff_lock:
-        data = load_staff()
-        data.pop('password_hash', None)
-        data['epoch'] = data.get('epoch', 0) + 1
-        data['updated'] = datetime.now().isoformat()
-        db.save_staff(data)
-
-def staff_session_valid():
-    """Valid staff session: flag set, staff access active AND epoch matching."""
-    if not session.get('staff'):
-        return False
-    if not staff_configured():
-        return False
-    return session.get('staff_epoch') == staff_epoch()
 
 # ---------------------------------------------------------------------------
 # Action log (audit log)
@@ -640,6 +587,9 @@ def _teams_payload(ticket, base_url):
         {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
         {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
     ]
+    if ticket.get('ansprechpartner'):
+        facts.append({"title": "Ansprechpartner",
+                      "value": str(ticket['ansprechpartner'])})
     if ticket.get('bearbeiter'):
         facts.append({"title": "Bearbeiter", "value": str(ticket['bearbeiter'])})
     card = {
@@ -700,7 +650,7 @@ def notify_teams(ticket):
 
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
-               assignee=UNASSIGNED, images=None):
+               assignee=UNASSIGNED, images=None, ansprechpartner=""):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -715,13 +665,15 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         "id": uuid.uuid4().hex,
         "datum": datetime.now().isoformat(),
         "nutzer": user,
+        "ansprechpartner": ansprechpartner,
         "typ": type_value,
         "fehler": subject,
         "nachricht": message,
         "keywords": keywords,
-        "prioritaet": DEFAULT_PRIORITY,
+        "prioritaet": classify_priority(message, type_value),
         "bearbeiter": assignee if assignee in ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
+        "loesung": "",
         "ruecksprache": {"done": False, "zeit": None, "autor": None, "notiz": ""},
         "schritte": [],
         "kommentare": [],
@@ -750,23 +702,26 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
 
 
 def _parse_ticket_input(data, *, allow_typ):
-    """Shared validation for the two ticket-creation endpoints (manual + staff).
-    Returns (fields, None) on success or (None, (response, status)) on error, so
-    the length limits / assignee check / error strings live in one place."""
+    """Shared validation for the two ticket-creation endpoints (manual + self-
+    service). Returns (fields, None) on success or (None, (response, status)) on
+    error, so the length limits / assignee check / error strings live in one
+    place."""
     if not isinstance(data, dict):
         return None, (jsonify({"error": "Ungültiger JSON-Body"}), 400)
     user = (data.get('user') or '').strip()
     message = (data.get('message') or '').strip()
     error = (data.get('fehler') or '').strip()
     assignee = (data.get('bearbeiter') or '').strip()
+    ansprechpartner = (data.get('ansprechpartner') or '').strip()
     if not user or not message:
         return None, (jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400)
     if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
-            or len(error) > MAX_USER_LEN):
+            or len(error) > MAX_USER_LEN or len(ansprechpartner) > MAX_USER_LEN):
         return None, (jsonify({"error": "Eingabe zu lang"}), 400)
     if assignee and assignee not in ASSIGNEES:
         return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
-    fields = {"user": user, "message": message, "error": error, "assignee": assignee}
+    fields = {"user": user, "message": message, "error": error,
+              "assignee": assignee, "ansprechpartner": ansprechpartner}
     if allow_typ:
         ticket_type = (data.get('typ') or '').strip()
         if ticket_type and ticket_type not in TYPES:
@@ -899,6 +854,11 @@ def validate_detail_fields(data):
             return "Feld 'ruecksprache' muss ein Objekt sein."
         if not isinstance(rs.get("notiz", ""), str) or len(rs.get("notiz", "").strip()) > MAX_NOTE_LEN:
             return f"Notiz zu lang (max. {MAX_NOTE_LEN} Zeichen)."
+    if 'loesung' in data:
+        if not isinstance(data['loesung'], str):
+            return "Feld 'loesung' muss Text sein."
+        if len(data['loesung'].strip()) > MAX_LOESUNG_LEN:
+            return f"Lösung zu lang (max. {MAX_LOESUNG_LEN} Zeichen)."
     return None
 
 def _sniff_image(data):
@@ -931,49 +891,15 @@ def _read_image_upload(file_storage):
 @app.route('/benutzer')
 @admin_required
 def benutzer():
-    """Administration page: staff access and backup. Accounts/roles are managed
-    in Entra resp. via the ADMIN_USERS/TEAM_USERS app settings, not in the app."""
+    """Administration page: backup. Accounts/roles are managed in Entra resp.
+    via the ADMIN_USERS/TEAM_USERS app settings, not in the app."""
     return render_template('benutzer.html',
                            current_user=display_name(current_user()))
 
-# ---------------------------------------------------------------------------
-# Manage staff access (admins only) - set/change/remove password
-# ---------------------------------------------------------------------------
-
-@app.route('/api/mitarbeiter')
-@admin_required
-def api_mitarbeiter_status():
-    g = load_staff()
-    return jsonify({
-        "configured": bool(g.get('password_hash')),
-        "title": g.get('title') or STAFF_TITLE,
-        "updated": (g.get('updated') or '').split('T')[0],
-    })
-
-@app.route('/api/mitarbeiter/password', methods=['POST'])
-@admin_required
-def api_mitarbeiter_set_password():
-    data = request.get_json(silent=True) or {}
-    pw = data.get('password') or ''
-    if len(pw) < MIN_PASSWORD_LEN:
-        return jsonify({"error": f"Passwort muss mindestens {MIN_PASSWORD_LEN} Zeichen haben."}), 400
-    set_staff_password(pw)
-    audit("Mitarbeiter-Passwort gesetzt",
-          "Mitarbeiter-Zugang aktiviert/aktualisiert; bestehende Sitzungen beendet")
-    return jsonify({"ok": True})
-
-@app.route('/api/mitarbeiter', methods=['DELETE'])
-@admin_required
-def api_mitarbeiter_disable():
-    clear_staff_password()
-    audit("Mitarbeiter-Zugang deaktiviert",
-          "Mitarbeiter-Passwort entfernt; bestehende Sitzungen beendet")
-    return jsonify({"ok": True})
-
 @app.route('/')
 def landing():
-    """Start page behind Easy Auth: staff ticket entry for everyone in the
-    tenant; the dashboard tile only for the support team."""
+    """Start page behind Easy Auth: ticket entry for everyone in the tenant;
+    the dashboard tile only for the support team."""
     return render_template('landing.html', show_dashboard=user_in_team())
 
 @app.route('/dashboard')
@@ -984,7 +910,7 @@ def dashboard():
                            is_admin=user_is_admin())
 
 # ---------------------------------------------------------------------------
-# Staff flow: password prompt and simplified ticket form
+# Self-service ticket form (every signed-in tenant user; no password)
 # ---------------------------------------------------------------------------
 
 @app.route('/gast')
@@ -993,52 +919,23 @@ def gast_redirect():
     return redirect(url_for('mitarbeiter'))
 
 
-@app.route('/mitarbeiter', methods=['GET', 'POST'])
+@app.route('/mitarbeiter')
 def mitarbeiter():
-    """Staff access: first the password prompt, then the simplified ticket form.
-    Protects the password check with the same block as the normal login."""
-    if request.method == 'GET':
-        if staff_session_valid():
-            return render_template('mitarbeiter_ticket.html', title=STAFF_TITLE,
-                                   bearbeiter=ASSIGNEES)
-        return render_template('mitarbeiter_login.html',
-                               configured=staff_configured(), error=None)
-
-    # POST: check staff password
-    if not staff_configured():
-        return render_template('mitarbeiter_login.html', configured=False, error=None)
-    password = request.form.get('password') or ''
-    key = f"{request.remote_addr}|__staff__"
-    blocked = _blocked_seconds(key)
-    if blocked:
-        return render_template('mitarbeiter_login.html', configured=True,
-                               error=f"Zu viele Fehlversuche. Bitte in "
-                                     f"{blocked} Sekunden erneut versuchen.")
-    if check_password_hash(load_staff().get('password_hash', _DUMMY_HASH), password):
-        _clear_fails(key)
-        session.clear()
-        session['staff'] = True
-        session['staff_epoch'] = staff_epoch()
-        session.permanent = True
-        audit("Mitarbeiter-Anmeldung", f"Mitarbeiter-Zugang von {request.remote_addr}")
-        return redirect(url_for('mitarbeiter'))
-    _register_fail(key)
-    # No blocking sleep (see login): lockout counter + slow hash throttle this.
-    return render_template('mitarbeiter_login.html', configured=True,
-                           error="Passwort falsch.")
-
-@app.route('/mitarbeiter/logout')
-def mitarbeiter_logout():
-    session.pop('staff', None)
-    session.pop('staff_epoch', None)
-    return redirect(url_for('landing'))
+    """Self-service ticket form for every signed-in tenant user - Easy Auth has
+    already authenticated them, so there is no password. The reporter name is
+    fixed to the identity."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return redirect(url_for('landing'))
+    return render_template('mitarbeiter_ticket.html',
+                           melder=reporter_name(), bearbeiter=ASSIGNEES)
 
 @app.route('/api/mitarbeiter/tickets', methods=['POST'])
 def api_mitarbeiter_create_ticket():
-    """Ticket creation via the staff access - ONLY creation. Allowed for valid
-    staff sessions, support-team members or in dev mode. Accepts JSON (legacy)
-    or multipart/form-data with up to MAX_IMAGES_PER_REPORT screenshots."""
-    if not (staff_session_valid() or user_in_team()):
+    """Self-service ticket creation - creation only, open to every signed-in
+    tenant user. The reporter name ('nutzer') is set authoritatively from the
+    identity; a client-supplied 'user' is ignored. Accepts JSON or multipart/
+    form-data with up to MAX_IMAGES_PER_REPORT screenshots."""
+    if REQUIRE_LOGIN and principal_name() is None:
         return jsonify({"error": "Nicht angemeldet"}), 401
 
     images = []
@@ -1056,13 +953,18 @@ def api_mitarbeiter_create_ticket():
     else:
         payload = request.get_json(silent=True)
 
+    # Reporter name comes from the identity, not the client (authoritative).
+    if isinstance(payload, dict):
+        payload['user'] = reporter_name()
+
     # Type is detected automatically - reporters do not choose a type (allow_typ=False).
     fields, err = _parse_ticket_input(payload, allow_typ=False)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None, source="mitarbeiter",
-                        assignee=fields["assignee"], images=images)
+                        assignee=fields["assignee"], images=images,
+                        ansprechpartner=fields["ansprechpartner"])
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 @app.route('/archiv')
@@ -1078,6 +980,51 @@ def langzeitarchiv():
     return render_template('langzeitarchiv.html',
                            current_user=display_name(current_user()),
                            is_admin=user_is_admin())
+
+
+@app.route('/wissen')
+@team_required
+def wissen():
+    """Knowledge base page: search over resolved tickets and their solutions."""
+    return render_template('wissen.html',
+                           current_user=display_name(current_user()),
+                           is_admin=user_is_admin())
+
+
+@app.route('/api/wissen')
+@team_required
+def api_wissen():
+    """Knowledge base search: resolved tickets ('Erledigt') that carry a
+    solution, from the live DB and the long-term archive; full-text matched
+    (folded substring) over subject/message/solution. Empty q returns all."""
+    q = _fold((request.args.get('q') or '').strip())
+    with _data_lock:
+        combined = db.get_tickets() + db.get_archive_tickets()
+    seen, hits = set(), []
+    for t in combined:
+        tid = str(t.get('id'))
+        if tid in seen:
+            continue
+        seen.add(tid)
+        if t.get('status') != "Erledigt":
+            continue
+        loesung = (t.get('loesung') or '').strip()
+        if not loesung:
+            continue
+        if q:
+            hay = _fold(" ".join(str(t.get(f) or '')
+                                 for f in ('fehler', 'nachricht', 'loesung')))
+            if q not in hay:
+                continue
+        hits.append({
+            "id": t.get('id'), "nr": t.get('nr'), "typ": t.get('typ'),
+            "fehler": t.get('fehler'), "nutzer": t.get('nutzer'),
+            "loesung": loesung, "datum": t.get('datum'),
+            "geloest_am": t.get('geloest_am'),
+        })
+    hits.sort(key=lambda h: (h.get('geloest_am') or h.get('datum') or ''),
+              reverse=True)
+    return jsonify(hits)
 
 
 @app.route('/api/archiv/tickets')
@@ -1238,7 +1185,8 @@ def create_ticket():
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None,
                         ticket_type=fields["ticket_type"] or None,
-                        assignee=fields["assignee"])
+                        assignee=fields["assignee"],
+                        ansprechpartner=fields["ansprechpartner"])
     return jsonify(ticket), 201
 
 @app.route('/api/tickets/<ticket_id>', methods=['PATCH'])
@@ -1337,6 +1285,19 @@ def update_ticket(ticket_id):
                 db.delete_attachments_by_comment(str(ticket['id']),
                                                  removed_comment_ids)
                 db.delete_attachments(dropped_refs)
+
+        if 'loesung' in data:
+            new_loesung = (data['loesung'] or '').strip()[:MAX_LOESUNG_LEN]
+            if new_loesung != (ticket.get('loesung') or ''):
+                ticket['loesung'] = new_loesung
+                changes.append("Lösung aktualisiert")
+
+        # Knowledge base (v1.0.0): resolving a ticket requires a solution text.
+        # Enforced only on the transition to "Erledigt" (not on unrelated edits
+        # of already-resolved or legacy tickets).
+        if ('status' in data and data['status'] == "Erledigt"
+                and not (ticket.get('loesung') or '').strip()):
+            return jsonify({"error": "Für den Status Erledigt ist ein Lösungstext erforderlich."}), 400
 
         db.save_tickets(tickets)
 

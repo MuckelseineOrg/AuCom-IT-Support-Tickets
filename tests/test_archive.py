@@ -12,7 +12,8 @@ def _make_ticket():
 
 def test_geloest_am_set_on_resolve_and_cleared_on_reopen(client):
     t = _make_ticket()
-    resp = client.patch(f"/api/tickets/{t['id']}", json={"status": "Erledigt"})
+    resp = client.patch(f"/api/tickets/{t['id']}",
+                        json={"status": "Erledigt", "loesung": "erledigt"})
     assert resp.get_json()["geloest_am"]
 
     stamp = resp.get_json()["geloest_am"]
@@ -65,7 +66,8 @@ def test_backup_archive_requires_existing_file(monkeypatch, tmp_path):
 
 
 def _resolve_days_ago(client, ticket, days):
-    client.patch(f"/api/tickets/{ticket['id']}", json={"status": "Erledigt"})
+    client.patch(f"/api/tickets/{ticket['id']}",
+                 json={"status": "Erledigt", "loesung": "erledigt"})
     old = (datetime.now() - timedelta(days=days)).isoformat()
     with dev._data_lock:
         tickets = db.get_tickets()
@@ -78,7 +80,8 @@ def test_sweep_moves_only_old_resolved_tickets(client):
     old_t = _make_ticket()
     _resolve_days_ago(client, old_t, 91)
     fresh_t = _make_ticket()
-    client.patch(f"/api/tickets/{fresh_t['id']}", json={"status": "Erledigt"})
+    client.patch(f"/api/tickets/{fresh_t['id']}",
+                 json={"status": "Erledigt", "loesung": "erledigt"})
     open_t = _make_ticket()
 
     dev.run_sweep()

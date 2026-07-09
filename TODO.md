@@ -28,11 +28,11 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - **Aufgaben** bleiben Default **„Mittel"**; „Dringend" nur manuell.
   - Nur bei Erstellung; manuelle Übersteuerung durch das Team bleibt erhalten.
 
-- [ ] **Wissensdatenbank**
+- [x] **Wissensdatenbank** *(v1.0.0)*
   - Speist sich **aus gelösten Tickets**: beim Abschließen wird ein
     **Lösungstext** erfasst → **Pflichtfeld bei Status „Erledigt"**.
   - Gelöste Tickets mit Lösung bilden die **durchsuchbare** Wissensbasis
-    (Suchfunktion). Kein separates Artikelsystem.
+    (`/wissen`, inkl. Langzeitarchiv). Kein separates Artikelsystem.
 
 - [ ] **Onboarding-Forms**
   - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge), das

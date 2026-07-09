@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [1.0.0] – 2026-07-09
+
+Erste stabile Version. Gelöste Tickets werden zur durchsuchbaren
+Wissensdatenbank: Beim Abschließen ist ein Lösungstext Pflicht, und gelöste
+Tickets werden samt Lösung durchsuchbar — auch im Langzeitarchiv.
+
+### Hinzugefügt
+- **Wissensdatenbank** unter `/wissen` (Team): durchsucht gelöste Tickets samt
+  Lösungstext über Betreff/Nachricht/Lösung, **inklusive Langzeitarchiv**.
+  Verlinkt aus dem Dashboard.
+- **Lösungstext** (`loesung`) je Ticket, erfassbar im Detail-Dialog.
+
+### Geändert
+- **„Erledigt" verlangt einen Lösungstext**: Der Statuswechsel auf „Erledigt"
+  wird serverseitig abgelehnt, solange keine Lösung erfasst ist (im
+  Detail-Dialog eintragen). „Nicht lösbar" bleibt ohne Lösungspflicht.
+
 ## [0.11.0] – 2026-07-09
 
 Neue Tickets bekommen die Priorität automatisch nach Schwere des Problems —

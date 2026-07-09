@@ -129,6 +129,7 @@ MAX_STEPS = 50
 MAX_COMMENT_LEN = 2000
 MAX_COMMENTS = 50
 MAX_NOTE_LEN = 500
+MAX_LOESUNG_LEN = 2000  # solution text captured when a ticket is resolved
 SUBFIELD_ID_MAX = 64
 
 # Image attachments (v0.8.0): allowed formats are checked by magic bytes,
@@ -249,6 +250,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("bearbeiter", UNASSIGNED)
     ticket.setdefault("status", DEFAULT_STATUS)
     ticket.setdefault("ansprechpartner", "")  # v0.10.0
+    ticket.setdefault("loesung", "")  # v1.0.0
     # Detail fields (v0.1.4) - backward compatible defaults for older tickets
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
     ticket.setdefault("schritte", [])
@@ -671,6 +673,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         "prioritaet": classify_priority(message, type_value),
         "bearbeiter": assignee if assignee in ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
+        "loesung": "",
         "ruecksprache": {"done": False, "zeit": None, "autor": None, "notiz": ""},
         "schritte": [],
         "kommentare": [],
@@ -851,6 +854,11 @@ def validate_detail_fields(data):
             return "Feld 'ruecksprache' muss ein Objekt sein."
         if not isinstance(rs.get("notiz", ""), str) or len(rs.get("notiz", "").strip()) > MAX_NOTE_LEN:
             return f"Notiz zu lang (max. {MAX_NOTE_LEN} Zeichen)."
+    if 'loesung' in data:
+        if not isinstance(data['loesung'], str):
+            return "Feld 'loesung' muss Text sein."
+        if len(data['loesung'].strip()) > MAX_LOESUNG_LEN:
+            return f"Lösung zu lang (max. {MAX_LOESUNG_LEN} Zeichen)."
     return None
 
 def _sniff_image(data):
@@ -972,6 +980,51 @@ def langzeitarchiv():
     return render_template('langzeitarchiv.html',
                            current_user=display_name(current_user()),
                            is_admin=user_is_admin())
+
+
+@app.route('/wissen')
+@team_required
+def wissen():
+    """Knowledge base page: search over resolved tickets and their solutions."""
+    return render_template('wissen.html',
+                           current_user=display_name(current_user()),
+                           is_admin=user_is_admin())
+
+
+@app.route('/api/wissen')
+@team_required
+def api_wissen():
+    """Knowledge base search: resolved tickets ('Erledigt') that carry a
+    solution, from the live DB and the long-term archive; full-text matched
+    (folded substring) over subject/message/solution. Empty q returns all."""
+    q = _fold((request.args.get('q') or '').strip())
+    with _data_lock:
+        combined = db.get_tickets() + db.get_archive_tickets()
+    seen, hits = set(), []
+    for t in combined:
+        tid = str(t.get('id'))
+        if tid in seen:
+            continue
+        seen.add(tid)
+        if t.get('status') != "Erledigt":
+            continue
+        loesung = (t.get('loesung') or '').strip()
+        if not loesung:
+            continue
+        if q:
+            hay = _fold(" ".join(str(t.get(f) or '')
+                                 for f in ('fehler', 'nachricht', 'loesung')))
+            if q not in hay:
+                continue
+        hits.append({
+            "id": t.get('id'), "nr": t.get('nr'), "typ": t.get('typ'),
+            "fehler": t.get('fehler'), "nutzer": t.get('nutzer'),
+            "loesung": loesung, "datum": t.get('datum'),
+            "geloest_am": t.get('geloest_am'),
+        })
+    hits.sort(key=lambda h: (h.get('geloest_am') or h.get('datum') or ''),
+              reverse=True)
+    return jsonify(hits)
 
 
 @app.route('/api/archiv/tickets')
@@ -1232,6 +1285,19 @@ def update_ticket(ticket_id):
                 db.delete_attachments_by_comment(str(ticket['id']),
                                                  removed_comment_ids)
                 db.delete_attachments(dropped_refs)
+
+        if 'loesung' in data:
+            new_loesung = (data['loesung'] or '').strip()[:MAX_LOESUNG_LEN]
+            if new_loesung != (ticket.get('loesung') or ''):
+                ticket['loesung'] = new_loesung
+                changes.append("Lösung aktualisiert")
+
+        # Knowledge base (v1.0.0): resolving a ticket requires a solution text.
+        # Enforced only on the transition to "Erledigt" (not on unrelated edits
+        # of already-resolved or legacy tickets).
+        if ('status' in data and data['status'] == "Erledigt"
+                and not (ticket.get('loesung') or '').strip()):
+            return jsonify({"error": "Für den Status Erledigt ist ein Lösungstext erforderlich."}), 400
 
         db.save_tickets(tickets)
 

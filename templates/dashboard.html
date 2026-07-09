@@ -629,6 +629,7 @@
             <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
             <div class="header-nav">
                 <a href="/archiv" class="btn-nav">📦 Archiv ansehen</a>
+                <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
             </div>
             {% endif %}
 
@@ -1214,7 +1215,9 @@
                     loadTickets();
                     loadSummary();
                 } else {
-                    console.error('Update fehlgeschlagen:', await response.text());
+                    const data = await response.json().catch(() => ({}));
+                    alert(data.error || 'Änderung fehlgeschlagen.');
+                    loadTickets();  // Dropdown auf tatsächlichen Stand zurücksetzen
                 }
             } catch (error) {
                 console.error('Error updating ticket:', error);
@@ -1310,6 +1313,7 @@
             modalState = {
                 id: ticket.id,
                 ticket: ticket,
+                loesung: ticket.loesung || '',
                 ruecksprache: { done: !!rs.done, zeit: rs.zeit || null, autor: rs.autor || null, notiz: rs.notiz || '' },
                 schritte: (ticket.schritte || []).map(s => ({
                     id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null })),
@@ -1349,12 +1353,25 @@
                     <div class="modal-message">${escapeHtml(t.nachricht || '')}</div>
                     ${renderThumbs(t.bilder || [], null)}
                 </div>
+                <div class="modal-section" id="sec-loesung"></div>
                 <div class="modal-section" id="sec-ruecksprache"></div>
                 <div class="modal-section" id="sec-steps"></div>
                 <div class="modal-section" id="sec-comments"></div>`;
+            fillLoesung();
             fillRuecksprache();
             fillSteps();
             fillComments();
+        }
+
+        function fillLoesung() {
+            const dis = READONLY ? 'disabled' : '';
+            const pflicht = modalState.ticket.status === 'Erledigt'
+                ? '' : ' <span style="font-weight:400;">(nötig für „Erledigt")</span>';
+            document.getElementById('sec-loesung').innerHTML = `
+                <h3>Lösung${pflicht}</h3>
+                <textarea class="note-input" style="min-height:70px;resize:vertical;"
+                    maxlength="2000" placeholder="Wie wurde das Problem gelöst?" ${dis}
+                    oninput="modalState.loesung = this.value" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>`;
         }
 
         function fillRuecksprache() {
@@ -1573,6 +1590,7 @@
             if (!modalState || READONLY) return;
             const id = modalState.id;
             const payload = {
+                loesung: modalState.loesung || '',
                 ruecksprache: { done: modalState.ruecksprache.done, notiz: modalState.ruecksprache.notiz },
                 schritte: modalState.schritte
                     .filter(s => (s.text || '').trim())

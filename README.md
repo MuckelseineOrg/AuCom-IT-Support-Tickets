@@ -23,6 +23,12 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
 - **Langzeitarchiv** (`/langzeitarchiv`): Gelöste Tickets werden 90 Tage
   nach Lösung automatisch samt Bildern in eine separate `archive.db`
   ausgelagert und bleiben dort read-only durchsuchbar.
+- **Wissensdatenbank** (`/wissen`): Beim Abschließen wird ein **Lösungstext**
+  erfasst (Pflicht bei „Erledigt"); gelöste Tickets sind darüber samt Lösung
+  durchsuchbar – inklusive Langzeitarchiv.
+- **Automatische Priorität**: Ein neues Fehler-Ticket wird bei Schwere-
+  Stichwörtern (z. B. „Ausfall", „kein Zugriff", „dringend") auf „Hoch" gesetzt;
+  Aufgaben bleiben „Mittel". Manuell übersteuerbar.
 - **Teams-Benachrichtigung** bei neuen Tickets über einen
   Workflows-Webhook (`TEAMS_WEBHOOK_URL`, optional); der zugewiesene Bearbeiter
   wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt.

@@ -94,7 +94,7 @@ def test_open_status_do_not_set_geloest_am(client):
 
 def test_reopen_to_in_arbeit_clears_geloest_am(client):
     t = make_ticket(client)
-    updated = patch_ticket(client, t["id"], {"status": "Erledigt"})
+    updated = patch_ticket(client, t["id"], {"status": "Erledigt", "loesung": "erledigt"})
     assert updated["geloest_am"] is not None
     updated = patch_ticket(client, t["id"], {"status": "In Arbeit"})
     assert updated["geloest_am"] is None

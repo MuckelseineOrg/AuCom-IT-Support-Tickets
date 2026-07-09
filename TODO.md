@@ -21,19 +21,12 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Neues Feld **„Ansprechpartner"** als *zusätzlicher Rückfrage-Kontakt*
     (freie Angabe, optional) — im Melder- *und* Team-Formular.
 
-- [ ] **Automatische Prio-Einschätzung** nach Schwere des Problems
-  - **Regelbasiert**: feste Stichwort-/Muster-Liste im Text hebt die Prio
-    (z. B. „Ausfall", „geht nicht", „dringend" → Hoch/Dringend). Deterministisch,
-    kein externer Dienst.
-  - **Aufgaben** bleiben Default **„Mittel"**.
-  - Manuelle Übersteuerung durch das Team bleibt möglich.
-
-- [ ] **Itemea-Mails in Aufgaben/Tickets umwandeln**
-  - Eingang über **HTTP-Endpoint**: Postfachregel/Power Automate leitet Mails
-    an einen neuen App-Endpoint weiter, der daraus Tickets erzeugt (kein
-    Postfach-Polling).
-  - **Filtern**: nur relevante Mails werden zu Tickets, andere (reine
-    Info-Mails, Watchguard etc.) per Regel verworfen.
+- [x] **Automatische Prio-Einschätzung** nach Schwere des Problems *(v0.11.0)*
+  - **Regelbasiert**: Schwere-Stichwortliste (`SEVERITY_KEYWORDS`) im Text hebt
+    ein **Fehler**-Ticket auf **„Hoch"** (eine Stufe), sonst „Mittel".
+    Deterministisch, kein externer Dienst.
+  - **Aufgaben** bleiben Default **„Mittel"**; „Dringend" nur manuell.
+  - Nur bei Erstellung; manuelle Übersteuerung durch das Team bleibt erhalten.
 
 - [ ] **Wissensdatenbank**
   - Speist sich **aus gelösten Tickets**: beim Abschließen wird ein
@@ -45,6 +38,13 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge), das
     automatisch eine oder mehrere **Aufgaben/Tickets** fürs IT-Team erzeugt
     („Übergang zum Ticketsystem").
+
+- [ ] **Itemea-Mails in Aufgaben/Tickets umwandeln** *(zurückgestellt)*
+  - Eingang über **HTTP-Endpoint**: Postfachregel/Power Automate leitet Mails
+    an einen neuen App-Endpoint weiter, der daraus Tickets erzeugt (kein
+    Postfach-Polling).
+  - **Filtern**: nur relevante Mails werden zu Tickets, andere (reine
+    Info-Mails, Watchguard etc.) per Regel verworfen.
 
 ## Erledigt
 

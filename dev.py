@@ -164,6 +164,17 @@ TASK_KEYWORDS = [
 ]
 KEYWORDS = ERROR_KEYWORDS + TASK_KEYWORDS
 
+# Severity signals that raise a malfunction to "Hoch" - a curated list,
+# deliberately narrower than ERROR_KEYWORDS ("sehr langsam"/"bug" must not
+# escalate). The priority level "Dringend" is never auto-assigned; the team
+# sets it manually.
+SEVERITY_KEYWORDS = [
+    "ausfall", "geht nicht mehr", "geht nicht", "kein zugriff", "kein zugang",
+    "keine verbindung", "abgestürzt", "stürzt ab", "bluescreen", "bsod",
+    "produktion steht", "alle betroffen", "niemand kann", "dringend", "sofort",
+    "kritisch", "notfall",
+]
+
 # Ticket type
 TYPES = ["Fehler", "Aufgabe"]
 DEFAULT_TYPE = "Fehler"
@@ -218,6 +229,18 @@ def classify_type(text, keywords):
     if err > task:
         return "Fehler"
     return "Aufgabe" if "?" in text else DEFAULT_TYPE
+
+def classify_priority(text, type_value):
+    """Rule-based severity: a malfunction ('Fehler') containing a severity
+    keyword becomes 'Hoch', everything else stays DEFAULT_PRIORITY. Tasks are
+    never auto-escalated. Matched like extract_keywords (folded + word
+    boundary). Runs only at creation; manual changes are never overwritten."""
+    if type_value != "Fehler":
+        return DEFAULT_PRIORITY
+    folded = _fold(text)
+    if any(re.search(r'\b' + re.escape(_fold(kw)), folded) for kw in SEVERITY_KEYWORDS):
+        return "Hoch"
+    return DEFAULT_PRIORITY
 
 def normalize_ticket(ticket):
     """Fills in missing fields on legacy tickets (backward compatibility)."""
@@ -645,7 +668,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         "fehler": subject,
         "nachricht": message,
         "keywords": keywords,
-        "prioritaet": DEFAULT_PRIORITY,
+        "prioritaet": classify_priority(message, type_value),
         "bearbeiter": assignee if assignee in ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
         "ruecksprache": {"done": False, "zeit": None, "autor": None, "notiz": ""},

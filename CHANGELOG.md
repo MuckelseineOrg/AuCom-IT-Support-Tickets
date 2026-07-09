@@ -4,6 +4,19 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [0.11.0] – 2026-07-09
+
+Neue Tickets bekommen die Priorität automatisch nach Schwere des Problems —
+regelbasiert und deterministisch, ohne externen Dienst.
+
+### Hinzugefügt
+- **Automatische Prio-Einschätzung**: Ein neues **Fehler**-Ticket wird auf
+  **„Hoch"** gesetzt, wenn die Nachricht ein Schwere-Stichwort enthält (z. B.
+  „Ausfall", „geht nicht", „kein Zugriff", „abgestürzt", „dringend", „kritisch");
+  sonst „Mittel". **Aufgaben** bleiben immer „Mittel". Die Einschätzung greift
+  nur bei der Erstellung; eine manuelle Prio-Änderung durch das Team bleibt
+  erhalten. Die Priorität „Dringend" wird weiterhin nur manuell vergeben.
+
 ## [0.10.0] – 2026-07-09
 
 MS-Login für alle: Das geteilte Mitarbeiter-Passwort entfällt. Da Easy Auth

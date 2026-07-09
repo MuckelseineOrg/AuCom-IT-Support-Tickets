@@ -86,6 +86,10 @@ Datei per SSH/Kudu nach `/home/data/app.db` legen, App starten.
 
 ## Teams-Benachrichtigung (optional)
 
+Es gibt zwei getrennte Teams-Meldungen in jeweils eigenen Kanälen.
+
+### Ticket-Benachrichtigung
+
 Bei jedem neuen Ticket postet die App eine Karte in einen Teams-Kanal.
 Einmalige Einrichtung:
 
@@ -93,11 +97,25 @@ Einmalige Einrichtung:
    **„Webhookbenachrichtigungen an einen Kanal senden"** wählen, Namen
    vergeben, anlegen.
 2. Die angezeigte HTTP-URL kopieren (enthält `sig=…` — geheim halten).
-3. Als App-Setting setzen:
+3. Als App-Setting setzen — Portal: App Service → *Einstellungen →
+   Umgebungsvariablen* → `TEAMS_WEBHOOK_URL`, oder per CLI:
    `az webapp config appsettings set -n <app> -g <rg> --settings TEAMS_WEBHOOK_URL="<URL>"`
 
 Ohne das Setting ist die Funktion aus. Fehler beim Versand landen nur im
 App-Log; die Ticket-Erstellung ist davon nie betroffen.
+
+### Entwickler-Push-Benachrichtigung
+
+Der Workflow [notify-push.yml](.github/workflows/notify-push.yml) postet bei
+jedem Push (alle Branches inkl. `main`, ohne Tags) eine kurze Zusammenfassung
+in einen **eigenen** Kanal (Autor, Branch, Commit-Messages, geänderte Dateien).
+Einrichtung wie oben (Schritte 1–2), aber die URL kommt **nicht** als
+App-Setting, sondern als **GitHub-Repo-Secret**:
+
+- GitHub → *Settings → Secrets and variables → Actions → New repository
+  secret* → Name `TEAMS_DEV_WEBHOOK_URL`, Wert = die Webhook-URL.
+
+Ohne das Secret läuft der Workflow durch, sendet aber nichts (No-op).
 
 ## 6. TLS / Custom Domain (optional)
 

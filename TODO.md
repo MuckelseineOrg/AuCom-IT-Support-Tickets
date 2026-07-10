@@ -66,6 +66,18 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     + Erledigen in einem Schritt). Muss die Lösungspflicht beachten (vgl.
     Hinweismeldung oben). Nur UI.
 
+- [ ] **Mehrere Bearbeiter je Ticket**
+  - Aktuell hat ein Ticket genau **einen** `bearbeiter`. Gewünscht: einem Ticket
+    **mehrere Benutzer** zuweisen können (Mehrfachauswahl). Betrifft Datenmodell
+    (`bearbeiter` als Liste statt Einzelwert), Server-Validierung, Dropdowns/UI
+    (Detail-Dialog, Team-Formular) und Teams-@Mention (mehrere Erwähnungen).
+
+- [ ] **Titel & Nachricht im Ticket nachträglich bearbeitbar**
+  - Aktuell sind **Betreff** und **Beschreibung** nach dem Erstellen fix.
+    Gewünscht: beide Felder im Detail-Dialog **editierbar** machen, um z. B.
+    **Rechtschreibfehler** zu korrigieren. Braucht Server-Seite (Update der
+    Felder inkl. Validierung) und UI im Detail-Dialog.
+
 - [ ] **Onboarding-Forms**
   - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge), das
     automatisch eine oder mehrere **Aufgaben/Tickets** fürs IT-Team erzeugt

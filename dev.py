@@ -213,8 +213,9 @@ def bucket_status(bucket):
 # Selection lists for the ticket dropdowns
 PRIORITIES = ["Niedrig", "Mittel", "Hoch", "Dringend"]
 DEFAULT_PRIORITY = "Mittel"
-# Possible assignees - enter your team's names here
-ASSIGNEES = ["Alex", "Jonathan", "Moritz", "Tobias"]
+# Fallback assignee names for local/dev where the role lists are empty; in
+# production ASSIGNEES is derived from TEAM_USERS + ADMIN_USERS (see below).
+_ASSIGNEE_FALLBACK = ["Alex", "Jonathan", "Moritz", "Tobias"]
 UNASSIGNED = ""  # "Nicht zugewiesen"
 
 def classify_type(text, keywords):
@@ -404,6 +405,34 @@ def _parse_assignee_upns(value):
 
 # Maps assignee display names to UPNs so the Teams card can @mention them.
 ASSIGNEE_UPNS = _parse_assignee_upns(os.environ.get("ASSIGNEE_UPNS"))
+
+
+def _upn_titlecase(upn):
+    """Heuristic full display name from a UPN local part
+    ('moritz.fleuter@aucom.com' -> 'Moritz Fleuter'). Non-UPN values
+    ('lokal', '') pass through unchanged."""
+    if not upn or '@' not in upn:
+        return upn or ''
+    parts = [p for p in upn.split('@', 1)[0].split('.') if p]
+    return ' '.join(p.capitalize() for p in parts) if parts else upn
+
+
+def _derive_assignees(role_upns, fallback):
+    """Assignee display names + a {casefolded name: UPN} map from the role UPN
+    set. Names are the heuristic full names of the UPNs, sorted. When the role
+    set is empty (local/dev, tests) the fixed fallback list is used and the
+    map stays empty."""
+    pairs = sorted((_upn_titlecase(u), u) for u in role_upns)
+    if not pairs:
+        return list(fallback), {}
+    names = [name for name, _ in pairs]
+    upn_by_name = {name.casefold(): upn for name, upn in pairs}
+    return names, upn_by_name
+
+
+# Assignees: derived from the role lists in production, fixed fallback in dev.
+ASSIGNEES, ASSIGNEE_UPN_BY_NAME = _derive_assignees(TEAM_USERS | ADMIN_USERS,
+                                                    _ASSIGNEE_FALLBACK)
 
 
 def principal_name():
@@ -604,10 +633,12 @@ def _teams_payload(ticket, base_url):
             {"type": "TextBlock", "wrap": True, "text": msg},
         ],
     }
-    # @mention the assignee in Teams if we know their identity (opt-in via
-    # ASSIGNEE_UPNS). Without a mapping the name still shows as a plain fact.
+    # @mention the assignee in Teams if we know their identity: primarily the
+    # UPN derived from the role lists, with ASSIGNEE_UPNS as an override.
+    # Without a mapping the name still shows as a plain fact.
     assignee = (ticket.get('bearbeiter') or '').strip()
-    upn = ASSIGNEE_UPNS.get(assignee.casefold()) if assignee else None
+    upn = (ASSIGNEE_UPN_BY_NAME.get(assignee.casefold())
+           or ASSIGNEE_UPNS.get(assignee.casefold())) if assignee else None
     if upn:
         mention = f"<at>{assignee}</at>"
         card["body"].insert(1, {"type": "TextBlock", "wrap": True,
@@ -906,7 +937,7 @@ def landing():
 @team_required
 def dashboard():
     return render_template('dashboard.html', page='main',
-                           current_user=display_name(current_user()),
+                           current_user=_upn_titlecase(current_user() or ''),
                            is_admin=user_is_admin())
 
 # ---------------------------------------------------------------------------
@@ -971,7 +1002,7 @@ def api_mitarbeiter_create_ticket():
 @team_required
 def archiv():
     return render_template('dashboard.html', page='archiv',
-                           current_user=display_name(current_user()),
+                           current_user=_upn_titlecase(current_user() or ''),
                            is_admin=user_is_admin())
 
 @app.route('/langzeitarchiv')
@@ -1230,12 +1261,12 @@ def update_ticket(ticket_id):
 
         # Switching to "In Arbeit" claims the ticket for the acting supporter
         # unless someone is already assigned (an explicit bearbeiter in the
-        # same request was applied above and wins). Only display names from
-        # the fixed assignee list qualify - the dev-mode actor "lokal" or an
-        # unlisted team member never auto-assigns.
+        # same request was applied above and wins). Only names from the
+        # assignee list qualify - the dev-mode actor "lokal" or an unlisted
+        # team member never auto-assigns.
         if (ticket['status'] == "In Arbeit" and old_status != "In Arbeit"
                 and not ticket.get('bearbeiter')):
-            actor = display_name(current_user() or '')
+            actor = _upn_titlecase(current_user() or '')
             if actor in ASSIGNEES:
                 ticket['bearbeiter'] = actor
                 changes.append(f"bearbeiter: – → {actor} (automatisch)")

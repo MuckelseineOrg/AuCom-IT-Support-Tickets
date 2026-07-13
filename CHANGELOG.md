@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [1.1.0] – 2026-07-13
+
+Die Bearbeiter-Auswahl richtet sich jetzt nach der echten Team-Besetzung:
+statt einer fest verdrahteten Namensliste werden die zuweisbaren Bearbeiter aus
+den Rollenlisten (`TEAM_USERS` + `ADMIN_USERS`) abgeleitet.
+
+### Geändert
+- **Bearbeiter aus den Rollenlisten**: Die Auswahl in allen Dropdowns, die
+  Server-Validierung, die Auto-Zuweisung bei „In Arbeit" und die Teams-@Mention
+  beziehen ihre Namen aus `TEAM_USERS` + `ADMIN_USERS`. Der Anzeigename wird
+  aus dem UPN abgeleitet (`vorname.nachname@…` → „Vorname Nachname"). Lokal
+  ohne Rollenlisten greift weiter die bisherige feste Namensliste.
+- `ASSIGNEE_UPNS` bleibt als optionaler Override für die Teams-@Mention
+  erhalten.
+
 ## [1.0.0] – 2026-07-09
 
 Erste stabile Version. Gelöste Tickets werden zur durchsuchbaren

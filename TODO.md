@@ -34,7 +34,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Gelöste Tickets mit Lösung bilden die **durchsuchbare** Wissensbasis
     (`/wissen`, inkl. Langzeitarchiv). Kein separates Artikelsystem.
 
-- [ ] **Bearbeiter aus Team-/Admin-Benutzern statt fester Liste**
+- [x] **Bearbeiter aus Team-/Admin-Benutzern statt fester Liste** *(v1.1.0)*
   - Aktuell ist `ASSIGNEES` in `dev.py` **fest verdrahtet** (Vornamen-Liste).
     Idee: die Bearbeiter-Auswahl aus den **eingeloggten Benutzern** ableiten
     (`ADMIN_USERS` + `TEAM_USERS`), damit Dropdown & Validierung automatisch zur

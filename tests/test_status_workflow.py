@@ -11,16 +11,21 @@ import pytest
 import dev
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
-ADMIN = "moritz.fleuter@aucom.com"          # display_name -> "Moritz" (in ASSIGNEES)
-TEAM_UNLISTED = "sandra.sonstwer@aucom.com"  # display_name -> "Sandra" (NICHT in ASSIGNEES)
+ADMIN = "moritz.fleuter@aucom.com"   # -> Bearbeiter "Moritz Fleuter"
+TEAM = "sandra.sonstwer@aucom.com"   # -> Bearbeiter "Sandra Sonstwer"
 
 
 @pytest.fixture()
 def prod(monkeypatch):
-    """Produktionsmodus wie in test_auth: Header wird vertraut."""
+    """Produktionsmodus wie in test_auth: Header wird vertraut. Die
+    Bearbeiter-Liste wird - wie beim App-Start - aus den Rollenlisten
+    abgeleitet."""
     monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
     monkeypatch.setattr(dev, "ADMIN_USERS", frozenset({ADMIN}))
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({TEAM_UNLISTED}))
+    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({TEAM}))
+    names, upn_map = dev._derive_assignees({ADMIN, TEAM}, dev._ASSIGNEE_FALLBACK)
+    monkeypatch.setattr(dev, "ASSIGNEES", names)
+    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", upn_map)
 
 
 def make_ticket(client, headers=None, **overrides):
@@ -109,29 +114,33 @@ def test_in_arbeit_autoassigns_acting_supporter(client, prod):
     t = make_ticket(client, headers={PRINCIPAL: ADMIN})
     updated = patch_ticket(client, t["id"], {"status": "In Arbeit"},
                            headers={PRINCIPAL: ADMIN})
-    assert updated["bearbeiter"] == "Moritz"
+    assert updated["bearbeiter"] == "Moritz Fleuter"
+
+
+def test_in_arbeit_autoassigns_acting_team_member(client, prod):
+    """Team-Mitglieder sind jetzt selbst Bearbeiter - auch sie beanspruchen
+    das Ticket beim Wechsel auf 'In Arbeit'."""
+    t = make_ticket(client, headers={PRINCIPAL: TEAM})
+    updated = patch_ticket(client, t["id"], {"status": "In Arbeit"},
+                           headers={PRINCIPAL: TEAM})
+    assert updated["bearbeiter"] == "Sandra Sonstwer"
 
 
 def test_in_arbeit_keeps_existing_bearbeiter(client, prod):
-    t = make_ticket(client, headers={PRINCIPAL: ADMIN}, bearbeiter="Alex")
+    t = make_ticket(client, headers={PRINCIPAL: ADMIN},
+                    bearbeiter="Sandra Sonstwer")
     updated = patch_ticket(client, t["id"], {"status": "In Arbeit"},
                            headers={PRINCIPAL: ADMIN})
-    assert updated["bearbeiter"] == "Alex"
+    assert updated["bearbeiter"] == "Sandra Sonstwer"
 
 
 def test_in_arbeit_explicit_bearbeiter_in_same_patch_wins(client, prod):
     t = make_ticket(client, headers={PRINCIPAL: ADMIN})
     updated = patch_ticket(client, t["id"],
-                           {"status": "In Arbeit", "bearbeiter": "Alex"},
+                           {"status": "In Arbeit",
+                            "bearbeiter": "Sandra Sonstwer"},
                            headers={PRINCIPAL: ADMIN})
-    assert updated["bearbeiter"] == "Alex"
-
-
-def test_in_arbeit_no_autoassign_for_unlisted_display_name(client, prod):
-    t = make_ticket(client, headers={PRINCIPAL: TEAM_UNLISTED})
-    updated = patch_ticket(client, t["id"], {"status": "In Arbeit"},
-                           headers={PRINCIPAL: TEAM_UNLISTED})
-    assert updated["bearbeiter"] == ""
+    assert updated["bearbeiter"] == "Sandra Sonstwer"
 
 
 def test_in_arbeit_no_autoassign_in_dev_mode(client):
@@ -161,4 +170,4 @@ def test_autoassign_lands_in_audit(client, prod):
     entries = client.get("/api/audit",
                          headers={PRINCIPAL: ADMIN}).get_json()
     latest = entries[0]["details"]
-    assert "automatisch" in latest and "Moritz" in latest
+    assert "automatisch" in latest and "Moritz Fleuter" in latest

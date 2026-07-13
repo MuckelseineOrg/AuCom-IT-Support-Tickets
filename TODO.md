@@ -47,7 +47,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     (würde teils redundant, da der UPN dann bekannt ist); nur `TEAM_USERS` oder
     auch `ADMIN_USERS`.
 
-- [ ] **Dashboard-Filter „Nutzer" & „Betreff" einklappbar**
+- [x] **Dashboard-Filter „Nutzer" & „Betreff" einklappbar**
   - Die Filterlisten **nach Nutzer** und **nach Betreff** im Dashboard-
     Seitenbereich als **Klappmenü** (Accordion) umsetzen, **standardmäßig
     eingeklappt** — spart Platz bei vielen Einträgen. Nur UI

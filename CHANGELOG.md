@@ -4,6 +4,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Geändert
+- **Dashboard-Filter „Nach Nutzer" und „Nach Betreff" einklappbar**: beide
+  Filterlisten sind jetzt aufklappbare Abschnitte (nativ `<details>`),
+  standardmäßig eingeklappt — spart Platz bei vielen Einträgen.
+
 ## [1.1.0] – 2026-07-13
 
 Die Bearbeiter-Auswahl richtet sich jetzt nach der echten Team-Besetzung:

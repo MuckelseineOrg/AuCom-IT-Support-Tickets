@@ -150,6 +150,21 @@
             margin-bottom: 20px;
         }
 
+        /* Collapsible filter sections (native <details>): summary mimics the
+           h3 header, default collapsed. */
+        .filter-summary {
+            color: var(--aucom-grey);
+            font-size: 13px;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            cursor: pointer;
+            list-style: none;
+        }
+        .filter-summary::-webkit-details-marker { display: none; }
+        .filter-summary::before { content: "\25B8  "; }
+        details[open] > .filter-summary::before { content: "\25BE  "; }
+        details[open] > .filter-summary { margin-bottom: 15px; }
+
         .search-input {
             width: 100%;
             padding: 8px 10px;
@@ -736,15 +751,15 @@
                     <div id="bearbeiterFilters"></div>
                 </div>
 
-                <div class="filter-section">
-                    <h3>Nach Nutzer</h3>
+                <details class="filter-section">
+                    <summary class="filter-summary">Nach Nutzer</summary>
                     <div id="userFilters"></div>
-                </div>
+                </details>
 
-                <div class="filter-section">
-                    <h3>Nach Betreff</h3>
+                <details class="filter-section">
+                    <summary class="filter-summary">Nach Betreff</summary>
                     <div id="errorFilters"></div>
-                </div>
+                </details>
 
                 <a class="protokoll-link" href="/protokoll">Protokoll</a>
             </div>

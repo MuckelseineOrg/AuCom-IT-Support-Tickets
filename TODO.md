@@ -34,6 +34,56 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Gelöste Tickets mit Lösung bilden die **durchsuchbare** Wissensbasis
     (`/wissen`, inkl. Langzeitarchiv). Kein separates Artikelsystem.
 
+- [ ] **Bearbeiter aus Team-/Admin-Benutzern statt fester Liste**
+  - Aktuell ist `ASSIGNEES` in `dev.py` **fest verdrahtet** (Vornamen-Liste).
+    Idee: die Bearbeiter-Auswahl aus den **eingeloggten Benutzern** ableiten
+    (`ADMIN_USERS` + `TEAM_USERS`), damit Dropdown & Validierung automatisch zur
+    echten Team-Besetzung passen.
+  - Betrifft **alle Stellen**: Dropdowns (Meldeformular, Team-„Neues Ticket",
+    Detail-Dialog), Server-Validierung (`bearbeiter`), Auto-Zuweisung bei
+    „In Arbeit", Teams-@Mention.
+  - **Noch zu klären:** Anzeigename aus UPN ableiten (bestehende
+    `display_name()`-Logik) vs. eigene Zuordnung; Verhältnis zu `ASSIGNEE_UPNS`
+    (würde teils redundant, da der UPN dann bekannt ist); nur `TEAM_USERS` oder
+    auch `ADMIN_USERS`.
+
+- [ ] **Dashboard-Filter „Nutzer" & „Betreff" einklappbar**
+  - Die Filterlisten **nach Nutzer** und **nach Betreff** im Dashboard-
+    Seitenbereich als **Klappmenü** (Accordion) umsetzen, **standardmäßig
+    eingeklappt** — spart Platz bei vielen Einträgen. Nur UI
+    (`templates/dashboard.html`).
+
+- [ ] **„Ticket erstellen"-Bereich: Mindestbreite festlegen**
+  - Im Dashboard schrumpft der **„Ticket erstellen"-Bereich** bei langen
+    Ticketbeschreibungen zu stark. Gewünscht: eine **Mindestbreite** (`min-width`)
+    setzen, damit lange Beschreibungen das Fenster nicht zu klein machen.
+    Nur UI (`templates/dashboard.html`).
+
+- [ ] **„Erledigt" ohne Lösung: auffällige Hinweismeldung**
+  - Aktuell lehnt der Server den Wechsel auf „Erledigt" ohne Lösung ab (400) und
+    das Karten-Dropdown zeigt nur einen schlichten `alert()`. Gewünscht: eine
+    **auffällige Push-/Hinweismeldung** („Bitte zuerst eine Lösung eintragen"),
+    die zum Lösungsfeld führt — statt des nüchternen Alerts. Nur UI.
+
+- [ ] **„Erledigt"-Button im Detail-Dialog**
+  - Der Ticket-Detail-Dialog hat bisher **keine Status-Aktion**; der Status wird
+    nur über die Dropdowns auf den Karten geändert. Gewünscht: ein **„Erledigt"-
+    Button** direkt im Dialog (dort wird ohnehin die Lösung eingetragen — Lösung
+    + Erledigen in einem Schritt). Muss die Lösungspflicht beachten (vgl.
+    Hinweismeldung oben). Nur UI.
+
+- [ ] **Mehrere Bearbeiter je Ticket**
+  - Aktuell hat ein Ticket genau **einen** `bearbeiter`. Gewünscht: einem Ticket
+    **mehrere Benutzer** zuweisen können (Mehrfachauswahl). Betrifft Datenmodell
+    (`bearbeiter` als Liste statt Einzelwert), Server-Validierung, Dropdowns/UI
+    (Detail-Dialog, Team-Formular) und Teams-@Mention (mehrere Erwähnungen).
+
+- [ ] **Titel & Nachricht im Ticket nachträglich bearbeitbar**
+  - Aktuell sind **Betreff** und **Beschreibung** nach dem Erstellen fix.
+    Gewünscht: beide Felder im Detail-Dialog **editierbar** machen, um z. B.
+    **Rechtschreibfehler** zu korrigieren. Braucht Server-Seite (Update der
+    Felder inkl. Validierung) und UI im Detail-Dialog.
+
 - [ ] **Onboarding-Forms**
   - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge), das
     automatisch eine oder mehrere **Aufgaben/Tickets** fürs IT-Team erzeugt

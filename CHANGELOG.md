@@ -10,6 +10,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - **Dashboard-Filter „Nach Nutzer" und „Nach Betreff" einklappbar**: beide
   Filterlisten sind jetzt aufklappbare Abschnitte (nativ `<details>`),
   standardmäßig eingeklappt — spart Platz bei vielen Einträgen.
+- **„Ticket erstellen"-Bereich behält seine Breite**: Das linke Panel hat eine
+  Mindestbreite; lange Ticketbeschreibungen brechen jetzt um, statt die Spalte
+  zu verbreitern und den Erstellen-Bereich zu quetschen.
 
 ## [1.1.0] – 2026-07-13
 

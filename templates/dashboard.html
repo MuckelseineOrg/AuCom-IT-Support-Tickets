@@ -136,6 +136,8 @@
             border-radius: 4px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.08);
             height: fit-content;
+            /* Floor so long ticket content can never squeeze the create form */
+            min-width: 260px;
         }
 
         .filter-panel h3 {
@@ -198,6 +200,10 @@
             padding: 20px;
             border-radius: 4px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+            /* Allow the grid track to shrink and long words to wrap instead of
+               forcing the column wider (which would squeeze the left panel). */
+            min-width: 0;
+            overflow-wrap: break-word;
         }
 
         .ticket-date {

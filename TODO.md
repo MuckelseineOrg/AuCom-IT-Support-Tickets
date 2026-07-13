@@ -53,7 +53,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     eingeklappt** — spart Platz bei vielen Einträgen. Nur UI
     (`templates/dashboard.html`).
 
-- [ ] **„Ticket erstellen"-Bereich: Mindestbreite festlegen**
+- [x] **„Ticket erstellen"-Bereich: Mindestbreite festlegen**
   - Im Dashboard schrumpft der **„Ticket erstellen"-Bereich** bei langen
     Ticketbeschreibungen zu stark. Gewünscht: eine **Mindestbreite** (`min-width`)
     setzen, damit lange Beschreibungen das Fenster nicht zu klein machen.

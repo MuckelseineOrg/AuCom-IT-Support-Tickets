@@ -84,7 +84,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     **Rechtschreibfehler** zu korrigieren. Braucht Server-Seite (Update der
     Felder inkl. Validierung) und UI im Detail-Dialog.
 
-- [ ] **Deadline-Feld (Fälligkeitsdatum) für Tickets**
+- [x] **Deadline-Feld (Fälligkeitsdatum) für Tickets** *(umgesetzt)*
   - **Optionales** Feld: tagesgenaues Fälligkeitsdatum (nur Datum, keine
     Uhrzeit).
   - **Nur interne Supporter**: ausschließlich **Team/Admin** können die Deadline

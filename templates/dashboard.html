@@ -584,6 +584,14 @@
             box-shadow: 0 0 0 3px rgba(235, 93, 11, 0.2);
         }
 
+        /* Deadline auf Karten: dezent, ueberfaellig auffaellig hervorgehoben */
+        .ticket-deadline { font-size: 12px; color: var(--aucom-grey); margin-top: 4px; }
+        .ticket-deadline.overdue {
+            display: inline-block; margin-top: 6px;
+            background: var(--aucom-orange); color: var(--white);
+            padding: 2px 8px; border-radius: 4px; font-weight: 600;
+        }
+
         /* Rücksprache */
         .ruecksprache-row {
             display: flex; align-items: center; gap: 8px;
@@ -1146,6 +1154,7 @@
                                 ${statusBadge}
                                 <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
+                                ${deadlineBadge(ticket)}
                             </div>
                             <div class="ticket-actions">${renderActions(ticket)}</div>
                         </div>
@@ -1354,6 +1363,47 @@
                    ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
         }
 
+        function fmtDate(iso) {
+            if (!iso) return '';
+            const [y, m, d] = String(iso).split('-');
+            return (d && m && y) ? `${d}.${m}.${y}` : iso;
+        }
+
+        function todayISO() {
+            const d = new Date();
+            const p = n => String(n).padStart(2, '0');
+            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        }
+
+        // Deadline ueberschritten und Ticket noch offen (nicht archiviert).
+        function isOverdue(ticket) {
+            return !!ticket.deadline
+                && ARCHIV_STATUS.indexOf(ticket.status) === -1
+                && ticket.deadline < todayISO();
+        }
+
+        function deadlineBadge(ticket) {
+            if (!ticket.deadline) return '';
+            const over = isOverdue(ticket);
+            return `<div class="ticket-deadline${over ? ' overdue' : ''}">📅 Fällig: ${fmtDate(ticket.deadline)}${over ? ' · überfällig' : ''}</div>`;
+        }
+
+        function fillDeadline() {
+            const el = document.getElementById('sec-deadline');
+            if (!el) return;
+            if (READONLY) {
+                el.innerHTML = modalState.deadline
+                    ? `<h3>Deadline</h3><div class="modal-message">📅 ${fmtDate(modalState.deadline)}</div>`
+                    : '';
+                return;
+            }
+            el.innerHTML = `
+                <h3>Deadline <span style="font-weight:400;">(optional, nur intern)</span></h3>
+                <input type="date" class="note-input" style="max-width:190px;"
+                    value="${escapeHtml(modalState.deadline || '')}"
+                    onchange="modalState.deadline = this.value; saveModal()">`;
+        }
+
         function openTicketModal(id, ev) {
             // Klicks auf die Inline-Bedienelemente (Buttons/Dropdowns) nicht abfangen
             if (ev && ev.target.closest('.ticket-actions, .ticket-controls')) return;
@@ -1365,6 +1415,7 @@
                 ticket: ticket,
                 fehler: ticket.fehler || '',
                 nachricht: ticket.nachricht || '',
+                deadline: ticket.deadline || '',
                 loesung: ticket.loesung || '',
                 ruecksprache: { done: !!rs.done, zeit: rs.zeit || null, autor: rs.autor || null, notiz: rs.notiz || '' },
                 schritte: (ticket.schritte || []).map(s => ({
@@ -1413,10 +1464,12 @@
                             oninput="modalState.nachricht = this.value" onchange="saveModal()">${escapeHtml(modalState.nachricht || '')}</textarea>`}
                     ${renderThumbs(t.bilder || [], null)}
                 </div>
+                <div class="modal-section" id="sec-deadline"></div>
                 <div class="modal-section" id="sec-loesung"></div>
                 <div class="modal-section" id="sec-ruecksprache"></div>
                 <div class="modal-section" id="sec-steps"></div>
                 <div class="modal-section" id="sec-comments"></div>`;
+            fillDeadline();
             fillLoesung();
             fillRuecksprache();
             fillSteps();
@@ -1704,6 +1757,7 @@
             const id = modalState.id;
             const payload = {
                 fehler: modalState.fehler || '',
+                deadline: modalState.deadline || '',
                 loesung: modalState.loesung || '',
                 ruecksprache: { done: modalState.ruecksprache.done, notiz: modalState.ruecksprache.notiz },
                 schritte: modalState.schritte

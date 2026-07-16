@@ -258,6 +258,8 @@ def normalize_ticket(ticket):
     ticket.setdefault("kommentare", [])
     ticket.setdefault("bilder", [])
     ticket.setdefault("geloest_am", None)
+    ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
+    ticket.setdefault("deadline_notified", False)  # Dedup fuer die Ueberfaellig-Erinnerung
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
@@ -358,6 +360,10 @@ def _daily_sweep():
                 run_sweep()
             except Exception:
                 app.logger.exception("Langzeitarchiv-Sweep fehlgeschlagen")
+            try:
+                notify_overdue()
+            except Exception:
+                app.logger.exception("Deadline-Erinnerung fehlgeschlagen")
             db.set_kv("last_sweep", today)
         _last_sweep_date = today
     return None
@@ -678,6 +684,80 @@ def notify_teams(ticket):
     payload = _teams_payload(ticket, base_url)
     threading.Thread(target=_post_teams, args=(url, payload),
                      daemon=True).start()
+
+
+def _overdue_teams_payload(ticket, base_url):
+    """Adaptive Card fuer eine ueberfaellige Deadline (Erinnerung)."""
+    nr = ticket.get('nr')
+    facts = [
+        {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
+        {"title": "Fällig am", "value": str(ticket.get('deadline') or '')},
+        {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
+    ]
+    if ticket.get('bearbeiter'):
+        facts.append({"title": "Bearbeiter", "value": str(ticket['bearbeiter'])})
+    card = {
+        "type": "AdaptiveCard",
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "version": "1.4",
+        "body": [
+            {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
+             "text": f"⏰ Überfällig: Ticket #{nr}" if isinstance(nr, int)
+                     else "⏰ Überfälliges Ticket"},
+            {"type": "FactSet", "facts": facts},
+        ],
+    }
+    assignee = (ticket.get('bearbeiter') or '').strip()
+    upn = (ASSIGNEE_UPN_BY_NAME.get(assignee.casefold())
+           or ASSIGNEE_UPNS.get(assignee.casefold())) if assignee else None
+    if upn:
+        mention = f"<at>{assignee}</at>"
+        card["body"].insert(1, {"type": "TextBlock", "wrap": True,
+                                "text": f"🔔 {mention}, bitte kümmern."})
+        card["msteams"] = {"entities": [
+            {"type": "mention", "text": mention,
+             "mentioned": {"id": upn, "name": assignee}}]}
+    if base_url:
+        card["actions"] = [{"type": "Action.OpenUrl",
+                            "title": "Im Dashboard öffnen",
+                            "url": base_url.rstrip('/') + "/dashboard"}]
+    return {"type": "message",
+            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
+                             "content": card}]}
+
+
+def notify_overdue():
+    """Daily job: sends ONE Teams reminder per open ticket whose deadline has
+    passed (dedup via deadline_notified). No-op without a webhook URL. Returns
+    the list of tickets that were newly flagged."""
+    if not TEAMS_WEBHOOK_URL:
+        return []
+    today = datetime.now().date().isoformat()
+    try:
+        base_url = request.url_root
+    except RuntimeError:  # called outside a request (tests, daily job wiring)
+        base_url = None
+    with _data_lock:
+        tickets = db.get_tickets()
+        due = []
+        for t in tickets:
+            normalize_ticket(t)
+            if (t.get('status') not in ARCHIVE_STATUS
+                    and (t.get('deadline') or '')
+                    and t['deadline'] < today
+                    and not t.get('deadline_notified')):
+                t['deadline_notified'] = True
+                due.append(t)
+        if due:
+            db.save_tickets(tickets)
+    for t in due:
+        _post_teams(TEAMS_WEBHOOK_URL, _overdue_teams_payload(t, base_url))
+    if due:
+        nrs = ", ".join(f"#{t['nr']}" for t in due if isinstance(t.get('nr'), int))
+        audit("Deadline überschritten",
+              f"{len(due)} überfällige(s) Ticket(s)" + (f" ({nrs})" if nrs else ""),
+              actor="System")
+    return due
 
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
@@ -1220,6 +1300,15 @@ def create_ticket():
                         ansprechpartner=fields["ansprechpartner"])
     return jsonify(ticket), 201
 
+def _valid_date(value):
+    """True if value is a valid ISO date (YYYY-MM-DD)."""
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
 @app.route('/api/tickets/<ticket_id>', methods=['PATCH'])
 @team_required
 def update_ticket(ticket_id):
@@ -1253,6 +1342,12 @@ def update_ticket(ticket_id):
             return jsonify({"error": "Nachricht darf nicht leer sein."}), 400
         if len(data['nachricht'].strip()) > MAX_MESSAGE_LEN:
             return jsonify({"error": "Nachricht zu lang."}), 400
+    if 'deadline' in data:
+        if not isinstance(data['deadline'], str):
+            return jsonify({"error": "Deadline muss Text sein."}), 400
+        dl = data['deadline'].strip()
+        if dl and not _valid_date(dl):
+            return jsonify({"error": "Deadline muss ein gültiges Datum sein (JJJJ-MM-TT)."}), 400
 
     detail_err = validate_detail_fields(data)
     if detail_err:
@@ -1348,6 +1443,12 @@ def update_ticket(ticket_id):
             if new_nachricht != (ticket.get('nachricht') or ''):
                 ticket['nachricht'] = new_nachricht
                 changes.append("Nachricht geändert")
+        if 'deadline' in data:
+            new_deadline = data['deadline'].strip()
+            if new_deadline != (ticket.get('deadline') or ''):
+                ticket['deadline'] = new_deadline
+                ticket['deadline_notified'] = False  # neue Deadline -> ggf. erneut erinnern
+                changes.append("Deadline gesetzt" if new_deadline else "Deadline entfernt")
 
         # Knowledge base (v1.0.0): resolving a ticket requires a solution text.
         # Enforced only on the transition to "Erledigt" (not on unrelated edits

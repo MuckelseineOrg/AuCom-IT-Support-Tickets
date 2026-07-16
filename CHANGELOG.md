@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Deadline (Fälligkeitsdatum) für Tickets** *(nur Team)*: Optionales,
+  tagesgenaues Fälligkeitsdatum, setzbar im Detail-Dialog. Auf den
+  Dashboard-Karten sichtbar; überfällige Tickets werden dort hervorgehoben.
+  Beim Überschreiten geht **einmalig** eine Teams-Erinnerung raus (über den
+  täglichen Job, ein Hinweis je Ticket). Für Melder nicht sichtbar.
 - **Betreff und Nachricht nachträglich bearbeitbar**: Beide Felder lassen sich
   im Detail-Dialog direkt bearbeiten (z. B. zum Korrigieren von
   Rechtschreibfehlern) und speichern automatisch. Nur fürs Team; im Archiv

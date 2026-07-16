@@ -27,11 +27,16 @@ Umgesetzt in dieser Session (auf `implement+bugfix`, jeweils Test-grün committe
   hervorgehoben. Überfällig-Erinnerung `notify_overdue()` läuft im **täglichen
   Job** (`_daily_sweep`) und sendet je überfälligem offenen Ticket **einmalig**
   eine Teams-Karte (Dedup via `deadline_notified`). Tests `test_deadline.py`.
+- **Mehrere Bearbeiter je Ticket** (Commit `5b91fd2`): Primär bleibt
+  `bearbeiter`, neue Liste `mitbearbeiter`. Server-Validierung (nur bekannte
+  Assignees, Primär/Duplikate raus), Teams-@Mention erwähnt alle (Helfer
+  `_assignee_mentions`), Summary/Filter „nach Bearbeiter" zählen mit; UI:
+  Mehrfachauswahl auf Karten + Dialog. Tests `test_mitbearbeiter.py`.
 
 Davor bereits in [Unreleased]: Dashboard-Filter „Nutzer"/„Betreff" einklappbar,
 Mindestbreite „Ticket erstellen"-Bereich.
 
-Tests grün: `python -m pytest` (**120**). Working Tree sauber.
+Tests grün: `python -m pytest` (**127**). Working Tree sauber.
 
 > Hinweis: Die Roadmap-Doku liegt zusätzlich auf dem Orphan-Branch `roadmap`.
 > Dessen `TODO.md` ist ggü. `implement+bugfix` **veraltet** (hakt #1/#2 nicht ab).
@@ -41,16 +46,13 @@ Tests grün: `python -m pytest` (**120**). Working Tree sauber.
 
 Offene TODO-Punkte (der Reihe nach abzuarbeiten, jeweils erst Design abstimmen):
 
-1. **Mehrere Bearbeiter je Ticket** — Datenmodell (`bearbeiter` Einzelwert →
-   Liste), Server-Validierung, Auto-Zuweisung bei „In Arbeit", Dropdowns/UI
-   (Mehrfachauswahl), Teams-@Mention (mehrere). Design offen: Migration des
-   bestehenden Einzelwerts, Max-Anzahl, UI-Muster.
-2. **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook** — Design offen
-   (Auslöser, Empfänger, Versandweg Graph/SMTP/Power Automate, Inhalt).
-   Braucht Azure-/M365-Konfiguration → mit Jonathan abstimmen.
-3. **Onboarding-Forms** — Formular „neue Mitarbeiter" → erzeugt Tickets. Groß
-   und noch vage, echtes Brainstorming nötig.
-4. **Itemea-Mails → Tickets** — *zurückgestellt*.
+1. **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook** — Design offen
+   (Auslöser, Empfänger, Versandweg). **Empfehlung:** wie der Teams-Webhook per
+   Power-Automate-Webhook (`EMAIL_WEBHOOK_URL`) — dann kein Graph/SMTP-Credential
+   in der App, lokal testbar; das Senden konfiguriert Jonathan im Flow.
+2. **Onboarding-Forms** — Formular „neue Mitarbeiter" → erzeugt Tickets. Groß
+   und noch vage, echtes Brainstorming nötig (Felder, welche Tickets entstehen).
+3. **Itemea-Mails → Tickets** — *zurückgestellt*.
 
 ## Hinweise
 

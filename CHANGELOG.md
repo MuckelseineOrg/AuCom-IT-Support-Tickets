@@ -29,7 +29,8 @@ Rollenlisten), das zuvor nicht separat nach `main` gemergt war.
   Konfiguration passiert nichts (der Teams-Webhook bleibt unberührt).
 - **Mehrere Bearbeiter je Ticket**: Neben dem (primären) Bearbeiter lassen sich
   zusätzliche **Mitbearbeiter** zuweisen — auf den Dashboard-Karten und im
-  Detail-Dialog (Mehrfachauswahl). Der Filter „nach Bearbeiter" und die
+  Detail-Dialog über ein Dropdown (Standard „Nicht zugewiesen"); gewählte
+  erscheinen als entfernbare Liste. Der Filter „nach Bearbeiter" und die
   Teams-@Mention berücksichtigen die Mitbearbeiter mit.
 - **Deadline (Fälligkeitsdatum) für Tickets** *(nur Team)*: Optionales,
   tagesgenaues Fälligkeitsdatum, setzbar im Detail-Dialog. Auf den

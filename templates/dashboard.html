@@ -592,6 +592,14 @@
             padding: 2px 8px; border-radius: 4px; font-weight: 600;
         }
 
+        /* Mitbearbeiter: gewählte als entfernbare Chips */
+        .mb-chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-top: 6px; }
+        .mb-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--aucom-light);
+                   border: 1px solid #cfcac3; border-radius: 12px; padding: 2px 4px 2px 9px; font-size: 12px; }
+        .mb-chip button { background: none; border: none; cursor: pointer; color: var(--aucom-grey);
+                          font-size: 14px; line-height: 1; padding: 0 4px; }
+        .mb-chip button:hover { color: var(--aucom-orange); }
+
         /* Rücksprache */
         .ruecksprache-row {
             display: flex; align-items: center; gap: 8px;
@@ -1185,10 +1193,11 @@
                             </label>
                             ${PAGE === 'archiv' ? '' : `<label class="control">
                                 <span>Mitbearbeiter</span>
-                                <select multiple size="3" onchange="updateMitbearbeiter('${ticket.id}', this)">
-                                    ${buildMultiOptions(config.bearbeiter, ticket.mitbearbeiter)}
+                                <select onchange="addMitbearbeiter('${ticket.id}', this.value); this.value='';">
+                                    ${buildAddOptions(config.bearbeiter, ticket.mitbearbeiter)}
                                 </select>
-                            </label>`}
+                            </label>
+                            ${(ticket.mitbearbeiter || []).length ? `<div class="mb-chips">${mitbearbeiterChips(ticket)}</div>` : ''}`}
                         </div>
                     </div>`;
         }
@@ -1268,17 +1277,37 @@
             return opts;
         }
 
-        function buildMultiOptions(list, selected) {
+        // Mitbearbeiter: Dropdown zum Hinzufügen (Default „Nicht zugewiesen"),
+        // bereits gewählte werden nicht erneut angeboten.
+        function buildAddOptions(list, selected) {
             const sel = new Set(selected || []);
-            return (list || []).map(v => {
-                const e = escapeHtml(v);
-                return `<option value="${e}"${sel.has(v) ? ' selected' : ''}>${e}</option>`;
-            }).join('');
+            let opts = '<option value="">Nicht zugewiesen</option>';
+            (list || []).forEach(v => {
+                if (!sel.has(v)) opts += `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`;
+            });
+            return opts;
         }
 
-        function updateMitbearbeiter(id, selectEl) {
-            const values = Array.from(selectEl.selectedOptions).map(o => o.value);
-            updateTicket(id, 'mitbearbeiter', values);
+        function mitbearbeiterChips(ticket) {
+            return (ticket.mitbearbeiter || []).map((m, i) =>
+                `<span class="mb-chip">${escapeHtml(m)}<button type="button" ` +
+                `onclick="event.stopPropagation(); removeMitbearbeiterAt('${ticket.id}', ${i})">×</button></span>`
+            ).join('');
+        }
+
+        function addMitbearbeiter(id, name) {
+            if (!name) return;
+            const t = findTicket(id);
+            const cur = (t && t.mitbearbeiter) || [];
+            if (cur.includes(name)) return;
+            updateTicket(id, 'mitbearbeiter', [...cur, name]);
+        }
+
+        function removeMitbearbeiterAt(id, idx) {
+            const t = findTicket(id);
+            const cur = ((t && t.mitbearbeiter) || []).slice();
+            cur.splice(idx, 1);
+            updateTicket(id, 'mitbearbeiter', cur);
         }
 
         async function updateTicket(id, field, value) {
@@ -1435,12 +1464,29 @@
                     : '';
                 return;
             }
+            const chips = (modalState.mitbearbeiter || []).map((m, i) =>
+                `<span class="mb-chip">${escapeHtml(m)}<button type="button" onclick="removeModalMitbearbeiter(${i})">×</button></span>`
+            ).join('');
             el.innerHTML = `
                 <h3>Mitbearbeiter <span style="font-weight:400;">(zusätzlich zum Bearbeiter)</span></h3>
-                <select multiple size="4" class="note-input" style="max-width:260px;"
-                    onchange="modalState.mitbearbeiter = Array.from(this.selectedOptions).map(o => o.value); saveModal()">
-                    ${buildMultiOptions(config.bearbeiter, modalState.mitbearbeiter)}
-                </select>`;
+                <select class="note-input" style="max-width:260px;"
+                    onchange="addModalMitbearbeiter(this.value); this.value='';">
+                    ${buildAddOptions(config.bearbeiter, modalState.mitbearbeiter)}
+                </select>
+                ${chips ? `<div class="mb-chips">${chips}</div>` : ''}`;
+        }
+
+        function addModalMitbearbeiter(name) {
+            if (!name || modalState.mitbearbeiter.includes(name)) return;
+            modalState.mitbearbeiter.push(name);
+            fillMitbearbeiter();
+            saveModal();
+        }
+
+        function removeModalMitbearbeiter(idx) {
+            modalState.mitbearbeiter.splice(idx, 1);
+            fillMitbearbeiter();
+            saveModal();
         }
 
         function openTicketModal(id, ev) {

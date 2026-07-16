@@ -70,3 +70,28 @@ def test_invalid_date_rejected(client):
 
 def test_mehrfachauswahl_must_be_list(client):
     assert _post(client, _valid_answers(zubehoer="Maus")).status_code == 400
+
+
+# --- Phase 2: Uebersicht + Status ---
+
+def test_list_returns_submissions(client):
+    _post(client, _valid_answers(vorname="Lisa"))
+    r = client.get("/api/onboarding")
+    assert r.status_code == 200
+    assert any(o["antworten"]["vorname"] == "Lisa" for o in r.get_json())
+
+
+def test_status_change(client):
+    nid = _post(client, _valid_answers()).get_json()["id"]
+    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Erledigt"})
+    assert r.status_code == 200
+    assert r.get_json()["status"] == "Erledigt"
+
+
+def test_status_invalid_rejected(client):
+    nid = _post(client, _valid_answers()).get_json()["id"]
+    assert client.patch(f"/api/onboarding/{nid}", json={"status": "Quatsch"}).status_code == 400
+
+
+def test_patch_unknown_404(client):
+    assert client.patch("/api/onboarding/nope", json={"status": "Neu"}).status_code == 404

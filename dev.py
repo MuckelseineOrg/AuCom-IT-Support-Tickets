@@ -1331,6 +1331,47 @@ def api_onboarding_create():
     entry = add_onboarding(answers)
     return jsonify({"ok": True, "id": entry["id"], "nr": entry["nr"]}), 201
 
+
+@app.route('/onboarding')
+@team_required
+def onboarding_overview():
+    """Team overview of onboarding submissions."""
+    return render_template('onboarding.html', form=get_onboarding_form(),
+                           status_list=ONBOARDING_STATUS)
+
+
+@app.route('/api/onboarding', methods=['GET'])
+@team_required
+def api_onboarding_list():
+    return jsonify(db.get_onboardings())
+
+
+@app.route('/api/onboarding/<onboarding_id>', methods=['PATCH'])
+@team_required
+def api_onboarding_update(onboarding_id):
+    """Team can change the status of a submission (answers stay read-only)."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Ungültiger JSON-Body"}), 400
+    if 'status' in data and data['status'] not in ONBOARDING_STATUS:
+        return jsonify({"error": "Ungültiger Status"}), 400
+    with _data_lock:
+        items = db.get_onboardings()
+        entry = next((o for o in items if str(o['id']) == onboarding_id), None)
+        if entry is None:
+            return jsonify({"error": "Onboarding nicht gefunden"}), 404
+        changes = []
+        if 'status' in data and entry.get('status') != data['status']:
+            entry['status'] = data['status']
+            changes.append(f"Status: {data['status']}")
+        if changes:
+            db.save_onboardings(items)
+    if changes:
+        name = f"{entry['antworten'].get('vorname', '')} {entry['antworten'].get('nachname', '')}".strip()
+        audit("Onboarding geändert",
+              f"#{entry.get('nr')} {name}: {', '.join(changes)}", onboarding_id)
+    return jsonify(entry)
+
 @app.route('/archiv')
 @team_required
 def archiv():

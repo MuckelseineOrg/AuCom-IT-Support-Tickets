@@ -6,7 +6,17 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **„Erledigt"-Button im Detail-Dialog**: Tickets lassen sich direkt aus dem
+  Detail-Dialog abschließen — Lösung eintragen und in einem Schritt auf
+  „Erledigt" setzen. Ohne Lösung führt der Button zum hervorgehobenen
+  Lösungsfeld, statt kommentarlos abzubrechen.
+
 ### Geändert
+- **Auffälliger Hinweis bei „Erledigt" ohne Lösung**: Wird ein Ticket ohne
+  Lösungstext auf „Erledigt" gesetzt (Karten-Dropdown oder „✓ Erledigt"-Button),
+  öffnet sich jetzt der Detail-Dialog mit hervorgehobenem Lösungsfeld und einem
+  deutlichen Hinweis — statt des nüchternen Alerts bzw. gar keiner Rückmeldung.
 - **Dashboard-Filter „Nach Nutzer" und „Nach Betreff" einklappbar**: beide
   Filterlisten sind jetzt aufklappbare Abschnitte (nativ `<details>`),
   standardmäßig eingeklappt — spart Platz bei vielen Einträgen.

@@ -59,13 +59,13 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     setzen, damit lange Beschreibungen das Fenster nicht zu klein machen.
     Nur UI (`templates/dashboard.html`).
 
-- [ ] **„Erledigt" ohne Lösung: auffällige Hinweismeldung**
+- [x] **„Erledigt" ohne Lösung: auffällige Hinweismeldung** *(umgesetzt)*
   - Aktuell lehnt der Server den Wechsel auf „Erledigt" ohne Lösung ab (400) und
     das Karten-Dropdown zeigt nur einen schlichten `alert()`. Gewünscht: eine
     **auffällige Push-/Hinweismeldung** („Bitte zuerst eine Lösung eintragen"),
     die zum Lösungsfeld führt — statt des nüchternen Alerts. Nur UI.
 
-- [ ] **„Erledigt"-Button im Detail-Dialog**
+- [x] **„Erledigt"-Button im Detail-Dialog** *(umgesetzt)*
   - Der Ticket-Detail-Dialog hat bisher **keine Status-Aktion**; der Status wird
     nur über die Dropdowns auf den Karten geändert. Gewünscht: ein **„Erledigt"-
     Button** direkt im Dialog (dort wird ohnehin die Lösung eingetragen — Lösung
@@ -83,6 +83,27 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Gewünscht: beide Felder im Detail-Dialog **editierbar** machen, um z. B.
     **Rechtschreibfehler** zu korrigieren. Braucht Server-Seite (Update der
     Felder inkl. Validierung) und UI im Detail-Dialog.
+
+- [ ] **Deadline-Feld (Fälligkeitsdatum) für Tickets**
+  - **Optionales** Feld: tagesgenaues Fälligkeitsdatum (nur Datum, keine
+    Uhrzeit).
+  - **Nur interne Supporter**: ausschließlich **Team/Admin** können die Deadline
+    setzen/ändern **und** sehen — für normale Melder komplett unsichtbar.
+  - **Anzeige**: im **Detail-Dialog** (setzen) und auf den **Dashboard-Karten**
+    (auf einen Blick).
+  - **Überfällig**: überschrittene Deadlines werden im Dashboard **optisch
+    hervorgehoben** und lösen eine **Teams-Erinnerung** aus.
+  - Betrifft Datenmodell (neues Feld), Server-Validierung (Rolle + Datum),
+    Detail-Dialog- und Dashboard-UI sowie die Teams-Benachrichtigung.
+
+- [ ] **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook**
+  - Aktuell gehen Benachrichtigungen nur über den **Teams-Webhook** raus.
+    Gewünscht: **zusätzlich per E-Mail** — der Webhook bleibt bestehen, E-Mail
+    kommt ergänzend dazu.
+  - **Noch zu klären:** Auslöser (Erstellung / Statuswechsel / Zuweisung?);
+    Empfänger (zugewiesene:r Bearbeiter:in / Team-Verteiler / Melder?);
+    Versandweg (Graph API über Easy-Auth-Identität / SMTP / Power Automate);
+    Inhalt (Betreff, Text, Link zum Ticket).
 
 - [ ] **Onboarding-Forms**
   - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge), das

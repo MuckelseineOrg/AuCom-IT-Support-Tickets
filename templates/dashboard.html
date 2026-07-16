@@ -563,6 +563,17 @@
             outline: none; border-color: var(--aucom-orange);
         }
 
+        /* „Erledigt" ohne Lösung: auffälliger Hinweis + markiertes Feld */
+        .loesung-hinweis {
+            background: var(--aucom-orange); color: var(--white);
+            border-radius: 4px; padding: 10px 12px; margin-bottom: 10px;
+            font-size: 14px; font-weight: 600;
+        }
+        .note-input.loesung-warn {
+            border-color: var(--aucom-orange); border-width: 2px;
+            box-shadow: 0 0 0 3px rgba(235, 93, 11, 0.2);
+        }
+
         /* Rücksprache */
         .ruecksprache-row {
             display: flex; align-items: center; gap: 8px;
@@ -863,7 +874,11 @@
                     loadTickets();
                     loadSummary();
                 } else {
-                    console.error('Verschieben fehlgeschlagen:', await response.text());
+                    if (status === 'Erledigt') {
+                        promptLoesung(id);  // führt zum Lösungsfeld statt stillem Fehler
+                    } else {
+                        console.error('Verschieben fehlgeschlagen:', await response.text());
+                    }
                 }
             } catch (error) {
                 console.error('Error moving ticket:', error);
@@ -1237,8 +1252,12 @@
                     loadSummary();
                 } else {
                     const data = await response.json().catch(() => ({}));
-                    alert(data.error || 'Änderung fehlgeschlagen.');
                     loadTickets();  // Dropdown auf tatsächlichen Stand zurücksetzen
+                    if (field === 'status' && value === 'Erledigt') {
+                        promptLoesung(id);  // führt zum Lösungsfeld statt nüchternem Alert
+                    } else {
+                        alert(data.error || 'Änderung fehlgeschlagen.');
+                    }
                 }
             } catch (error) {
                 console.error('Error updating ticket:', error);
@@ -1388,11 +1407,64 @@
             const dis = READONLY ? 'disabled' : '';
             const pflicht = modalState.ticket.status === 'Erledigt'
                 ? '' : ' <span style="font-weight:400;">(nötig für „Erledigt")</span>';
+            const warn = modalState.loesungWarnung
+                ? `<div class="loesung-hinweis" id="loesungHinweis">⚠ Bitte zuerst eine Lösung eintragen, dann „Erledigt".</div>`
+                : '';
+            const warnCls = modalState.loesungWarnung ? ' loesung-warn' : '';
+            const doneBtn = (!READONLY && modalState.ticket.status !== 'Erledigt')
+                ? `<button class="btn-action act-done" style="margin-top:10px;" onclick="completeFromModal()">✓ Erledigt</button>`
+                : '';
             document.getElementById('sec-loesung').innerHTML = `
                 <h3>Lösung${pflicht}</h3>
-                <textarea class="note-input" style="min-height:70px;resize:vertical;"
+                ${warn}
+                <textarea class="note-input${warnCls}" style="min-height:70px;resize:vertical;"
                     maxlength="2000" placeholder="Wie wurde das Problem gelöst?" ${dis}
-                    oninput="modalState.loesung = this.value" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>`;
+                    oninput="modalState.loesung = this.value; clearLoesungWarnung()" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>
+                ${doneBtn}`;
+        }
+
+        // Führt den Nutzer zum Lösungsfeld, wenn „Erledigt" ohne Lösung versucht
+        // wird: Detail-Dialog öffnen, Feld markieren + fokussieren, Hinweis zeigen.
+        function promptLoesung(id) {
+            if (!modalState || modalState.id !== id) openTicketModal(id, null);
+            if (!modalState) return;
+            modalState.loesungWarnung = true;
+            fillLoesung();
+            const ta = document.querySelector('#sec-loesung textarea');
+            if (ta) { ta.focus(); ta.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        }
+
+        function clearLoesungWarnung() {
+            if (!modalState || !modalState.loesungWarnung) return;
+            modalState.loesungWarnung = false;
+            const h = document.getElementById('loesungHinweis');
+            if (h) h.remove();
+            const ta = document.querySelector('#sec-loesung textarea');
+            if (ta) ta.classList.remove('loesung-warn');
+        }
+
+        // „Erledigt"-Button im Dialog: Lösung + Statuswechsel in einem Schritt.
+        async function completeFromModal() {
+            if (!modalState || READONLY) return;
+            const id = modalState.id;
+            if (!(modalState.loesung || '').trim()) {
+                promptLoesung(id);
+                return;
+            }
+            await saveModal();
+            try {
+                const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: 'Erledigt' })
+                });
+                if (!resp.ok) { promptLoesung(id); return; }
+                closeModal();
+                loadTickets();
+                loadSummary();
+            } catch (e) {
+                console.error('Error completing ticket:', e);
+            }
         }
 
         function fillRuecksprache() {

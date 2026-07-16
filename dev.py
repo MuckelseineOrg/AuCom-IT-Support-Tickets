@@ -1164,6 +1164,173 @@ def api_mitarbeiter_create_ticket():
                         ansprechpartner=fields["ansprechpartner"])
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
+# ---------------------------------------------------------------------------
+# Onboarding module (v1.2.0): app-internal replacement for the MS-Forms
+# "IT-Onboarding". The field definition is admin-editable (kv-store); each
+# submission is its own record with a simple status workflow.
+# ---------------------------------------------------------------------------
+
+ONBOARDING_STATUS = ["Neu", "In Bearbeitung", "Erledigt"]
+ONBOARDING_FIELD_TYPES = ["text", "textarea", "datum",
+                          "einfachauswahl", "mehrfachauswahl"]
+MAX_ONBOARDING_FIELD_LEN = 2000
+_ABTEILUNGEN = [
+    "Business Unit - Products", "Marketing", "Sales Europe",
+    "Sales Middle East & Africa", "Sales Asia",
+    "Business Development & Sales Mining", "Production", "Business Unit - Metal",
+    "Project Management", "Project Engineering", "Purchasing",
+    "Business Unit - Service", "Accounting", "Team Assistance",
+    "ERP / IT Management", "People & Culture", "Quality Management", "Logistics",
+    "Production Internal", "Production Mechanic", "Production Electronic",
+    "Material Management", "Manufacturing Engineering", "Commercial Sector",
+]
+
+
+def _ob_field(fid, label, typ, pflicht=True, hinweis="", optionen=None, bedingung=None):
+    return {"id": fid, "label": label, "typ": typ, "pflicht": pflicht,
+            "hinweis": hinweis, "optionen": optionen or [], "bedingung": bedingung}
+
+
+# Default definition, seeded from the former MS-Form (fields 1-15, 17, 18;
+# the VPN question, field 16, was dropped by request).
+DEFAULT_ONBOARDING_FORM = [
+    _ob_field("vorname", "Vorname", "text"),
+    _ob_field("nachname", "Nachname", "text"),
+    _ob_field("geburtsdatum", "Geburtsdatum", "datum"),
+    _ob_field("startdatum", "Startdatum", "datum", hinweis="Datum des 1. Arbeitstags"),
+    _ob_field("job_titel", "Job-Titel", "text", hinweis="auf Englisch"),
+    _ob_field("abteilung", "Abteilung", "einfachauswahl", optionen=_ABTEILUNGEN),
+    _ob_field("vorgesetzter", "Direkter Vorgesetzter", "text"),
+    _ob_field("epicor_ref", "Referenzbenutzer Epicor", "text"),
+    _ob_field("teams", "Mitgliedschaft in welchen Teams?", "textarea"),
+    _ob_field("notebook", "Welches Notebook?", "mehrfachauswahl",
+              optionen=["Normales office Notebook", "Sonstiges"]),
+    _ob_field("zubehoer", "Zubehör", "mehrfachauswahl",
+              optionen=["Smartphone", "Maus", "Tastatur", "Sonstiges"]),
+    _ob_field("headset", "Headset?", "einfachauswahl", optionen=["Ja", "Nein"]),
+    _ob_field("headset_typ", "Welches Headset?", "einfachauswahl",
+              optionen=["Over Ear - Kabelgebunden", "Over Ear - Kabellos", "In Ear - Kabellos"],
+              bedingung={"feld": "headset", "wert": "Ja"}),
+    _ob_field("arbeitsplatz", "Arbeitsplatz", "einfachauswahl", optionen=["Bestehend", "Neu"]),
+    _ob_field("arbeitsplatz_wo", "Wo ist der neue Arbeitsplatz?", "textarea",
+              bedingung={"feld": "arbeitsplatz", "wert": "Neu"}),
+    _ob_field("m365_lizenz", "Microsoft 365 Lizenz", "einfachauswahl",
+              optionen=["Business Premium (Office Software + Teams)",
+                        "Exchange Online (Nur Mailing)"]),
+    _ob_field("sonstige_infos", "Sonstige Informationen", "textarea"),
+]
+
+
+def get_onboarding_form():
+    """Admin-editable field definition; falls back to the default (seeded from
+    the former MS-Form) when nothing is stored yet."""
+    stored = db.get_kv("onboarding_form")
+    if isinstance(stored, list) and stored:
+        return stored
+    return DEFAULT_ONBOARDING_FORM
+
+
+def _field_visible(field, answers):
+    """A conditional field only applies when its trigger field has the value."""
+    cond = field.get("bedingung")
+    if not cond:
+        return True
+    return str(answers.get(cond.get("feld"), "")) == cond.get("wert")
+
+
+def validate_onboarding_answers(form, answers):
+    """Returns an error string or None. Checks required (respecting conditions),
+    option membership, dates and length."""
+    if not isinstance(answers, dict):
+        return "Ungültige Antworten."
+    for field in form:
+        if not _field_visible(field, answers):
+            continue
+        typ = field["typ"]
+        raw = answers.get(field["id"])
+        if typ == "mehrfachauswahl":
+            if raw in (None, ""):
+                values = []
+            elif isinstance(raw, list):
+                values = raw
+            else:
+                return f"Feld „{field['label']}“ muss eine Liste sein."
+            if field["pflicht"] and not values:
+                return f"Feld „{field['label']}“ ist erforderlich."
+            if any(v not in field["optionen"] for v in values):
+                return f"Ungültige Auswahl bei „{field['label']}“."
+            if any(len(str(v)) > MAX_ONBOARDING_FIELD_LEN for v in values):
+                return f"Feld „{field['label']}“ zu lang."
+        else:
+            value = "" if raw is None else str(raw).strip()
+            if field["pflicht"] and not value:
+                return f"Feld „{field['label']}“ ist erforderlich."
+            if value:
+                if typ == "einfachauswahl" and value not in field["optionen"]:
+                    return f"Ungültige Auswahl bei „{field['label']}“."
+                if typ == "datum" and not _valid_date(value):
+                    return f"Feld „{field['label']}“ muss ein Datum sein (JJJJ-MM-TT)."
+                if len(value) > MAX_ONBOARDING_FIELD_LEN:
+                    return f"Feld „{field['label']}“ zu lang."
+    return None
+
+
+def _clean_onboarding_answers(form, answers):
+    """Keep only defined + currently visible fields; trim strings."""
+    out = {}
+    for field in form:
+        if not _field_visible(field, answers):
+            continue
+        raw = answers.get(field["id"])
+        if field["typ"] == "mehrfachauswahl":
+            out[field["id"]] = [str(v) for v in raw] if isinstance(raw, list) else []
+        else:
+            out[field["id"]] = ("" if raw is None else str(raw).strip())[:MAX_ONBOARDING_FIELD_LEN]
+    return out
+
+
+def add_onboarding(answers):
+    form = get_onboarding_form()
+    entry = {
+        "id": uuid.uuid4().hex,
+        "datum": datetime.now().isoformat(),
+        "eingereicht_von": reporter_name(),
+        "status": ONBOARDING_STATUS[0],
+        "antworten": _clean_onboarding_answers(form, answers),
+    }
+    with _data_lock:
+        items = db.get_onboardings()
+        entry["nr"] = db.next_onboarding_nr()
+        items.append(entry)
+        db.save_onboardings(items)
+    name = f"{entry['antworten'].get('vorname', '')} {entry['antworten'].get('nachname', '')}".strip()
+    audit("Onboarding eingereicht", f"#{entry['nr']} {name}".strip(), entry["id"])
+    return entry
+
+
+@app.route('/onboarding/neu')
+def onboarding_neu():
+    """Onboarding submission form for every signed-in tenant user."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return redirect(url_for('landing'))
+    return render_template('onboarding_neu.html', form=get_onboarding_form())
+
+
+@app.route('/api/onboarding', methods=['POST'])
+def api_onboarding_create():
+    """Create an onboarding submission - open to every signed-in tenant user."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return jsonify({"error": "Nicht angemeldet"}), 401
+    data = request.get_json(silent=True)
+    answers = data.get("antworten") if isinstance(data, dict) else None
+    if not isinstance(answers, dict):
+        return jsonify({"error": "Ungültiger JSON-Body"}), 400
+    err = validate_onboarding_answers(get_onboarding_form(), answers)
+    if err:
+        return jsonify({"error": err}), 400
+    entry = add_onboarding(answers)
+    return jsonify({"ok": True, "id": entry["id"], "nr": entry["nr"]}), 201
+
 @app.route('/archiv')
 @team_required
 def archiv():

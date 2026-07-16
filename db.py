@@ -33,6 +33,11 @@ tickets_t = Table(
     Column("id", String, primary_key=True),
     Column("data", Text, nullable=False),
 )
+onboarding_t = Table(
+    "onboarding", metadata,
+    Column("id", String, primary_key=True),
+    Column("data", Text, nullable=False),
+)
 audit_t = Table(
     "audit", metadata,
     Column("seq", Integer, primary_key=True, autoincrement=True),
@@ -61,6 +66,7 @@ attachments_t = Table(
 
 # kv key holding the monotonic ticket counter (running number, never reused).
 TICKET_SEQ_KEY = "ticket_seq"
+ONBOARDING_SEQ_KEY = "onboarding_seq"
 
 _engine = None
 
@@ -150,6 +156,45 @@ def save_tickets(tickets):
         conn.execute(delete(tickets_t))
         if payload:
             conn.execute(insert(tickets_t), payload)
+
+
+# ---------------------------------------------------------------------------
+# Onboarding submissions
+# ---------------------------------------------------------------------------
+
+def next_onboarding_nr():
+    """Allocate and persist the next running onboarding number (monotonic)."""
+    with engine().begin() as conn:
+        row = conn.execute(
+            select(kv_t.c.data).where(kv_t.c.key == ONBOARDING_SEQ_KEY)).first()
+        nxt = (int(json.loads(row[0])) if row else 0) + 1
+        if row:
+            conn.execute(update(kv_t).where(kv_t.c.key == ONBOARDING_SEQ_KEY)
+                         .values(data=_dumps(nxt)))
+        else:
+            conn.execute(insert(kv_t).values(key=ONBOARDING_SEQ_KEY, data=_dumps(nxt)))
+        return nxt
+
+
+def get_onboardings():
+    """All onboarding submissions as a list of dicts, in insertion order."""
+    with engine().connect() as conn:
+        rows = conn.execute(
+            select(onboarding_t.c.data).order_by(text("rowid"))).all()
+    return [json.loads(r[0]) for r in rows]
+
+
+def save_onboardings(items):
+    """Persist the full onboarding list atomically (replace-all)."""
+    payload = []
+    for o in items:
+        if not o.get("id"):
+            o["id"] = uuid.uuid4().hex
+        payload.append({"id": str(o["id"]), "data": _dumps(o)})
+    with engine().begin() as conn:
+        conn.execute(delete(onboarding_t))
+        if payload:
+            conn.execute(insert(onboarding_t), payload)
 
 
 # ---------------------------------------------------------------------------

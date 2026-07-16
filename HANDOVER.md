@@ -5,48 +5,60 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-09 · Branch `wissensdatenbank` · zuletzt: Moritz
+**Stand:** 2026-07-16 · Branch `implement+bugfix` · zuletzt: Moritz
 
 ## Aktueller Stand
 
-**Branch-Stapel** (alle von `main` abgeleitet). Der oberste Branch
-`wissensdatenbank` ist **auf `origin` gepusht**; die darunterliegenden Branches
-sind nur lokal (der oberste enthält ohnehin alle Commits):
+- `main` = **v1.1.0** (deployt): Bearbeiter aus den Rollenlisten
+  (`TEAM_USERS` + `ADMIN_USERS`) statt fester Namensliste.
+- `implement+bugfix` (aktueller Arbeitsbranch, **nur lokal, nicht gepusht**):
+  sammelt mehrere Features in `CHANGELOG.md` unter **[Unreleased]**. `version.py`
+  steht noch auf **1.1.0** — beim nächsten Release auf **1.2.0** (Minor) heben.
 
-- `main` = **v0.9.3** (PR #10, deployt).
-- `hashtags-anzeige-entfernen` (auf `main`): **v0.9.4** — Hashtag-Anzeige entfernt.
-- `ms-login-fuer-alle` (auf `hashtags-…`): **v0.10.0** — Mitarbeiter-Passwort
-  abgeschafft, Melder = feste Entra-Identität, Feld „Ansprechpartner".
-- `auto-prio-einschaetzung` (auf `ms-login-…`): **v0.11.0** — automatische Prio:
-  Fehler-Ticket mit Schwere-Stichwort → „Hoch", sonst „Mittel"; nur bei Erstellung.
-- `wissensdatenbank` (auf `auto-prio-…`, **aktuell, auf `origin` gepusht**): **v1.0.0** — Lösungstext
-  (Pflicht bei „Erledigt"); Wissensdatenbank `/wissen` durchsucht gelöste Tickets
-  samt Lösung inkl. Langzeitarchiv. Spec:
-  [docs/superpowers/specs/2026-07-09-wissensdatenbank-design.md](docs/superpowers/specs/2026-07-09-wissensdatenbank-design.md).
+Umgesetzt in dieser Session (auf `implement+bugfix`, jeweils Test-grün committet):
 
-Da die Branches aufeinander aufsetzen, enthält der oberste alle darunter. Beim
-Weg nach `main` entweder der Reihe nach mergen oder zusammen. Tests grün:
-`python -m pytest` (**101**). Working Tree sauber.
+- **„Erledigt" ohne Lösung: auffälliger Hinweis** + **„Erledigt"-Button im
+  Detail-Dialog** (Commit `0f9ace9`). Nur UI.
+- **Betreff & Nachricht nachträglich editierbar** (Commit `f680cf9`): Server
+  (PATCH `fehler`/`nachricht` + Validierung + Audit) und inline Auto-Speichern
+  im Detail-Dialog; Archiv bleibt schreibgeschützt. Tests `test_edit_fields.py`.
+- **Deadline (Fälligkeitsdatum, nur Team)** (Commit `71cf574`): optionales
+  ISO-Datum, setzbar im Detail-Dialog, auf den Karten sichtbar, überfällige
+  hervorgehoben. Überfällig-Erinnerung `notify_overdue()` läuft im **täglichen
+  Job** (`_daily_sweep`) und sendet je überfälligem offenen Ticket **einmalig**
+  eine Teams-Karte (Dedup via `deadline_notified`). Tests `test_deadline.py`.
+
+Davor bereits in [Unreleased]: Dashboard-Filter „Nutzer"/„Betreff" einklappbar,
+Mindestbreite „Ticket erstellen"-Bereich.
+
+Tests grün: `python -m pytest` (**120**). Working Tree sauber.
+
+> Hinweis: Die Roadmap-Doku liegt zusätzlich auf dem Orphan-Branch `roadmap`.
+> Dessen `TODO.md` ist ggü. `implement+bugfix` **veraltet** (hakt #1/#2 nicht ab).
+> Die maßgebliche offene Liste steht in `TODO.md` auf `implement+bugfix`.
 
 ## Als Nächstes
 
-1. **PR nach `main`**: `wissensdatenbank` ist gepusht; PR (v0.9.4 → v1.0.0)
-   öffnen unter
-   https://github.com/MuckelseineOrg/AuCom-IT-Support-Tickets/pull/new/wissensdatenbank
-   — **der Merge löst den Prod-Deploy aus** (v1.0.0). Release-Tags `v0.9.4` …
-   `v1.0.0` sind noch nicht gesetzt. (Lokal kein `gh`/Token vorhanden, daher PR
-   von Hand über den Link.)
-2. **Roadmap** ([TODO.md](TODO.md), offen): **Onboarding-Forms**;
-   **Itemea-Mails** ist zurückgestellt.
-3. **Teams-Benachrichtigungen aktivieren (Setup, kein Code)** — erst dann feuern
-   sie:
-   - `TEAMS_WEBHOOK_URL` (Ticket-Meldungen) → Azure-App-Setting.
-   - `TEAMS_DEV_WEBHOOK_URL` (Push-Meldungen) → GitHub-Repo-Secret.
-   - `ASSIGNEE_UPNS` (@Mention) → Azure-App-Setting.
-   - Ob der @Mention-Ping ankommt, am Power-Automate-Flow testen.
-   - URLs sind Geheimnisse — nicht hier ablegen, direkt in Portal/GitHub.
+Offene TODO-Punkte (der Reihe nach abzuarbeiten, jeweils erst Design abstimmen):
+
+1. **Mehrere Bearbeiter je Ticket** — Datenmodell (`bearbeiter` Einzelwert →
+   Liste), Server-Validierung, Auto-Zuweisung bei „In Arbeit", Dropdowns/UI
+   (Mehrfachauswahl), Teams-@Mention (mehrere). Design offen: Migration des
+   bestehenden Einzelwerts, Max-Anzahl, UI-Muster.
+2. **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook** — Design offen
+   (Auslöser, Empfänger, Versandweg Graph/SMTP/Power Automate, Inhalt).
+   Braucht Azure-/M365-Konfiguration → mit Jonathan abstimmen.
+3. **Onboarding-Forms** — Formular „neue Mitarbeiter" → erzeugt Tickets. Groß
+   und noch vage, echtes Brainstorming nötig.
+4. **Itemea-Mails → Tickets** — *zurückgestellt*.
 
 ## Hinweise
 
-- **Nicht** eigenständig nach `main` mergen/pushen; PR erst nach Rücksprache.
+- **Nicht** eigenständig nach `main` mergen/pushen; Push/PR erst nach Rücksprache.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
+- **Teams aktivieren (Setup, kein Code)** — sonst feuern weder Ticket-Meldung
+  noch die neue Überfällig-Erinnerung (beide nutzen `TEAMS_WEBHOOK_URL`):
+  - `TEAMS_WEBHOOK_URL` (Ticket-Meldung + Deadline-Erinnerung) → Azure-App-Setting.
+  - `TEAMS_DEV_WEBHOOK_URL` (Push-Meldungen) → GitHub-Repo-Secret.
+  - `ASSIGNEE_UPNS` (@Mention) → Azure-App-Setting.
+  - URLs sind Geheimnisse — nicht hier ablegen, direkt in Portal/GitHub.

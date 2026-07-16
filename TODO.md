@@ -105,10 +105,12 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Versandweg (Graph API über Easy-Auth-Identität / SMTP / Power Automate);
     Inhalt (Betreff, Text, Link zum Ticket).
 
-- [ ] **Onboarding-Forms**
-  - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge), das
-    automatisch eine oder mehrere **Aufgaben/Tickets** fürs IT-Team erzeugt
-    („Übergang zum Ticketsystem").
+- [x] **Onboarding-Forms** *(umgesetzt: eigenes Onboarding-Modul)*
+  - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge). Umgesetzt als
+    eigenes Modul (Einreichung für alle, Team-Übersicht + Status, Admin-Editor
+    für die Feldliste) statt automatischer Ticket-Erzeugung — Inhalt aus dem
+    bisherigen MS-Forms (ohne VPN-Frage). Spec:
+    [docs/superpowers/specs/2026-07-16-onboarding-design.md](docs/superpowers/specs/2026-07-16-onboarding-design.md).
 
 - [ ] **Itemea-Mails in Aufgaben/Tickets umwandeln** *(zurückgestellt)*
   - Eingang über **HTTP-Endpoint**: Postfachregel/Power Automate leitet Mails

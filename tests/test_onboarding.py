@@ -1,7 +1,18 @@
 """Tests fuer das Onboarding-Modul, Phase 1: Formulardefinition (Default-Seed
 aus dem fruehereren MS-Form) und Einreichung ueber POST /api/onboarding
 inklusive konditionaler Pflichtfelder."""
+import pytest
+
 import dev
+
+
+@pytest.fixture(autouse=True)
+def _reset_onboarding_form():
+    """Formulardefinition vor jedem Test auf den Default zuruecksetzen
+    (kv wird von den Editor-Tests geaendert und liegt in der geteilten Test-DB)."""
+    dev.db.set_kv("onboarding_form", None)
+    yield
+    dev.db.set_kv("onboarding_form", None)
 
 
 def _valid_answers(**overrides):
@@ -95,3 +106,57 @@ def test_status_invalid_rejected(client):
 
 def test_patch_unknown_404(client):
     assert client.patch("/api/onboarding/nope", json={"status": "Neu"}).status_code == 404
+
+
+# --- Phase 3: Admin-Form-Editor ---
+
+MINI_FORM = [{"id": "name", "label": "Name", "typ": "text", "pflicht": True,
+              "hinweis": "", "optionen": [], "bedingung": None}]
+
+
+def _bad(client, felder):
+    return client.put("/api/onboarding/form", json={"felder": felder}).status_code
+
+
+def test_form_get(client):
+    r = client.get("/api/onboarding/form")
+    assert r.status_code == 200
+    assert any(f["id"] == "vorname" for f in r.get_json())
+
+
+def test_save_valid_form(client):
+    r = client.put("/api/onboarding/form", json={"felder": MINI_FORM})
+    assert r.status_code == 200
+    assert dev.get_onboarding_form()[0]["id"] == "name"
+
+
+def test_saved_form_drives_submission(client):
+    client.put("/api/onboarding/form", json={"felder": MINI_FORM})
+    assert client.post("/api/onboarding", json={"antworten": {"name": "Max"}}).status_code == 201
+    assert client.post("/api/onboarding", json={"antworten": {}}).status_code == 400
+
+
+def test_save_invalid_type(client):
+    assert _bad(client, [{"id": "x", "label": "X", "typ": "zauber",
+                          "pflicht": True, "optionen": [], "bedingung": None}]) == 400
+
+
+def test_save_choice_without_options(client):
+    assert _bad(client, [{"id": "x", "label": "X", "typ": "einfachauswahl",
+                          "pflicht": True, "optionen": [], "bedingung": None}]) == 400
+
+
+def test_save_duplicate_id(client):
+    assert _bad(client, [
+        {"id": "x", "label": "A", "typ": "text", "pflicht": True, "optionen": [], "bedingung": None},
+        {"id": "x", "label": "B", "typ": "text", "pflicht": True, "optionen": [], "bedingung": None},
+    ]) == 400
+
+
+def test_save_bad_condition(client):
+    assert _bad(client, [{"id": "x", "label": "X", "typ": "text", "pflicht": True,
+                          "optionen": [], "bedingung": {"feld": "gibtsnicht", "wert": "Ja"}}]) == 400
+
+
+def test_save_empty_form_rejected(client):
+    assert _bad(client, []) == 400

@@ -66,6 +66,7 @@
             <p>Eingereichte IT-Onboarding-Formulare neuer Mitarbeiter.</p>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
             <a href="/onboarding/neu" class="btn-nav">+ Neues Onboarding</a>
+            {% if is_admin %}<a href="/onboarding/formular" class="btn-nav">⚙️ Formular bearbeiten</a>{% endif %}
         </header>
         <div class="filters" id="filters"></div>
         <div id="list"><div class="empty">Lade…</div></div>

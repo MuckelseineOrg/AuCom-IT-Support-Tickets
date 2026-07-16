@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Onboarding-Formular bearbeiten – IT Support Tickets</title>
+    <link rel="stylesheet" href="/static/css/aucom.css">
+    <style>
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+            font-weight: 500; font-style: normal; font-display: swap;
+        }
+        :root {
+            --aucom-grey: #696158; --aucom-orange: #EB5D0B;
+            --aucom-light: #ECEBE9; --white: #FFFFFF; --black: #000000;
+        }
+        body { font-family: 'DIN Round Pro', Arial, sans-serif;
+               background: var(--aucom-light); color: var(--black); padding: 24px; }
+        .container { max-width: 820px; margin: 0 auto; }
+        h1 { color: var(--aucom-grey); font-size: 22px; margin-bottom: 4px; }
+        header p { color: var(--aucom-grey); font-size: 13px; }
+        .btn-nav { display: inline-block; margin: 10px 8px 0 0; background: var(--white);
+                   color: var(--aucom-grey); border: 1px solid #cfcac3; border-radius: 4px;
+                   padding: 8px 14px; text-decoration: none; font-size: 13px; }
+        .btn-nav:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+        .field { background: var(--white); border-radius: 4px; border-left: 3px solid var(--aucom-orange);
+                 padding: 14px; margin-bottom: 10px; }
+        .field .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .field label { display: block; font-size: 12px; color: var(--aucom-grey); margin-bottom: 3px; }
+        .field input[type=text], .field select, .field textarea {
+            width: 100%; padding: 7px 9px; border: 1px solid #cfcac3; border-radius: 4px;
+            font-family: inherit; font-size: 14px; background: var(--white); box-sizing: border-box; }
+        .field textarea { min-height: 60px; resize: vertical; }
+        .field .row2 { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
+        .field .chk { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+        .field .actions { margin-top: 10px; display: flex; gap: 8px; }
+        .mini { background: var(--white); border: 1px solid #cfcac3; border-radius: 4px;
+                padding: 5px 10px; font-family: inherit; font-size: 13px; cursor: pointer; color: var(--aucom-grey); }
+        .mini:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+        .btn { background: var(--aucom-orange); color: var(--white); padding: 11px 18px; border: none;
+               border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 15px; font-weight: 700; }
+        .msg { border-radius: 4px; padding: 10px 12px; font-size: 13px; margin: 12px 0; display: none; }
+        .msg.err { background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708; }
+        .msg.ok { background: #eaf5ea; border: 1px solid #5a9e5a; color: #2f6b2f; }
+        .cond-box { margin-top: 10px; padding: 10px; background: var(--aucom-light); border-radius: 4px; }
+        .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px; opacity: 0.6; margin-top: 24px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚙️ Onboarding-Formular bearbeiten</h1>
+            <p>Felder für das Onboarding-Formular pflegen. Änderungen gelten für neue Einreichungen.</p>
+            <a href="/onboarding" class="btn-nav">← Zurück zur Übersicht</a>
+        </header>
+
+        <div id="msg" class="msg"></div>
+        <div id="fields"></div>
+
+        <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="mini" onclick="addField()">+ Feld hinzufügen</button>
+            <button class="btn" onclick="save()">Speichern</button>
+        </div>
+    </div>
+
+    <footer class="app-version">Version {{ app_version }}</footer>
+    <script src="/static/js/common.js"></script>
+    <script>
+        const TYPES = {{ feldtypen|tojson }};
+        const TYPE_LABEL = {
+            text: 'Text (kurz)', textarea: 'Text (mehrzeilig)', datum: 'Datum',
+            einfachauswahl: 'Einfachauswahl', mehrfachauswahl: 'Mehrfachauswahl'
+        };
+        let fields = JSON.parse(JSON.stringify({{ form|tojson }}));
+
+        function esc(s) {
+            return String(s == null ? '' : s)
+                .replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+        }
+        function isChoice(t) { return t === 'einfachauswahl' || t === 'mehrfachauswahl'; }
+
+        function setField(i, k, v) { fields[i][k] = v; }
+        function setOptionen(i, text) {
+            fields[i].optionen = text.split('\n').map(s => s.trim()).filter(Boolean);
+        }
+        function setTyp(i, t) { fields[i].typ = t; render(); }
+        function setPflicht(i, on) { fields[i].pflicht = on; }
+        function toggleCond(i, on) { fields[i].bedingung = on ? { feld: '', wert: '' } : null; render(); }
+        function setCond(i, k, v) { if (fields[i].bedingung) fields[i].bedingung[k] = v; }
+        function addField() {
+            fields.push({ id: '', label: '', typ: 'text', pflicht: true, hinweis: '', optionen: [], bedingung: null });
+            render();
+        }
+        function removeField(i) { fields.splice(i, 1); render(); }
+        function move(i, d) {
+            const j = i + d;
+            if (j < 0 || j >= fields.length) return;
+            [fields[i], fields[j]] = [fields[j], fields[i]];
+            render();
+        }
+
+        function render() {
+            const host = document.getElementById('fields');
+            host.innerHTML = fields.map((f, i) => {
+                const typeOpts = TYPES.map(t =>
+                    `<option value="${t}"${f.typ === t ? ' selected' : ''}>${esc(TYPE_LABEL[t] || t)}</option>`).join('');
+                const optionsBlock = isChoice(f.typ) ? `
+                    <div style="margin-top:10px;">
+                        <label>Optionen (eine pro Zeile)</label>
+                        <textarea oninput="setOptionen(${i}, this.value)">${esc((f.optionen || []).join('\n'))}</textarea>
+                    </div>` : '';
+                const condFelder = fields.filter((_, j) => j !== i).map(o =>
+                    `<option value="${esc(o.id)}"${f.bedingung && f.bedingung.feld === o.id ? ' selected' : ''}>${esc(o.label || o.id)}</option>`).join('');
+                const condBlock = f.bedingung ? `
+                    <div class="cond-box">
+                        <label>Nur anzeigen, wenn Feld</label>
+                        <select onchange="setCond(${i}, 'feld', this.value)"><option value="">– wählen –</option>${condFelder}</select>
+                        <label style="margin-top:8px;">den Wert hat</label>
+                        <input type="text" value="${esc(f.bedingung.wert)}" oninput="setCond(${i}, 'wert', this.value)">
+                    </div>` : '';
+                return `<div class="field">
+                    <div class="grid">
+                        <div><label>Feld-ID (technisch, eindeutig)</label>
+                            <input type="text" value="${esc(f.id)}" oninput="setField(${i}, 'id', this.value)"></div>
+                        <div><label>Beschriftung</label>
+                            <input type="text" value="${esc(f.label)}" oninput="setField(${i}, 'label', this.value)"></div>
+                        <div><label>Typ</label>
+                            <select onchange="setTyp(${i}, this.value)">${typeOpts}</select></div>
+                        <div><label>Hinweis (optional)</label>
+                            <input type="text" value="${esc(f.hinweis)}" oninput="setField(${i}, 'hinweis', this.value)"></div>
+                    </div>
+                    ${optionsBlock}
+                    <div class="row2">
+                        <label class="chk"><input type="checkbox" ${f.pflicht ? 'checked' : ''} onchange="setPflicht(${i}, this.checked)"> Pflichtfeld</label>
+                        <label class="chk"><input type="checkbox" ${f.bedingung ? 'checked' : ''} onchange="toggleCond(${i}, this.checked)"> Bedingt anzeigen</label>
+                    </div>
+                    ${condBlock}
+                    <div class="actions">
+                        <button class="mini" onclick="move(${i}, -1)">↑</button>
+                        <button class="mini" onclick="move(${i}, 1)">↓</button>
+                        <button class="mini" onclick="removeField(${i})">✕ Entfernen</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function showMsg(text, isErr) {
+            const el = document.getElementById('msg');
+            el.textContent = text;
+            el.className = 'msg ' + (isErr ? 'err' : 'ok');
+            el.style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async function save() {
+            try {
+                const resp = await apiFetch('/api/onboarding/form', {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ felder: fields })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok) { fields = data; render(); showMsg('Gespeichert.', false); }
+                else { showMsg(data.error || 'Speichern fehlgeschlagen.', true); }
+            } catch (e) { showMsg('Netzwerkfehler.', true); }
+        }
+
+        render();
+    </script>
+</body>
+</html>

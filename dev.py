@@ -1337,7 +1337,7 @@ def api_onboarding_create():
 def onboarding_overview():
     """Team overview of onboarding submissions."""
     return render_template('onboarding.html', form=get_onboarding_form(),
-                           status_list=ONBOARDING_STATUS)
+                           status_list=ONBOARDING_STATUS, is_admin=user_is_admin())
 
 
 @app.route('/api/onboarding', methods=['GET'])
@@ -1371,6 +1371,87 @@ def api_onboarding_update(onboarding_id):
         audit("Onboarding geändert",
               f"#{entry.get('nr')} {name}: {', '.join(changes)}", onboarding_id)
     return jsonify(entry)
+
+
+_FORM_FIELD_ID_RE = re.compile(r'^[a-z][a-z0-9_]*$')
+
+
+def validate_form_definition(fields):
+    """Returns an error string or None for an onboarding form definition."""
+    if not isinstance(fields, list) or not fields:
+        return "Das Formular braucht mindestens ein Feld."
+    ids = {f.get("id") for f in fields if isinstance(f, dict)}
+    seen = set()
+    for f in fields:
+        if not isinstance(f, dict):
+            return "Ungültiges Feld."
+        fid = f.get("id")
+        if not isinstance(fid, str) or not _FORM_FIELD_ID_RE.match(fid):
+            return "Feld-ID ungültig (nur Kleinbuchstaben, Ziffern, _; Start Buchstabe)."
+        if fid in seen:
+            return f"Doppelte Feld-ID „{fid}“."
+        seen.add(fid)
+        if not isinstance(f.get("label"), str) or not f["label"].strip():
+            return "Jedes Feld braucht eine Beschriftung."
+        if f.get("typ") not in ONBOARDING_FIELD_TYPES:
+            return f"Unbekannter Feldtyp bei „{fid}“."
+        if not isinstance(f.get("pflicht"), bool):
+            return f"Pflicht muss true/false sein (Feld „{fid}“)."
+        opts = f.get("optionen", [])
+        if not isinstance(opts, list) or any(not isinstance(o, str) for o in opts):
+            return f"Optionen müssen eine Liste von Texten sein (Feld „{fid}“)."
+        if f["typ"] in ("einfachauswahl", "mehrfachauswahl") and not [o for o in opts if o.strip()]:
+            return f"Auswahlfeld „{fid}“ braucht mindestens eine Option."
+        cond = f.get("bedingung")
+        if cond is not None:
+            if (not isinstance(cond, dict) or cond.get("feld") not in ids
+                    or cond.get("feld") == fid
+                    or not isinstance(cond.get("wert"), str) or not cond.get("wert").strip()):
+                return f"Ungültige Bedingung bei „{fid}“."
+    return None
+
+
+def _normalize_form_definition(fields):
+    """Coerce a validated definition into the canonical field shape."""
+    out = []
+    for f in fields:
+        cond = f.get("bedingung")
+        cond = {"feld": cond["feld"], "wert": cond["wert"]} if isinstance(cond, dict) else None
+        out.append(_ob_field(
+            f["id"].strip(), f["label"].strip(), f["typ"],
+            pflicht=bool(f.get("pflicht", True)),
+            hinweis=(f.get("hinweis") or "").strip(),
+            optionen=[str(o).strip() for o in (f.get("optionen") or []) if str(o).strip()],
+            bedingung=cond))
+    return out
+
+
+@app.route('/onboarding/formular')
+@admin_required
+def onboarding_editor():
+    """Admin editor for the onboarding form definition."""
+    return render_template('onboarding_editor.html', form=get_onboarding_form(),
+                           feldtypen=ONBOARDING_FIELD_TYPES)
+
+
+@app.route('/api/onboarding/form', methods=['GET'])
+@admin_required
+def api_onboarding_form_get():
+    return jsonify(get_onboarding_form())
+
+
+@app.route('/api/onboarding/form', methods=['PUT'])
+@admin_required
+def api_onboarding_form_put():
+    data = request.get_json(silent=True)
+    fields = data.get("felder") if isinstance(data, dict) else None
+    err = validate_form_definition(fields)
+    if err:
+        return jsonify({"error": err}), 400
+    clean = _normalize_form_definition(fields)
+    db.set_kv("onboarding_form", clean)
+    audit("Onboarding-Formular geändert", f"{len(clean)} Feld(er)")
+    return jsonify(clean)
 
 @app.route('/archiv')
 @team_required

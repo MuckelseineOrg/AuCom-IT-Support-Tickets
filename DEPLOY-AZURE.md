@@ -109,6 +109,21 @@ zugewiesenen Bearbeiter per @Mention in der Karte — ohne Eintrag nur als Text.
 Ob der Ping ankommt, hängt am Power-Automate-Flow (muss die Mention-Entities
 durchreichen).
 
+### E-Mail-Benachrichtigung (optional)
+
+Zusätzlich zur Teams-Karte kann die App bei **Zuweisung** und beim **Erledigen**
+eine E-Mail auslösen. Der Versand läuft über einen **Power-Automate-Flow** (kein
+Graph/SMTP-Credential in der App):
+
+1. Flow mit HTTP-Trigger anlegen, der ein JSON `{ empfaenger: [...], betreff,
+   anlass, ticket: {...} }` empfängt und eine E-Mail an `empfaenger` sendet.
+2. Die Trigger-URL als App-Setting `EMAIL_WEBHOOK_URL` setzen (Geheimnis).
+3. Optional `SUPPORT_TEAM_EMAIL` setzen — diese Adresse wird bei jeder
+   Benachrichtigung zusätzlich zu den zugewiesenen Bearbeitern adressiert.
+
+Ohne `EMAIL_WEBHOOK_URL` ist die Funktion aus; der Teams-Webhook bleibt davon
+unberührt.
+
 ### Entwickler-Push-Benachrichtigung
 
 Der Workflow [notify-push.yml](.github/workflows/notify-push.yml) postet bei

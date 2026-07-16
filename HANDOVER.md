@@ -32,10 +32,10 @@ Umgesetzt in dieser Session (auf `implement+bugfix`, jeweils Test-grün committe
   Assignees, Primär/Duplikate raus), Teams-@Mention erwähnt alle (Helfer
   `_assignee_mentions`), Summary/Filter „nach Bearbeiter" zählen mit; UI:
   Mehrfachauswahl auf Karten + Dialog. Tests `test_mitbearbeiter.py`.
-- **E-Mail-Benachrichtigung** (Power-Automate-Webhook): bei **Zuweisung** und
-  **Erledigt** E-Mail an zugewiesene Bearbeiter + Team-Verteiler. `notify_email`
-  postet an `EMAIL_WEBHOOK_URL` (fire-and-forget, no-op ohne URL/Empfänger).
-  Tests `test_email_notify.py`.
+- **E-Mail-Benachrichtigung** (Commit `c76b7ca`, Power-Automate-Webhook): bei
+  **Zuweisung** und **Erledigt** E-Mail an zugewiesene Bearbeiter +
+  Team-Verteiler. `notify_email` postet an `EMAIL_WEBHOOK_URL` (fire-and-forget,
+  no-op ohne URL/Empfänger). Tests `test_email_notify.py`.
 - **Onboarding-Modul** (Commits `b72aeff`, `5f0490d`, `086539d`): löst das
   MS-Forms ab. Einreichung `/onboarding/neu` (alle), Team-Übersicht
   `/onboarding` mit Detail + Status, Admin-Editor `/onboarding/formular`

@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Betreff und Nachricht nachträglich bearbeitbar**: Beide Felder lassen sich
+  im Detail-Dialog direkt bearbeiten (z. B. zum Korrigieren von
+  Rechtschreibfehlern) und speichern automatisch. Nur fürs Team; im Archiv
+  bleiben sie schreibgeschützt. Betreff optional, Nachricht darf nicht leer
+  sein.
 - **„Erledigt"-Button im Detail-Dialog**: Tickets lassen sich direkt aus dem
   Detail-Dialog abschließen — Lösung eintragen und in einem Schritt auf
   „Erledigt" setzen. Ohne Lösung führt der Button zum hervorgehobenen

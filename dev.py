@@ -1239,6 +1239,21 @@ def update_ticket(ticket_id):
             and data['bearbeiter'] != UNASSIGNED):
         return jsonify({"error": "Unbekannter Bearbeiter"}), 400
 
+    # Betreff/Nachricht nachtraeglich editierbar: gleiche Grenzen wie bei der
+    # Erstellung. Betreff (fehler) optional, Nachricht darf nicht leer sein.
+    if 'fehler' in data:
+        if not isinstance(data['fehler'], str):
+            return jsonify({"error": "Betreff muss Text sein."}), 400
+        if len(data['fehler'].strip()) > MAX_USER_LEN:
+            return jsonify({"error": "Betreff zu lang."}), 400
+    if 'nachricht' in data:
+        if not isinstance(data['nachricht'], str):
+            return jsonify({"error": "Nachricht muss Text sein."}), 400
+        if not data['nachricht'].strip():
+            return jsonify({"error": "Nachricht darf nicht leer sein."}), 400
+        if len(data['nachricht'].strip()) > MAX_MESSAGE_LEN:
+            return jsonify({"error": "Nachricht zu lang."}), 400
+
     detail_err = validate_detail_fields(data)
     if detail_err:
         return jsonify({"error": detail_err}), 400
@@ -1322,6 +1337,17 @@ def update_ticket(ticket_id):
             if new_loesung != (ticket.get('loesung') or ''):
                 ticket['loesung'] = new_loesung
                 changes.append("Lösung aktualisiert")
+
+        if 'fehler' in data:
+            new_fehler = data['fehler'].strip()
+            if new_fehler != (ticket.get('fehler') or ''):
+                ticket['fehler'] = new_fehler
+                changes.append("Betreff geändert")
+        if 'nachricht' in data:
+            new_nachricht = data['nachricht'].strip()
+            if new_nachricht != (ticket.get('nachricht') or ''):
+                ticket['nachricht'] = new_nachricht
+                changes.append("Nachricht geändert")
 
         # Knowledge base (v1.0.0): resolving a ticket requires a solution text.
         # Enforced only on the transition to "Erledigt" (not on unrelated edits

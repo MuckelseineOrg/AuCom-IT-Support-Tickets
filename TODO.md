@@ -78,7 +78,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     (`bearbeiter` als Liste statt Einzelwert), Server-Validierung, Dropdowns/UI
     (Detail-Dialog, Team-Formular) und Teams-@Mention (mehrere Erwähnungen).
 
-- [ ] **Titel & Nachricht im Ticket nachträglich bearbeitbar**
+- [x] **Titel & Nachricht im Ticket nachträglich bearbeitbar** *(umgesetzt)*
   - Aktuell sind **Betreff** und **Beschreibung** nach dem Erstellen fix.
     Gewünscht: beide Felder im Detail-Dialog **editierbar** machen, um z. B.
     **Rechtschreibfehler** zu korrigieren. Braucht Server-Seite (Update der

@@ -531,6 +531,16 @@
             font-size: 18px; font-weight: 700;
             margin-top: 6px;
         }
+        /* Editierbarer Betreff im Detail-Dialog: sieht aus wie h2, wird beim
+           Hover/Fokus als Eingabefeld erkennbar. */
+        .modal-title-edit {
+            width: 100%; font-family: inherit; box-sizing: border-box;
+            color: var(--aucom-grey); font-size: 18px; font-weight: 700;
+            margin-top: 6px; padding: 3px 6px;
+            border: 1px solid transparent; border-radius: 4px; background: transparent;
+        }
+        .modal-title-edit:hover { border-color: #cfcac3; background: var(--white); }
+        .modal-title-edit:focus { outline: none; border-color: var(--aucom-orange); background: var(--white); }
         .modal-meta { font-size: 13px; color: #6f685f; margin-top: 4px; }
 
         .modal-close {
@@ -1353,6 +1363,8 @@
             modalState = {
                 id: ticket.id,
                 ticket: ticket,
+                fehler: ticket.fehler || '',
+                nachricht: ticket.nachricht || '',
                 loesung: ticket.loesung || '',
                 ruecksprache: { done: !!rs.done, zeit: rs.zeit || null, autor: rs.autor || null, notiz: rs.notiz || '' },
                 schritte: (ticket.schritte || []).map(s => ({
@@ -1381,7 +1393,11 @@
                     ${Number.isInteger(t.nr) ? `<span class="ticket-nr">#${t.nr}</span>` : ''}
                     <span class="ticket-typ typ-${escapeHtml(typ.toLowerCase())}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>
                     ${t.status ? `<span class="ticket-status status-${STATUS_CLASS[t.status] || ''}">${STATUS_ICON[t.status] || ''} ${escapeHtml(t.status)}</span>` : ''}
-                    <h2>${escapeHtml(t.fehler || '')}</h2>
+                    ${READONLY
+                        ? `<h2>${escapeHtml(t.fehler || '')}</h2>`
+                        : `<input class="modal-title-edit" maxlength="200" placeholder="Betreff"
+                            value="${escapeHtml(modalState.fehler || '')}"
+                            oninput="modalState.fehler = this.value" onchange="saveModal()">`}
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
                     ${t.ansprechpartner ? `<div class="modal-meta">📞 Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
                 </div>
@@ -1390,7 +1406,11 @@
             document.getElementById('modalBody').innerHTML = `
                 <div class="modal-section">
                     <h3>Nachricht</h3>
-                    <div class="modal-message">${escapeHtml(t.nachricht || '')}</div>
+                    ${READONLY
+                        ? `<div class="modal-message">${escapeHtml(t.nachricht || '')}</div>`
+                        : `<textarea class="note-input" style="min-height:90px;resize:vertical;"
+                            maxlength="2000" placeholder="Beschreibung des Anliegens"
+                            oninput="modalState.nachricht = this.value" onchange="saveModal()">${escapeHtml(modalState.nachricht || '')}</textarea>`}
                     ${renderThumbs(t.bilder || [], null)}
                 </div>
                 <div class="modal-section" id="sec-loesung"></div>
@@ -1683,6 +1703,7 @@
             if (!modalState || READONLY) return;
             const id = modalState.id;
             const payload = {
+                fehler: modalState.fehler || '',
                 loesung: modalState.loesung || '',
                 ruecksprache: { done: modalState.ruecksprache.done, notiz: modalState.ruecksprache.notiz },
                 schritte: modalState.schritte
@@ -1692,6 +1713,9 @@
                     .filter(c => (c.text || '').trim() || (c.bilder || []).length)
                     .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [] }))
             };
+            // Leere Nachricht nicht senden (Server lehnt sie ab); der letzte
+            // gültige Text bleibt erhalten, bis wieder Text eingegeben wird.
+            if ((modalState.nachricht || '').trim()) payload.nachricht = modalState.nachricht;
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',

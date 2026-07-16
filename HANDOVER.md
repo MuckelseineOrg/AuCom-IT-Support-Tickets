@@ -32,11 +32,15 @@ Umgesetzt in dieser Session (auf `implement+bugfix`, jeweils Test-grün committe
   Assignees, Primär/Duplikate raus), Teams-@Mention erwähnt alle (Helfer
   `_assignee_mentions`), Summary/Filter „nach Bearbeiter" zählen mit; UI:
   Mehrfachauswahl auf Karten + Dialog. Tests `test_mitbearbeiter.py`.
+- **E-Mail-Benachrichtigung** (Power-Automate-Webhook): bei **Zuweisung** und
+  **Erledigt** E-Mail an zugewiesene Bearbeiter + Team-Verteiler. `notify_email`
+  postet an `EMAIL_WEBHOOK_URL` (fire-and-forget, no-op ohne URL/Empfänger).
+  Tests `test_email_notify.py`.
 
 Davor bereits in [Unreleased]: Dashboard-Filter „Nutzer"/„Betreff" einklappbar,
 Mindestbreite „Ticket erstellen"-Bereich.
 
-Tests grün: `python -m pytest` (**127**). Working Tree sauber.
+Tests grün: `python -m pytest` (**134**). Working Tree sauber.
 
 > Hinweis: Die Roadmap-Doku liegt zusätzlich auf dem Orphan-Branch `roadmap`.
 > Dessen `TODO.md` ist ggü. `implement+bugfix` **veraltet** (hakt #1/#2 nicht ab).
@@ -44,23 +48,24 @@ Tests grün: `python -m pytest` (**127**). Working Tree sauber.
 
 ## Als Nächstes
 
-Offene TODO-Punkte (der Reihe nach abzuarbeiten, jeweils erst Design abstimmen):
+Offene TODO-Punkte:
 
-1. **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook** — Design offen
-   (Auslöser, Empfänger, Versandweg). **Empfehlung:** wie der Teams-Webhook per
-   Power-Automate-Webhook (`EMAIL_WEBHOOK_URL`) — dann kein Graph/SMTP-Credential
-   in der App, lokal testbar; das Senden konfiguriert Jonathan im Flow.
-2. **Onboarding-Forms** — Formular „neue Mitarbeiter" → erzeugt Tickets. Groß
-   und noch vage, echtes Brainstorming nötig (Felder, welche Tickets entstehen).
-3. **Itemea-Mails → Tickets** — *zurückgestellt*.
+1. **Onboarding-Forms** — Formular „neue Mitarbeiter" → erzeugt Tickets. Groß
+   und noch vage, **echtes Brainstorming nötig** (Felder, ein Ticket vs. mehrere,
+   welche Aufgaben entstehen). Als eigene Session angehen.
+2. **Itemea-Mails → Tickets** — *zurückgestellt*.
 
 ## Hinweise
 
 - **Nicht** eigenständig nach `main` mergen/pushen; Push/PR erst nach Rücksprache.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
-- **Teams aktivieren (Setup, kein Code)** — sonst feuern weder Ticket-Meldung
-  noch die neue Überfällig-Erinnerung (beide nutzen `TEAMS_WEBHOOK_URL`):
+- **Benachrichtigungen aktivieren (Setup, kein Code)** — ohne diese App-Settings
+  feuern die jeweiligen Kanäle nicht:
   - `TEAMS_WEBHOOK_URL` (Ticket-Meldung + Deadline-Erinnerung) → Azure-App-Setting.
   - `TEAMS_DEV_WEBHOOK_URL` (Push-Meldungen) → GitHub-Repo-Secret.
   - `ASSIGNEE_UPNS` (@Mention) → Azure-App-Setting.
-  - URLs sind Geheimnisse — nicht hier ablegen, direkt in Portal/GitHub.
+  - `EMAIL_WEBHOOK_URL` (E-Mail bei Zuweisung/Erledigt) → Azure-App-Setting;
+    dahinter ein Power-Automate-Flow, der die E-Mail versendet (Empfänger +
+    Ticketdaten kommen im JSON).
+  - `SUPPORT_TEAM_EMAIL` (Team-Verteiler als E-Mail-Empfänger) → Azure-App-Setting.
+  - URLs/Adressen sind Geheimnisse — nicht hier ablegen, direkt in Portal/GitHub.

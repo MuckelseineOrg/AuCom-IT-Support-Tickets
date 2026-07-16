@@ -52,6 +52,8 @@ SESSION_HOURS = int(os.environ.get("SESSION_HOURS", "12"))
 # webhook request is received"). Empty = feature off. The URL is a secret -
 # app setting only, never in the repo.
 TEAMS_WEBHOOK_URL = (os.environ.get("TEAMS_WEBHOOK_URL") or "").strip()
+EMAIL_WEBHOOK_URL = (os.environ.get("EMAIL_WEBHOOK_URL") or "").strip()  # Power-Automate-Flow
+SUPPORT_TEAM_EMAIL = (os.environ.get("SUPPORT_TEAM_EMAIL") or "").strip()  # Team-Verteiler
 
 app = Flask(__name__)
 
@@ -779,6 +781,71 @@ def notify_overdue():
     return due
 
 
+# ---------------------------------------------------------------------------
+# E-Mail notification (fire-and-forget via Power-Automate webhook). Sending is
+# configured in the flow; the app only POSTs recipients + ticket data.
+# ---------------------------------------------------------------------------
+
+def _email_recipients(ticket):
+    """Empfaenger einer Ticket-Mail: zugewiesene Bearbeiter (Primaer +
+    Mitbearbeiter, per UPN) plus optionaler Team-Verteiler."""
+    names = []
+    primary = (ticket.get('bearbeiter') or '').strip()
+    if primary:
+        names.append(primary)
+    for m in (ticket.get('mitbearbeiter') or []):
+        m = (m or '').strip()
+        if m and m not in names:
+            names.append(m)
+    emails = []
+    for name in names:
+        upn = (ASSIGNEE_UPN_BY_NAME.get(name.casefold())
+               or ASSIGNEE_UPNS.get(name.casefold()))
+        if upn and upn not in emails:
+            emails.append(upn)
+    if SUPPORT_TEAM_EMAIL and SUPPORT_TEAM_EMAIL not in emails:
+        emails.append(SUPPORT_TEAM_EMAIL)
+    return emails
+
+
+def _email_payload(ticket, anlass, empfaenger, base_url):
+    nr = ticket.get('nr')
+    titel = {"zuweisung": "Ticket zugewiesen",
+             "erledigt": "Ticket erledigt"}.get(anlass, "Ticket-Update")
+    nr_str = f" #{nr}" if isinstance(nr, int) else ""
+    return {
+        "empfaenger": empfaenger,
+        "betreff": f"[Support{nr_str}] {titel}: {ticket.get('fehler', '')}",
+        "anlass": anlass,
+        "ticket": {
+            "nr": nr,
+            "betreff": ticket.get('fehler', ''),
+            "melder": ticket.get('nutzer', ''),
+            "status": ticket.get('status', ''),
+            "bearbeiter": ticket.get('bearbeiter', ''),
+            "mitbearbeiter": ticket.get('mitbearbeiter', []),
+            "link": (base_url.rstrip('/') + "/dashboard") if base_url else "",
+        },
+    }
+
+
+def notify_email(ticket, anlass):
+    """Fire-and-forget E-Mail ueber den Power-Automate-Webhook (EMAIL_WEBHOOK_URL).
+    No-op ohne URL oder ohne Empfaenger. anlass: 'zuweisung' | 'erledigt'."""
+    if not EMAIL_WEBHOOK_URL:
+        return
+    empfaenger = _email_recipients(ticket)
+    if not empfaenger:
+        return
+    try:
+        base_url = request.url_root
+    except RuntimeError:  # called outside a request
+        base_url = None
+    payload = _email_payload(ticket, anlass, empfaenger, base_url)
+    threading.Thread(target=_post_teams, args=(EMAIL_WEBHOOK_URL, payload),
+                     daemon=True).start()
+
+
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner=""):
     keywords = extract_keywords(message)
@@ -1390,6 +1457,8 @@ def update_ticket(ticket_id):
         normalize_ticket(ticket)
         changes = []
         old_status = ticket.get('status')
+        old_bearbeiter = ticket.get('bearbeiter') or ''
+        old_mit = list(ticket.get('mitbearbeiter') or [])
         for field in ('typ', 'status', 'prioritaet', 'bearbeiter'):
             if field in data and ticket.get(field) != data[field]:
                 old = ticket.get(field) or "–"
@@ -1495,11 +1564,22 @@ def update_ticket(ticket_id):
                 and not (ticket.get('loesung') or '').strip()):
             return jsonify({"error": "Für den Status Erledigt ist ein Lösungstext erforderlich."}), 400
 
+        # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb
+        # des Locks): neue Zuweisung (Primaer geaendert oder Mitbearbeiter dazu)
+        # bzw. Wechsel auf "Erledigt".
+        assigned = ((bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter)
+                    or bool(set(ticket.get('mitbearbeiter') or []) - set(old_mit)))
+        resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
+
         db.save_tickets(tickets)
 
     if changes:
         audit("Ticket geändert",
               f"{ticket_summary(ticket)}: {', '.join(changes)}", ticket_id)
+    if resolved:
+        notify_email(ticket, "erledigt")
+    if assigned:
+        notify_email(ticket, "zuweisung")
     return jsonify(ticket)
 
 @app.route('/api/tickets/<ticket_id>/bilder', methods=['POST'])

@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook**: Bei **Zuweisung**
+  (Bearbeiter/Mitbearbeiter gesetzt) und beim **Erledigen** geht – sofern
+  konfiguriert – eine E-Mail an die zugewiesenen Bearbeiter und den
+  Team-Verteiler. Versand über einen Power-Automate-Webhook
+  (`EMAIL_WEBHOOK_URL`), Team-Adresse über `SUPPORT_TEAM_EMAIL`; ohne
+  Konfiguration passiert nichts (der Teams-Webhook bleibt unberührt).
 - **Mehrere Bearbeiter je Ticket**: Neben dem (primären) Bearbeiter lassen sich
   zusätzliche **Mitbearbeiter** zuweisen — auf den Dashboard-Karten und im
   Detail-Dialog (Mehrfachauswahl). Der Filter „nach Bearbeiter" und die

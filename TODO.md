@@ -96,7 +96,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Betrifft Datenmodell (neues Feld), Server-Validierung (Rolle + Datum),
     Detail-Dialog- und Dashboard-UI sowie die Teams-Benachrichtigung.
 
-- [ ] **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook**
+- [x] **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook** *(umgesetzt: Power-Automate-Webhook)*
   - Aktuell gehen Benachrichtigungen nur über den **Teams-Webhook** raus.
     Gewünscht: **zusätzlich per E-Mail** — der Webhook bleibt bestehen, E-Mail
     kommt ergänzend dazu.

@@ -7,6 +7,10 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Mehrere Bearbeiter je Ticket**: Neben dem (primären) Bearbeiter lassen sich
+  zusätzliche **Mitbearbeiter** zuweisen — auf den Dashboard-Karten und im
+  Detail-Dialog (Mehrfachauswahl). Der Filter „nach Bearbeiter" und die
+  Teams-@Mention berücksichtigen die Mitbearbeiter mit.
 - **Deadline (Fälligkeitsdatum) für Tickets** *(nur Team)*: Optionales,
   tagesgenaues Fälligkeitsdatum, setzbar im Detail-Dialog. Auf den
   Dashboard-Karten sichtbar; überfällige Tickets werden dort hervorgehoben.

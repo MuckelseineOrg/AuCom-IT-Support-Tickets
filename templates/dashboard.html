@@ -1078,7 +1078,9 @@
             const prioOk = activeFilters.prioritaet.size === 0 || activeFilters.prioritaet.has(ticket.prioritaet);
             const errOk = activeFilters.error.size === 0 || activeFilters.error.has(ticket.fehler);
             const userOk = activeFilters.user.size === 0 || activeFilters.user.has(ticket.nutzer);
-            const bearbOk = activeFilters.bearbeiter.size === 0 || activeFilters.bearbeiter.has(ticket.bearbeiter || '');
+            const bearbOk = activeFilters.bearbeiter.size === 0
+                || activeFilters.bearbeiter.has(ticket.bearbeiter || '')
+                || (ticket.mitbearbeiter || []).some(m => activeFilters.bearbeiter.has(m));
             let searchOk = true;
             if (searchQuery) {
                 const haystack = [
@@ -1180,6 +1182,12 @@
                                     ${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}
                                 </select>
                             </label>
+                            ${PAGE === 'archiv' ? '' : `<label class="control">
+                                <span>Mitbearbeiter</span>
+                                <select multiple size="3" onchange="updateMitbearbeiter('${ticket.id}', this)">
+                                    ${buildMultiOptions(config.bearbeiter, ticket.mitbearbeiter)}
+                                </select>
+                            </label>`}
                         </div>
                     </div>`;
         }
@@ -1257,6 +1265,19 @@
                 return `<option value="${e}"${sel}>${e}</option>`;
             }).join('');
             return opts;
+        }
+
+        function buildMultiOptions(list, selected) {
+            const sel = new Set(selected || []);
+            return (list || []).map(v => {
+                const e = escapeHtml(v);
+                return `<option value="${e}"${sel.has(v) ? ' selected' : ''}>${e}</option>`;
+            }).join('');
+        }
+
+        function updateMitbearbeiter(id, selectEl) {
+            const values = Array.from(selectEl.selectedOptions).map(o => o.value);
+            updateTicket(id, 'mitbearbeiter', values);
         }
 
         async function updateTicket(id, field, value) {
@@ -1404,6 +1425,23 @@
                     onchange="modalState.deadline = this.value; saveModal()">`;
         }
 
+        function fillMitbearbeiter() {
+            const el = document.getElementById('sec-mitbearbeiter');
+            if (!el) return;
+            if (READONLY) {
+                el.innerHTML = (modalState.mitbearbeiter || []).length
+                    ? `<h3>Mitbearbeiter</h3><div class="modal-message">🛠 ${(modalState.mitbearbeiter || []).map(escapeHtml).join(', ')}</div>`
+                    : '';
+                return;
+            }
+            el.innerHTML = `
+                <h3>Mitbearbeiter <span style="font-weight:400;">(zusätzlich zum Bearbeiter)</span></h3>
+                <select multiple size="4" class="note-input" style="max-width:260px;"
+                    onchange="modalState.mitbearbeiter = Array.from(this.selectedOptions).map(o => o.value); saveModal()">
+                    ${buildMultiOptions(config.bearbeiter, modalState.mitbearbeiter)}
+                </select>`;
+        }
+
         function openTicketModal(id, ev) {
             // Klicks auf die Inline-Bedienelemente (Buttons/Dropdowns) nicht abfangen
             if (ev && ev.target.closest('.ticket-actions, .ticket-controls')) return;
@@ -1416,6 +1454,7 @@
                 fehler: ticket.fehler || '',
                 nachricht: ticket.nachricht || '',
                 deadline: ticket.deadline || '',
+                mitbearbeiter: (ticket.mitbearbeiter || []).slice(),
                 loesung: ticket.loesung || '',
                 ruecksprache: { done: !!rs.done, zeit: rs.zeit || null, autor: rs.autor || null, notiz: rs.notiz || '' },
                 schritte: (ticket.schritte || []).map(s => ({
@@ -1465,11 +1504,13 @@
                     ${renderThumbs(t.bilder || [], null)}
                 </div>
                 <div class="modal-section" id="sec-deadline"></div>
+                <div class="modal-section" id="sec-mitbearbeiter"></div>
                 <div class="modal-section" id="sec-loesung"></div>
                 <div class="modal-section" id="sec-ruecksprache"></div>
                 <div class="modal-section" id="sec-steps"></div>
                 <div class="modal-section" id="sec-comments"></div>`;
             fillDeadline();
+            fillMitbearbeiter();
             fillLoesung();
             fillRuecksprache();
             fillSteps();
@@ -1758,6 +1799,7 @@
             const payload = {
                 fehler: modalState.fehler || '',
                 deadline: modalState.deadline || '',
+                mitbearbeiter: modalState.mitbearbeiter || [],
                 loesung: modalState.loesung || '',
                 ruecksprache: { done: modalState.ruecksprache.done, notiz: modalState.ruecksprache.notiz },
                 schritte: modalState.schritte

@@ -260,6 +260,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("geloest_am", None)
     ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
     ticket.setdefault("deadline_notified", False)  # Dedup fuer die Ueberfaellig-Erinnerung
+    ticket.setdefault("mitbearbeiter", [])         # zusaetzliche Bearbeiter (Primaer: bearbeiter)
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
@@ -610,6 +611,29 @@ def extract_keywords(text):
 TEAMS_MESSAGE_MAX = 300
 
 
+def _assignee_mentions(ticket):
+    """Returns (text, entities) for the Teams @mentions of the primary bearbeiter
+    and any co-assignees (mitbearbeiter) whose UPN we know. Empty if none resolve."""
+    names = []
+    primary = (ticket.get('bearbeiter') or '').strip()
+    if primary:
+        names.append(primary)
+    for m in (ticket.get('mitbearbeiter') or []):
+        m = (m or '').strip()
+        if m and m not in names:
+            names.append(m)
+    tags, entities = [], []
+    for name in names:
+        upn = (ASSIGNEE_UPN_BY_NAME.get(name.casefold())
+               or ASSIGNEE_UPNS.get(name.casefold()))
+        if upn:
+            tag = f"<at>{name}</at>"
+            tags.append(tag)
+            entities.append({"type": "mention", "text": tag,
+                             "mentioned": {"id": upn, "name": name}})
+    return ", ".join(tags), entities
+
+
 def _teams_payload(ticket, base_url):
     """Adaptive Card in the Bot-Framework envelope the Teams workflow
     template expects. Plain ticket data only - no secrets."""
@@ -627,6 +651,9 @@ def _teams_payload(ticket, base_url):
                       "value": str(ticket['ansprechpartner'])})
     if ticket.get('bearbeiter'):
         facts.append({"title": "Bearbeiter", "value": str(ticket['bearbeiter'])})
+    if ticket.get('mitbearbeiter'):
+        facts.append({"title": "Mitbearbeiter",
+                      "value": ", ".join(ticket['mitbearbeiter'])})
     card = {
         "type": "AdaptiveCard",
         "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
@@ -639,19 +666,13 @@ def _teams_payload(ticket, base_url):
             {"type": "TextBlock", "wrap": True, "text": msg},
         ],
     }
-    # @mention the assignee in Teams if we know their identity: primarily the
-    # UPN derived from the role lists, with ASSIGNEE_UPNS as an override.
-    # Without a mapping the name still shows as a plain fact.
-    assignee = (ticket.get('bearbeiter') or '').strip()
-    upn = (ASSIGNEE_UPN_BY_NAME.get(assignee.casefold())
-           or ASSIGNEE_UPNS.get(assignee.casefold())) if assignee else None
-    if upn:
-        mention = f"<at>{assignee}</at>"
+    # @mention primary + co-assignees in Teams where we know the UPN. Without a
+    # mapping the names still show as plain facts.
+    mention_text, entities = _assignee_mentions(ticket)
+    if entities:
         card["body"].insert(1, {"type": "TextBlock", "wrap": True,
-                                "text": f"🔔 {mention} ist zuständig."})
-        card["msteams"] = {"entities": [
-            {"type": "mention", "text": mention,
-             "mentioned": {"id": upn, "name": assignee}}]}
+                                "text": f"🔔 {mention_text} ist zuständig."})
+        card["msteams"] = {"entities": entities}
     if base_url:
         card["actions"] = [{"type": "Action.OpenUrl",
                             "title": "Im Dashboard öffnen",
@@ -696,6 +717,9 @@ def _overdue_teams_payload(ticket, base_url):
     ]
     if ticket.get('bearbeiter'):
         facts.append({"title": "Bearbeiter", "value": str(ticket['bearbeiter'])})
+    if ticket.get('mitbearbeiter'):
+        facts.append({"title": "Mitbearbeiter",
+                      "value": ", ".join(ticket['mitbearbeiter'])})
     card = {
         "type": "AdaptiveCard",
         "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
@@ -707,16 +731,11 @@ def _overdue_teams_payload(ticket, base_url):
             {"type": "FactSet", "facts": facts},
         ],
     }
-    assignee = (ticket.get('bearbeiter') or '').strip()
-    upn = (ASSIGNEE_UPN_BY_NAME.get(assignee.casefold())
-           or ASSIGNEE_UPNS.get(assignee.casefold())) if assignee else None
-    if upn:
-        mention = f"<at>{assignee}</at>"
+    mention_text, entities = _assignee_mentions(ticket)
+    if entities:
         card["body"].insert(1, {"type": "TextBlock", "wrap": True,
-                                "text": f"🔔 {mention}, bitte kümmern."})
-        card["msteams"] = {"entities": [
-            {"type": "mention", "text": mention,
-             "mentioned": {"id": upn, "name": assignee}}]}
+                                "text": f"🔔 {mention_text}, bitte kümmern."})
+        card["msteams"] = {"entities": entities}
     if base_url:
         card["actions"] = [{"type": "Action.OpenUrl",
                             "title": "Im Dashboard öffnen",
@@ -1283,6 +1302,8 @@ def get_summary():
         summary['by_error'][error] = summary['by_error'].get(error, 0) + 1
         summary['by_user'][user] = summary['by_user'].get(user, 0) + 1
         summary['by_bearbeiter'][assignee] = summary['by_bearbeiter'].get(assignee, 0) + 1
+        for co in (ticket.get('mitbearbeiter') or []):
+            summary['by_bearbeiter'][co] = summary['by_bearbeiter'].get(co, 0) + 1
         summary['by_date'][date] = summary['by_date'].get(date, 0) + 1
 
     return jsonify(summary)
@@ -1348,6 +1369,13 @@ def update_ticket(ticket_id):
         dl = data['deadline'].strip()
         if dl and not _valid_date(dl):
             return jsonify({"error": "Deadline muss ein gültiges Datum sein (JJJJ-MM-TT)."}), 400
+    if 'mitbearbeiter' in data:
+        mb = data['mitbearbeiter']
+        if not isinstance(mb, list) or any(not isinstance(x, str) for x in mb):
+            return jsonify({"error": "Mitbearbeiter muss eine Liste von Namen sein."}), 400
+        for x in mb:
+            if x.strip() and x.strip() not in ASSIGNEES:
+                return jsonify({"error": "Unbekannter Mitbearbeiter."}), 400
 
     detail_err = validate_detail_fields(data)
     if detail_err:
@@ -1449,6 +1477,16 @@ def update_ticket(ticket_id):
                 ticket['deadline'] = new_deadline
                 ticket['deadline_notified'] = False  # neue Deadline -> ggf. erneut erinnern
                 changes.append("Deadline gesetzt" if new_deadline else "Deadline entfernt")
+        if 'mitbearbeiter' in data:
+            primary = ticket.get('bearbeiter') or ''
+            cleaned = []
+            for name in data['mitbearbeiter']:
+                name = name.strip()
+                if name and name in ASSIGNEES and name != primary and name not in cleaned:
+                    cleaned.append(name)
+            if cleaned != (ticket.get('mitbearbeiter') or []):
+                ticket['mitbearbeiter'] = cleaned
+                changes.append("Mitbearbeiter aktualisiert")
 
         # Knowledge base (v1.0.0): resolving a ticket requires a solution text.
         # Enforced only on the transition to "Erledigt" (not on unrelated edits

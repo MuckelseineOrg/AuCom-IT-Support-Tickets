@@ -72,7 +72,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     + Erledigen in einem Schritt). Muss die Lösungspflicht beachten (vgl.
     Hinweismeldung oben). Nur UI.
 
-- [ ] **Mehrere Bearbeiter je Ticket**
+- [x] **Mehrere Bearbeiter je Ticket** *(umgesetzt: Primär + Mitbearbeiter)*
   - Aktuell hat ein Ticket genau **einen** `bearbeiter`. Gewünscht: einem Ticket
     **mehrere Benutzer** zuweisen können (Mehrfachauswahl). Betrifft Datenmodell
     (`bearbeiter` als Liste statt Einzelwert), Server-Validierung, Dropdowns/UI

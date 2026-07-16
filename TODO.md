@@ -78,6 +78,27 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     **Rechtschreibfehler** zu korrigieren. Braucht Server-Seite (Update der
     Felder inkl. Validierung) und UI im Detail-Dialog.
 
+- [ ] **Deadline-Feld (Fälligkeitsdatum) für Tickets**
+  - **Optionales** Feld: tagesgenaues Fälligkeitsdatum (nur Datum, keine
+    Uhrzeit).
+  - **Nur interne Supporter**: ausschließlich **Team/Admin** können die Deadline
+    setzen/ändern **und** sehen — für normale Melder komplett unsichtbar.
+  - **Anzeige**: im **Detail-Dialog** (setzen) und auf den **Dashboard-Karten**
+    (auf einen Blick).
+  - **Überfällig**: überschrittene Deadlines werden im Dashboard **optisch
+    hervorgehoben** und lösen eine **Teams-Erinnerung** aus.
+  - Betrifft Datenmodell (neues Feld), Server-Validierung (Rolle + Datum),
+    Detail-Dialog- und Dashboard-UI sowie die Teams-Benachrichtigung.
+
+- [ ] **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook**
+  - Aktuell gehen Benachrichtigungen nur über den **Teams-Webhook** raus.
+    Gewünscht: **zusätzlich per E-Mail** — der Webhook bleibt bestehen, E-Mail
+    kommt ergänzend dazu.
+  - **Noch zu klären:** Auslöser (Erstellung / Statuswechsel / Zuweisung?);
+    Empfänger (zugewiesene:r Bearbeiter:in / Team-Verteiler / Melder?);
+    Versandweg (Graph API über Easy-Auth-Identität / SMTP / Power Automate);
+    Inhalt (Betreff, Text, Link zum Ticket).
+
 - [ ] **Onboarding-Forms**
   - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge), das
     automatisch eine oder mehrere **Aufgaben/Tickets** fürs IT-Team erzeugt

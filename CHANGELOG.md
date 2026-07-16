@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.2.0] – 2026-07-16
+
+Großes Funktions-Release: neues Onboarding-Modul, E-Mail-Benachrichtigungen,
+Fälligkeitsdaten mit Erinnerung, mehrere Bearbeiter je Ticket sowie mehrere
+Verbesserungen im Detail-Dialog. Enthält auch v1.1.0 (Bearbeiter aus den
+Rollenlisten), das zuvor nicht separat nach `main` gemergt war.
+
 ### Hinzugefügt
 - **Onboarding-Modul** (löst das bisherige Microsoft-Forms „IT-Onboarding" ab):
   App-internes Onboarding-Formular unter `/onboarding/neu` für alle

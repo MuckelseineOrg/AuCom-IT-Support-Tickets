@@ -15,12 +15,15 @@ Rollenlisten), das zuvor nicht separat nach `main` gemergt war.
 
 ### Hinzugefügt
 - **Onboarding-Modul** (löst das bisherige Microsoft-Forms „IT-Onboarding" ab):
-  App-internes Onboarding-Formular unter `/onboarding/neu` für alle
-  angemeldeten Nutzer, eine **Team-Übersicht** `/onboarding` mit Detailansicht,
-  **Status** (Neu / In Bearbeitung / Erledigt) und Filter, sowie ein
-  **Admin-Editor**, mit dem sich die Formularfelder selbst pflegen lassen (Typ,
-  Pflicht, Optionen, Hinweis, konditionale Anzeige). Inhalt aus dem bisherigen
-  Formular übernommen (ohne die VPN-Frage). Neuer Nav-Tab „Onboarding".
+  App-internes Onboarding-Formular unter `/onboarding/neu`, das
+  **Abteilungsleiter, Team und Admin** einreichen dürfen (neue Rolle
+  `DEPARTMENT_HEAD_USERS`), eine **Team-Übersicht** `/onboarding` mit
+  Detailansicht, **Status** (Neu / In Bearbeitung / Erledigt) und Filter, sowie
+  ein **Admin-Editor**, mit dem sich die Formularfelder selbst pflegen lassen
+  (Typ, Pflicht, Optionen, Hinweis, konditionale Anzeige). Auf der Startseite als
+  eigener „Onboarding"-Button (Abteilungsleiter → Einreichen, Team/Admin →
+  Übersicht). Inhalt aus dem bisherigen Formular übernommen (ohne die
+  VPN-Frage). Neuer Nav-Tab „Onboarding".
 - **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook**: Bei **Zuweisung**
   (Bearbeiter/Mitbearbeiter gesetzt) und beim **Erledigen** geht – sofern
   konfiguriert – eine E-Mail an die zugewiesenen Bearbeiter und den

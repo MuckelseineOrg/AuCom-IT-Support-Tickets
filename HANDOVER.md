@@ -36,6 +36,9 @@ Webhook, feuert also ohne weiteres Setup mit.
 ## Als Nächstes
 
 1. **Neue App-Settings setzen** (Setup, kein Code) — sonst sind die Funktionen aus:
+   - `DEPARTMENT_HEAD_USERS` (Abteilungsleiter, UPN-Liste aus Entra) → dürfen
+     Onboarding einreichen und sehen den „Onboarding"-Button auf der Startseite
+     (Team/Admin ohnehin). Ohne Eintrag kann außer Team/Admin niemand einreichen.
    - `EMAIL_WEBHOOK_URL` (+ `SUPPORT_TEAM_EMAIL`) → E-Mail-Benachrichtigung;
      dahinter ein Power-Automate-Flow, der die Mail versendet (Empfänger +
      Ticketdaten kommen als JSON). Details: [DEPLOY-AZURE.md](DEPLOY-AZURE.md).

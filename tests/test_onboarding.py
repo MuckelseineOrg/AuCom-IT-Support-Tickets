@@ -160,3 +160,38 @@ def test_save_bad_condition(client):
 
 def test_save_empty_form_rejected(client):
     assert _bad(client, []) == 400
+
+
+# --- Rollen-Gating: Einreichen nur Abteilungsleiter/Team/Admin ---
+
+PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
+DEPT_UPN = "dept.head@aucom.com"
+TEAM_UPN = "team.member@aucom.com"
+REG_UPN = "random.user@aucom.com"
+
+
+@pytest.fixture()
+def prod(monkeypatch):
+    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
+    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset())
+    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({TEAM_UPN.casefold()}))
+    monkeypatch.setattr(dev, "DEPARTMENT_HEAD_USERS", frozenset({DEPT_UPN.casefold()}))
+    yield
+
+
+def test_department_head_may_submit(client, prod):
+    r = client.post("/api/onboarding", json={"antworten": _valid_answers()},
+                    headers={PRINCIPAL: DEPT_UPN})
+    assert r.status_code == 201, r.get_data(as_text=True)
+
+
+def test_team_may_submit(client, prod):
+    r = client.post("/api/onboarding", json={"antworten": _valid_answers()},
+                    headers={PRINCIPAL: TEAM_UPN})
+    assert r.status_code == 201
+
+
+def test_regular_user_may_not_submit(client, prod):
+    r = client.post("/api/onboarding", json={"antworten": _valid_answers()},
+                    headers={PRINCIPAL: REG_UPN})
+    assert r.status_code == 403

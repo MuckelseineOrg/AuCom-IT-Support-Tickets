@@ -78,8 +78,10 @@ Datei per SSH/Kudu nach `/home/data/app.db` legen, App starten.
    Identität aus `X-MS-CLIENT-PRINCIPAL-NAME` (von App Service gesetzt;
    clientseitig mitgeschickte Kopien werden am Edge entfernt).
 2. **Rollen:** `ADMIN_USERS` = Verwaltung (Backup) + Dashboard;
-   `TEAM_USERS` = Dashboard/Archiv/Protokoll. Änderungen wirken nach dem
-   Neustart der App (App-Settings-Änderung startet die App automatisch neu).
+   `TEAM_USERS` = Dashboard/Archiv/Protokoll; `DEPARTMENT_HEAD_USERS`
+   (Abteilungsleiter) = dürfen Onboarding-Formulare einreichen (Team/Admin
+   ohnehin). Änderungen wirken nach dem Neustart der App (App-Settings-Änderung
+   startet die App automatisch neu).
 3. **Alle übrigen Tenant-Konten** sehen nur die Startseite und können dort
    direkt über ihre Identität Tickets erstellen — kein Passwort.
 4. **Abmelden** führt auf `/.auth/logout` (beendet die Entra-Sitzung der App).

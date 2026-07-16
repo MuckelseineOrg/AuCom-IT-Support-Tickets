@@ -399,6 +399,8 @@ def _parse_userlist(value):
 
 ADMIN_USERS = _parse_userlist(os.environ.get("ADMIN_USERS"))
 TEAM_USERS = _parse_userlist(os.environ.get("TEAM_USERS"))
+# Abteilungsleiter: duerfen Onboarding-Formulare einreichen (sonst nur Team/Admin).
+DEPARTMENT_HEAD_USERS = _parse_userlist(os.environ.get("DEPARTMENT_HEAD_USERS"))
 
 
 def _parse_assignee_upns(value):
@@ -500,6 +502,20 @@ def user_in_team():
     name = principal_name()
     return name is not None and (name.casefold() in TEAM_USERS
                                  or name.casefold() in ADMIN_USERS)
+
+
+def user_is_department_head():
+    """Abteilungsleiter (DEPARTMENT_HEAD_USERS): darf Onboarding einreichen.
+    Dev-Modus: volle Rechte."""
+    if not REQUIRE_LOGIN:
+        return True
+    name = principal_name()
+    return name is not None and name.casefold() in DEPARTMENT_HEAD_USERS
+
+
+def user_can_onboard():
+    """Onboarding einreichen dürfen Abteilungsleiter, Team und Admin."""
+    return user_in_team() or user_is_department_head()
 
 
 def display_name(identity):
@@ -1096,8 +1112,15 @@ def benutzer():
 @app.route('/')
 def landing():
     """Start page behind Easy Auth: ticket entry for everyone in the tenant;
-    the dashboard tile only for the support team."""
-    return render_template('landing.html', show_dashboard=user_in_team())
+    the onboarding tile for Abteilungsleiter/Team/Admin, the dashboard tile only
+    for the support team. Team/Admin gehen zur Onboarding-Übersicht, reine
+    Abteilungsleiter zum Einreichungsformular."""
+    return render_template('landing.html',
+                           show_dashboard=user_in_team(),
+                           show_onboarding=user_can_onboard(),
+                           onboarding_href=(url_for('onboarding_overview')
+                                            if user_in_team()
+                                            else url_for('onboarding_neu')))
 
 @app.route('/dashboard')
 @team_required
@@ -1310,17 +1333,19 @@ def add_onboarding(answers):
 
 @app.route('/onboarding/neu')
 def onboarding_neu():
-    """Onboarding submission form for every signed-in tenant user."""
-    if REQUIRE_LOGIN and principal_name() is None:
+    """Onboarding submission form (Abteilungsleiter, Team, Admin)."""
+    if REQUIRE_LOGIN and (principal_name() is None or not user_can_onboard()):
         return redirect(url_for('landing'))
     return render_template('onboarding_neu.html', form=get_onboarding_form())
 
 
 @app.route('/api/onboarding', methods=['POST'])
 def api_onboarding_create():
-    """Create an onboarding submission - open to every signed-in tenant user."""
+    """Create an onboarding submission (Abteilungsleiter, Team, Admin)."""
     if REQUIRE_LOGIN and principal_name() is None:
         return jsonify({"error": "Nicht angemeldet"}), 401
+    if not user_can_onboard():
+        return jsonify({"error": "Nur für Abteilungsleiter, Team oder Admin"}), 403
     data = request.get_json(silent=True)
     answers = data.get("antworten") if isinstance(data, dict) else None
     if not isinstance(answers, dict):

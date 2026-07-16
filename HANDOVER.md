@@ -36,11 +36,17 @@ Umgesetzt in dieser Session (auf `implement+bugfix`, jeweils Test-grün committe
   **Erledigt** E-Mail an zugewiesene Bearbeiter + Team-Verteiler. `notify_email`
   postet an `EMAIL_WEBHOOK_URL` (fire-and-forget, no-op ohne URL/Empfänger).
   Tests `test_email_notify.py`.
+- **Onboarding-Modul** (Commits `b72aeff`, `5f0490d`, `086539d`): löst das
+  MS-Forms ab. Einreichung `/onboarding/neu` (alle), Team-Übersicht
+  `/onboarding` mit Detail + Status, Admin-Editor `/onboarding/formular`
+  (Felddefinition in kv, Default aus dem MS-Form ohne VPN). Neue Tabelle
+  `onboarding_t`. Tests `test_onboarding.py`. Spec:
+  [docs/superpowers/specs/2026-07-16-onboarding-design.md](docs/superpowers/specs/2026-07-16-onboarding-design.md).
 
 Davor bereits in [Unreleased]: Dashboard-Filter „Nutzer"/„Betreff" einklappbar,
 Mindestbreite „Ticket erstellen"-Bereich.
 
-Tests grün: `python -m pytest` (**134**). Working Tree sauber.
+Tests grün: `python -m pytest` (**155**). Working Tree sauber.
 
 > Hinweis: Die Roadmap-Doku liegt zusätzlich auf dem Orphan-Branch `roadmap`.
 > Dessen `TODO.md` ist ggü. `implement+bugfix` **veraltet** (hakt #1/#2 nicht ab).
@@ -48,12 +54,15 @@ Tests grün: `python -m pytest` (**134**). Working Tree sauber.
 
 ## Als Nächstes
 
-Offene TODO-Punkte:
+Alle geplanten TODO-Features sind umgesetzt. Offen bleibt nur:
 
-1. **Onboarding-Forms** — Formular „neue Mitarbeiter" → erzeugt Tickets. Groß
-   und noch vage, **echtes Brainstorming nötig** (Felder, ein Ticket vs. mehrere,
-   welche Aufgaben entstehen). Als eigene Session angehen.
-2. **Itemea-Mails → Tickets** — *zurückgestellt*.
+1. **Itemea-Mails → Tickets** — *zurückgestellt* (HTTP-Endpoint für per Power
+   Automate weitergeleitete Mails; erst bei Bedarf angehen).
+
+**Release:** Die gesammelten [Unreleased]-Features sind ein **Minor-Release
+1.2.0** (neue Module/Endpoints). Vor dem Release: `version.py` auf 1.2.0,
+CHANGELOG-Überschrift + Datum setzen, Release-Commit + Tag `v1.2.0`, dann PR
+nach `main` (Deploy) — **erst nach Rücksprache** (kein eigenständiger Push/Merge).
 
 ## Hinweise
 

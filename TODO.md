@@ -34,7 +34,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Gelöste Tickets mit Lösung bilden die **durchsuchbare** Wissensbasis
     (`/wissen`, inkl. Langzeitarchiv). Kein separates Artikelsystem.
 
-- [ ] **Bearbeiter aus Team-/Admin-Benutzern statt fester Liste**
+- [x] **Bearbeiter aus Team-/Admin-Benutzern statt fester Liste** *(v1.1.0)*
   - Aktuell ist `ASSIGNEES` in `dev.py` **fest verdrahtet** (Vornamen-Liste).
     Idee: die Bearbeiter-Auswahl aus den **eingeloggten Benutzern** ableiten
     (`ADMIN_USERS` + `TEAM_USERS`), damit Dropdown & Validierung automatisch zur
@@ -47,38 +47,44 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     (würde teils redundant, da der UPN dann bekannt ist); nur `TEAM_USERS` oder
     auch `ADMIN_USERS`.
 
-- [ ] **Dashboard-Filter „Nutzer" & „Betreff" einklappbar**
+- [x] **Dashboard-Filter „Nutzer" & „Betreff" einklappbar**
   - Die Filterlisten **nach Nutzer** und **nach Betreff** im Dashboard-
     Seitenbereich als **Klappmenü** (Accordion) umsetzen, **standardmäßig
     eingeklappt** — spart Platz bei vielen Einträgen. Nur UI
     (`templates/dashboard.html`).
 
-- [ ] **„Erledigt" ohne Lösung: auffällige Hinweismeldung**
+- [x] **„Ticket erstellen"-Bereich: Mindestbreite festlegen**
+  - Im Dashboard schrumpft der **„Ticket erstellen"-Bereich** bei langen
+    Ticketbeschreibungen zu stark. Gewünscht: eine **Mindestbreite** (`min-width`)
+    setzen, damit lange Beschreibungen das Fenster nicht zu klein machen.
+    Nur UI (`templates/dashboard.html`).
+
+- [x] **„Erledigt" ohne Lösung: auffällige Hinweismeldung** *(umgesetzt)*
   - Aktuell lehnt der Server den Wechsel auf „Erledigt" ohne Lösung ab (400) und
     das Karten-Dropdown zeigt nur einen schlichten `alert()`. Gewünscht: eine
     **auffällige Push-/Hinweismeldung** („Bitte zuerst eine Lösung eintragen"),
     die zum Lösungsfeld führt — statt des nüchternen Alerts. Nur UI.
 
-- [ ] **„Erledigt"-Button im Detail-Dialog**
+- [x] **„Erledigt"-Button im Detail-Dialog** *(umgesetzt)*
   - Der Ticket-Detail-Dialog hat bisher **keine Status-Aktion**; der Status wird
     nur über die Dropdowns auf den Karten geändert. Gewünscht: ein **„Erledigt"-
     Button** direkt im Dialog (dort wird ohnehin die Lösung eingetragen — Lösung
     + Erledigen in einem Schritt). Muss die Lösungspflicht beachten (vgl.
     Hinweismeldung oben). Nur UI.
 
-- [ ] **Mehrere Bearbeiter je Ticket**
+- [x] **Mehrere Bearbeiter je Ticket** *(umgesetzt: Primär + Mitbearbeiter)*
   - Aktuell hat ein Ticket genau **einen** `bearbeiter`. Gewünscht: einem Ticket
     **mehrere Benutzer** zuweisen können (Mehrfachauswahl). Betrifft Datenmodell
     (`bearbeiter` als Liste statt Einzelwert), Server-Validierung, Dropdowns/UI
     (Detail-Dialog, Team-Formular) und Teams-@Mention (mehrere Erwähnungen).
 
-- [ ] **Titel & Nachricht im Ticket nachträglich bearbeitbar**
+- [x] **Titel & Nachricht im Ticket nachträglich bearbeitbar** *(umgesetzt)*
   - Aktuell sind **Betreff** und **Beschreibung** nach dem Erstellen fix.
     Gewünscht: beide Felder im Detail-Dialog **editierbar** machen, um z. B.
     **Rechtschreibfehler** zu korrigieren. Braucht Server-Seite (Update der
     Felder inkl. Validierung) und UI im Detail-Dialog.
 
-- [ ] **Deadline-Feld (Fälligkeitsdatum) für Tickets**
+- [x] **Deadline-Feld (Fälligkeitsdatum) für Tickets** *(umgesetzt)*
   - **Optionales** Feld: tagesgenaues Fälligkeitsdatum (nur Datum, keine
     Uhrzeit).
   - **Nur interne Supporter**: ausschließlich **Team/Admin** können die Deadline
@@ -90,7 +96,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Betrifft Datenmodell (neues Feld), Server-Validierung (Rolle + Datum),
     Detail-Dialog- und Dashboard-UI sowie die Teams-Benachrichtigung.
 
-- [ ] **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook**
+- [x] **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook** *(umgesetzt: Power-Automate-Webhook)*
   - Aktuell gehen Benachrichtigungen nur über den **Teams-Webhook** raus.
     Gewünscht: **zusätzlich per E-Mail** — der Webhook bleibt bestehen, E-Mail
     kommt ergänzend dazu.
@@ -99,10 +105,20 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Versandweg (Graph API über Easy-Auth-Identität / SMTP / Power Automate);
     Inhalt (Betreff, Text, Link zum Ticket).
 
-- [ ] **Onboarding-Forms**
-  - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge), das
-    automatisch eine oder mehrere **Aufgaben/Tickets** fürs IT-Team erzeugt
-    („Übergang zum Ticketsystem").
+- [x] **Onboarding-Forms** *(umgesetzt: eigenes Onboarding-Modul)*
+  - Formular für **neue Mitarbeiter** (Konto, Hardware, Zugänge). Umgesetzt als
+    eigenes Modul (Einreichung für alle, Team-Übersicht + Status, Admin-Editor
+    für die Feldliste) statt automatischer Ticket-Erzeugung — Inhalt aus dem
+    bisherigen MS-Forms (ohne VPN-Frage). Spec:
+    [docs/superpowers/specs/2026-07-16-onboarding-design.md](docs/superpowers/specs/2026-07-16-onboarding-design.md).
+
+- [x] **Offboarding-Modul** *(v1.3.0)*
+  - App-interner Ersatz für den SharePoint-„Offboarding Planner IT": Checkliste
+    je austretender Person (`/offboarding`, `/offboarding/neu`), Aufgaben aus
+    einer admin-editierbaren Vorlage (`/offboarding/vorlage`), Gesamt-Status
+    aus dem Fortschritt abgeleitet. Nur Team/Admin. Langzeitarchiv (90 Tage)
+    jetzt auch für On- und Offboarding. Spec:
+    [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
 
 - [ ] **Itemea-Mails in Aufgaben/Tickets umwandeln** *(zurückgestellt)*
   - Eingang über **HTTP-Endpoint**: Postfachregel/Power Automate leitet Mails

@@ -4,6 +4,101 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+## [1.3.0] – 2026-07-17
+
+Neues Offboarding-Modul (App-interner Ersatz für den SharePoint-„Offboarding
+Planner IT") und Langzeitarchivierung für On- und Offboarding.
+
+### Hinzugefügt
+- **Offboarding-Modul** (`/offboarding`, nur Team/Admin): Checkliste je
+  austretender Person, deren Aufgaben aus einer **admin-editierbaren Vorlage**
+  (`/offboarding/vorlage`) kommen. Pro Aufgabe abhakbar mit Notiz,
+  Ansprechpartner und Deadline; der **Gesamt-Status** (Offen / In Bearbeitung /
+  Erledigt) wird aus dem Fortschritt abgeleitet. Default-Vorlage aus dem
+  bisherigen Planner übernommen.
+- **Dashboard-Kacheln** „🧑‍💼 Onboarding" und „👋 Offboarding" (mit Zahl offener
+  Fälle) als Einstieg.
+
+### Geändert
+- **Langzeitarchiv** umfasst jetzt auch **On- und Offboarding**: erledigte Fälle
+  wandern – wie Tickets – nach 90 Tagen nach `archive.db`. Bestehende erledigte
+  Onboardings werden dafür einmalig gestempelt.
+- Dashboard: die Zählerkacheln „Fehler" und „Aufgaben" wurden durch die
+  On-/Offboarding-Kacheln ersetzt; der bisherige Onboarding-Nav-Button entfällt.
+
+## [1.2.0] – 2026-07-16
+
+Großes Funktions-Release: neues Onboarding-Modul, E-Mail-Benachrichtigungen,
+Fälligkeitsdaten mit Erinnerung, mehrere Bearbeiter je Ticket sowie mehrere
+Verbesserungen im Detail-Dialog. Enthält auch v1.1.0 (Bearbeiter aus den
+Rollenlisten), das zuvor nicht separat nach `main` gemergt war.
+
+### Hinzugefügt
+- **Onboarding-Modul** (löst das bisherige Microsoft-Forms „IT-Onboarding" ab):
+  App-internes Onboarding-Formular unter `/onboarding/neu`, das
+  **Abteilungsleiter, Team und Admin** einreichen dürfen (neue Rolle
+  `DEPARTMENT_HEAD_USERS`), eine **Team-Übersicht** `/onboarding` mit
+  Detailansicht, **Status** (Neu / In Bearbeitung / Erledigt) und Filter, sowie
+  ein **Admin-Editor**, mit dem sich die Formularfelder selbst pflegen lassen
+  (Typ, Pflicht, Optionen, Hinweis, konditionale Anzeige). Auf der Startseite als
+  eigener „Onboarding"-Button (Abteilungsleiter → Einreichen, Team/Admin →
+  Übersicht). Inhalt aus dem bisherigen Formular übernommen (ohne die
+  VPN-Frage). Neuer Nav-Tab „Onboarding".
+- **E-Mail-Benachrichtigung zusätzlich zum Teams-Webhook**: Bei **Zuweisung**
+  (Bearbeiter/Mitbearbeiter gesetzt) und beim **Erledigen** geht – sofern
+  konfiguriert – eine E-Mail an die zugewiesenen Bearbeiter und den
+  Team-Verteiler. Versand über einen Power-Automate-Webhook
+  (`EMAIL_WEBHOOK_URL`), Team-Adresse über `SUPPORT_TEAM_EMAIL`; ohne
+  Konfiguration passiert nichts (der Teams-Webhook bleibt unberührt).
+- **Mehrere Bearbeiter je Ticket**: Neben dem (primären) Bearbeiter lassen sich
+  zusätzliche **Mitbearbeiter** zuweisen — auf den Dashboard-Karten und im
+  Detail-Dialog über ein Dropdown (Standard „Nicht zugewiesen"); gewählte
+  erscheinen als entfernbare Liste. Der Filter „nach Bearbeiter" und die
+  Teams-@Mention berücksichtigen die Mitbearbeiter mit.
+- **Deadline (Fälligkeitsdatum) für Tickets** *(nur Team)*: Optionales,
+  tagesgenaues Fälligkeitsdatum, setzbar im Detail-Dialog. Auf den
+  Dashboard-Karten sichtbar; überfällige Tickets werden dort hervorgehoben.
+  Beim Überschreiten geht **einmalig** eine Teams-Erinnerung raus (über den
+  täglichen Job, ein Hinweis je Ticket). Für Melder nicht sichtbar.
+- **Betreff und Nachricht nachträglich bearbeitbar**: Beide Felder lassen sich
+  im Detail-Dialog direkt bearbeiten (z. B. zum Korrigieren von
+  Rechtschreibfehlern) und speichern automatisch. Nur fürs Team; im Archiv
+  bleiben sie schreibgeschützt. Betreff optional, Nachricht darf nicht leer
+  sein.
+- **„Erledigt"-Button im Detail-Dialog**: Tickets lassen sich direkt aus dem
+  Detail-Dialog abschließen — Lösung eintragen und in einem Schritt auf
+  „Erledigt" setzen. Ohne Lösung führt der Button zum hervorgehobenen
+  Lösungsfeld, statt kommentarlos abzubrechen.
+
+### Geändert
+- **Auffälliger Hinweis bei „Erledigt" ohne Lösung**: Wird ein Ticket ohne
+  Lösungstext auf „Erledigt" gesetzt (Karten-Dropdown oder „✓ Erledigt"-Button),
+  öffnet sich jetzt der Detail-Dialog mit hervorgehobenem Lösungsfeld und einem
+  deutlichen Hinweis — statt des nüchternen Alerts bzw. gar keiner Rückmeldung.
+- **Dashboard-Filter „Nach Nutzer" und „Nach Betreff" einklappbar**: beide
+  Filterlisten sind jetzt aufklappbare Abschnitte (nativ `<details>`),
+  standardmäßig eingeklappt — spart Platz bei vielen Einträgen.
+- **„Ticket erstellen"-Bereich behält seine Breite**: Das linke Panel hat eine
+  Mindestbreite; lange Ticketbeschreibungen brechen jetzt um, statt die Spalte
+  zu verbreitern und den Erstellen-Bereich zu quetschen.
+
+## [1.1.0] – 2026-07-13
+
+Die Bearbeiter-Auswahl richtet sich jetzt nach der echten Team-Besetzung:
+statt einer fest verdrahteten Namensliste werden die zuweisbaren Bearbeiter aus
+den Rollenlisten (`TEAM_USERS` + `ADMIN_USERS`) abgeleitet.
+
+### Geändert
+- **Bearbeiter aus den Rollenlisten**: Die Auswahl in allen Dropdowns, die
+  Server-Validierung, die Auto-Zuweisung bei „In Arbeit" und die Teams-@Mention
+  beziehen ihre Namen aus `TEAM_USERS` + `ADMIN_USERS`. Der Anzeigename wird
+  aus dem UPN abgeleitet (`vorname.nachname@…` → „Vorname Nachname"). Lokal
+  ohne Rollenlisten greift weiter die bisherige feste Namensliste.
+- `ASSIGNEE_UPNS` bleibt als optionaler Override für die Teams-@Mention
+  erhalten.
+
 ## [1.0.0] – 2026-07-09
 
 Erste stabile Version. Gelöste Tickets werden zur durchsuchbaren

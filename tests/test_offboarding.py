@@ -143,3 +143,18 @@ def test_vorlage_empty_rejected(client):
 def test_vorlage_task_without_titel_rejected(client):
     bad = [{"bucket": "", "titel": "  ", "arbeitsschritte": "", "ansprechpartner": [], "notiz": ""}]
     assert client.put("/api/offboarding/vorlage", json={"tasks": bad}).status_code == 400
+
+
+def test_vorlage_put_requires_admin(client, monkeypatch):
+    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
+    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset({"admin@aucom.com"}))
+    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({"team@aucom.com"}))
+    P = "X-MS-CLIENT-PRINCIPAL-NAME"
+    # Team member (non-admin) is denied
+    r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},
+                   headers={P: "team@aucom.com"})
+    assert r.status_code == 403
+    # Admin is allowed
+    r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},
+                   headers={P: "admin@aucom.com"})
+    assert r.status_code == 200

@@ -100,3 +100,46 @@ def test_list_returns_cases(client):
     r = client.get("/api/offboarding")
     assert r.status_code == 200
     assert any(o["name"] == "Erika Beispiel" for o in r.get_json())
+
+
+# --- Phase 3: Vorlagen-Editor ---
+
+@pytest.fixture(autouse=True)
+def _reset_offboarding_vorlage():
+    dev.db.set_kv("offboarding_vorlage", None)
+    yield
+    dev.db.set_kv("offboarding_vorlage", None)
+
+
+MINI_VORLAGE = [{"bucket": "Lizenzen", "titel": "Test-Task",
+                 "arbeitsschritte": "• Schritt", "ansprechpartner": ["a@aucom.com"],
+                 "notiz": ""}]
+
+
+def test_vorlage_get_returns_default(client):
+    r = client.get("/api/offboarding/vorlage")
+    assert r.status_code == 200
+    assert any(t["titel"] == "Mail an Vorgesetzten" for t in r.get_json())
+
+
+def test_vorlage_save_valid(client):
+    r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE})
+    assert r.status_code == 200
+    assert dev.get_offboarding_vorlage()[0]["titel"] == "Test-Task"
+
+
+def test_saved_vorlage_drives_new_case(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE})
+    body = _new_case(client).get_json()
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    assert len(entry["tasks"]) == 1
+    assert entry["tasks"][0]["titel"] == "Test-Task"
+
+
+def test_vorlage_empty_rejected(client):
+    assert client.put("/api/offboarding/vorlage", json={"tasks": []}).status_code == 400
+
+
+def test_vorlage_task_without_titel_rejected(client):
+    bad = [{"bucket": "", "titel": "  ", "arbeitsschritte": "", "ansprechpartner": [], "notiz": ""}]
+    assert client.put("/api/offboarding/vorlage", json={"tasks": bad}).status_code == 400

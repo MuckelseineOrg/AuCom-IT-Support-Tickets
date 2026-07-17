@@ -1708,6 +1708,68 @@ def api_offboarding_update(offboarding_id):
     return jsonify(entry)
 
 
+def validate_offboarding_vorlage(tasks):
+    """Returns an error string or None for an offboarding template."""
+    if not isinstance(tasks, list) or not tasks:
+        return "Die Vorlage braucht mindestens eine Aufgabe."
+    for t in tasks:
+        if not isinstance(t, dict):
+            return "Ungültige Aufgabe."
+        if not isinstance(t.get("titel"), str) or not t["titel"].strip():
+            return "Jede Aufgabe braucht einen Titel."
+        if len(t["titel"]) > MAX_OFFBOARDING_NAME:
+            return "Aufgaben-Titel zu lang."
+        for key in ("bucket", "arbeitsschritte", "notiz"):
+            val = t.get(key, "")
+            if val is not None and not isinstance(val, str):
+                return f'Feld "{key}" muss Text sein.'
+        ap = t.get("ansprechpartner", [])
+        if not isinstance(ap, list) or any(not isinstance(x, str) for x in ap):
+            return "Ansprechpartner müssen eine Liste von Texten sein."
+    return None
+
+
+def _normalize_offboarding_vorlage(tasks):
+    """Coerce a validated template into the canonical task shape."""
+    return [{
+        "bucket": (t.get("bucket") or "").strip(),
+        "titel": t["titel"].strip(),
+        "arbeitsschritte": (t.get("arbeitsschritte") or "").strip()[:MAX_OFFBOARDING_TEXT],
+        "ansprechpartner": [str(x).strip()[:MAX_OFFBOARDING_NAME]
+                            for x in (t.get("ansprechpartner") or []) if str(x).strip()],
+        "notiz": (t.get("notiz") or "").strip()[:MAX_OFFBOARDING_TEXT],
+    } for t in tasks]
+
+
+@app.route('/offboarding/vorlage')
+@admin_required
+def offboarding_vorlage_editor():
+    """Admin editor for the offboarding task template."""
+    return render_template('offboarding_vorlage.html',
+                           vorlage=get_offboarding_vorlage(),
+                           buckets=OFFBOARDING_BUCKETS)
+
+
+@app.route('/api/offboarding/vorlage', methods=['GET'])
+@admin_required
+def api_offboarding_vorlage_get():
+    return jsonify(get_offboarding_vorlage())
+
+
+@app.route('/api/offboarding/vorlage', methods=['PUT'])
+@admin_required
+def api_offboarding_vorlage_put():
+    data = request.get_json(silent=True)
+    tasks = data.get("tasks") if isinstance(data, dict) else None
+    err = validate_offboarding_vorlage(tasks)
+    if err:
+        return jsonify({"error": err}), 400
+    clean = _normalize_offboarding_vorlage(tasks)
+    db.set_kv("offboarding_vorlage", clean)
+    audit("Offboarding-Vorlage geändert", f"{len(clean)} Aufgabe(n)")
+    return jsonify(clean)
+
+
 @app.route('/archiv')
 @team_required
 def archiv():

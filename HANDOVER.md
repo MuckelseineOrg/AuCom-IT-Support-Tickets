@@ -1,5 +1,8 @@
 # Handover
 
+> ⚠️ **Zentral gepflegt auf Branch `roadmap`** — dort liegt immer die neueste
+> Version. Diese Kopie kann veraltet sein.
+
 Lebendes Übergabedokument. **Wer zuletzt arbeitet, aktualisiert es** (in place,
 kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —

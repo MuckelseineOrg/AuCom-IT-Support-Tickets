@@ -1,5 +1,8 @@
 # TODO
 
+> ⚠️ **Zentral gepflegt auf Branch `roadmap`** — dort liegt immer die neueste
+> Version. Diese Kopie kann veraltet sein.
+
 Offene Aufgaben und Ideen für das Ticketsystem. Diese Liste wird laufend
 gepflegt — **vor der Arbeit hier reinschauen** und Erledigtes abhaken.
 

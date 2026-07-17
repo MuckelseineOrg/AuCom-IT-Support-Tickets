@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neues Offboarding – IT Support Tickets</title>
+    <link rel="stylesheet" href="/static/css/aucom.css">
+    <style>
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+            font-weight: 500; font-style: normal; font-display: swap;
+        }
+        :root { --aucom-grey: #696158; --aucom-orange: #EB5D0B;
+                --aucom-light: #ECEBE9; --white: #FFFFFF; --black: #000000; }
+        body { font-family: 'DIN Round Pro', Arial, sans-serif;
+               background: var(--aucom-light); color: var(--black); padding: 30px 16px; }
+        .card { background: var(--white); border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+                padding: 36px; width: 100%; max-width: 520px; margin: 0 auto; }
+        .card img.logo { display: block; height: 60px; width: auto; margin: 0 auto 22px; }
+        h1 { color: var(--aucom-grey); font-weight: 700; font-size: 20px; text-align: center; margin-bottom: 6px; }
+        .subtitle { color: var(--aucom-grey); font-size: 13px; text-align: center; margin-bottom: 24px; }
+        .form-group { margin-bottom: 16px; }
+        .form-group > label { display: block; margin-bottom: 5px; color: var(--aucom-grey); font-weight: 500; font-size: 13px; }
+        .form-group .req { color: var(--aucom-orange); }
+        .form-group input[type=text], .form-group input[type=date], .form-group textarea {
+            width: 100%; padding: 10px; border: 1px solid #cfcac3; border-radius: 4px;
+            font-family: inherit; font-size: 14px; background: var(--white); box-sizing: border-box; }
+        .form-group textarea { min-height: 80px; resize: vertical; }
+        .form-group input:focus, .form-group textarea:focus { outline: none; border-color: var(--aucom-orange); }
+        .btn { width: 100%; background: var(--aucom-orange); color: var(--white); padding: 11px;
+               border: none; border-radius: 4px; cursor: pointer; font-family: inherit;
+               font-size: 15px; font-weight: 700; margin-top: 8px; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .error { background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708;
+                 border-radius: 4px; padding: 10px 12px; font-size: 13px; margin-bottom: 16px; display: none; }
+        .links { display: flex; justify-content: space-between; margin-top: 18px; font-size: 13px; }
+        .links a { color: var(--aucom-grey); text-decoration: none; }
+        .links a:hover { color: var(--aucom-orange); }
+        .success { text-align: center; }
+        .success .check { font-size: 46px; color: var(--aucom-orange); margin-bottom: 10px; }
+        .success p { color: var(--aucom-grey); font-size: 14px; margin-bottom: 12px; }
+        .btn-secondary { display: block; text-decoration: none; text-align: center; background: var(--white);
+            color: var(--aucom-grey); border: 1px solid #cfcac3; padding: 11px; border-radius: 4px;
+            font-weight: 700; font-size: 15px; margin-top: 12px; }
+        .btn-secondary:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
+        <div id="formView">
+            <h1>👋 Neues Offboarding</h1>
+            <p class="subtitle">Fall für eine austretende Person anlegen. Die Aufgaben
+               kommen aus der Vorlage und werden anschließend abgehakt.</p>
+            <div id="errorBox" class="error"></div>
+            <div class="form-group">
+                <label>Name der austretenden Person <span class="req">*</span></label>
+                <input type="text" id="name" maxlength="200">
+            </div>
+            <div class="form-group">
+                <label>Austrittsdatum</label>
+                <input type="date" id="austrittsdatum">
+            </div>
+            <div class="form-group">
+                <label>Notiz</label>
+                <textarea id="notiz" maxlength="2000"></textarea>
+            </div>
+            <button class="btn" id="submitBtn" onclick="submitOffboarding()">Fall anlegen</button>
+            <div class="links">
+                <a href="/offboarding">← Übersicht</a>
+                {% if auth_logout_url %}<a href="{{ auth_logout_url }}">Abmelden</a>{% endif %}
+            </div>
+        </div>
+        <div id="successView" class="success hidden">
+            <div class="check">✓</div>
+            <h1>Angelegt</h1>
+            <p id="offNr"></p>
+            <a class="btn-secondary" href="/offboarding">Zur Übersicht</a>
+        </div>
+    </div>
+    <script src="/static/js/common.js"></script>
+    <script>
+        function showError(text) {
+            const el = document.getElementById('errorBox');
+            el.textContent = text; el.style.display = 'block';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        async function submitOffboarding() {
+            document.getElementById('errorBox').style.display = 'none';
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            try {
+                const resp = await apiFetch('/api/offboarding', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: document.getElementById('name').value,
+                        austrittsdatum: document.getElementById('austrittsdatum').value,
+                        notiz: document.getElementById('notiz').value,
+                    })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (resp.ok) {
+                    document.getElementById('formView').classList.add('hidden');
+                    document.getElementById('successView').classList.remove('hidden');
+                    document.getElementById('offNr').textContent = data.nr ? ('Offboarding #' + data.nr) : '';
+                    window.scrollTo({ top: 0 });
+                } else { showError(data.error || 'Anlegen fehlgeschlagen.'); }
+            } catch (e) { showError('Netzwerkfehler.'); }
+            finally { btn.disabled = false; }
+        }
+    </script>
+</body>
+</html>

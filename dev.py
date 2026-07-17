@@ -1478,6 +1478,236 @@ def api_onboarding_form_put():
     audit("Onboarding-Formular geändert", f"{len(clean)} Feld(er)")
     return jsonify(clean)
 
+# ---------------------------------------------------------------------------
+# Offboarding module (v1.3.0): app-internal replacement for the SharePoint
+# "Offboarding Planner IT". A case snapshots the admin-editable task template;
+# the team ticks tasks off, the overall status is derived from the progress.
+# Team/Admin only. Completed cases are swept into the long-term archive.
+# ---------------------------------------------------------------------------
+
+OFFBOARDING_STATUS = ["Offen", "In Bearbeitung", "Erledigt"]
+OFFBOARDING_BUCKETS = ["Geräte Rückgabe", "Benutzer Zugänge", "Lizenzen",
+                       "Geräte Bereinigung"]
+MAX_OFFBOARDING_NAME = 200
+MAX_OFFBOARDING_TEXT = 2000
+
+_OFF_UPN = {
+    "moritz": "moritz.fleuter@aucom.com", "jonathan": "jonathan.huerkamp@aucom.com",
+    "tobias": "tobias.steltig@aucom.com", "alex": "alex.neemann@aucom.com",
+}
+_AUTO_REPLY = (
+    "Dear sender,\n\n"
+    "Thank you for your message. Please be informed that [] is no longer with "
+    "AuCom MCS GmbH & Co. KG.\n\n"
+    "Your e-mail is not forwarded. For any inquiries please contact "
+    "info@aucom.com or +49 2526 93880 0\n\n"
+    "Thank you for your understanding.\n\nBest regards"
+)
+
+
+def _off_task(bucket, titel, arbeitsschritte, ansprechpartner=None, notiz=""):
+    return {"bucket": bucket, "titel": titel, "arbeitsschritte": arbeitsschritte,
+            "ansprechpartner": [_OFF_UPN[k] for k in (ansprechpartner or [])],
+            "notiz": notiz}
+
+
+# Default template seeded from "Offboarding Planner IT - BackUp.csv".
+DEFAULT_OFFBOARDING_VORLAGE = [
+    _off_task("", "Mail an Vorgesetzten",
+              "• Hatte der Mitarbeiter weitere Zugänge auf externen Plattformen?\n"
+              "• Was hatte der Mitarbeiter alles für Hardware?",
+              notiz="(Abteilungsleiter)"),
+    _off_task("Geräte Rückgabe", "Rückgabe Arbeitsmittel und -geräte",
+              "• Rückgabe Laptop, Zubehör, Handy",
+              ["moritz", "jonathan", "tobias", "alex"]),
+    _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
+              "• Postfach umwandeln\n• Automatische Antwort erstellen",
+              ["moritz", "jonathan", "tobias"], notiz=_AUTO_REPLY),
+    _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
+              "• Anmeldung in M365 Admin Center sperren / in Entra prüfen",
+              ["moritz", "jonathan", "tobias"]),
+    _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
+              "• Epicor", ["moritz", "jonathan", "tobias"]),
+    _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
+              "• d.velop\n• Pipedrive\n• Tepcon - Instructor",
+              ["moritz", "jonathan", "tobias"]),
+    _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
+              "• Kenntnisse über Admin-Zugänge oder Shared User",
+              ["jonathan", "tobias"]),
+    _off_task("Lizenzen", "Lizenzen entziehen", "• M365 Lizenzen",
+              ["moritz", "jonathan", "tobias"]),
+    _off_task("Lizenzen", "Lizenzen entziehen",
+              "• Acrobat Pro\n• ChatGPT\n• CoPilot\n• Claude",
+              ["jonathan", "tobias"]),
+    _off_task("Lizenzen", "Lizenzen entziehen",
+              "• Watchguard deinstallieren\n• NinjaOne deinstallieren",
+              ["moritz", "jonathan", "tobias"]),
+    _off_task("Geräte Bereinigung", "Geräte zurücksetzen",
+              "• iPhone zurücksetzen", ["moritz", "jonathan"]),
+    _off_task("Geräte Bereinigung", "Geräte zurücksetzen",
+              "• Primären Benutzer entfernen\n• Laptop wipen",
+              ["moritz", "alex"]),
+]
+
+
+def get_offboarding_vorlage():
+    """Admin-editable task template; falls back to the CSV-seeded default."""
+    stored = db.get_kv("offboarding_vorlage")
+    if isinstance(stored, list) and stored:
+        return stored
+    return DEFAULT_OFFBOARDING_VORLAGE
+
+
+def _instantiate_tasks(vorlage):
+    """Snapshot the template into per-case tasks (titel/bucket/arbeitsschritte
+    stay fixed; erledigt/deadline are added, notiz/ansprechpartner start from
+    the template and stay editable per case)."""
+    out = []
+    for t in vorlage:
+        out.append({
+            "bucket": t.get("bucket", ""), "titel": t.get("titel", ""),
+            "arbeitsschritte": t.get("arbeitsschritte", ""),
+            "ansprechpartner": list(t.get("ansprechpartner") or []),
+            "deadline": "", "erledigt": False, "notiz": t.get("notiz", ""),
+        })
+    return out
+
+
+def _offboarding_status(tasks):
+    """Derive the overall status from task progress."""
+    if not tasks:
+        return "Offen"
+    done = sum(1 for t in tasks if t.get("erledigt"))
+    if done == 0:
+        return "Offen"
+    if done == len(tasks):
+        return "Erledigt"
+    return "In Bearbeitung"
+
+
+def add_offboarding(name, austrittsdatum, notiz):
+    vorlage = get_offboarding_vorlage()
+    entry = {
+        "id": uuid.uuid4().hex,
+        "datum": datetime.now().isoformat(),
+        "erstellt_von": reporter_name(),
+        "name": name, "austrittsdatum": austrittsdatum, "notiz": notiz,
+        "tasks": _instantiate_tasks(vorlage),
+        "geloest_am": None,
+    }
+    entry["status"] = _offboarding_status(entry["tasks"])
+    with _data_lock:
+        items = db.get_offboardings()
+        entry["nr"] = db.next_offboarding_nr()
+        items.append(entry)
+        db.save_offboardings(items)
+    audit("Offboarding angelegt", f"#{entry['nr']} {name}".strip(), entry["id"])
+    return entry
+
+
+def _valid_offboarding_case(name, austrittsdatum):
+    """Returns an error string or None for the case header fields."""
+    if not name or not name.strip():
+        return "Name ist erforderlich."
+    if len(name) > MAX_OFFBOARDING_NAME:
+        return "Name zu lang."
+    if austrittsdatum and not _valid_date(austrittsdatum):
+        return "Austrittsdatum muss ein Datum sein (JJJJ-MM-TT)."
+    return None
+
+
+@app.route('/offboarding')
+@team_required
+def offboarding_overview():
+    """Team overview of offboarding cases."""
+    return render_template('offboarding.html',
+                           status_list=OFFBOARDING_STATUS,
+                           buckets=OFFBOARDING_BUCKETS,
+                           is_admin=user_is_admin())
+
+
+@app.route('/offboarding/neu')
+@team_required
+def offboarding_neu():
+    """Form to create a new offboarding case (Team/Admin)."""
+    return render_template('offboarding_neu.html')
+
+
+@app.route('/api/offboarding', methods=['POST'])
+@team_required
+def api_offboarding_create():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Ungültiger JSON-Body"}), 400
+    name = (data.get("name") or "").strip()
+    austrittsdatum = (data.get("austrittsdatum") or "").strip()
+    notiz = (data.get("notiz") or "").strip()[:MAX_OFFBOARDING_TEXT]
+    err = _valid_offboarding_case(name, austrittsdatum)
+    if err:
+        return jsonify({"error": err}), 400
+    entry = add_offboarding(name, austrittsdatum, notiz)
+    return jsonify({"ok": True, "id": entry["id"], "nr": entry["nr"]}), 201
+
+
+@app.route('/api/offboarding', methods=['GET'])
+@team_required
+def api_offboarding_list():
+    return jsonify(db.get_offboardings())
+
+
+@app.route('/api/offboarding/<offboarding_id>', methods=['PATCH'])
+@team_required
+def api_offboarding_update(offboarding_id):
+    """Update case header and/or task details. titel/bucket/arbeitsschritte stay
+    fixed (from the snapshot); only erledigt/notiz/ansprechpartner/deadline are
+    taken from the client. Status + geloest_am are recomputed server-side."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Ungültiger JSON-Body"}), 400
+    with _data_lock:
+        items = db.get_offboardings()
+        entry = next((o for o in items if str(o['id']) == offboarding_id), None)
+        if entry is None:
+            return jsonify({"error": "Offboarding nicht gefunden"}), 404
+        if 'name' in data or 'austrittsdatum' in data:
+            name = (data.get('name', entry['name']) or "").strip()
+            austritt = (data.get('austrittsdatum', entry.get('austrittsdatum', '')) or "").strip()
+            err = _valid_offboarding_case(name, austritt)
+            if err:
+                return jsonify({"error": err}), 400
+            entry['name'] = name
+            entry['austrittsdatum'] = austritt
+        if 'notiz' in data:
+            entry['notiz'] = (data.get('notiz') or "").strip()[:MAX_OFFBOARDING_TEXT]
+        if 'tasks' in data:
+            incoming = data['tasks']
+            if not isinstance(incoming, list) or len(incoming) != len(entry['tasks']):
+                return jsonify({"error": "Task-Liste passt nicht zum Fall."}), 400
+            for i, task in enumerate(entry['tasks']):
+                up = incoming[i] if isinstance(incoming[i], dict) else {}
+                deadline = (up.get('deadline') or "").strip()
+                if deadline and not _valid_date(deadline):
+                    return jsonify({"error": "Task-Deadline ungültig (JJJJ-MM-TT)."}), 400
+                ap = up.get('ansprechpartner') or []
+                if not isinstance(ap, list):
+                    return jsonify({"error": "Ansprechpartner muss eine Liste sein."}), 400
+                task['erledigt'] = bool(up.get('erledigt'))
+                task['notiz'] = (str(up.get('notiz') or "")).strip()[:MAX_OFFBOARDING_TEXT]
+                task['deadline'] = deadline
+                task['ansprechpartner'] = [str(x).strip()[:MAX_OFFBOARDING_NAME]
+                                           for x in ap if str(x).strip()]
+        new_status = _offboarding_status(entry['tasks'])
+        if new_status == "Erledigt" and not entry.get('geloest_am'):
+            entry['geloest_am'] = datetime.now().isoformat()
+        elif new_status != "Erledigt":
+            entry['geloest_am'] = None
+        entry['status'] = new_status
+        db.save_offboardings(items)
+    audit("Offboarding geändert", f"#{entry.get('nr')} {entry['name']}: {entry['status']}",
+          offboarding_id)
+    return jsonify(entry)
+
+
 @app.route('/archiv')
 @team_required
 def archiv():

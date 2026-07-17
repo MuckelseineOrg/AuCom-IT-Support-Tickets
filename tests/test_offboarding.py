@@ -25,3 +25,78 @@ def test_copy_records_to_archive_idempotent():
     assert db.copy_offboardings_to_archive([rec]) == 1  # kein Duplikat
     archived = db.get_archive_offboardings()
     assert sum(1 for x in archived if x["id"] == "off-arch-1") == 1
+
+
+# --- Phase 2: Kern (Fall + Auto-Status) ---
+
+def _new_case(client, name="Max Muster", austritt="2026-08-01"):
+    return client.post("/api/offboarding",
+                       json={"name": name, "austrittsdatum": austritt, "notiz": ""})
+
+
+def test_create_case_seeds_tasks_from_template(client):
+    r = _new_case(client)
+    assert r.status_code == 201, r.get_data(as_text=True)
+    body = r.get_json()
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    assert entry["name"] == "Max Muster"
+    assert entry["status"] == "Offen"
+    assert entry["geloest_am"] is None
+    assert len(entry["tasks"]) == len(dev.get_offboarding_vorlage())
+    assert entry["tasks"][0]["erledigt"] is False
+
+
+def test_create_requires_name(client):
+    assert client.post("/api/offboarding", json={"name": "  "}).status_code == 400
+
+
+def test_create_rejects_bad_date(client):
+    assert _new_case(client, austritt="2026-99-99").status_code == 400
+
+
+def test_status_auto_from_progress(client):
+    body = _new_case(client).get_json()
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    tasks = entry["tasks"]
+    # eine Task erledigt -> In Bearbeitung
+    tasks[0]["erledigt"] = True
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
+    assert r.get_json()["status"] == "In Bearbeitung"
+    assert r.get_json()["geloest_am"] is None
+    # alle Tasks erledigt -> Erledigt + geloest_am
+    for t in tasks:
+        t["erledigt"] = True
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
+    assert r.get_json()["status"] == "Erledigt"
+    assert r.get_json()["geloest_am"]
+    # Haken zurueck -> reopen, geloest_am geloescht
+    tasks[0]["erledigt"] = False
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
+    assert r.get_json()["status"] == "In Bearbeitung"
+    assert r.get_json()["geloest_am"] is None
+
+
+def test_patch_keeps_titel_fixed_edits_details(client):
+    body = _new_case(client).get_json()
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    tasks = entry["tasks"]
+    orig_titel = tasks[0]["titel"]
+    tasks[0]["titel"] = "GEHACKT"
+    tasks[0]["notiz"] = "Notiz gesetzt"
+    tasks[0]["ansprechpartner"] = ["x@aucom.com"]
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
+    t0 = r.get_json()["tasks"][0]
+    assert t0["titel"] == orig_titel          # Titel bleibt aus Snapshot
+    assert t0["notiz"] == "Notiz gesetzt"     # Detail uebernommen
+    assert t0["ansprechpartner"] == ["x@aucom.com"]
+
+
+def test_patch_unknown_case_404(client):
+    assert client.patch("/api/offboarding/nope", json={"tasks": []}).status_code == 404
+
+
+def test_list_returns_cases(client):
+    _new_case(client, name="Erika Beispiel")
+    r = client.get("/api/offboarding")
+    assert r.status_code == 200
+    assert any(o["name"] == "Erika Beispiel" for o in r.get_json())

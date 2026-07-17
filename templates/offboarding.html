@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Offboarding – IT Support Tickets</title>
+    <link rel="stylesheet" href="/static/css/aucom.css">
+    <style>
+        @font-face {
+            font-family: 'DIN Round Pro';
+            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+            font-weight: 500; font-style: normal; font-display: swap;
+        }
+        :root { --aucom-grey: #696158; --aucom-orange: #EB5D0B;
+                --aucom-light: #ECEBE9; --white: #FFFFFF; --black: #000000; }
+        body { font-family: 'DIN Round Pro', Arial, sans-serif;
+               background: var(--aucom-light); color: var(--black); padding: 24px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        header { margin-bottom: 14px; }
+        h1 { color: var(--aucom-grey); font-size: 22px; margin-bottom: 4px; }
+        header p { color: var(--aucom-grey); font-size: 13px; }
+        .btn-nav { display: inline-block; margin-top: 10px; margin-right: 8px; background: var(--white);
+                   color: var(--aucom-grey); border: 1px solid #cfcac3; border-radius: 4px;
+                   padding: 8px 14px; text-decoration: none; font-size: 13px; }
+        .btn-nav:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+        .filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+        .filter-btn { background: var(--white); border: 1px solid #cfcac3; border-radius: 4px;
+                      padding: 6px 12px; font-family: inherit; font-size: 13px; cursor: pointer; color: var(--aucom-grey); }
+        .filter-btn.active { background: var(--aucom-orange); color: var(--white); border-color: var(--aucom-orange); }
+        .row { background: var(--white); border-left: 3px solid var(--aucom-orange);
+               border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+        .row .head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+        .row .nr { color: var(--aucom-grey); font-weight: 700; }
+        .row .name { font-weight: 700; }
+        .row .meta { color: var(--aucom-grey); font-size: 12px; margin-top: 4px; }
+        .status-badge { font-size: 12px; padding: 2px 8px; border-radius: 4px; border: 1px solid #cfcac3; }
+        .status-offen { background: var(--aucom-orange); color: var(--white); border-color: var(--aucom-orange); }
+        .status-inbearbeitung { background: var(--white); color: var(--aucom-orange); border-color: var(--aucom-orange); }
+        .status-erledigt { background: var(--aucom-grey); color: var(--white); border-color: var(--aucom-grey); }
+        .progress { color: var(--aucom-grey); font-size: 12px; }
+        .empty { color: var(--aucom-grey); text-align: center; padding: 40px 0; }
+        .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px; opacity: 0.6; margin-top: 24px; }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(40,36,32,0.5);
+                         display: none; align-items: flex-start; justify-content: center;
+                         padding: 40px 16px; z-index: 1000; overflow-y: auto; }
+        .modal-overlay.open { display: flex; }
+        .modal { background: var(--white); border-radius: 6px; width: 100%; max-width: 680px;
+                 box-shadow: 0 10px 40px rgba(0,0,0,0.28); }
+        .modal-head { display: flex; justify-content: space-between; align-items: flex-start;
+                      padding: 16px 20px; background: var(--aucom-light); border-bottom: 1px solid #e2ddd6; }
+        .modal-head h2 { color: var(--aucom-grey); font-size: 18px; }
+        .modal-close { background: transparent; border: none; font-size: 24px; color: var(--aucom-grey); cursor: pointer; }
+        .modal-body { padding: 20px; }
+        .bucket { margin-bottom: 18px; }
+        .bucket h3 { color: var(--aucom-grey); font-size: 14px; text-transform: uppercase;
+                     letter-spacing: 0.03em; margin-bottom: 8px; border-bottom: 1px solid #e2ddd6; padding-bottom: 4px; }
+        .task { border-left: 3px solid #cfcac3; padding: 8px 12px; margin-bottom: 8px; background: #faf9f7; border-radius: 4px; }
+        .task.done { border-left-color: #5a9e5a; }
+        .task .top { display: flex; align-items: flex-start; gap: 8px; }
+        .task .titel { font-weight: 700; font-size: 14px; }
+        .task .steps { font-size: 13px; color: var(--black); white-space: pre-wrap; margin: 4px 0 4px 24px; }
+        .task .detail { margin: 6px 0 0 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .task label { display: block; font-size: 11px; color: var(--aucom-grey); margin-bottom: 2px; }
+        .task input[type=text], .task input[type=date], .task textarea {
+            width: 100%; padding: 6px 8px; border: 1px solid #cfcac3; border-radius: 4px;
+            font-family: inherit; font-size: 13px; box-sizing: border-box; }
+        .task textarea { min-height: 44px; resize: vertical; grid-column: 1 / -1; }
+        .savebar { position: sticky; bottom: 0; background: var(--white); padding: 12px 0 0;
+                   display: flex; gap: 10px; align-items: center; }
+        .btn { background: var(--aucom-orange); color: var(--white); padding: 10px 18px; border: none;
+               border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 700; }
+        .savehint { font-size: 12px; color: var(--aucom-grey); }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>👋 Offboarding</h1>
+            <p>Checklisten für austretende Mitarbeiter.</p>
+            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+            <a href="/offboarding/neu" class="btn-nav">+ Neues Offboarding</a>
+            {% if is_admin %}<a href="/offboarding/vorlage" class="btn-nav">⚙️ Vorlage bearbeiten</a>{% endif %}
+        </header>
+        <div class="filters" id="filters"></div>
+        <div id="list"><div class="empty">Lade…</div></div>
+    </div>
+
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <div class="modal-head">
+                <h2 id="modalTitle"></h2>
+                <button class="modal-close" onclick="closeModal()">×</button>
+            </div>
+            <div class="modal-body" id="modalBody"></div>
+        </div>
+    </div>
+
+    <footer class="app-version">Version {{ app_version }}</footer>
+    <script src="/static/js/common.js"></script>
+    <script>
+        const STATUS = {{ status_list|tojson }};
+        const BUCKETS = {{ buckets|tojson }};
+        let items = [];
+        let filter = 'Alle';
+        let current = null;  // offen im Modal
+
+        function escapeHtml(s) {
+            return String(s == null ? '' : s)
+                .replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+                .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+        }
+        function fmtDate(iso) {
+            if (!iso) return '';
+            const [y, m, d] = String(iso).split('-');
+            return (d && m && y) ? `${d}.${m}.${y}` : iso;
+        }
+        function statusClass(s) { return 'status-' + (s || '').toLowerCase().replaceAll(' ', ''); }
+        function progress(o) {
+            const t = o.tasks || [];
+            return `${t.filter(x => x.erledigt).length}/${t.length}`;
+        }
+
+        function renderFilters() {
+            const el = document.getElementById('filters');
+            const opts = ['Alle', ...STATUS];
+            el.innerHTML = opts.map(s =>
+                `<button class="filter-btn${filter === s ? ' active' : ''}" onclick="setFilter('${s}')">${escapeHtml(s)}</button>`
+            ).join('');
+        }
+        function setFilter(s) { filter = s; renderFilters(); renderList(); }
+
+        function renderList() {
+            const el = document.getElementById('list');
+            const shown = items.filter(o => filter === 'Alle' || o.status === filter);
+            if (!shown.length) { el.innerHTML = '<div class="empty">Keine Fälle.</div>'; return; }
+            shown.sort((a, b) => (b.nr || 0) - (a.nr || 0));
+            el.innerHTML = shown.map(o => `
+                <div class="row" onclick="openModal('${o.id}')">
+                    <div class="head">
+                        <span class="nr">#${o.nr}</span>
+                        <span class="name">${escapeHtml(o.name || '(ohne Namen)')}</span>
+                        <span class="status-badge ${statusClass(o.status)}">${escapeHtml(o.status)}</span>
+                        <span class="progress">${progress(o)} erledigt</span>
+                    </div>
+                    <div class="meta">Austritt: ${escapeHtml(fmtDate(o.austrittsdatum))} · angelegt von ${escapeHtml(o.erstellt_von || '')}</div>
+                </div>`).join('');
+        }
+
+        // Sammelt den aktuellen Task-Zustand aus dem Modal.
+        function collectTasks() {
+            return current.tasks.map((t, i) => ({
+                erledigt: document.getElementById(`erl-${i}`).checked,
+                notiz: document.getElementById(`notiz-${i}`).value,
+                deadline: document.getElementById(`dl-${i}`).value,
+                ansprechpartner: document.getElementById(`ap-${i}`).value
+                    .split(/[;,]/).map(s => s.trim()).filter(Boolean),
+            }));
+        }
+
+        function taskHtml(t, i) {
+            return `<div class="task ${t.erledigt ? 'done' : ''}" id="task-${i}">
+                <div class="top">
+                    <input type="checkbox" id="erl-${i}" ${t.erledigt ? 'checked' : ''}
+                           onchange="document.getElementById('task-${i}').classList.toggle('done', this.checked)">
+                    <span class="titel">${escapeHtml(t.titel)}</span>
+                </div>
+                <div class="steps">${escapeHtml(t.arbeitsschritte)}</div>
+                <div class="detail">
+                    <div><label>Ansprechpartner (mit ; trennen)</label>
+                        <input type="text" id="ap-${i}" value="${escapeHtml((t.ansprechpartner || []).join('; '))}"></div>
+                    <div><label>Deadline</label>
+                        <input type="date" id="dl-${i}" value="${escapeHtml(t.deadline || '')}"></div>
+                    <textarea id="notiz-${i}" placeholder="Notiz">${escapeHtml(t.notiz || '')}</textarea>
+                </div>
+            </div>`;
+        }
+
+        function openModal(id) {
+            const o = items.find(x => x.id === id);
+            if (!o) return;
+            current = o;
+            document.getElementById('modalTitle').textContent = `#${o.nr} ${o.name}`;
+            const groups = [...BUCKETS, ''];  // definierte Buckets, leere zuletzt
+            let html = '';
+            groups.forEach(b => {
+                const tasksInBucket = o.tasks
+                    .map((t, i) => ({ t, i }))
+                    .filter(x => (x.t.bucket || '') === b);
+                if (!tasksInBucket.length) return;
+                html += `<div class="bucket"><h3>${escapeHtml(b || 'Allgemein')}</h3>
+                    ${tasksInBucket.map(x => taskHtml(x.t, x.i)).join('')}</div>`;
+            });
+            html += `<div class="savebar">
+                <button class="btn" onclick="saveCase()">Speichern</button>
+                <span class="savehint" id="savehint"></span></div>`;
+            document.getElementById('modalBody').innerHTML = html;
+            document.getElementById('modal').classList.add('open');
+        }
+        function closeModal() { document.getElementById('modal').classList.remove('open'); current = null; }
+
+        async function saveCase() {
+            const hint = document.getElementById('savehint');
+            try {
+                const resp = await apiFetch(`/api/offboarding/${current.id}`, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tasks: collectTasks() })
+                });
+                if (resp.ok) {
+                    await loadList();
+                    closeModal();
+                } else {
+                    const data = await resp.json().catch(() => ({}));
+                    hint.textContent = data.error || 'Speichern fehlgeschlagen.';
+                }
+            } catch (e) { hint.textContent = 'Netzwerkfehler.'; }
+        }
+
+        async function loadList() {
+            try {
+                const resp = await apiFetch('/api/offboarding');
+                items = resp.ok ? await resp.json() : [];
+            } catch (e) { items = []; }
+            renderFilters();
+            renderList();
+        }
+        loadList();
+    </script>
+</body>
+</html>

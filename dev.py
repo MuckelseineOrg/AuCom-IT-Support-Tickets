@@ -1414,6 +1414,12 @@ def api_onboarding_list():
     return jsonify(db.get_onboardings())
 
 
+@app.route('/api/onboarding/archiv', methods=['GET'])
+@team_required
+def api_onboarding_archive():
+    return jsonify(db.get_archive_onboardings())
+
+
 @app.route('/api/onboarding/<onboarding_id>', methods=['PATCH'])
 @team_required
 def api_onboarding_update(onboarding_id):
@@ -1698,6 +1704,12 @@ def api_offboarding_create():
 @team_required
 def api_offboarding_list():
     return jsonify(db.get_offboardings())
+
+
+@app.route('/api/offboarding/archiv', methods=['GET'])
+@team_required
+def api_offboarding_archive():
+    return jsonify(db.get_archive_offboardings())
 
 
 @app.route('/api/offboarding/<offboarding_id>', methods=['PATCH'])

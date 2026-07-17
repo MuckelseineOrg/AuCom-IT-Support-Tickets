@@ -66,6 +66,7 @@
             <p>Eingereichte IT-Onboarding-Formulare neuer Mitarbeiter.</p>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
             <a href="/onboarding/neu" class="btn-nav">+ Neues Onboarding</a>
+            <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">🗄️ Langzeitarchiv</a>
             {% if is_admin %}<a href="/onboarding/formular" class="btn-nav">⚙️ Formular bearbeiten</a>{% endif %}
         </header>
         <div class="filters" id="filters"></div>
@@ -128,6 +129,9 @@
                 const name = `${ans(o, 'vorname')} ${ans(o, 'nachname')}`.trim() || '(ohne Namen)';
                 const statusSel = STATUS.map(s =>
                     `<option value="${escapeHtml(s)}"${s === o.status ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
+                const statusRow = showArchive ? '' : `<div style="margin-top:6px;" onclick="event.stopPropagation()">
+                        Status: <select onchange="changeStatus('${o.id}', this.value)">${statusSel}</select>
+                    </div>`;
                 return `<div class="row" onclick="openModal('${o.id}', event)">
                     <div class="head">
                         <span class="nr">#${o.nr}</span>
@@ -135,9 +139,7 @@
                         <span class="status-badge ${statusClass(o.status)}">${escapeHtml(o.status)}</span>
                     </div>
                     <div class="meta">Start: ${escapeHtml(fmtDate(ans(o, 'startdatum')))} · ${escapeHtml(ans(o, 'abteilung'))} · eingereicht von ${escapeHtml(o.eingereicht_von || '')}</div>
-                    <div style="margin-top:6px;" onclick="event.stopPropagation()">
-                        Status: <select onchange="changeStatus('${o.id}', this.value)">${statusSel}</select>
-                    </div>
+                    ${statusRow}
                 </div>`;
             }).join('');
         }
@@ -171,9 +173,19 @@
             } catch (e) { alert('Netzwerkfehler.'); }
         }
 
+        let showArchive = false;
+        function toggleArchive(ev) {
+            ev.preventDefault();
+            showArchive = !showArchive;
+            document.getElementById('archiveToggle').textContent =
+                showArchive ? '↩ Aktuelle' : '🗄️ Langzeitarchiv';
+            loadList();
+        }
+
         async function loadList() {
+            const url = showArchive ? '/api/onboarding/archiv' : '/api/onboarding';
             try {
-                const resp = await apiFetch('/api/onboarding');
+                const resp = await apiFetch(url);
                 items = resp.ok ? await resp.json() : [];
             } catch (e) { items = []; }
             renderFilters();

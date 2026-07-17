@@ -210,3 +210,14 @@ def test_dashboard_has_offboarding_tile_not_type_counters(client):
     assert 'id="count-onboarding"' in html
     assert 'id="count-fehler"' not in html
     assert 'id="count-aufgabe"' not in html
+
+
+# --- Phase 6: Langzeitarchiv-Ansicht ---
+
+def test_archive_api_lists_swept_offboarding(client):
+    old_id = _new_case(client).get_json()["id"]
+    _resolve_offboarding_days_ago(old_id, 91)
+    dev.run_sweep()
+    r = client.get("/api/offboarding/archiv")
+    assert r.status_code == 200
+    assert any(o["id"] == old_id for o in r.get_json())

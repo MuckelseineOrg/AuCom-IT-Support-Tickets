@@ -286,6 +286,24 @@ def _backfill_geloest_am():
 
 _backfill_geloest_am()
 
+
+def _backfill_onboarding_geloest_am():
+    """Onboardings that were already 'Erledigt' before geloest_am existed get
+    stamped NOW - they expire 90 days after this deploy instead of immediately."""
+    with _data_lock:
+        items = db.get_onboardings()
+        stamp = datetime.now().isoformat()
+        changed = False
+        for o in items:
+            if o.get('status') == "Erledigt" and not o.get('geloest_am'):
+                o['geloest_am'] = stamp
+                changed = True
+        if changed:
+            db.save_onboardings(items)
+
+
+_backfill_onboarding_geloest_am()
+
 # ---------------------------------------------------------------------------
 # Long-term archive sweep: once per day (on the first request), resolved
 # tickets older than SWEEP_AFTER_DAYS move - with their attachments - into
@@ -323,6 +341,26 @@ def _cleanup_orphan_attachments(tickets):
     return len(doomed)
 
 
+def _sweep_records(get_live, save_live, copy_fn, label):
+    """Move resolved onboarding/offboarding records older than SWEEP_AFTER_DAYS
+    into the archive (no attachments). Copy-then-delete, like tickets."""
+    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    with _data_lock:
+        items = get_live()
+        keep, move = [], []
+        for it in items:
+            if (it.get('status') == "Erledigt" and it.get('geloest_am')
+                    and it['geloest_am'] < cutoff):
+                move.append(it)
+            else:
+                keep.append(it)
+        if move:
+            copy_fn(move)
+            save_live(keep)
+    if move:
+        audit("Langzeitarchiv", f"{len(move)} {label} ausgelagert", actor="System")
+
+
 def run_sweep():
     """Moves resolved tickets older than SWEEP_AFTER_DAYS into the long-term
     archive and cleans up orphaned attachments."""
@@ -347,6 +385,10 @@ def run_sweep():
         audit("Langzeitarchiv",
               f"{len(move)} Ticket(s) ausgelagert" + (f" ({nrs})" if nrs else ""),
               actor="System")
+    _sweep_records(db.get_onboardings, db.save_onboardings,
+                   db.copy_onboardings_to_archive, "Onboarding(s)")
+    _sweep_records(db.get_offboardings, db.save_offboardings,
+                   db.copy_offboardings_to_archive, "Offboarding(s)")
 
 
 @app.before_request
@@ -1319,6 +1361,7 @@ def add_onboarding(answers):
         "datum": datetime.now().isoformat(),
         "eingereicht_von": reporter_name(),
         "status": ONBOARDING_STATUS[0],
+        "geloest_am": None,
         "antworten": _clean_onboarding_answers(form, answers),
     }
     with _data_lock:
@@ -1389,6 +1432,8 @@ def api_onboarding_update(onboarding_id):
         if 'status' in data and entry.get('status') != data['status']:
             entry['status'] = data['status']
             changes.append(f"Status: {data['status']}")
+            entry['geloest_am'] = (datetime.now().isoformat()
+                                   if data['status'] == "Erledigt" else None)
         if changes:
             db.save_onboardings(items)
     if changes:

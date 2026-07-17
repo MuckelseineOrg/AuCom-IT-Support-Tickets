@@ -158,3 +158,45 @@ def test_vorlage_put_requires_admin(client, monkeypatch):
     r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},
                    headers={P: "admin@aucom.com"})
     assert r.status_code == 200
+
+
+# --- Phase 4: Retention / Archiv ---
+
+def test_onboarding_geloest_am_set_and_cleared(client):
+    # Onboarding anlegen (Default-Form) und auf Erledigt/zurueck schalten
+    ans = {"vorname": "A", "nachname": "B", "geburtsdatum": "1990-01-01",
+           "startdatum": "2026-09-01", "job_titel": "Eng", "abteilung": "Marketing",
+           "vorgesetzter": "C", "epicor_ref": "ab", "teams": "T",
+           "notebook": ["Sonstiges"], "zubehoer": ["Maus"], "headset": "Nein",
+           "arbeitsplatz": "Bestehend", "m365_lizenz": "Exchange Online (Nur Mailing)",
+           "sonstige_infos": "-"}
+    nid = client.post("/api/onboarding", json={"antworten": ans}).get_json()["id"]
+    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Erledigt"})
+    assert r.get_json()["geloest_am"]
+    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Neu"})
+    assert r.get_json()["geloest_am"] is None
+
+
+def _resolve_offboarding_days_ago(case_id, days):
+    old = (datetime.now() - timedelta(days=days)).isoformat()
+    with dev._data_lock:
+        items = db.get_offboardings()
+        me = next(o for o in items if o["id"] == case_id)
+        for t in me["tasks"]:
+            t["erledigt"] = True
+        me["status"] = "Erledigt"
+        me["geloest_am"] = old
+        db.save_offboardings(items)
+
+
+def test_sweep_moves_old_resolved_offboarding(client):
+    old_id = _new_case(client).get_json()["id"]
+    _resolve_offboarding_days_ago(old_id, 91)
+    fresh_id = _new_case(client).get_json()["id"]  # bleibt Offen
+
+    dev.run_sweep()
+
+    live_ids = {o["id"] for o in db.get_offboardings()}
+    assert old_id not in live_ids
+    assert fresh_id in live_ids
+    assert any(o["id"] == old_id for o in db.get_archive_offboardings())

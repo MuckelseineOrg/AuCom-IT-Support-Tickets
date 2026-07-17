@@ -112,6 +112,13 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     bisherigen MS-Forms (ohne VPN-Frage). Spec:
     [docs/superpowers/specs/2026-07-16-onboarding-design.md](docs/superpowers/specs/2026-07-16-onboarding-design.md).
 
+- [x] **Offboarding-Modul** *(v1.3.0)*
+  - App-interner Ersatz für den SharePoint-„Offboarding Planner IT": Checkliste
+    je austretender Person (`/offboarding`, `/offboarding/neu`), Aufgaben aus
+    einer admin-editierbaren Vorlage (`/offboarding/vorlage`), Gesamt-Status
+    aus dem Fortschritt abgeleitet. Nur Team/Admin. Langzeitarchiv (90 Tage)
+    jetzt auch für On- und Offboarding.
+
 - [ ] **Itemea-Mails in Aufgaben/Tickets umwandeln** *(zurückgestellt)*
   - Eingang über **HTTP-Endpoint**: Postfachregel/Power Automate leitet Mails
     an einen neuen App-Endpoint weiter, der daraus Tickets erzeugt (kein

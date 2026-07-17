@@ -6,6 +6,28 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.3.0] – 2026-07-17
+
+Neues Offboarding-Modul (App-interner Ersatz für den SharePoint-„Offboarding
+Planner IT") und Langzeitarchivierung für On- und Offboarding.
+
+### Hinzugefügt
+- **Offboarding-Modul** (`/offboarding`, nur Team/Admin): Checkliste je
+  austretender Person, deren Aufgaben aus einer **admin-editierbaren Vorlage**
+  (`/offboarding/vorlage`) kommen. Pro Aufgabe abhakbar mit Notiz,
+  Ansprechpartner und Deadline; der **Gesamt-Status** (Offen / In Bearbeitung /
+  Erledigt) wird aus dem Fortschritt abgeleitet. Default-Vorlage aus dem
+  bisherigen Planner übernommen.
+- **Dashboard-Kacheln** „🧑‍💼 Onboarding" und „👋 Offboarding" (mit Zahl offener
+  Fälle) als Einstieg.
+
+### Geändert
+- **Langzeitarchiv** umfasst jetzt auch **On- und Offboarding**: erledigte Fälle
+  wandern – wie Tickets – nach 90 Tagen nach `archive.db`. Bestehende erledigte
+  Onboardings werden dafür einmalig gestempelt.
+- Dashboard: die Zählerkacheln „Fehler" und „Aufgaben" wurden durch die
+  On-/Offboarding-Kacheln ersetzt; der bisherige Onboarding-Nav-Button entfällt.
+
 ## [1.2.0] – 2026-07-16
 
 Großes Funktions-Release: neues Onboarding-Modul, E-Mail-Benachrichtigungen,

@@ -200,3 +200,13 @@ def test_sweep_moves_old_resolved_offboarding(client):
     assert old_id not in live_ids
     assert fresh_id in live_ids
     assert any(o["id"] == old_id for o in db.get_archive_offboardings())
+
+
+# --- Phase 5: Dashboard ---
+
+def test_dashboard_has_offboarding_tile_not_type_counters(client):
+    html = client.get("/dashboard").get_data(as_text=True)
+    assert 'id="count-offboarding"' in html
+    assert 'id="count-onboarding"' in html
+    assert 'id="count-fehler"' not in html
+    assert 'id="count-aufgabe"' not in html

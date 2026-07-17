@@ -38,6 +38,11 @@ onboarding_t = Table(
     Column("id", String, primary_key=True),
     Column("data", Text, nullable=False),
 )
+offboarding_t = Table(
+    "offboarding", metadata,
+    Column("id", String, primary_key=True),
+    Column("data", Text, nullable=False),
+)
 audit_t = Table(
     "audit", metadata,
     Column("seq", Integer, primary_key=True, autoincrement=True),
@@ -67,6 +72,7 @@ attachments_t = Table(
 # kv key holding the monotonic ticket counter (running number, never reused).
 TICKET_SEQ_KEY = "ticket_seq"
 ONBOARDING_SEQ_KEY = "onboarding_seq"
+OFFBOARDING_SEQ_KEY = "offboarding_seq"
 
 _engine = None
 
@@ -195,6 +201,45 @@ def save_onboardings(items):
         conn.execute(delete(onboarding_t))
         if payload:
             conn.execute(insert(onboarding_t), payload)
+
+
+# ---------------------------------------------------------------------------
+# Offboarding cases
+# ---------------------------------------------------------------------------
+
+def next_offboarding_nr():
+    """Allocate and persist the next running offboarding number (monotonic)."""
+    with engine().begin() as conn:
+        row = conn.execute(
+            select(kv_t.c.data).where(kv_t.c.key == OFFBOARDING_SEQ_KEY)).first()
+        nxt = (int(json.loads(row[0])) if row else 0) + 1
+        if row:
+            conn.execute(update(kv_t).where(kv_t.c.key == OFFBOARDING_SEQ_KEY)
+                         .values(data=_dumps(nxt)))
+        else:
+            conn.execute(insert(kv_t).values(key=OFFBOARDING_SEQ_KEY, data=_dumps(nxt)))
+        return nxt
+
+
+def get_offboardings():
+    """All offboarding cases as a list of dicts, in insertion order."""
+    with engine().connect() as conn:
+        rows = conn.execute(
+            select(offboarding_t.c.data).order_by(text("rowid"))).all()
+    return [json.loads(r[0]) for r in rows]
+
+
+def save_offboardings(items):
+    """Persist the full offboarding list atomically (replace-all)."""
+    payload = []
+    for o in items:
+        if not o.get("id"):
+            o["id"] = uuid.uuid4().hex
+        payload.append({"id": str(o["id"]), "data": _dumps(o)})
+    with engine().begin() as conn:
+        conn.execute(delete(offboarding_t))
+        if payload:
+            conn.execute(insert(offboarding_t), payload)
 
 
 # ---------------------------------------------------------------------------
@@ -359,6 +404,8 @@ def backup_sqlite_to(target):
 archive_metadata = MetaData()
 archive_tickets_t = tickets_t.to_metadata(archive_metadata)
 archive_attachments_t = attachments_t.to_metadata(archive_metadata)
+archive_onboarding_t = onboarding_t.to_metadata(archive_metadata)
+archive_offboarding_t = offboarding_t.to_metadata(archive_metadata)
 
 _archive_engine = None
 
@@ -438,3 +485,42 @@ def backup_archive_to(target):
             raw.close()
     finally:
         dest.close()
+
+
+def _copy_records_to_archive(table, items):
+    """Copy plain JSON records (onboarding/offboarding, no attachments) into
+    archive.db. Idempotent: rows that already exist are skipped. Does NOT delete
+    from the live DB - the caller removes live rows only after this returns."""
+    ids = [str(i["id"]) for i in items]
+    if not ids:
+        return 0
+    with archive_engine().begin() as conn:
+        have = set(conn.execute(
+            select(table.c.id).where(table.c.id.in_(ids))).scalars())
+        payload = [{"id": str(i["id"]), "data": _dumps(i)}
+                   for i in items if str(i["id"]) not in have]
+        if payload:
+            conn.execute(insert(table), payload)
+    return len(ids)
+
+
+def copy_onboardings_to_archive(items):
+    return _copy_records_to_archive(archive_onboarding_t, items)
+
+
+def copy_offboardings_to_archive(items):
+    return _copy_records_to_archive(archive_offboarding_t, items)
+
+
+def _get_archive_records(table):
+    with archive_engine().connect() as conn:
+        rows = conn.execute(select(table.c.data).order_by(text("rowid"))).all()
+    return [json.loads(r[0]) for r in rows]
+
+
+def get_archive_onboardings():
+    return _get_archive_records(archive_onboarding_t)
+
+
+def get_archive_offboardings():
+    return _get_archive_records(archive_offboarding_t)

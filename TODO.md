@@ -120,7 +120,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     je austretender Person (`/offboarding`, `/offboarding/neu`), Aufgaben aus
     einer admin-editierbaren Vorlage (`/offboarding/vorlage`), Gesamt-Status
     aus dem Fortschritt abgeleitet. Nur Team/Admin. Langzeitarchiv (90 Tage)
-    jetzt auch für On- und Offboarding.
+    jetzt auch für On- und Offboarding. Spec:
+    [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
 
 - [ ] **Itemea-Mails in Aufgaben/Tickets umwandeln** *(zurückgestellt)*
   - Eingang über **HTTP-Endpoint**: Postfachregel/Power Automate leitet Mails

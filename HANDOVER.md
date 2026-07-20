@@ -77,9 +77,9 @@ Webhook, feuert also ohne weiteres Setup mit.
 3. **`TEAM_USERS` prüfen**: fehlte zuletzt (nur `ADMIN_USERS` gesetzt) — ohne
    Eintrag hat das Team keinen Dashboard-Zugriff (laut DEPLOY-AZURE
    z. B. `alex.neemann@aucom.com`).
-4. **Release-Tags nachziehen**: letzter gesetzter Tag war `v0.5.0`; `v0.6.0` …
-   `v1.1.0` fehlen auf ihren Release-Commits. `v1.2.0` und `v1.3.0` sind mit
-   ihren Releases getaggt.
+4. **Release-Tags nachziehen**: getaggt sind `v0.8.0`, `v1.1.0`, `v1.2.0` und
+   `v1.3.0` (plus alle bis `v0.5.0`); es fehlen noch `v0.5.1`, `v0.6.0`,
+   `v0.7.0`, `v0.9.0`–`v0.11.0` und `v1.0.0` auf ihren Release-Commits.
 5. **Itemea-Mails → Tickets** — *zurückgestellt* (HTTP-Endpoint für per Power
    Automate weitergeleitete Mails; erst bei Bedarf).
 

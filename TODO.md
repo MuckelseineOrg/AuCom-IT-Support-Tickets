@@ -134,6 +134,9 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Pro Offboarding-Aufgabe die Felder **Ansprechpartner** und **Deadline**
     komplett raus (Datenmodell + UI); **Notiz bleibt**.
 
+- [ ] **Button „Archiv ansehen" umbenennen in „Archivierte Tickets"**
+  - Nur der Button-Text im Dashboard (`templates/dashboard.html`). Nur UI.
+
 - [ ] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(eigener Branch nach `offboarding-imp`)*
   - Startseite: neuer Button **„Meine Tickets"** für jeden Tenant-Nutzer →
     Liste der **selbst gemeldeten** Tickets mit Zusatzinfos.

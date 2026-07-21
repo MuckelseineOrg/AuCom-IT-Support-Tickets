@@ -44,6 +44,8 @@ def test_create_case_seeds_tasks_from_template(client):
     assert entry["geloest_am"] is None
     assert len(entry["tasks"]) == len(dev.get_offboarding_vorlage())
     assert entry["tasks"][0]["erledigt"] is False
+    assert "ansprechpartner" not in entry["tasks"][0]
+    assert "deadline" not in entry["tasks"][0]
 
 
 def test_create_requires_name(client):
@@ -83,12 +85,10 @@ def test_patch_keeps_titel_fixed_edits_details(client):
     orig_titel = tasks[0]["titel"]
     tasks[0]["titel"] = "GEHACKT"
     tasks[0]["notiz"] = "Notiz gesetzt"
-    tasks[0]["ansprechpartner"] = ["x@aucom.com"]
     r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
     t0 = r.get_json()["tasks"][0]
     assert t0["titel"] == orig_titel          # Titel bleibt aus Snapshot
     assert t0["notiz"] == "Notiz gesetzt"     # Detail uebernommen
-    assert t0["ansprechpartner"] == ["x@aucom.com"]
 
 
 def test_patch_unknown_case_404(client):
@@ -112,8 +112,7 @@ def _reset_offboarding_vorlage():
 
 
 MINI_VORLAGE = [{"bucket": "Lizenzen", "titel": "Test-Task",
-                 "arbeitsschritte": "• Schritt", "ansprechpartner": ["a@aucom.com"],
-                 "notiz": ""}]
+                 "arbeitsschritte": "• Schritt", "notiz": ""}]
 
 
 def test_vorlage_get_returns_default(client):
@@ -141,7 +140,7 @@ def test_vorlage_empty_rejected(client):
 
 
 def test_vorlage_task_without_titel_rejected(client):
-    bad = [{"bucket": "", "titel": "  ", "arbeitsschritte": "", "ansprechpartner": [], "notiz": ""}]
+    bad = [{"bucket": "", "titel": "  ", "arbeitsschritte": "", "notiz": ""}]
     assert client.put("/api/offboarding/vorlage", json={"tasks": bad}).status_code == 400
 
 

@@ -6,6 +6,22 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.3.1] – 2026-07-21
+
+Kleinere Anpassungen aus der TODO-Liste vor dem Merge nach `main`.
+
+### Geändert
+- Onboarding: die Felder **„Mitgliedschaft in welchen Teams?"** und
+  **„Sonstige Informationen"** sind in der Default-Feldliste jetzt **optional**
+  (Pflicht je Feld bleibt im Admin-Editor einstellbar).
+- Dashboard: Button **„Archiv ansehen"** heißt jetzt **„Archivierte Tickets"**.
+
+### Entfernt
+- Dashboard: die Kachel **„Gesamt"** (Gesamtzahl der Tickets); die übrigen vier
+  Kacheln rücken nach.
+- Offboarding: die Felder **Ansprechpartner** und **Deadline** pro Aufgabe
+  (Datenmodell, Fall-Ansicht und Vorlagen-Editor); die **Notiz** bleibt.
+
 ## [1.3.0] – 2026-07-17
 
 Neues Offboarding-Modul (App-interner Ersatz für den SharePoint-„Offboarding

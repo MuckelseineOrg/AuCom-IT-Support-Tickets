@@ -120,21 +120,20 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     jetzt auch für On- und Offboarding. Spec:
     [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
 
-- [ ] **Onboarding: „Sonstiges" & „Teams" optional** *(in `offboarding-imp` einarbeiten)*
-  - Pflicht-Flag der Felder **„Sonstiges"** und **„Teams"** raus (optional).
-  - Pflicht je Feld durch **alle Admins** editierbar — der Admin-Editor unter
-    `/onboarding` setzt „Pflicht" bereits pro Feld; ggf. reicht das ohne Code,
-    sonst Default-Feldliste anpassen.
+- [x] **Onboarding: „Sonstiges" & „Teams" optional** *(v1.3.1)*
+  - Pflicht-Flag der Felder **„Sonstiges"** und **„Teams"** raus (optional):
+    Default-Feldliste angepasst; Pflicht je Feld bleibt im Admin-Editor
+    unter `/onboarding` editierbar.
 
-- [ ] **Dashboard: Kachel „Gesamt Tickets" entfernen** *(in `offboarding-imp` einarbeiten)*
+- [x] **Dashboard: Kachel „Gesamt Tickets" entfernen** *(v1.3.1)*
   - Nur die **Gesamt-Zähler-Kachel** raus (Gesamtzahl irrelevant); die übrigen
     **4 Kacheln** in der Position nachrücken. Nur UI.
 
-- [ ] **Offboarding: Ansprechpartner & Deadline entfernen** *(in `offboarding-imp`)*
+- [x] **Offboarding: Ansprechpartner & Deadline entfernen** *(v1.3.1)*
   - Pro Offboarding-Aufgabe die Felder **Ansprechpartner** und **Deadline**
     komplett raus (Datenmodell + UI); **Notiz bleibt**.
 
-- [ ] **Button „Archiv ansehen" umbenennen in „Archivierte Tickets"**
+- [x] **Button „Archiv ansehen" umbenennen in „Archivierte Tickets"** *(v1.3.1)*
   - Nur der Button-Text im Dashboard (`templates/dashboard.html`). Nur UI.
 
 - [ ] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(eigener Branch nach `offboarding-imp`)*

@@ -153,9 +153,6 @@
             return current.tasks.map((t, i) => ({
                 erledigt: document.getElementById(`erl-${i}`).checked,
                 notiz: document.getElementById(`notiz-${i}`).value,
-                deadline: document.getElementById(`dl-${i}`).value,
-                ansprechpartner: document.getElementById(`ap-${i}`).value
-                    .split(/[;,]/).map(s => s.trim()).filter(Boolean),
             }));
         }
 
@@ -168,10 +165,6 @@
                 </div>
                 <div class="steps">${escapeHtml(t.arbeitsschritte)}</div>
                 <div class="detail">
-                    <div><label>Ansprechpartner (mit ; trennen)</label>
-                        <input type="text" id="ap-${i}" value="${escapeHtml((t.ansprechpartner || []).join('; '))}"></div>
-                    <div><label>Deadline</label>
-                        <input type="date" id="dl-${i}" value="${escapeHtml(t.deadline || '')}"></div>
                     <textarea id="notiz-${i}" placeholder="Notiz">${escapeHtml(t.notiz || '')}</textarea>
                 </div>
             </div>`;

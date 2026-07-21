@@ -70,11 +70,8 @@
                 .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
         }
         function setField(i, k, v) { tasks[i][k] = v; }
-        function setAnsprech(i, text) {
-            tasks[i].ansprechpartner = text.split(/[;,\n]/).map(s => s.trim()).filter(Boolean);
-        }
         function addTask() {
-            tasks.push({ bucket: '', titel: '', arbeitsschritte: '', ansprechpartner: [], notiz: '' });
+            tasks.push({ bucket: '', titel: '', arbeitsschritte: '', notiz: '' });
             render();
         }
         function removeTask(i) { tasks.splice(i, 1); render(); }
@@ -99,8 +96,6 @@
                             <input type="text" value="${esc(t.titel)}" oninput="setField(${i}, 'titel', this.value)"></div>
                         <div class="full"><label>Arbeitsschritte</label>
                             <textarea oninput="setField(${i}, 'arbeitsschritte', this.value)">${esc(t.arbeitsschritte)}</textarea></div>
-                        <div class="full"><label>Ansprechpartner (mit ; trennen)</label>
-                            <input type="text" value="${esc((t.ansprechpartner || []).join('; '))}" oninput="setAnsprech(${i}, this.value)"></div>
                         <div class="full"><label>Standard-Notiz (optional)</label>
                             <textarea oninput="setField(${i}, 'notiz', this.value)">${esc(t.notiz)}</textarea></div>
                     </div>

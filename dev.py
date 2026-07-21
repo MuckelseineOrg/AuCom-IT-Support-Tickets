@@ -1267,7 +1267,7 @@ DEFAULT_ONBOARDING_FORM = [
     _ob_field("abteilung", "Abteilung", "einfachauswahl", optionen=_ABTEILUNGEN),
     _ob_field("vorgesetzter", "Direkter Vorgesetzter", "text"),
     _ob_field("epicor_ref", "Referenzbenutzer Epicor", "text"),
-    _ob_field("teams", "Mitgliedschaft in welchen Teams?", "textarea"),
+    _ob_field("teams", "Mitgliedschaft in welchen Teams?", "textarea", pflicht=False),
     _ob_field("notebook", "Welches Notebook?", "mehrfachauswahl",
               optionen=["Normales office Notebook", "Sonstiges"]),
     _ob_field("zubehoer", "Zubehör", "mehrfachauswahl",
@@ -1282,7 +1282,7 @@ DEFAULT_ONBOARDING_FORM = [
     _ob_field("m365_lizenz", "Microsoft 365 Lizenz", "einfachauswahl",
               optionen=["Business Premium (Office Software + Teams)",
                         "Exchange Online (Nur Mailing)"]),
-    _ob_field("sonstige_infos", "Sonstige Informationen", "textarea"),
+    _ob_field("sonstige_infos", "Sonstige Informationen", "textarea", pflicht=False),
 ]
 
 
@@ -1542,10 +1542,6 @@ OFFBOARDING_BUCKETS = ["Geräte Rückgabe", "Benutzer Zugänge", "Lizenzen",
 MAX_OFFBOARDING_NAME = 200
 MAX_OFFBOARDING_TEXT = 2000
 
-_OFF_UPN = {
-    "moritz": "moritz.fleuter@aucom.com", "jonathan": "jonathan.huerkamp@aucom.com",
-    "tobias": "tobias.steltig@aucom.com", "alex": "alex.neemann@aucom.com",
-}
 _AUTO_REPLY = (
     "Dear sender,\n\n"
     "Thank you for your message. Please be informed that [] is no longer with "
@@ -1556,9 +1552,8 @@ _AUTO_REPLY = (
 )
 
 
-def _off_task(bucket, titel, arbeitsschritte, ansprechpartner=None, notiz=""):
+def _off_task(bucket, titel, arbeitsschritte, notiz=""):
     return {"bucket": bucket, "titel": titel, "arbeitsschritte": arbeitsschritte,
-            "ansprechpartner": [_OFF_UPN[k] for k in (ansprechpartner or [])],
             "notiz": notiz}
 
 
@@ -1569,35 +1564,27 @@ DEFAULT_OFFBOARDING_VORLAGE = [
               "• Was hatte der Mitarbeiter alles für Hardware?",
               notiz="(Abteilungsleiter)"),
     _off_task("Geräte Rückgabe", "Rückgabe Arbeitsmittel und -geräte",
-              "• Rückgabe Laptop, Zubehör, Handy",
-              ["moritz", "jonathan", "tobias", "alex"]),
+              "• Rückgabe Laptop, Zubehör, Handy"),
     _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
               "• Postfach umwandeln\n• Automatische Antwort erstellen",
-              ["moritz", "jonathan", "tobias"], notiz=_AUTO_REPLY),
+              notiz=_AUTO_REPLY),
     _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
-              "• Anmeldung in M365 Admin Center sperren / in Entra prüfen",
-              ["moritz", "jonathan", "tobias"]),
+              "• Anmeldung in M365 Admin Center sperren / in Entra prüfen"),
     _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
-              "• Epicor", ["moritz", "jonathan", "tobias"]),
+              "• Epicor"),
     _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
-              "• d.velop\n• Pipedrive\n• Tepcon - Instructor",
-              ["moritz", "jonathan", "tobias"]),
+              "• d.velop\n• Pipedrive\n• Tepcon - Instructor"),
     _off_task("Benutzer Zugänge", "Datenzugriffe und Zugänge sperren",
-              "• Kenntnisse über Admin-Zugänge oder Shared User",
-              ["jonathan", "tobias"]),
-    _off_task("Lizenzen", "Lizenzen entziehen", "• M365 Lizenzen",
-              ["moritz", "jonathan", "tobias"]),
+              "• Kenntnisse über Admin-Zugänge oder Shared User"),
+    _off_task("Lizenzen", "Lizenzen entziehen", "• M365 Lizenzen"),
     _off_task("Lizenzen", "Lizenzen entziehen",
-              "• Acrobat Pro\n• ChatGPT\n• CoPilot\n• Claude",
-              ["jonathan", "tobias"]),
+              "• Acrobat Pro\n• ChatGPT\n• CoPilot\n• Claude"),
     _off_task("Lizenzen", "Lizenzen entziehen",
-              "• Watchguard deinstallieren\n• NinjaOne deinstallieren",
-              ["moritz", "jonathan", "tobias"]),
+              "• Watchguard deinstallieren\n• NinjaOne deinstallieren"),
     _off_task("Geräte Bereinigung", "Geräte zurücksetzen",
-              "• iPhone zurücksetzen", ["moritz", "jonathan"]),
+              "• iPhone zurücksetzen"),
     _off_task("Geräte Bereinigung", "Geräte zurücksetzen",
-              "• Primären Benutzer entfernen\n• Laptop wipen",
-              ["moritz", "alex"]),
+              "• Primären Benutzer entfernen\n• Laptop wipen"),
 ]
 
 
@@ -1611,15 +1598,14 @@ def get_offboarding_vorlage():
 
 def _instantiate_tasks(vorlage):
     """Snapshot the template into per-case tasks (titel/bucket/arbeitsschritte
-    stay fixed; erledigt/deadline are added, notiz/ansprechpartner start from
-    the template and stay editable per case)."""
+    stay fixed; erledigt is added, notiz starts from the template and stays
+    editable per case)."""
     out = []
     for t in vorlage:
         out.append({
             "bucket": t.get("bucket", ""), "titel": t.get("titel", ""),
             "arbeitsschritte": t.get("arbeitsschritte", ""),
-            "ansprechpartner": list(t.get("ansprechpartner") or []),
-            "deadline": "", "erledigt": False, "notiz": t.get("notiz", ""),
+            "erledigt": False, "notiz": t.get("notiz", ""),
         })
     return out
 
@@ -1716,8 +1702,8 @@ def api_offboarding_archive():
 @team_required
 def api_offboarding_update(offboarding_id):
     """Update case header and/or task details. titel/bucket/arbeitsschritte stay
-    fixed (from the snapshot); only erledigt/notiz/ansprechpartner/deadline are
-    taken from the client. Status + geloest_am are recomputed server-side."""
+    fixed (from the snapshot); only erledigt/notiz are taken from the client.
+    Status + geloest_am are recomputed server-side."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Ungültiger JSON-Body"}), 400
@@ -1742,17 +1728,8 @@ def api_offboarding_update(offboarding_id):
                 return jsonify({"error": "Task-Liste passt nicht zum Fall."}), 400
             for i, task in enumerate(entry['tasks']):
                 up = incoming[i] if isinstance(incoming[i], dict) else {}
-                deadline = (up.get('deadline') or "").strip()
-                if deadline and not _valid_date(deadline):
-                    return jsonify({"error": "Task-Deadline ungültig (JJJJ-MM-TT)."}), 400
-                ap = up.get('ansprechpartner') or []
-                if not isinstance(ap, list):
-                    return jsonify({"error": "Ansprechpartner muss eine Liste sein."}), 400
                 task['erledigt'] = bool(up.get('erledigt'))
                 task['notiz'] = (str(up.get('notiz') or "")).strip()[:MAX_OFFBOARDING_TEXT]
-                task['deadline'] = deadline
-                task['ansprechpartner'] = [str(x).strip()[:MAX_OFFBOARDING_NAME]
-                                           for x in ap if str(x).strip()]
         new_status = _offboarding_status(entry['tasks'])
         if new_status == "Erledigt" and not entry.get('geloest_am'):
             entry['geloest_am'] = datetime.now().isoformat()
@@ -1780,9 +1757,6 @@ def validate_offboarding_vorlage(tasks):
             val = t.get(key, "")
             if val is not None and not isinstance(val, str):
                 return f'Feld "{key}" muss Text sein.'
-        ap = t.get("ansprechpartner", [])
-        if not isinstance(ap, list) or any(not isinstance(x, str) for x in ap):
-            return "Ansprechpartner müssen eine Liste von Texten sein."
     return None
 
 
@@ -1792,8 +1766,6 @@ def _normalize_offboarding_vorlage(tasks):
         "bucket": (t.get("bucket") or "").strip(),
         "titel": t["titel"].strip(),
         "arbeitsschritte": (t.get("arbeitsschritte") or "").strip()[:MAX_OFFBOARDING_TEXT],
-        "ansprechpartner": [str(x).strip()[:MAX_OFFBOARDING_NAME]
-                            for x in (t.get("ansprechpartner") or []) if str(x).strip()],
         "notiz": (t.get("notiz") or "").strip()[:MAX_OFFBOARDING_TEXT],
     } for t in tasks]
 

@@ -686,17 +686,13 @@
             <h1>IT-Support Tickets</h1>
             <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
             <div class="header-nav">
-                <a href="/archiv" class="btn-nav">📦 Archiv ansehen</a>
+                <a href="/archiv" class="btn-nav">📦 Archivierte Tickets</a>
                 <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
             </div>
             {% endif %}
 
+            {% if page != 'archiv' %}
             <div class="summary" id="summary">
-                <div class="stat-box">
-                    <div class="number" id="total-tickets">0</div>
-                    <div class="label">Gesamt</div>
-                </div>
-                {% if page != 'archiv' %}
                 <div class="stat-box clickable" onclick="location.href='/onboarding'"
                      title="Zur Onboarding-Übersicht">
                     <div class="number" id="count-onboarding">0</div>
@@ -707,8 +703,6 @@
                     <div class="number" id="count-offboarding">0</div>
                     <div class="label">👋 Offboarding</div>
                 </div>
-                {% endif %}
-                {% if page != 'archiv' %}
                 <div class="stat-box clickable" onclick="setQuickFilter('frei')"
                      title="Klick filtert auf nicht zugewiesene Tickets">
                     <div class="number" id="count-unassigned">0</div>
@@ -719,8 +713,8 @@
                     <div class="number" id="count-mine">0</div>
                     <div class="label">👤 Meine offenen</div>
                 </div>
-                {% endif %}
             </div>
+            {% endif %}
         </header>
 
         <div class="main-content">
@@ -997,7 +991,6 @@
 
         function updateSummary(summary) {
             lastSummary = summary;
-            document.getElementById('total-tickets').textContent = summary.total;
 
             // Triage-Kacheln (nur Dashboard): nicht zugewiesen / eigene Tickets
             const byBearb = summary.by_bearbeiter || {};

@@ -191,6 +191,13 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 - [ ] **Resourcenmanagement-Liste** *(später — letzter Punkt)*
   - Bestandsliste für **Hardware** und Kleinzeug. Scope/Felder später festlegen.
 
+- [ ] **Benachrichtigungs-Workflow: nur bei Push & Merge auf Kern-Branches**
+  - Repo-Benachrichtigungen (**Push** *und* **Merge**) ausschließlich für
+    **`ready-to-publish`**, **`main`** und **`roadmap`** auslösen — Aktivität auf
+    Arbeits-/Feature-Branches bleibt stumm.
+  - Umsetzung offen: GitHub-Actions-Workflow (`on: push` / `pull_request` mit
+    `branches`-Filter) bzw. Repo-/Watch-Einstellungen.
+
 ## Erledigt
 
 - [x] **CLAUDE.md: Mehrere Entwickler** — Team-Abschnitt vorhanden

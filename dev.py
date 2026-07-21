@@ -202,12 +202,13 @@ def first_sentence(text, limit=60):
 STATUS = ["Offen", "In Arbeit", "Wartet", "Erledigt", "Nicht lösbar"]
 DEFAULT_STATUS = "Offen"
 OPEN_STATUS = ["Offen", "In Arbeit", "Wartet"]
-ARCHIVE_STATUS = ["Erledigt", "Nicht lösbar"]  # buckets on the archive page
+ARCHIVE_STATUS = ["Erledigt", "Nicht lösbar"]  # "resolved": sweep + delete guard
+ARCHIVE_PAGE_STATUS = ["Nicht lösbar"]  # the /archiv view; Erledigt lives in /wissen
 
 def bucket_status(bucket):
     """Returns the allowed statuses for a bucket name."""
     if bucket == "archiv":
-        return ARCHIVE_STATUS
+        return ARCHIVE_PAGE_STATUS
     if bucket == "alle":
         return STATUS
     return OPEN_STATUS  # default: only open tickets
@@ -258,6 +259,9 @@ def normalize_ticket(ticket):
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
     ticket.setdefault("schritte", [])
     ticket.setdefault("kommentare", [])
+    for _c in ticket["kommentare"]:
+        if isinstance(_c, dict):
+            _c.setdefault("extern", False)   # v1.4.1: intern/extern
     ticket.setdefault("bilder", [])
     ticket.setdefault("geloest_am", None)
     ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
@@ -767,6 +771,53 @@ def notify_teams(ticket):
                      daemon=True).start()
 
 
+def _comment_teams_payload(ticket, text, base_url):
+    """Adaptive Card: a reporter added an external comment to their ticket."""
+    if len(text) > TEAMS_MESSAGE_MAX:
+        text = text[:TEAMS_MESSAGE_MAX].rstrip() + "…"
+    nr = ticket.get('nr')
+    facts = [
+        {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
+        {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
+    ]
+    card = {
+        "type": "AdaptiveCard",
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "version": "1.4",
+        "body": [
+            {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
+             "text": f"💬 Neue Melder-Rückmeldung zu #{nr}" if isinstance(nr, int)
+                     else "💬 Neue Melder-Rückmeldung"},
+            {"type": "FactSet", "facts": facts},
+            {"type": "TextBlock", "wrap": True, "text": text},
+        ],
+    }
+    mention_text, entities = _assignee_mentions(ticket)
+    if entities:
+        card["body"].insert(1, {"type": "TextBlock", "wrap": True,
+                                "text": f"🔔 {mention_text}, bitte antworten."})
+        card["msteams"] = {"entities": entities}
+    if base_url:
+        card["actions"] = [{"type": "Action.OpenUrl", "title": "Im Dashboard öffnen",
+                            "url": base_url.rstrip('/') + "/dashboard"}]
+    return {"type": "message",
+            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
+                             "content": card}]}
+
+
+def notify_teams_comment(ticket, text):
+    """Sends the reporter-comment card in a background thread. No-op without URL."""
+    url = TEAMS_WEBHOOK_URL
+    if not url:
+        return
+    try:
+        base_url = request.url_root
+    except RuntimeError:
+        base_url = None
+    payload = _comment_teams_payload(ticket, text, base_url)
+    threading.Thread(target=_post_teams, args=(url, payload), daemon=True).start()
+
+
 def _overdue_teams_payload(ticket, base_url):
     """Adaptive Card fuer eine ueberfaellige Deadline (Erinnerung)."""
     nr = ticket.get('nr')
@@ -1029,33 +1080,36 @@ def reconcile_steps(old_steps, incoming):
     return result
 
 def reconcile_comments(old_comments, incoming, valid_attachment_ids):
-    """zeit = time of last change (set on create and whenever text or images
-    change); autor is captured on creation and kept. Comments without text AND
-    without images are dropped. Image refs are kept only if they point to an
-    attachment of this ticket (valid_attachment_ids)."""
-    prev_by_id = {c.get("id"): c for c in old_comments if isinstance(c, dict)}
+    """Append-only (v1.4.1): existing comments are immutable (text, images,
+    timestamp, author, extern kept from storage) and cannot be removed; only
+    unknown ids are appended. New comments capture author + extern flag.
+    Comments without text AND images are dropped only when new."""
     actor = current_user() or "unbekannt"
     result = []
+    seen = set()
+    # 1) keep every stored comment verbatim, in stored order
+    for prev in old_comments:
+        if isinstance(prev, dict) and prev.get("id"):
+            kept = dict(prev)
+            kept.setdefault("extern", False)
+            result.append(kept)
+            seen.add(prev["id"])
+    # 2) append genuinely new comments from the incoming array
     for item in incoming:
         if not isinstance(item, dict):
             continue
-        text = (item.get("text") or "").strip()
+        cid = _clean_subfield_id(item.get("id"))
+        if cid in seen:
+            continue  # existing -> immutable, ignore incoming changes
+        text = (item.get("text") or "").strip()[:MAX_COMMENT_LEN]
         bilder = [b for b in (item.get("bilder") or [])
                   if isinstance(b, str) and b in valid_attachment_ids]
         if not text and not bilder:
             continue
-        cid = _clean_subfield_id(item.get("id"))
-        prev = prev_by_id.get(cid)
-        text = text[:MAX_COMMENT_LEN]
-        comment = {"id": cid, "text": text, "bilder": bilder}
-        prev_bilder = (prev.get("bilder") if prev else None) or []
-        if (prev and prev.get("text") == text and prev_bilder == bilder
-                and prev.get("zeit")):
-            comment["zeit"] = prev["zeit"]            # unchanged -> keep stamp
-        else:
-            comment["zeit"] = datetime.now().isoformat()  # new or edited
-        comment["autor"] = (prev.get("autor") if prev else None) or actor
-        result.append(comment)
+        result.append({"id": cid, "text": text, "bilder": bilder,
+                       "zeit": datetime.now().isoformat(), "autor": actor,
+                       "extern": bool(item.get("extern"))})
+        seen.add(cid)
     return result
 
 def reconcile_ruecksprache(old, incoming):
@@ -1831,9 +1885,12 @@ def api_wissen():
     (folded substring) over subject/message/solution. Empty q returns all."""
     q = _fold((request.args.get('q') or '').strip())
     with _data_lock:
-        combined = db.get_tickets() + db.get_archive_tickets()
+        # Live tickets first so they win the dedup over their archived copy;
+        # the flag drives which image endpoint the detail modal calls.
+        combined = ([(t, False) for t in db.get_tickets()]
+                    + [(t, True) for t in db.get_archive_tickets()])
     seen, hits = set(), []
-    for t in combined:
+    for t, archived in combined:
         tid = str(t.get('id'))
         if tid in seen:
             continue
@@ -1844,8 +1901,11 @@ def api_wissen():
         if not loesung:
             continue
         if q:
-            hay = _fold(" ".join(str(t.get(f) or '')
-                                 for f in ('fehler', 'nachricht', 'loesung')))
+            parts = [str(t.get(f) or '')
+                     for f in ('fehler', 'nachricht', 'loesung', 'nutzer',
+                               'bearbeiter')]
+            parts += [str(m) for m in (t.get('mitbearbeiter') or [])]
+            hay = _fold(" ".join(parts))
             if q not in hay:
                 continue
         hits.append({
@@ -1853,6 +1913,14 @@ def api_wissen():
             "fehler": t.get('fehler'), "nutzer": t.get('nutzer'),
             "loesung": loesung, "datum": t.get('datum'),
             "geloest_am": t.get('geloest_am'),
+            "nachricht": t.get('nachricht') or '',
+            "bearbeiter": t.get('bearbeiter') or '',
+            "mitbearbeiter": t.get('mitbearbeiter') or [],
+            "status": t.get('status'),
+            "bilder": t.get('bilder') or [],
+            "schritte": t.get('schritte') or [],
+            "kommentare": t.get('kommentare') or [],
+            "archiviert": archived,
         })
     hits.sort(key=lambda h: (h.get('geloest_am') or h.get('datum') or ''),
               reverse=True)
@@ -1951,6 +2019,96 @@ def get_config():
         "bearbeiter": ASSIGNEES,
         "status": STATUS,
     })
+
+# ---------------------------------------------------------------------------
+# Reporter self-service (v1.4.1): a signed-in user sees their own tickets as a
+# projection (only reporter-visible fields, only external/own comments) and can
+# add external comments. No team_required - matched by display name ('nutzer').
+# ---------------------------------------------------------------------------
+
+def _reporter_owns(ticket):
+    """True if the ticket was reported by the currently signed-in user
+    (matched by display name, the value stored as 'nutzer')."""
+    return (ticket.get('nutzer') or '') == reporter_name()
+
+
+# Fields a reporter may see. Everything else (prio, deadline, ruecksprache,
+# schritte, keywords, source, geloest_am, ...) stays internal.
+_REPORTER_FIELDS = ("id", "nr", "fehler", "nachricht", "status", "loesung",
+                    "bearbeiter", "mitbearbeiter", "datum", "bilder")
+
+
+def _project_ticket_for_reporter(ticket):
+    """Server-side projection: only reporter-visible fields, only external or
+    own comments, comment authors rendered as display names."""
+    me = current_user()
+    out = {k: ticket.get(k) for k in _REPORTER_FIELDS}
+    komm = []
+    for c in (ticket.get('kommentare') or []):
+        if not isinstance(c, dict):
+            continue
+        if c.get('extern') or c.get('autor') == me:
+            komm.append({"id": c.get('id'), "text": c.get('text') or '',
+                         "bilder": c.get('bilder') or [],
+                         "zeit": c.get('zeit'),
+                         "autor": display_name(c.get('autor') or ''),
+                         "extern": bool(c.get('extern')),
+                         "mine": c.get('autor') == me})
+    out["kommentare"] = komm
+    return out
+
+
+@app.route('/meine')
+def meine_tickets():
+    if REQUIRE_LOGIN and principal_name() is None:
+        return redirect(url_for('landing'))
+    return render_template('meine_tickets.html')
+
+
+@app.route('/api/meine/tickets')
+def api_meine_tickets():
+    """Reporter self-service: the signed-in user's own tickets as a projection."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return jsonify({"error": "Nicht angemeldet"}), 401
+    with _data_lock:
+        tickets = db.get_tickets()
+    mine = []
+    for t in tickets:
+        normalize_ticket(t)
+        if _reporter_owns(t):
+            mine.append(_project_ticket_for_reporter(t))
+    mine.sort(key=lambda h: h.get('datum') or '', reverse=True)
+    return jsonify(mine)
+
+
+@app.route('/api/meine/tickets/<ticket_id>/kommentar', methods=['POST'])
+def api_meine_add_comment(ticket_id):
+    """Reporter appends one external comment to their own ticket (text only)."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return jsonify({"error": "Nicht angemeldet"}), 401
+    data = request.get_json(silent=True) or {}
+    text = (data.get('text') or '').strip()
+    if not text:
+        return jsonify({"error": "Kommentar darf nicht leer sein."}), 400
+    if len(text) > MAX_COMMENT_LEN:
+        return jsonify({"error": f"Kommentar zu lang (max. {MAX_COMMENT_LEN})."}), 400
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        if ticket is None or not _reporter_owns(ticket):
+            return jsonify({"error": "Ticket nicht gefunden"}), 404
+        normalize_ticket(ticket)
+        if len(ticket['kommentare']) >= MAX_COMMENTS:
+            return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
+        ticket['kommentare'].append({
+            "id": uuid.uuid4().hex, "text": text, "bilder": [],
+            "zeit": datetime.now().isoformat(),
+            "autor": current_user() or "unbekannt", "extern": True})
+        db.save_tickets(tickets)
+    audit("Melder-Kommentar", ticket_summary(ticket), ticket['id'])
+    notify_teams_comment(ticket, text)
+    return jsonify({"ok": True}), 201
+
 
 @app.route('/api/tickets')
 @team_required
@@ -2258,6 +2416,41 @@ def api_upload_ticket_image(ticket_id):
 def api_get_image(att_id):
     """Serves an attachment inline. Team only - reporters can upload but not
     browse attachments (no probing of foreign ids)."""
+    att = db.get_attachment(att_id)
+    if att is None:
+        return jsonify({"error": "Bild nicht gefunden"}), 404
+    resp = app.response_class(att["data"], mimetype=att["mime"])
+    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+def _reporter_visible_att_ids():
+    """All attachment ids the signed-in reporter may fetch: ticket-level
+    screenshots plus images on external/own comments of their own tickets."""
+    me = current_user()
+    ids = set()
+    with _data_lock:
+        tickets = db.get_tickets()
+    for t in tickets:
+        if (t.get('nutzer') or '') != reporter_name():
+            continue
+        ids.update(t.get('bilder') or [])
+        for c in (t.get('kommentare') or []):
+            if isinstance(c, dict) and (c.get('extern') or c.get('autor') == me):
+                ids.update(c.get('bilder') or [])
+    return ids
+
+
+@app.route('/api/meine/bilder/<att_id>')
+def api_meine_image(att_id):
+    """Reporter-scoped image: served only if the id is among the reporter's
+    visible references (own ticket screenshots / external+own comment images)."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return jsonify({"error": "Nicht angemeldet"}), 401
+    if att_id not in _reporter_visible_att_ids():
+        return jsonify({"error": "Bild nicht gefunden"}), 404
     att = db.get_attachment(att_id)
     if att is None:
         return jsonify({"error": "Bild nicht gefunden"}), 404

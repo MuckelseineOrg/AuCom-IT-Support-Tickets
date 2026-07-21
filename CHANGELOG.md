@@ -6,6 +6,53 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.4.1] – 2026-07-21
+
+Selfservice-Ansicht für Melder und intern/extern getrennte Ticket-Kommentare.
+
+### Hinzugefügt
+- **„Meine Tickets"** (`/meine`, für jeden angemeldeten Nutzer): eigene
+  gemeldete Tickets mit Bearbeitungsstatus, Lösung, Bearbeiter, eigenen
+  Screenshots und dem sichtbaren Kommentarverlauf. Zuordnung über den
+  Anzeigenamen. Neuer Button auf der Startseite.
+- **Externe Kommentare durch den Melder**: der Melder kann eine Rückmeldung an
+  die IT schreiben (`POST /api/meine/tickets/<id>/kommentar`); die zugewiesenen
+  Bearbeiter werden per **Teams-Karte** (@Mention) über den bestehenden Webhook
+  benachrichtigt.
+- **intern/extern-Kennzeichnung** je Ticket-Kommentar: das Team markiert
+  Kommentare pro Eintrag als „für Melder sichtbar" (Default **intern**). Der
+  Melder sieht nur **externe** und **eigene** Kommentare, nie interne Notizen.
+
+### Geändert
+- **Ticket-Kommentare sind nach dem Speichern unveränderlich** (append-only):
+  bestehende Kommentare lassen sich nicht mehr bearbeiten oder löschen
+  (rückwirkend auch für den Bestand); nur neue kommen hinzu. Bestehende
+  Kommentare gelten als intern.
+- Kommentare werden **nicht mehr automatisch beim Verlassen des Feldes**
+  gespeichert, sondern erst per **Enter** oder **Senden-Button** (Shift+Enter =
+  neue Zeile) — so lässt sich der „für Melder sichtbar"-Haken setzen, bevor die
+  append-only-Sperre greift.
+
+## [1.4.0] – 2026-07-21
+
+Ausbau der Wissensdatenbank und Schärfung der Archiv-Ansicht.
+
+### Hinzugefügt
+- Wissensdatenbank: Klick auf einen Treffer öffnet einen **Detail-Dialog** (wie
+  im Langzeitarchiv) mit Nachricht, Bildern, Schritten, Kommentaren und
+  Metadaten (Melder, Bearbeiter, Typ, Status, Zeitstempel). `/api/wissen`
+  liefert dafür die vollen Ticketdaten.
+
+### Geändert
+- Wissensdatenbank: die Suche berücksichtigt zusätzlich **Melder** und
+  **Bearbeiter** (inkl. Mitbearbeiter); der Suchfeld-Platzhalter nennt die neuen
+  Felder.
+- Archiv-Ansicht (`/archiv`) zeigt nur noch Tickets mit Status **„Nicht lösbar"**
+  und heißt entsprechend **„Nicht lösbar"** (Dashboard-Button, Seitentitel,
+  „Zurück"-Link im Langzeitarchiv). **Erledigte** Tickets sind stattdessen über
+  die **Wissensdatenbank** auffindbar. Der 90-Tage-Sweep ins Langzeitarchiv
+  (Erledigt *und* Nicht lösbar) und der Lösch-Button bleiben unverändert.
+
 ## [1.3.1] – 2026-07-21
 
 Kleinere Anpassungen aus der TODO-Liste vor dem Merge nach `main`.

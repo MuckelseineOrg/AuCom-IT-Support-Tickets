@@ -136,7 +136,29 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 - [x] **Button „Archiv ansehen" umbenennen in „Archivierte Tickets"** *(v1.3.1)*
   - Nur der Button-Text im Dashboard (`templates/dashboard.html`). Nur UI.
 
-- [ ] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(eigener Branch nach `offboarding-imp`)*
+- [x] **Wissensdatenbank: Suche nach Melder & Bearbeiter** *(v1.4.0)*
+  - Volltextsuche in `/api/wissen` zusätzlich über **Melder** (`nutzer`) und
+    **Bearbeiter** (inkl. Mitbearbeiter) matchen — kein separates Filter-UI,
+    nur das bestehende Suchfeld (Placeholder-Text anpassen).
+
+- [x] **Wissensdatenbank: Tickets aufklappbar (Detail-Modal)** *(v1.4.0)*
+  - Klick auf eine Zeile öffnet einen **Detail-Dialog wie im Langzeitarchiv**:
+    Nachricht, Bilder, Schritte, Kommentare, Metadaten (Melder, Bearbeiter,
+    Typ, Zeitstempel). `/api/wissen` muss dafür die vollen Ticketdaten liefern
+    (heute nur Betreff/Lösung/Meta).
+
+- [x] **Archiv-Ansicht wird „Nicht lösbar"-Ansicht** *(v1.4.0)*
+  - `/archiv` zeigt nur noch Tickets mit Status **„Nicht lösbar"**; Umbenennung
+    überall (Dashboard-Button „Archivierte Tickets" → z. B. „Nicht lösbar",
+    Seitentitel, „Zurück"-Link im Langzeitarchiv).
+  - **Erledigte** Tickets erscheinen dort nicht mehr — sie sind über die
+    **Wissensdatenbank** auffindbar.
+  - **90-Tage-Sweep** ins Langzeitarchiv bleibt unverändert (Erledigt *und*
+    Nicht lösbar).
+  - **Lösch-Button** bleibt in der Ansicht (betrifft damit praktisch nur noch
+    „Nicht lösbar"-Tickets).
+
+- [x] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(v1.4.1)*
   - Startseite: neuer Button **„Meine Tickets"** für jeden Tenant-Nutzer →
     Liste der **selbst gemeldeten** Tickets mit Zusatzinfos.
   - Ersteller sieht: **Bearbeitungsstatus**, **Lösungstext**, **Bearbeiter**,
@@ -145,11 +167,10 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     sieht intern **und** extern.
   - Kommentar-Modell: jeder Ticket-Kommentar **intern/extern** markiert.
   - Ersteller kann **selbst (externe) Kommentare** schreiben, um den Bearbeitern
-    ein Statusupdate zu geben. Team-Benachrichtigung (Teams/E-Mail) — noch klären.
-  - Umfang = eigenes Feature-Release → **eigene Spec** (brainstorming) vor der
-    Umsetzung.
+    ein Statusupdate zu geben. Team-Benachrichtigung per Teams-Webhook.
+  - Spec: [docs/superpowers/specs/2026-07-21-normale-nutzer-design.md](docs/superpowers/specs/2026-07-21-normale-nutzer-design.md).
 
-- [ ] **Ticket-Kommentare nicht mehr bearbeitbar** *(mit Feature „Normale Nutzer")*
+- [x] **Ticket-Kommentare nicht mehr bearbeitbar** *(v1.4.1)*
   - Nur **Ticket-Kommentare**: einmal gespeichert **nicht editierbar und nicht
     löschbar** (Verlauf nicht verfälschen), **rückwirkend** auch für Bestand.
   - Gehört fachlich zur intern/extern-Trennung (s. „Normale Nutzer").

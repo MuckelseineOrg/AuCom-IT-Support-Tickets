@@ -636,6 +636,22 @@
             display: flex; justify-content: space-between; align-items: center;
             font-size: 11px; color: #8a847b; margin-top: 3px;
         }
+        .comment-ro { white-space: pre-wrap; font-size: 14px; padding: 2px 0; }
+        /* Gespeicherte Kommentare klar nach Sichtbarkeit abheben */
+        .comment-ro-box { border-radius: 4px; padding: 8px 10px; }
+        .comment-ro-box.extern { border-left: 4px solid var(--aucom-orange);
+                                 background: #fdf1e9; }
+        .comment-ro-box.intern { border-left: 4px solid #cfcac3;
+                                 background: #f5f4f2; }
+        .comment-meta.top { margin-top: 0; margin-bottom: 4px; }
+        .cbadge { background: var(--aucom-orange); color: var(--white);
+                  border-radius: 3px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
+        .cbadge.int { background: #cfcac3; color: var(--aucom-grey); font-weight: 400; }
+        .ext-toggle { font-size: 12px; color: var(--aucom-grey); cursor: pointer; }
+        .c-send { background: var(--aucom-orange); color: var(--white); border: none;
+                  border-radius: 4px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+                  font-family: inherit; }
+        .c-send:hover { opacity: 0.9; }
 
         /* Bild-Anhänge */
         .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
@@ -676,8 +692,8 @@
             </div>
             {% endif %}
             {% if page == 'archiv' %}
-            <h1>📦 Archiv</h1>
-            <p>Erledigte und nicht lösbare Tickets</p>
+            <h1>🚫 Nicht lösbar</h1>
+            <p>Als nicht lösbar markierte Tickets</p>
             <div class="header-nav">
                 <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
                 <a href="/langzeitarchiv" class="btn-nav">🗄️ Langzeitarchiv</a>
@@ -686,7 +702,8 @@
             <h1>IT-Support Tickets</h1>
             <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
             <div class="header-nav">
-                <a href="/archiv" class="btn-nav">📦 Archivierte Tickets</a>
+                <a href="/" class="btn-nav">🏠 Startseite</a>
+                <a href="/archiv" class="btn-nav">🚫 Nicht lösbar</a>
                 <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
             </div>
             {% endif %}
@@ -1021,7 +1038,7 @@
             const statusEl = document.getElementById('statusFilters');
             if (statusEl) {
                 const byStatus = summary.by_status || {};
-                const statusList = PAGE === 'archiv' ? ARCHIV_STATUS : OPEN_STATUS;
+                const statusList = PAGE === 'archiv' ? ['Nicht lösbar'] : OPEN_STATUS;
                 statusEl.innerHTML = statusList.map(s => {
                     const checked = activeFilters.status.has(s) ? ' checked' : '';
                     const e = escapeHtml(s);
@@ -1501,7 +1518,8 @@
                     id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null })),
                 kommentare: (ticket.kommentare || []).map(c => ({
                     id: c.id, text: c.text || '', zeit: c.zeit || null,
-                    autor: c.autor || null, bilder: (c.bilder || []).slice() }))
+                    autor: c.autor || null, bilder: (c.bilder || []).slice(),
+                    extern: !!c.extern }))
             };
             renderModal();
             document.getElementById('ticketModal').classList.add('open');
@@ -1719,29 +1737,41 @@
         }
 
         function fillComments() {
-            if (!READONLY && modalState.kommentare.length === 0) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
+            // Append-only: es gibt immer genau EINE leere Eingabezeile fuer einen
+            // neuen Kommentar; gespeicherte Kommentare sind unveraenderlich.
+            if (!READONLY && modalState.kommentare.filter(c => !c.zeit).length === 0) {
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null,
+                    autor: null, bilder: [], extern: false });
             }
-            const dis = READONLY ? 'disabled' : '';
             const boxes = modalState.kommentare.map(c => {
                 const idE = escapeHtml(c.id);
-                // Autor + Zeit gemeinsam im Span, damit commentBlur() beides in
-                // einem Zug aktualisieren kann (sonst fehlt der Autor bis zum Re-Render).
-                const stampTxt = c.zeit ? ((c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit))) : '';
-                const meta = `<span data-cstamp="${idE}">${stampTxt}</span>`;
-                const del = READONLY ? '' : `<button class="row-del" title="Kommentar entfernen" onclick="deleteComment('${idE}')">×</button>`;
-                const attach = READONLY ? '' : `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
+                const badge = c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
+                                       : '<span class="cbadge int">🔒 intern</span>';
+                if (c.zeit) {  // gespeichert -> unveraenderlich (kein Edit/Loeschen)
+                    const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
+                    const cls = c.extern ? 'comment-ro-box extern' : 'comment-ro-box intern';
+                    return `<div class="comment-box ${cls}">
+                        <div class="comment-meta top"><span>${badge}</span><span>${stamp}</span></div>
+                        <div class="comment-ro">${escapeHtml(c.text)}</div>
+                        ${renderThumbs(c.bilder || [], null)}
+                    </div>`;
+                }
+                if (READONLY) return '';
+                const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
+                const toggle = `<label class="ext-toggle"><input type="checkbox" ${c.extern ? 'checked' : ''}
+                                 onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar</label>`;
+                const send = `<button class="c-send" onclick="sendComment('${idE}')">Senden</button>`;
                 return `<div class="comment-box">
-                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info…" ${dis}
-                              oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')"
+                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
+                              oninput="setCommentText('${idE}', this.value)"
+                              onkeydown="commentKey(event, '${idE}')"
                               onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
                     ${renderThumbs(c.bilder || [], c.id)}
-                    <div class="comment-meta"><span>${meta}</span><span>${attach}${del}</span></div>
+                    <div class="comment-meta"><span>${toggle}${attach}</span><span>${send}</span></div>
                 </div>`;
             }).join('');
-            const addBtn = READONLY ? '' : `<button class="add-row" onclick="addComment()">+ Kommentar hinzufügen</button>`;
             document.getElementById('sec-comments').innerHTML =
-                `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}${addBtn}`;
+                `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}`;
         }
 
         async function uploadCommentImage(commentId, file) {
@@ -1793,33 +1823,34 @@
 
         function setCommentText(id, val) {
             const c = modalState.kommentare.find(x => x.id === id);
-            if (c) c.text = val;
+            if (c && !c.zeit) c.text = val;
         }
 
-        function addComment() {
-            let idx = modalState.kommentare.findIndex(c => !(c.text || '').trim() && !(c.bilder || []).length);
-            if (idx === -1) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
-                idx = modalState.kommentare.length - 1;
+        function setCommentExtern(id, val) {
+            const c = modalState.kommentare.find(x => x.id === id);
+            if (c && !c.zeit) c.extern = val;
+        }
+
+        function commentKey(ev, id) {
+            // Enter sendet, Shift+Enter fuegt eine neue Zeile ein.
+            if (ev.key === 'Enter' && !ev.shiftKey) {
+                ev.preventDefault();
+                sendComment(id);
             }
-            fillComments();
-            const boxes = document.querySelectorAll('#sec-comments .comment-text');
-            if (boxes[idx]) boxes[idx].focus();
         }
 
-        async function commentBlur(id) {
+        // Kommentare werden NICHT automatisch gespeichert (sonst sperrt die
+        // append-only-Regel sie, bevor der Sichtbar-Haken gesetzt ist). Erst
+        // hier - per Enter oder Senden-Button - wird der Entwurf uebermittelt.
+        async function sendComment(id) {
+            const c = modalState && modalState.kommentare.find(x => x.id === id);
+            if (!c || c.zeit) return;
+            if (!(c.text || '').trim() && !(c.bilder || []).length) return;
+            c.submit = true;                 // ab jetzt Teil des PATCH-Payloads
             await saveModal();
             if (!modalState) return;
-            const c = modalState.kommentare.find(x => x.id === id);
-            const el = document.querySelector(`[data-cstamp="${id}"]`);
-            // textContent (kein innerHTML) -> Autor wird sicher maskiert
-            if (el && c) el.textContent = c.zeit ? ((c.autor ? c.autor + ' · ' : '') + fmtStamp(c.zeit)) : '';
-        }
-
-        async function deleteComment(id) {
-            modalState.kommentare = modalState.kommentare.filter(x => x.id !== id);
+            // Nach dem Speichern: gesperrt darstellen + frische Eingabezeile.
             fillComments();
-            await saveModal();
         }
 
         // Sendet den vollständigen Detail-Zustand; Server vergibt Timestamps.
@@ -1846,8 +1877,13 @@
                     .filter(s => (s.text || '').trim())
                     .map(s => ({ id: s.id, text: s.text, done: s.done })),
                 kommentare: modalState.kommentare
+                    // Gespeicherte immer mitsenden; Entwuerfe nur, wenn explizit
+                    // gesendet (submit) - sonst wuerde ein anderer Auto-Save den
+                    // Entwurf verfrueht fixieren.
+                    .filter(c => c.zeit || c.submit)
                     .filter(c => (c.text || '').trim() || (c.bilder || []).length)
-                    .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [] }))
+                    .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [],
+                                 extern: !!c.extern }))
             };
             // Leere Nachricht nicht senden (Server lehnt sie ab); der letzte
             // gültige Text bleibt erhalten, bis wieder Text eingegeben wird.
@@ -1884,7 +1920,7 @@
             modalState.kommentare.forEach(c => {
                 const srv = srvCom[c.id];
                 if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null;
-                           c.bilder = (srv.bilder || []).slice(); }
+                           c.bilder = (srv.bilder || []).slice(); c.extern = !!srv.extern; }
             });
             modalState.ticket = Object.assign({}, modalState.ticket, updated);
         }
@@ -1912,7 +1948,8 @@
             (t.kommentare || []).forEach(c => {
                 if (!haveCom.has(c.id)) {
                     modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null,
-                                                 autor: c.autor || null, bilder: (c.bilder || []).slice() });
+                                                 autor: c.autor || null, bilder: (c.bilder || []).slice(),
+                                                 extern: !!c.extern });
                     comAdded = true;
                 }
             });

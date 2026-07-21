@@ -31,7 +31,8 @@
                   margin: 14px 0; }
         .search:focus { outline: none; border-color: var(--aucom-orange); }
         .row { background: var(--white); border-left: 3px solid var(--aucom-orange);
-               border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; }
+               border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+        .row:hover { border-left-color: var(--aucom-grey); }
         .row .head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
         .row .nr { color: var(--aucom-grey); font-weight: 700; }
         .row .betreff { font-weight: 700; }
@@ -40,6 +41,29 @@
                         margin: 6px 0; }
         .row .meta { color: var(--aucom-grey); font-size: 12px; }
         .empty { color: var(--aucom-grey); text-align: center; padding: 40px 0; }
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+                   display: none; align-items: center; justify-content: center; padding: 20px; }
+        .overlay.open { display: flex; }
+        .dialog { background: var(--white); border-top: 4px solid var(--aucom-orange);
+                  border-radius: 4px; width: 100%; max-width: 640px; max-height: 85vh;
+                  overflow-y: auto; padding: 22px; }
+        .dialog h2 { color: var(--aucom-grey); font-size: 18px; margin-bottom: 6px; }
+        .dialog h3 { color: var(--aucom-grey); font-size: 13px; text-transform: uppercase;
+                     margin: 16px 0 6px; }
+        .dialog .meta { color: var(--aucom-grey); font-size: 12px; }
+        .dialog .msg { background: var(--aucom-light); border-radius: 4px;
+                       padding: 10px 12px; font-size: 14px; white-space: pre-wrap; }
+        .dialog .loesung { background: var(--aucom-light); border-radius: 4px;
+                           padding: 10px 12px; font-size: 14px; white-space: pre-wrap; }
+        .dialog .comment { border-left: 3px solid #cfcac3; padding: 6px 10px;
+                           margin-bottom: 8px; font-size: 14px; white-space: pre-wrap; }
+        .dialog .comment .meta { margin-top: 4px; }
+        .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+        .att-thumbs img { width: 72px; height: 72px; object-fit: cover;
+                          border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer; }
+        .close-btn { float: right; background: none; border: none; font-size: 22px;
+                     color: var(--aucom-grey); cursor: pointer; }
+        .step { font-size: 14px; margin-bottom: 4px; }
         .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px;
                        opacity: 0.6; margin-top: 24px; }
     </style>
@@ -51,9 +75,13 @@
             <p>Durchsucht gelöste Tickets samt Lösungstext – aktuell und im Langzeitarchiv.</p>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
         </header>
-        <input class="search" id="search" placeholder="Suche nach Betreff, Text, Lösung…"
+        <input class="search" id="search" placeholder="Suche nach Betreff, Text, Lösung, Melder, Bearbeiter…"
                oninput="onSearch()" autofocus>
         <div id="list"><div class="empty">Lade…</div></div>
+    </div>
+
+    <div class="overlay" id="overlay" onclick="if (event.target === this) closeDetail()">
+        <div class="dialog" id="dialog"></div>
     </div>
 
     <footer class="app-version">Version {{ app_version }}</footer>
@@ -90,6 +118,7 @@
             for (const t of hits) {
                 const row = document.createElement('div');
                 row.className = 'row';
+                row.onclick = () => openDetail(t);
                 row.innerHTML = `
                     <div class="head">
                         ${Number.isInteger(t.nr) ? `<span class="nr">#${t.nr}</span>` : ''}
@@ -101,6 +130,49 @@
                 box.appendChild(row);
             }
         }
+
+        function thumbs(ids, archived) {
+            if (!ids || !ids.length) return '';
+            const base = archived ? '/api/archiv/bilder/' : '/api/bilder/';
+            return `<div class="att-thumbs">` + ids.map(id =>
+                `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy"
+                      onclick="window.open('${base}${escapeHtml(id)}', '_blank')">`
+            ).join('') + `</div>`;
+        }
+
+        function openDetail(t) {
+            const bearb = [t.bearbeiter, ...(t.mitbearbeiter || [])]
+                .filter(Boolean).join(', ') || '—';
+            const steps = (t.schritte || []).map(s =>
+                `<div class="step">${s.done ? '☑' : '☐'} ${escapeHtml(s.text || '')}</div>`).join('');
+            const comments = (t.kommentare || []).map(c => `
+                <div class="comment">${escapeHtml(c.text || '')}${thumbs(c.bilder, t.archiviert)}
+                    <div class="meta">${escapeHtml(c.autor || '')}${c.zeit ? ' · ' + escapeHtml(fmtStamp(c.zeit)) : ''}</div>
+                </div>`).join('');
+            document.getElementById('dialog').innerHTML = `
+                <button class="close-btn" onclick="closeDetail()" title="Schließen">×</button>
+                <h2>${Number.isInteger(t.nr) ? '#' + t.nr + ' · ' : ''}${escapeHtml(t.fehler || '')}</h2>
+                <div class="meta">👤 ${escapeHtml(t.nutzer || '')} · 🛠️ ${escapeHtml(bearb)} ·
+                    ${escapeHtml(t.typ || '')} · ${escapeHtml(t.status || '')} ·
+                    erstellt ${escapeHtml(fmtStamp(t.datum))} ·
+                    gelöst ${escapeHtml(fmtStamp(t.geloest_am))}</div>
+                <h3>Nachricht</h3>
+                <div class="msg">${escapeHtml(t.nachricht || '')}</div>
+                ${thumbs(t.bilder, t.archiviert)}
+                <h3>Lösung</h3>
+                <div class="loesung">${escapeHtml(t.loesung || '')}</div>
+                ${steps ? `<h3>Schritte</h3>${steps}` : ''}
+                ${comments ? `<h3>Kommentare</h3>${comments}` : ''}`;
+            document.getElementById('overlay').classList.add('open');
+        }
+
+        function closeDetail() {
+            document.getElementById('overlay').classList.remove('open');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeDetail();
+        });
 
         async function load() {
             const q = document.getElementById('search').value.trim();

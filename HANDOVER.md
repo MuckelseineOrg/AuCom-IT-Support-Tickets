@@ -5,8 +5,8 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-21 · Branch `offboarding-imp` (v1.3.1, **noch nicht** nach
-`main` gemergt/gepusht) · zuletzt: Moritz
+**Stand:** 2026-07-21 · Branch `normale-nutzer` (v1.4.1, **noch nicht** nach
+`main` gemergt/gepusht; baut auf `offboarding-imp` auf) · zuletzt: Moritz
 
 ## Aktueller Stand
 
@@ -28,6 +28,23 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   die Aufgaben-Vorlage im Admin-Editor unter `/offboarding/vorlage` anpassen.
   Details: [CHANGELOG.md](CHANGELOG.md),
   [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
+- **v1.4.0** (auf `offboarding-imp`, noch nicht gemergt): drei TODO-
+  Punkte umgesetzt — Wissensdatenbank-Suche zusätzlich über **Melder** und
+  **Bearbeiter**; Wissenstreffer per Klick als **Detail-Dialog** (volle
+  Ticketdaten aus `/api/wissen`); Archiv-Ansicht `/archiv` zeigt nur noch
+  **„Nicht lösbar"** (umbenannt), Erledigte laufen über die Wissensdatenbank.
+  Sweep und Lösch-Button unverändert.
+- **Branch `normale-nutzer`** (baut auf `offboarding-imp` auf, nicht gemergt):
+  **v1.4.1** — **„Meine Tickets"** (`/meine`) für jeden angemeldeten Nutzer:
+  eigene gemeldete Tickets mit Status/Lösung/Bearbeiter + sichtbarem
+  Kommentarverlauf (Zuordnung über Anzeigenamen). Ticket-Kommentare sind jetzt
+  **intern/extern** (Team markiert je Kommentar „für Melder sichtbar", Default
+  intern) und **append-only** (nach dem Speichern nicht mehr editier-/löschbar,
+  rückwirkend). Melder kann externe Kommentare schreiben → Teams-Ping an die
+  Bearbeiter. Neue Routen `/api/meine/tickets`, `/api/meine/bilder/<id>`,
+  `POST /api/meine/tickets/<id>/kommentar`. Keine neuen App-Settings. Spec:
+  [docs/superpowers/specs/2026-07-21-normale-nutzer-design.md](docs/superpowers/specs/2026-07-21-normale-nutzer-design.md),
+  Plan: [docs/superpowers/plans/2026-07-21-normale-nutzer.md](docs/superpowers/plans/2026-07-21-normale-nutzer.md).
 
 Wesentliche Features dieses Release (Details siehe [CHANGELOG.md](CHANGELOG.md)):
 
@@ -58,17 +75,18 @@ Webhook, feuert also ohne weiteres Setup mit.
 
 ## Als Nächstes
 
-1. **`offboarding-imp` manuell testen → dann nach `main` mergen** (nach
-   Freigabe). Die vor dem Merge geplanten TODOs sind umgesetzt (**v1.3.1**,
-   2026-07-21): Onboarding-Felder „Sonstiges"/„Teams" optional, Dashboard-
-   Kachel „Gesamt" entfernt, Offboarding-Aufgaben ohne Ansprechpartner/Deadline
-   (Notiz bleibt), Button „Archivierte Tickets". v1.3.0 und v1.3.1 sind auf dem
-   Branch getaggt, aber **noch nicht gepusht/gemergt**. Kein zusätzliches Setup
-   nötig (keine neuen App-Settings).
-2. **Feature „Normale Nutzer"** — eigene „Meine Tickets"-Ansicht auf der
-   Startseite + interne/externe Ticket-Kommentare (inkl. Kommentar-Sperre).
-   **Eigener Branch nach dem `offboarding-imp`-Merge**, vorher eigene Spec.
-   Details/Umfang: [TODO.md](TODO.md).
+1. **Branch-Stapel manuell testen → nach `main` mergen** (nach Freigabe).
+   Reihenfolge: `offboarding-imp` (v1.3.0/1.3.1/1.4.0) → `normale-nutzer`
+   (v1.4.1, baut darauf auf). v1.3.0/1.3.1/1.4.0 sind auf `offboarding-imp`
+   getaggt (v1.4.0 noch nicht), v1.4.1 auf `normale-nutzer`. Alles **noch nicht
+   gepusht/gemergt**. Kein zusätzliches Setup nötig (keine neuen App-Settings).
+   Umgesetzt: v1.3.1 (Onboarding-Felder optional, Kachel „Gesamt" weg,
+   Offboarding ohne Ansprechpartner/Deadline, Button „Archivierte Tickets"),
+   v1.4.0 (Wissenssuche Melder/Bearbeiter + Detail-Dialog, Archiv → „Nicht
+   lösbar"), v1.4.1 („Meine Tickets" + intern/extern-Kommentare + Sperre).
+2. **Feature „Normale Nutzer" ist umgesetzt** (v1.4.1, s. o.). Beim Testen
+   prüfen: Melder sieht nur externe/eigene Kommentare; interne Team-Notizen
+   bleiben verborgen; gespeicherte Kommentare sind nicht mehr editier-/löschbar.
 3. **Neue App-Settings setzen** (Setup, kein Code) — sonst sind die Funktionen aus:
    - `DEPARTMENT_HEAD_USERS` (Abteilungsleiter, UPN-Liste aus Entra) → dürfen
      Onboarding einreichen und sehen den „Onboarding"-Button auf der Startseite

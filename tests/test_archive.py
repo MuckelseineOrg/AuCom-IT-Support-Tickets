@@ -139,6 +139,19 @@ def test_daily_sweep_runs_once_per_day(client, monkeypatch):
     assert db.get_kv("last_sweep") == datetime.now().date().isoformat()
 
 
+def test_archiv_bucket_zeigt_nur_nicht_loesbar(client):
+    erledigt = _make_ticket()
+    client.patch(f"/api/tickets/{erledigt['id']}",
+                 json={"status": "Erledigt", "loesung": "erledigt"})
+    unloesbar = _make_ticket()
+    client.patch(f"/api/tickets/{unloesbar['id']}", json={"status": "Nicht lösbar"})
+
+    grouped = client.get("/api/tickets?bucket=archiv").get_json()
+    ids = {t["id"] for lst in grouped.values() for t in lst}
+    assert unloesbar["id"] in ids
+    assert erledigt["id"] not in ids
+
+
 def test_langzeitarchiv_requires_team(client, monkeypatch):
     monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
     monkeypatch.setattr(dev, "ADMIN_USERS", frozenset())

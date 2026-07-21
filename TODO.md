@@ -191,6 +191,13 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 - [ ] **Resourcenmanagement-Liste** *(später — letzter Punkt)*
   - Bestandsliste für **Hardware** und Kleinzeug. Scope/Felder später festlegen.
 
+- [ ] **Unnötige Smileys & Icons raus — erwachseneres Design**
+  - Überflüssige **Emojis/Smileys** und dekorative **Icons** aus der UI
+    entfernen; nur funktionale Icons behalten. Ziel: nüchterner, professioneller
+    Auftritt (Business-Tauglichkeit).
+  - Betrifft v. a. Templates (`templates/`) — Dashboard, Detail-Dialog,
+    Buttons/Labels. Nur UI.
+
 - [ ] **Benachrichtigungs-Workflow: nur bei Push & Merge auf Kern-Branches**
   - Repo-Benachrichtigungen (**Push** *und* **Merge**) ausschließlich für
     **`ready-to-publish`**, **`main`** und **`roadmap`** auslösen — Aktivität auf

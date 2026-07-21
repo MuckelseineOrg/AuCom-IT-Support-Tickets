@@ -259,6 +259,9 @@ def normalize_ticket(ticket):
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
     ticket.setdefault("schritte", [])
     ticket.setdefault("kommentare", [])
+    for _c in ticket["kommentare"]:
+        if isinstance(_c, dict):
+            _c.setdefault("extern", False)   # v1.5.0: intern/extern
     ticket.setdefault("bilder", [])
     ticket.setdefault("geloest_am", None)
     ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
@@ -1030,33 +1033,36 @@ def reconcile_steps(old_steps, incoming):
     return result
 
 def reconcile_comments(old_comments, incoming, valid_attachment_ids):
-    """zeit = time of last change (set on create and whenever text or images
-    change); autor is captured on creation and kept. Comments without text AND
-    without images are dropped. Image refs are kept only if they point to an
-    attachment of this ticket (valid_attachment_ids)."""
-    prev_by_id = {c.get("id"): c for c in old_comments if isinstance(c, dict)}
+    """Append-only (v1.5.0): existing comments are immutable (text, images,
+    timestamp, author, extern kept from storage) and cannot be removed; only
+    unknown ids are appended. New comments capture author + extern flag.
+    Comments without text AND images are dropped only when new."""
     actor = current_user() or "unbekannt"
     result = []
+    seen = set()
+    # 1) keep every stored comment verbatim, in stored order
+    for prev in old_comments:
+        if isinstance(prev, dict) and prev.get("id"):
+            kept = dict(prev)
+            kept.setdefault("extern", False)
+            result.append(kept)
+            seen.add(prev["id"])
+    # 2) append genuinely new comments from the incoming array
     for item in incoming:
         if not isinstance(item, dict):
             continue
-        text = (item.get("text") or "").strip()
+        cid = _clean_subfield_id(item.get("id"))
+        if cid in seen:
+            continue  # existing -> immutable, ignore incoming changes
+        text = (item.get("text") or "").strip()[:MAX_COMMENT_LEN]
         bilder = [b for b in (item.get("bilder") or [])
                   if isinstance(b, str) and b in valid_attachment_ids]
         if not text and not bilder:
             continue
-        cid = _clean_subfield_id(item.get("id"))
-        prev = prev_by_id.get(cid)
-        text = text[:MAX_COMMENT_LEN]
-        comment = {"id": cid, "text": text, "bilder": bilder}
-        prev_bilder = (prev.get("bilder") if prev else None) or []
-        if (prev and prev.get("text") == text and prev_bilder == bilder
-                and prev.get("zeit")):
-            comment["zeit"] = prev["zeit"]            # unchanged -> keep stamp
-        else:
-            comment["zeit"] = datetime.now().isoformat()  # new or edited
-        comment["autor"] = (prev.get("autor") if prev else None) or actor
-        result.append(comment)
+        result.append({"id": cid, "text": text, "bilder": bilder,
+                       "zeit": datetime.now().isoformat(), "autor": actor,
+                       "extern": bool(item.get("extern"))})
+        seen.add(cid)
     return result
 
 def reconcile_ruecksprache(old, incoming):

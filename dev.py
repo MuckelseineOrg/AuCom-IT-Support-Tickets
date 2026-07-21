@@ -2052,7 +2052,8 @@ def _project_ticket_for_reporter(ticket):
                          "bilder": c.get('bilder') or [],
                          "zeit": c.get('zeit'),
                          "autor": display_name(c.get('autor') or ''),
-                         "extern": bool(c.get('extern'))})
+                         "extern": bool(c.get('extern')),
+                         "mine": c.get('autor') == me})
     out["kommentare"] = komm
     return out
 

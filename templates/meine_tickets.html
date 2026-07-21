@@ -42,9 +42,14 @@
         .dialog .meta { color:var(--aucom-grey); font-size:12px; }
         .msg, .loesung { background:var(--aucom-light); border-radius:4px;
                          padding:10px 12px; white-space:pre-wrap; font-size:14px; }
-        .comment { border-left:3px solid #cfcac3; padding:6px 10px; margin-bottom:8px;
-                   font-size:14px; white-space:pre-wrap; }
-        .comment .meta { color:var(--aucom-grey); font-size:12px; margin-top:4px; }
+        .verlauf { display:flex; flex-direction:column; gap:8px; }
+        .msg-bubble { border-radius:8px; padding:8px 12px; max-width:85%; font-size:14px; }
+        .msg-bubble .who { font-weight:700; font-size:12px; margin-bottom:2px; }
+        .msg-bubble .txt { white-space:pre-wrap; }
+        .msg-bubble .meta { color:var(--aucom-grey); font-size:11px; margin-top:4px; }
+        .msg-bubble.it { background:#f5f4f2; border-left:4px solid #cfcac3; align-self:flex-start; }
+        .msg-bubble.mine { background:#fdf1e9; border-left:4px solid var(--aucom-orange); align-self:flex-end; }
+        .msg-bubble.mine .who { color:var(--aucom-orange); }
         .att-thumbs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
         .att-thumbs img { width:72px; height:72px; object-fit:cover; border-radius:4px;
                           border:1px solid #cfcac3; cursor:pointer; }
@@ -94,9 +99,16 @@
         function openDetail(id){
             const t=TICKETS.find(x=>x.id===id); if(!t) return;
             const bearb=[t.bearbeiter,...(t.mitbearbeiter||[])].filter(Boolean).join(', ')||'noch offen';
-            const comments=(t.kommentare||[]).map(c=>`<div class="comment">${escapeHtml(c.text||'')}${thumbs(c.bilder)}
-                <div class="meta">${escapeHtml(c.autor||'')}${c.zeit?' · '+escapeHtml(fmtStamp(c.zeit)):''}</div></div>`).join('')
-                || '<div class="meta">Noch keine Rückmeldungen.</div>';
+            const bubbles=(t.kommentare||[]).map(c=>{
+                const who = c.mine ? 'Sie' : (escapeHtml(c.autor||'') || 'IT-Support');
+                const cls = c.mine ? 'msg-bubble mine' : 'msg-bubble it';
+                return `<div class="${cls}">
+                    <div class="who">${who}</div>
+                    <div class="txt">${escapeHtml(c.text||'')}</div>${thumbs(c.bilder)}
+                    <div class="meta">${c.zeit?escapeHtml(fmtStamp(c.zeit)):''}</div></div>`;}).join('');
+            const comments = bubbles
+                ? `<div class="verlauf">${bubbles}</div>`
+                : '<div class="meta">Noch keine Rückmeldungen.</div>';
             document.getElementById('dialog').innerHTML=`
                 <button class="close-btn" onclick="closeDetail()" title="Schließen">×</button>
                 <h2>${Number.isInteger(t.nr)?'#'+t.nr+' · ':''}${escapeHtml(t.fehler||'')}</h2>

@@ -61,6 +61,20 @@ def test_projektion_nur_externe_und_eigene_kommentare(client):
     assert "intern" not in texte
 
 
+def test_projektion_markiert_eigene_kommentare(client):
+    t = _own(client)
+    _set(t["id"], kommentare=[
+        {"id": "e", "text": "vom Team", "bilder": [], "zeit": "z",
+         "autor": "Team", "extern": True},
+        {"id": "o", "text": "von mir", "bilder": [], "zeit": "z",
+         "autor": "lokal", "extern": True}])
+    hit = next(x for x in client.get("/api/meine/tickets").get_json()
+               if x["id"] == t["id"])
+    by_text = {c["text"]: c for c in hit["kommentare"]}
+    assert by_text["von mir"]["mine"] is True
+    assert by_text["vom Team"]["mine"] is False
+
+
 def test_meine_seite_laedt(client):
     r = client.get("/meine")
     assert r.status_code == 200

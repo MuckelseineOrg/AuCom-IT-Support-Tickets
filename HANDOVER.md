@@ -5,7 +5,7 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-17 · Branch `offboarding-imp` (v1.3.0, **noch nicht** nach
+**Stand:** 2026-07-21 · Branch `offboarding-imp` (v1.4.0, **noch nicht** nach
 `main` gemergt/gepusht) · zuletzt: Moritz
 
 ## Aktueller Stand
@@ -19,8 +19,8 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   **Offboarding-Modul** als App-interner Ersatz für den SharePoint-„Offboarding
   Planner IT". Routen `/offboarding` (Team-Übersicht), `/offboarding/neu`
   (neuer Fall) und `/offboarding/vorlage` (admin-editierbare Aufgaben-Vorlage).
-  Checkliste je austretender Person mit Notiz/Ansprechpartner/Deadline pro
-  Aufgabe, Gesamt-Status aus dem Fortschritt abgeleitet. Zusätzlich:
+  Checkliste je austretender Person mit Notiz pro Aufgabe, Gesamt-Status aus
+  dem Fortschritt abgeleitet. Zusätzlich:
   Langzeitarchiv (90 Tage) jetzt auch für On- und Offboarding, Dashboard-
   Kacheln „Onboarding"/„Offboarding" ersetzen die bisherigen Fehler-/Aufgaben-
   Zähler. **Keine neuen App-Settings nötig** — nur Team/Admin, nutzt die
@@ -28,6 +28,12 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   die Aufgaben-Vorlage im Admin-Editor unter `/offboarding/vorlage` anpassen.
   Details: [CHANGELOG.md](CHANGELOG.md),
   [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
+- **v1.4.0** (auf demselben Branch, ebenfalls noch nicht gemergt): drei TODO-
+  Punkte umgesetzt — Wissensdatenbank-Suche zusätzlich über **Melder** und
+  **Bearbeiter**; Wissenstreffer per Klick als **Detail-Dialog** (volle
+  Ticketdaten aus `/api/wissen`); Archiv-Ansicht `/archiv` zeigt nur noch
+  **„Nicht lösbar"** (umbenannt), Erledigte laufen über die Wissensdatenbank.
+  Sweep und Lösch-Button unverändert.
 
 Wesentliche Features dieses Release (Details siehe [CHANGELOG.md](CHANGELOG.md)):
 
@@ -58,13 +64,14 @@ Webhook, feuert also ohne weiteres Setup mit.
 
 ## Als Nächstes
 
-1. **Aktuelle TODOs in `offboarding-imp` einarbeiten → manuell testen → dann
-   nach `main` mergen** (nach Freigabe). Vor dem Merge umzusetzen:
-   - Onboarding-Felder **„Sonstiges"/„Teams" optional** (Pflicht je Feld
-     admin-editierbar).
-   - Dashboard-Kachel **„Gesamt Tickets" entfernen** (die 4 übrigen nachrücken).
-   - Offboarding-Aufgaben **ohne Ansprechpartner/Deadline** (Notiz bleibt).
-   v1.3.0 ist auf dem Branch getaggt, aber **noch nicht gepusht/gemergt**. Kein
+1. **`offboarding-imp` manuell testen → dann nach `main` mergen** (nach
+   Freigabe). Die vor dem Merge geplanten TODOs sind umgesetzt (**v1.3.1**,
+   2026-07-21): Onboarding-Felder „Sonstiges"/„Teams" optional, Dashboard-
+   Kachel „Gesamt" entfernt, Offboarding-Aufgaben ohne Ansprechpartner/Deadline
+   (Notiz bleibt), Button „Archivierte Tickets". Zusätzlich **v1.4.0**
+   (2026-07-21): Wissensdatenbank-Suche über Melder/Bearbeiter + Detail-Dialog,
+   Archiv-Ansicht → „Nicht lösbar". v1.3.0 und v1.3.1 sind auf dem Branch
+   getaggt (v1.4.0 noch nicht), alles **noch nicht gepusht/gemergt**. Kein
    zusätzliches Setup nötig (keine neuen App-Settings).
 2. **Feature „Normale Nutzer"** — eigene „Meine Tickets"-Ansicht auf der
    Startseite + interne/externe Ticket-Kommentare (inkl. Kommentar-Sperre).

@@ -6,6 +6,42 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.4.0] – 2026-07-21
+
+Ausbau der Wissensdatenbank und Schärfung der Archiv-Ansicht.
+
+### Hinzugefügt
+- Wissensdatenbank: Klick auf einen Treffer öffnet einen **Detail-Dialog** (wie
+  im Langzeitarchiv) mit Nachricht, Bildern, Schritten, Kommentaren und
+  Metadaten (Melder, Bearbeiter, Typ, Status, Zeitstempel). `/api/wissen`
+  liefert dafür die vollen Ticketdaten.
+
+### Geändert
+- Wissensdatenbank: die Suche berücksichtigt zusätzlich **Melder** und
+  **Bearbeiter** (inkl. Mitbearbeiter); der Suchfeld-Platzhalter nennt die neuen
+  Felder.
+- Archiv-Ansicht (`/archiv`) zeigt nur noch Tickets mit Status **„Nicht lösbar"**
+  und heißt entsprechend **„Nicht lösbar"** (Dashboard-Button, Seitentitel,
+  „Zurück"-Link im Langzeitarchiv). **Erledigte** Tickets sind stattdessen über
+  die **Wissensdatenbank** auffindbar. Der 90-Tage-Sweep ins Langzeitarchiv
+  (Erledigt *und* Nicht lösbar) und der Lösch-Button bleiben unverändert.
+
+## [1.3.1] – 2026-07-21
+
+Kleinere Anpassungen aus der TODO-Liste vor dem Merge nach `main`.
+
+### Geändert
+- Onboarding: die Felder **„Mitgliedschaft in welchen Teams?"** und
+  **„Sonstige Informationen"** sind in der Default-Feldliste jetzt **optional**
+  (Pflicht je Feld bleibt im Admin-Editor einstellbar).
+- Dashboard: Button **„Archiv ansehen"** heißt jetzt **„Archivierte Tickets"**.
+
+### Entfernt
+- Dashboard: die Kachel **„Gesamt"** (Gesamtzahl der Tickets); die übrigen vier
+  Kacheln rücken nach.
+- Offboarding: die Felder **Ansprechpartner** und **Deadline** pro Aufgabe
+  (Datenmodell, Fall-Ansicht und Vorlagen-Editor); die **Notiz** bleibt.
+
 ## [1.3.0] – 2026-07-17
 
 Neues Offboarding-Modul (App-interner Ersatz für den SharePoint-„Offboarding

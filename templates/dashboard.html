@@ -83,7 +83,7 @@
             margin-top: 16px;
             text-align: right;
             font-size: 11px;
-            color: #a8a29a;
+            color: var(--aucom-grey);
             text-decoration: none;
         }
 
@@ -97,32 +97,6 @@
         }
 
         header p { color: var(--aucom-grey); font-size: 14px; }
-
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 15px;
-            margin-top: 20px;
-        }
-
-        .stat-box {
-            background: var(--aucom-grey);
-            color: var(--white);
-            padding: 20px;
-            border-radius: 4px;
-            text-align: center;
-        }
-
-        .stat-box .number {
-            font-size: 28px;
-            font-weight: bold;
-        }
-
-        .stat-box .label {
-            font-size: 12px;
-            opacity: 0.9;
-            margin-top: 5px;
-        }
 
         .main-content {
             display: grid;
@@ -147,6 +121,18 @@
             letter-spacing: 0.04em;
             text-transform: uppercase;
         }
+
+        /* Panel-Titel deutlich ueber den (eingeklappten) Filter-Sektionen */
+        .filter-panel h3.panel-title {
+            font-size: 15px;
+            border-bottom: 1px solid #cfcac3;
+            padding-bottom: 12px;
+        }
+
+        /* Neues-Ticket-Formular standardmaessig eingeklappt (Uebersicht vor Dichte) */
+        .add-ticket-details { margin-bottom: 20px; }
+        .add-ticket-details > summary { margin-bottom: 0; }
+        .add-ticket-details[open] > summary { margin-bottom: 15px; }
 
         .filter-section {
             margin-bottom: 20px;
@@ -247,11 +233,11 @@
         }
 
         .ticket-time {
-            color: #8a847b;
+            color: var(--aucom-grey);
             font-size: 12px;
         }
 
-        .ticket-error {
+        .ticket-subject {
             display: inline-block;
             background: var(--aucom-grey);
             color: var(--white);
@@ -285,7 +271,7 @@
             display: inline-block;
             font-size: 11px;
             font-weight: 700;
-            color: #8a847b;
+            color: var(--aucom-grey);
             margin-right: 6px;
             margin-bottom: 6px;
             font-variant-numeric: tabular-nums;
@@ -456,7 +442,7 @@
         }
         .chip {
             background: var(--white); color: var(--aucom-grey);
-            border: 1px solid #cfcac3; border-radius: 16px;
+            border: 1px solid #cfcac3; border-radius: 12px;
             padding: 6px 14px;
             font-family: inherit; font-size: 13px; font-weight: 700;
             cursor: pointer;
@@ -464,25 +450,90 @@
         }
         .chip:hover { color: var(--aucom-orange); border-color: var(--aucom-orange); }
         .chip.active {
-            background: var(--aucom-grey); color: var(--white);
-            border-color: var(--aucom-grey);
+            background: var(--aucom-orange); color: var(--white);
+            border-color: var(--aucom-orange);
+        }
+        .chip.active:hover { color: var(--white); }
+
+        /* Zaehler-Badge auf Chips und Nav-Buttons (statt separater KPI-Kacheln) */
+        .cnt {
+            display: inline-block; margin-left: 7px;
+            border-radius: 10px; padding: 0 7px;
+            font-size: 12px; font-weight: 700;
+            min-width: 18px; text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+        .btn-nav .cnt { background: rgba(255,255,255,0.22); color: var(--white); }
+        .chip .cnt { background: var(--aucom-light); color: var(--aucom-grey); }
+        .chip.active .cnt { background: rgba(255,255,255,0.28); color: var(--white); }
+
+        /* Sichtbarer Fokusring fuer Tastaturbedienung (a11y) */
+        .ticket:focus-visible, .chip:focus-visible,
+        .btn:focus-visible, .btn-action:focus-visible, .btn-nav:focus-visible,
+        .search-input:focus-visible, select:focus-visible, summary:focus-visible,
+        input:focus-visible, textarea:focus-visible, a:focus-visible {
+            outline: 2px solid var(--aucom-orange);
+            outline-offset: 2px;
         }
 
-        /* Alters-Anzeige (v0.9.0): dezent, ab 7 Tagen orange */
-        .ticket-age { color: #8a847b; font-size: 12px; }
-        .ticket-age.old { color: var(--aucom-orange); font-weight: 700; }
+        /* Sekundaere Kartensteuerung einklappbar ("Mehr") -> ruhige Ruheliste */
+        .more-controls { flex-basis: 100%; }
+        .more-controls > summary {
+            list-style: none; cursor: pointer;
+            font-size: 11px; color: var(--aucom-grey);
+            text-transform: uppercase; letter-spacing: 0.04em;
+        }
+        .more-controls > summary::-webkit-details-marker { display: none; }
+        .more-controls > summary::before { content: "\25B8  "; }
+        .more-controls[open] > summary::before { content: "\25BE  "; }
+        .more-controls[open] > summary { margin-bottom: 10px; }
+        .more-controls .control-group {
+            display: flex; gap: 16px; flex-wrap: wrap;
+        }
 
-        /* Klickbare Stat-Kacheln (Filter-Shortcut) */
-        .stat-box.clickable { cursor: pointer; transition: opacity 0.15s; }
-        .stat-box.clickable:hover { opacity: 0.88; }
+        /* Prioritaets-Legende: der Streifen-Breitencode erklaert sich sonst nicht */
+        .prio-legend {
+            display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
+            margin-bottom: 16px; font-size: 12px; color: var(--aucom-grey);
+        }
+        .prio-legend .item { display: flex; align-items: center; gap: 6px; }
+        .prio-legend .bar { display: inline-block; height: 14px; border-radius: 2px; }
+        .prio-legend .bar.niedrig  { width: 4px;  background: #cfcac3; }
+        .prio-legend .bar.mittel   { width: 9px;  background: var(--aucom-grey); }
+        .prio-legend .bar.hoch     { width: 15px; background: var(--aucom-orange); }
+        .prio-legend .bar.dringend { width: 22px; background: var(--aucom-orange); }
+
+        /* Toast: Bestaetigung/Undo/Fehler bei Inline-Aenderungen (harden) */
+        .toast-wrap {
+            position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+            display: flex; flex-direction: column; gap: 8px; z-index: 1000;
+            align-items: center;
+        }
+        .toast {
+            background: var(--aucom-grey); color: var(--white);
+            border-radius: 4px; padding: 10px 14px; font-size: 13px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            display: flex; align-items: center; gap: 12px;
+        }
+        .toast.error { background: var(--aucom-orange); }
+        .toast button {
+            background: transparent; color: var(--white);
+            border: 1px solid rgba(255,255,255,0.6); border-radius: 4px;
+            padding: 3px 10px; font-family: inherit; font-size: 12px;
+            font-weight: 700; cursor: pointer;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .toast { animation: toast-in 0.2s ease-out; }
+        }
+        @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+
+        /* Alters-Anzeige (v0.9.0): dezent, ab 7 Tagen orange */
+        .ticket-age { color: var(--aucom-grey); font-size: 12px; }
+        .ticket-age.old { color: var(--aucom-orange); font-weight: 700; }
 
         @media (max-width: 768px) {
             .main-content {
                 grid-template-columns: 1fr;
-            }
-
-            .summary {
-                grid-template-columns: 1fr 1fr;
             }
         }
 
@@ -508,7 +559,7 @@
 
         .modal {
             background: var(--white);
-            border-radius: 6px;
+            border-radius: 4px;
             width: 100%; max-width: 680px;
             box-shadow: 0 10px 40px rgba(0,0,0,0.28);
             overflow: hidden;
@@ -541,7 +592,7 @@
         }
         .modal-title-edit:hover { border-color: #cfcac3; background: var(--white); }
         .modal-title-edit:focus { outline: none; border-color: var(--aucom-orange); background: var(--white); }
-        .modal-meta { font-size: 13px; color: #6f685f; margin-top: 4px; }
+        .modal-meta { font-size: 13px; color: var(--aucom-grey); margin-top: 4px; }
 
         .modal-close {
             background: transparent; border: none;
@@ -606,14 +657,14 @@
             font-size: 14px; color: var(--black); cursor: pointer;
         }
         .ruecksprache-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex: none; }
-        .ruecksprache-time { font-size: 12px; color: #8a847b; }
+        .ruecksprache-time { font-size: 12px; color: var(--aucom-grey); }
 
         /* Schritte */
         .step-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
         .step-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex: none; }
         .step-row .step-text { flex: 1; }
-        .step-row.done .step-text { text-decoration: line-through; color: #8a847b; }
-        .step-time { font-size: 11px; color: #8a847b; white-space: nowrap; flex: none; }
+        .step-row.done .step-text { text-decoration: line-through; color: var(--aucom-grey); }
+        .step-time { font-size: 11px; color: var(--aucom-grey); white-space: nowrap; flex: none; }
 
         .row-del {
             background: transparent; border: none; color: #b9b3aa;
@@ -634,8 +685,24 @@
         .comment-box .comment-text { min-height: 60px; resize: vertical; }
         .comment-meta {
             display: flex; justify-content: space-between; align-items: center;
-            font-size: 11px; color: #8a847b; margin-top: 3px;
+            font-size: 11px; color: var(--aucom-grey); margin-top: 3px;
         }
+        .comment-ro { white-space: pre-wrap; font-size: 14px; padding: 2px 0; }
+        /* Gespeicherte Kommentare klar nach Sichtbarkeit abheben */
+        .comment-ro-box { border-radius: 4px; padding: 8px 10px; }
+        .comment-ro-box.extern { border-left: 4px solid var(--aucom-orange);
+                                 background: #fdf1e9; }
+        .comment-ro-box.intern { border-left: 4px solid #cfcac3;
+                                 background: #f5f4f2; }
+        .comment-meta.top { margin-top: 0; margin-bottom: 4px; }
+        .cbadge { background: var(--aucom-orange); color: var(--white);
+                  border-radius: 3px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
+        .cbadge.int { background: #cfcac3; color: var(--aucom-grey); font-weight: 400; }
+        .ext-toggle { font-size: 12px; color: var(--aucom-grey); cursor: pointer; }
+        .c-send { background: var(--aucom-orange); color: var(--white); border: none;
+                  border-radius: 4px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+                  font-family: inherit; }
+        .c-send:hover { opacity: 0.9; }
 
         /* Bild-Anhänge */
         .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
@@ -676,8 +743,8 @@
             </div>
             {% endif %}
             {% if page == 'archiv' %}
-            <h1>📦 Archiv</h1>
-            <p>Erledigte und nicht lösbare Tickets</p>
+            <h1>🚫 Nicht lösbar</h1>
+            <p>Als nicht lösbar markierte Tickets</p>
             <div class="header-nav">
                 <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
                 <a href="/langzeitarchiv" class="btn-nav">🗄️ Langzeitarchiv</a>
@@ -686,47 +753,23 @@
             <h1>IT-Support Tickets</h1>
             <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
             <div class="header-nav">
-                <a href="/archiv" class="btn-nav">📦 Archiv ansehen</a>
+                <a href="/" class="btn-nav">🏠 Startseite</a>
+                <a href="/archiv" class="btn-nav">🚫 Nicht lösbar</a>
                 <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
-                <a href="/onboarding" class="btn-nav">🧑‍💼 Onboarding</a>
+                <a href="/onboarding" class="btn-nav">🧑‍💼 Onboarding<span class="cnt" id="count-onboarding">0</span></a>
+                <a href="/offboarding" class="btn-nav">👋 Offboarding<span class="cnt" id="count-offboarding">0</span></a>
             </div>
             {% endif %}
-
-            <div class="summary" id="summary">
-                <div class="stat-box">
-                    <div class="number" id="total-tickets">0</div>
-                    <div class="label">Gesamt</div>
-                </div>
-                <div class="stat-box stat-fehler">
-                    <div class="number" id="count-fehler">0</div>
-                    <div class="label">⚠️ Fehler</div>
-                </div>
-                <div class="stat-box stat-aufgabe">
-                    <div class="number" id="count-aufgabe">0</div>
-                    <div class="label">🗒️ Aufgaben</div>
-                </div>
-                {% if page != 'archiv' %}
-                <div class="stat-box clickable" onclick="setQuickFilter('frei')"
-                     title="Klick filtert auf nicht zugewiesene Tickets">
-                    <div class="number" id="count-unassigned">0</div>
-                    <div class="label">📥 Nicht zugewiesen</div>
-                </div>
-                <div class="stat-box clickable" onclick="setQuickFilter('meine')"
-                     title="Klick filtert auf meine Tickets">
-                    <div class="number" id="count-mine">0</div>
-                    <div class="label">👤 Meine offenen</div>
-                </div>
-                {% endif %}
-            </div>
         </header>
 
         <div class="main-content">
             <div class="filter-panel">
-                {% if page == 'archiv' %}<h3>🔎 Filter</h3>{% else %}<h3>🔧 Neues Ticket & Filter</h3>{% endif %}
+                {% if page == 'archiv' %}<h3 class="panel-title">🔎 Filter</h3>{% else %}<h3 class="panel-title">🔧 Aktionen &amp; Filter</h3>{% endif %}
 
                 {% if page != 'archiv' %}
-                <div class="add-ticket-form">
-                    <h4 style="margin-bottom: 12px; color: var(--aucom-grey);">Neues Ticket erstellen</h4>
+                <details class="add-ticket-details">
+                    <summary class="filter-summary">➕ Neues Ticket erstellen</summary>
+                    <div class="add-ticket-form">
                     <div class="form-group">
                         <label>Nutzer</label>
                         <input type="text" id="testUser" placeholder="z.B. Max Mustermann">
@@ -756,7 +799,8 @@
                         <textarea id="testMessage" placeholder="z.B. Das Programm läuft nicht..."></textarea>
                     </div>
                     <button class="btn" onclick="addTestTicket()">Ticket hinzufügen</button>
-                </div>
+                    </div>
+                </details>
                 {% endif %}
 
                 <div class="filter-section">
@@ -775,25 +819,25 @@
                     </select>
                 </div>
 
-                <div class="filter-section">
-                    <h3>Nach Status</h3>
+                <details class="filter-section" open>
+                    <summary class="filter-summary">Nach Status</summary>
                     <div id="statusFilters"></div>
-                </div>
+                </details>
 
-                <div class="filter-section">
-                    <h3>Nach Art</h3>
+                <details class="filter-section">
+                    <summary class="filter-summary">Nach Art</summary>
                     <div id="typFilters"></div>
-                </div>
+                </details>
 
-                <div class="filter-section">
-                    <h3>Nach Priorität</h3>
+                <details class="filter-section">
+                    <summary class="filter-summary">Nach Priorität</summary>
                     <div id="prioFilters"></div>
-                </div>
+                </details>
 
-                <div class="filter-section">
-                    <h3>Nach Bearbeiter</h3>
+                <details class="filter-section">
+                    <summary class="filter-summary">Nach Bearbeiter</summary>
                     <div id="bearbeiterFilters"></div>
-                </div>
+                </details>
 
                 <details class="filter-section">
                     <summary class="filter-summary">Nach Nutzer</summary>
@@ -811,13 +855,19 @@
             <div class="tickets-panel">
                 {% if page != 'archiv' %}
                 <div class="quick-chips" id="quickChips">
-                    <button class="chip active" data-chip="alle" onclick="setQuickFilter('alle')">Alle</button>
-                    <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">👤 Meine</button>
-                    <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">📥 Nicht zugewiesen</button>
+                    <button class="chip active" data-chip="alle" onclick="setQuickFilter('alle')">Alle<span class="cnt" id="chip-count-alle"></span></button>
+                    <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">👤 Meine<span class="cnt" id="chip-count-mine"></span></button>
+                    <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">📥 Nicht zugewiesen<span class="cnt" id="chip-count-frei"></span></button>
+                </div>
+                <div class="prio-legend" title="Der linke Balken einer Karte zeigt die Priorität – breiter = dringender">
+                    <span class="item"><span class="bar niedrig"></span>Niedrig</span>
+                    <span class="item"><span class="bar mittel"></span>Mittel</span>
+                    <span class="item"><span class="bar hoch"></span>Hoch</span>
+                    <span class="item"><span class="bar dringend"></span>Dringend</span>
                 </div>
                 {% endif %}
                 <div id="ticketsContainer">
-                    <p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>
+                    <p style="text-align: center; color: var(--aucom-grey);">Keine Tickets vorhanden...</p>
                 </div>
             </div>
         </div>
@@ -825,9 +875,11 @@
 
     <footer class="app-version">Version {{ app_version }}</footer>
 
+    <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
     <!-- Ticket-Detail-Popup (v0.1.4) -->
     <div class="modal-overlay" id="ticketModal" onclick="if(event.target===this)closeModal()">
-        <div class="modal{% if page == 'archiv' %} readonly{% endif %}" role="dialog" aria-modal="true">
+        <div class="modal{% if page == 'archiv' %} readonly{% endif %}" role="dialog" aria-modal="true" aria-label="Ticket-Details" tabindex="-1">
             <div class="modal-head" id="modalHead"></div>
             <div class="modal-body" id="modalBody"></div>
         </div>
@@ -994,17 +1046,15 @@
 
         function updateSummary(summary) {
             lastSummary = summary;
-            const byTyp = summary.by_typ || {};
-            document.getElementById('total-tickets').textContent = summary.total;
-            document.getElementById('count-fehler').textContent = byTyp['Fehler'] || 0;
-            document.getElementById('count-aufgabe').textContent = byTyp['Aufgabe'] || 0;
 
-            // Triage-Kacheln (nur Dashboard): nicht zugewiesen / eigene Tickets
+            // Live-Zaehler auf den Filter-Chips (Dashboard): alle / eigene / frei
             const byBearb = summary.by_bearbeiter || {};
-            const unassignedEl = document.getElementById('count-unassigned');
-            if (unassignedEl) unassignedEl.textContent = byBearb[''] || 0;
-            const mineEl = document.getElementById('count-mine');
-            if (mineEl) mineEl.textContent = (CURRENT_USER_NAME && byBearb[CURRENT_USER_NAME]) || 0;
+            const byStatus = summary.by_status || {};
+            const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
+            const setCnt = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
+            setCnt('chip-count-alle', total);
+            setCnt('chip-count-mine', (CURRENT_USER_NAME && byBearb[CURRENT_USER_NAME]) || 0);
+            setCnt('chip-count-frei', byBearb[''] || 0);
 
             renderFilters(summary);
         }
@@ -1028,7 +1078,7 @@
             const statusEl = document.getElementById('statusFilters');
             if (statusEl) {
                 const byStatus = summary.by_status || {};
-                const statusList = PAGE === 'archiv' ? ARCHIV_STATUS : OPEN_STATUS;
+                const statusList = PAGE === 'archiv' ? ['Nicht lösbar'] : OPEN_STATUS;
                 statusEl.innerHTML = statusList.map(s => {
                     const checked = activeFilters.status.has(s) ? ' checked' : '';
                     const e = escapeHtml(s);
@@ -1048,7 +1098,7 @@
                     `data-value="${e}"> ${TYP_ICON[t] || ''} ${e} (${byTyp[t] || 0})</label>`;
             }).join('');
             document.getElementById('typFilters').innerHTML =
-                typHTML || '<p style="color: #999; font-size: 12px;">Keine Arten</p>';
+                typHTML || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Arten</p>';
 
             // Prioritäts-Filter aus der festen Prioritätenliste (mit Anzahl)
             const byPrio = summary.by_prioritaet || {};
@@ -1060,12 +1110,12 @@
                     `data-value="${e}"> ${e} (${byPrio[p] || 0})</label>`;
             }).join('');
             document.getElementById('prioFilters').innerHTML =
-                prioHTML || '<p style="color: #999; font-size: 12px;">Keine Prioritäten</p>';
+                prioHTML || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Prioritäten</p>';
 
             document.getElementById('errorFilters').innerHTML =
-                buildFilter('error', summary.by_error) || '<p style="color: #999; font-size: 12px;">Kein Betreff</p>';
+                buildFilter('error', summary.by_error) || '<p style="color: var(--aucom-grey); font-size: 12px;">Kein Betreff</p>';
             document.getElementById('userFilters').innerHTML =
-                buildFilter('user', summary.by_user) || '<p style="color: #999; font-size: 12px;">Keine Nutzer</p>';
+                buildFilter('user', summary.by_user) || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Nutzer</p>';
 
             // Bearbeiter-Filter aus der festen Bearbeiter-Liste + "Nicht zugewiesen"
             const byBearb = summary.by_bearbeiter || {};
@@ -1078,7 +1128,7 @@
                     `data-value="${v}"> ${escapeHtml(label)} (${byBearb[value] || 0})</label>`;
             }).join('');
             document.getElementById('bearbeiterFilters').innerHTML =
-                bearbHTML || '<p style="color: #999; font-size: 12px;">Keine Bearbeiter</p>';
+                bearbHTML || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Bearbeiter</p>';
         }
 
         function passesFilter(ticket) {
@@ -1157,7 +1207,7 @@
                                 </select>
                             </label>`;
             return `
-                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" onclick="openTicketModal('${ticket.id}', event)">
+                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" role="button" tabindex="0" aria-label="Ticket ${Number.isInteger(ticket.nr) ? '#' + ticket.nr : ''} ${escapeHtml(ticket.fehler || '')} – Details öffnen" onclick="openTicketModal('${ticket.id}', event)" onkeydown="cardKey(event, '${ticket.id}')">
                         <div class="ticket-header">
                             <div>
                                 ${nrBadge}
@@ -1169,35 +1219,44 @@
                             </div>
                             <div class="ticket-actions">${renderActions(ticket)}</div>
                         </div>
-                        <div class="ticket-error">${escapeHtml(ticket.fehler)}</div>
+                        <div class="ticket-subject">${escapeHtml(ticket.fehler)}</div>
                         <div class="ticket-message">${escapeHtml(ticket.nachricht)}</div>
-                        <div class="ticket-controls">
+                        <div class="ticket-controls">${PAGE === 'archiv' ? `
                             <label class="control">
                                 <span>Art</span>
-                                <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">
-                                    ${buildOptions(config.typen, typ, null)}
-                                </select>
+                                <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">${buildOptions(config.typen, typ, null)}</select>
                             </label>
                             <label class="control">
                                 <span>Priorität</span>
-                                <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">
-                                    ${buildOptions(config.prioritaeten, ticket.prioritaet, null)}
-                                </select>
+                                <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">${buildOptions(config.prioritaeten, ticket.prioritaet, null)}</select>
                             </label>
+                            <label class="control">
+                                <span>Bearbeiter</span>
+                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}</select>
+                            </label>` : `
                             ${statusControl}
                             <label class="control">
                                 <span>Bearbeiter</span>
-                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">
-                                    ${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}
-                                </select>
+                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}</select>
                             </label>
-                            ${PAGE === 'archiv' ? '' : `<label class="control">
-                                <span>Mitbearbeiter</span>
-                                <select onchange="addMitbearbeiter('${ticket.id}', this.value); this.value='';">
-                                    ${buildAddOptions(config.bearbeiter, ticket.mitbearbeiter)}
-                                </select>
-                            </label>
-                            ${(ticket.mitbearbeiter || []).length ? `<div class="mb-chips">${mitbearbeiterChips(ticket)}</div>` : ''}`}
+                            <details class="more-controls">
+                                <summary>Mehr (Art, Priorität, Mitbearbeiter)</summary>
+                                <div class="control-group">
+                                    <label class="control">
+                                        <span>Art</span>
+                                        <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">${buildOptions(config.typen, typ, null)}</select>
+                                    </label>
+                                    <label class="control">
+                                        <span>Priorität</span>
+                                        <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">${buildOptions(config.prioritaeten, ticket.prioritaet, null)}</select>
+                                    </label>
+                                    <label class="control">
+                                        <span>Mitbearbeiter</span>
+                                        <select onchange="addMitbearbeiter('${ticket.id}', this.value); this.value='';">${buildAddOptions(config.bearbeiter, ticket.mitbearbeiter)}</select>
+                                    </label>
+                                    ${(ticket.mitbearbeiter || []).length ? `<div class="mb-chips">${mitbearbeiterChips(ticket)}</div>` : ''}
+                                </div>
+                            </details>`}
                         </div>
                     </div>`;
         }
@@ -1206,7 +1265,7 @@
             const container = document.getElementById('ticketsContainer');
 
             if (Object.keys(grouped).length === 0) {
-                commitRender(container, '<p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>');
+                commitRender(container, '<p style="text-align: center; color: var(--aucom-grey);">Keine Tickets vorhanden...</p>');
                 return;
             }
 
@@ -1246,7 +1305,7 @@
             }
 
             commitRender(container, html ||
-                '<p style="text-align: center; color: #999;">Keine Tickets für die gewählten Filter.</p>');
+                '<p style="text-align: center; color: var(--aucom-grey);">Keine Tickets für die gewählten Filter.</p>');
         }
 
         function formatDate(dateStr) {
@@ -1291,6 +1350,7 @@
         function mitbearbeiterChips(ticket) {
             return (ticket.mitbearbeiter || []).map((m, i) =>
                 `<span class="mb-chip">${escapeHtml(m)}<button type="button" ` +
+                `aria-label="Mitbearbeiter ${escapeHtml(m)} entfernen" ` +
                 `onclick="event.stopPropagation(); removeMitbearbeiterAt('${ticket.id}', ${i})">×</button></span>`
             ).join('');
         }
@@ -1310,7 +1370,46 @@
             updateTicket(id, 'mitbearbeiter', cur);
         }
 
+        // Enter/Space auf einer Ticketkarte oeffnet das Detail-Modal – aber nur,
+        // wenn die Karte selbst den Fokus hat (nicht ein inneres Bedienelement).
+        function cardKey(e, id) {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                e.preventDefault();
+                openTicketModal(id, e);
+            }
+        }
+
+        // Toast: kurze Bestaetigung/Undo/Fehler bei Inline-Aenderungen (harden).
+        let toastTimer = null;
+        function showToast(msg, opts = {}) {
+            const wrap = document.getElementById('toastWrap');
+            if (!wrap) return;
+            wrap.textContent = '';
+            const el = document.createElement('div');
+            el.className = 'toast' + (opts.error ? ' error' : '');
+            const span = document.createElement('span');
+            span.textContent = msg;
+            el.appendChild(span);
+            if (opts.undo) {
+                const btn = document.createElement('button');
+                btn.textContent = 'Rückgängig';
+                btn.onclick = () => { wrap.textContent = ''; opts.undo(); };
+                el.appendChild(btn);
+            }
+            wrap.appendChild(el);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { wrap.textContent = ''; }, opts.undo ? 7000 : 2500);
+        }
+
         async function updateTicket(id, field, value) {
+            // Bestaetigung vor dem (leicht versehentlichen) Archivieren.
+            if (field === 'status' && value === 'Nicht lösbar'
+                && !confirm('Ticket als „Nicht lösbar" markieren?')) {
+                loadTickets();  // Dropdown zuruecksetzen
+                return;
+            }
+            const before = findTicket(id);
+            const oldValue = before ? before[field] : undefined;
             try {
                 const response = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
@@ -1320,17 +1419,25 @@
                 if (response.ok) {
                     loadTickets();
                     loadSummary();
+                    // Undo nur fuer einfache Feldwechsel (nicht Status: dort greifen
+                    // Loesungspflicht / Nicht-loesbar-Bestaetigung).
+                    if (field !== 'status' && oldValue !== undefined) {
+                        showToast('Gespeichert.', { undo: () => updateTicket(id, field, oldValue) });
+                    } else {
+                        showToast('Gespeichert.');
+                    }
                 } else {
                     const data = await response.json().catch(() => ({}));
                     loadTickets();  // Dropdown auf tatsächlichen Stand zurücksetzen
                     if (field === 'status' && value === 'Erledigt') {
                         promptLoesung(id);  // führt zum Lösungsfeld statt nüchternem Alert
                     } else {
-                        alert(data.error || 'Änderung fehlgeschlagen.');
+                        showToast(data.error || 'Änderung fehlgeschlagen.', { error: true });
                     }
                 }
             } catch (error) {
                 console.error('Error updating ticket:', error);
+                showToast('Netzwerkfehler – nicht gespeichert.', { error: true });
             }
         }
 
@@ -1465,7 +1572,7 @@
                 return;
             }
             const chips = (modalState.mitbearbeiter || []).map((m, i) =>
-                `<span class="mb-chip">${escapeHtml(m)}<button type="button" onclick="removeModalMitbearbeiter(${i})">×</button></span>`
+                `<span class="mb-chip">${escapeHtml(m)}<button type="button" aria-label="Mitbearbeiter ${escapeHtml(m)} entfernen" onclick="removeModalMitbearbeiter(${i})">×</button></span>`
             ).join('');
             el.innerHTML = `
                 <h3>Mitbearbeiter <span style="font-weight:400;">(zusätzlich zum Bearbeiter)</span></h3>
@@ -1508,17 +1615,36 @@
                     id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null })),
                 kommentare: (ticket.kommentare || []).map(c => ({
                     id: c.id, text: c.text || '', zeit: c.zeit || null,
-                    autor: c.autor || null, bilder: (c.bilder || []).slice() }))
+                    autor: c.autor || null, bilder: (c.bilder || []).slice(),
+                    extern: !!c.extern }))
             };
             renderModal();
+            lastFocused = document.activeElement;
             document.getElementById('ticketModal').classList.add('open');
             document.body.style.overflow = 'hidden';
+            focusModal();
+        }
+
+        // Fokus-Verwaltung fuers Modal (a11y): Fokus hinein beim Oeffnen,
+        // zurueck zum Ausloeser beim Schliessen; Tab-Trap im Keydown-Handler.
+        let lastFocused = null;
+        function modalFocusables() {
+            const m = document.querySelector('#ticketModal .modal');
+            if (!m) return [];
+            return [...m.querySelectorAll('a[href], button, select, textarea, input, [tabindex]:not([tabindex="-1"])')]
+                .filter(el => !el.disabled && el.offsetParent !== null);
+        }
+        function focusModal() {
+            const f = modalFocusables();
+            (f[0] || document.querySelector('#ticketModal .modal')).focus();
         }
 
         function closeModal() {
             document.getElementById('ticketModal').classList.remove('open');
             document.body.style.overflow = '';
             modalState = null;
+            if (lastFocused && lastFocused.focus) lastFocused.focus();
+            lastFocused = null;
         }
 
         function renderModal() {
@@ -1538,7 +1664,7 @@
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
                     ${t.ansprechpartner ? `<div class="modal-meta">📞 Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
                 </div>
-                <button class="modal-close" onclick="closeModal()" title="Schließen">×</button>`;
+                <button class="modal-close" onclick="closeModal()" title="Schließen" aria-label="Dialog schließen">×</button>`;
 
             document.getElementById('modalBody').innerHTML = `
                 <div class="modal-section">
@@ -1726,29 +1852,41 @@
         }
 
         function fillComments() {
-            if (!READONLY && modalState.kommentare.length === 0) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
+            // Append-only: es gibt immer genau EINE leere Eingabezeile fuer einen
+            // neuen Kommentar; gespeicherte Kommentare sind unveraenderlich.
+            if (!READONLY && modalState.kommentare.filter(c => !c.zeit).length === 0) {
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null,
+                    autor: null, bilder: [], extern: false });
             }
-            const dis = READONLY ? 'disabled' : '';
             const boxes = modalState.kommentare.map(c => {
                 const idE = escapeHtml(c.id);
-                // Autor + Zeit gemeinsam im Span, damit commentBlur() beides in
-                // einem Zug aktualisieren kann (sonst fehlt der Autor bis zum Re-Render).
-                const stampTxt = c.zeit ? ((c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit))) : '';
-                const meta = `<span data-cstamp="${idE}">${stampTxt}</span>`;
-                const del = READONLY ? '' : `<button class="row-del" title="Kommentar entfernen" onclick="deleteComment('${idE}')">×</button>`;
-                const attach = READONLY ? '' : `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
+                const badge = c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
+                                       : '<span class="cbadge int">🔒 intern</span>';
+                if (c.zeit) {  // gespeichert -> unveraenderlich (kein Edit/Loeschen)
+                    const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
+                    const cls = c.extern ? 'comment-ro-box extern' : 'comment-ro-box intern';
+                    return `<div class="comment-box ${cls}">
+                        <div class="comment-meta top"><span>${badge}</span><span>${stamp}</span></div>
+                        <div class="comment-ro">${escapeHtml(c.text)}</div>
+                        ${renderThumbs(c.bilder || [], null)}
+                    </div>`;
+                }
+                if (READONLY) return '';
+                const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
+                const toggle = `<label class="ext-toggle"><input type="checkbox" ${c.extern ? 'checked' : ''}
+                                 onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar</label>`;
+                const send = `<button class="c-send" onclick="sendComment('${idE}')">Senden</button>`;
                 return `<div class="comment-box">
-                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info…" ${dis}
-                              oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')"
+                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
+                              oninput="setCommentText('${idE}', this.value)"
+                              onkeydown="commentKey(event, '${idE}')"
                               onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
                     ${renderThumbs(c.bilder || [], c.id)}
-                    <div class="comment-meta"><span>${meta}</span><span>${attach}${del}</span></div>
+                    <div class="comment-meta"><span>${toggle}${attach}</span><span>${send}</span></div>
                 </div>`;
             }).join('');
-            const addBtn = READONLY ? '' : `<button class="add-row" onclick="addComment()">+ Kommentar hinzufügen</button>`;
             document.getElementById('sec-comments').innerHTML =
-                `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}${addBtn}`;
+                `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}`;
         }
 
         async function uploadCommentImage(commentId, file) {
@@ -1800,33 +1938,34 @@
 
         function setCommentText(id, val) {
             const c = modalState.kommentare.find(x => x.id === id);
-            if (c) c.text = val;
+            if (c && !c.zeit) c.text = val;
         }
 
-        function addComment() {
-            let idx = modalState.kommentare.findIndex(c => !(c.text || '').trim() && !(c.bilder || []).length);
-            if (idx === -1) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
-                idx = modalState.kommentare.length - 1;
+        function setCommentExtern(id, val) {
+            const c = modalState.kommentare.find(x => x.id === id);
+            if (c && !c.zeit) c.extern = val;
+        }
+
+        function commentKey(ev, id) {
+            // Enter sendet, Shift+Enter fuegt eine neue Zeile ein.
+            if (ev.key === 'Enter' && !ev.shiftKey) {
+                ev.preventDefault();
+                sendComment(id);
             }
-            fillComments();
-            const boxes = document.querySelectorAll('#sec-comments .comment-text');
-            if (boxes[idx]) boxes[idx].focus();
         }
 
-        async function commentBlur(id) {
+        // Kommentare werden NICHT automatisch gespeichert (sonst sperrt die
+        // append-only-Regel sie, bevor der Sichtbar-Haken gesetzt ist). Erst
+        // hier - per Enter oder Senden-Button - wird der Entwurf uebermittelt.
+        async function sendComment(id) {
+            const c = modalState && modalState.kommentare.find(x => x.id === id);
+            if (!c || c.zeit) return;
+            if (!(c.text || '').trim() && !(c.bilder || []).length) return;
+            c.submit = true;                 // ab jetzt Teil des PATCH-Payloads
             await saveModal();
             if (!modalState) return;
-            const c = modalState.kommentare.find(x => x.id === id);
-            const el = document.querySelector(`[data-cstamp="${id}"]`);
-            // textContent (kein innerHTML) -> Autor wird sicher maskiert
-            if (el && c) el.textContent = c.zeit ? ((c.autor ? c.autor + ' · ' : '') + fmtStamp(c.zeit)) : '';
-        }
-
-        async function deleteComment(id) {
-            modalState.kommentare = modalState.kommentare.filter(x => x.id !== id);
+            // Nach dem Speichern: gesperrt darstellen + frische Eingabezeile.
             fillComments();
-            await saveModal();
         }
 
         // Sendet den vollständigen Detail-Zustand; Server vergibt Timestamps.
@@ -1853,8 +1992,13 @@
                     .filter(s => (s.text || '').trim())
                     .map(s => ({ id: s.id, text: s.text, done: s.done })),
                 kommentare: modalState.kommentare
+                    // Gespeicherte immer mitsenden; Entwuerfe nur, wenn explizit
+                    // gesendet (submit) - sonst wuerde ein anderer Auto-Save den
+                    // Entwurf verfrueht fixieren.
+                    .filter(c => c.zeit || c.submit)
                     .filter(c => (c.text || '').trim() || (c.bilder || []).length)
-                    .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [] }))
+                    .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [],
+                                 extern: !!c.extern }))
             };
             // Leere Nachricht nicht senden (Server lehnt sie ab); der letzte
             // gültige Text bleibt erhalten, bis wieder Text eingegeben wird.
@@ -1891,7 +2035,7 @@
             modalState.kommentare.forEach(c => {
                 const srv = srvCom[c.id];
                 if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null;
-                           c.bilder = (srv.bilder || []).slice(); }
+                           c.bilder = (srv.bilder || []).slice(); c.extern = !!srv.extern; }
             });
             modalState.ticket = Object.assign({}, modalState.ticket, updated);
         }
@@ -1919,7 +2063,8 @@
             (t.kommentare || []).forEach(c => {
                 if (!haveCom.has(c.id)) {
                     modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null,
-                                                 autor: c.autor || null, bilder: (c.bilder || []).slice() });
+                                                 autor: c.autor || null, bilder: (c.bilder || []).slice(),
+                                                 extern: !!c.extern });
                     comAdded = true;
                 }
             });
@@ -1929,7 +2074,14 @@
         }
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && modalState) closeModal();
+            if (e.key === 'Escape' && modalState) { closeModal(); return; }
+            if (e.key === 'Tab' && modalState) {
+                const f = modalFocusables();
+                if (!f.length) return;
+                const first = f[0], last = f[f.length - 1];
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
         });
 
         setInterval(() => {
@@ -1951,6 +2103,25 @@
             loadTickets();
             loadSummary();
         });
+
+        // Offene On-/Offboarding-Faelle fuer die Dashboard-Kacheln (nur main).
+        async function loadModuleCounts() {
+            const obEl = document.getElementById('count-onboarding');
+            const offEl = document.getElementById('count-offboarding');
+            if (!obEl && !offEl) return;
+            const openCount = list => list.filter(x => x.status !== 'Erledigt').length;
+            try {
+                if (obEl) {
+                    const r = await apiFetch('/api/onboarding');
+                    if (r.ok) obEl.textContent = openCount(await r.json());
+                }
+                if (offEl) {
+                    const r = await apiFetch('/api/offboarding');
+                    if (r.ok) offEl.textContent = openCount(await r.json());
+                }
+            } catch (e) { /* Kacheln bleiben auf 0 */ }
+        }
+        loadModuleCounts();
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>

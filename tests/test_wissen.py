@@ -76,3 +76,58 @@ def test_wissen_durchsucht_langzeitarchiv(client):
     dev.db.copy_to_archive([archived])
     hits = client.get("/api/wissen?q=Split-Tunnel").get_json()
     assert any(h["id"] == "arch-wissen-1" for h in hits)
+
+
+def test_wissen_findet_per_melder(client):
+    t = _create(client, user="Sondermelder", message="Drucker klemmt")
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"status": "Erledigt", "loesung": "Papierstau entfernt."})
+    hits = client.get("/api/wissen?q=Sondermelder").get_json()
+    assert any(h["id"] == t["id"] for h in hits)
+
+
+def test_wissen_findet_per_bearbeiter(client):
+    t = _create(client, message="Drucker klemmt")
+    client.patch(f"/api/tickets/{t['id']}", json={"bearbeiter": "Moritz"})
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"status": "Erledigt", "loesung": "Papierstau entfernt."})
+    hits = client.get("/api/wissen?q=Moritz").get_json()
+    assert any(h["id"] == t["id"] for h in hits)
+
+
+def test_wissen_findet_per_mitbearbeiter(client):
+    t = _create(client, message="Drucker klemmt")
+    client.patch(f"/api/tickets/{t['id']}", json={"mitbearbeiter": ["Tobias"]})
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"status": "Erledigt", "loesung": "Papierstau entfernt."})
+    hits = client.get("/api/wissen?q=Tobias").get_json()
+    assert any(h["id"] == t["id"] for h in hits)
+
+
+def test_wissen_liefert_volle_ticketdaten(client):
+    t = _create(client, message="Drucker klemmt hinten")
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"bearbeiter": "Moritz", "mitbearbeiter": ["Tobias"]})
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"status": "Erledigt", "loesung": "Papierstau entfernt."})
+    hit = next(h for h in client.get("/api/wissen").get_json() if h["id"] == t["id"])
+    assert hit["nachricht"] == "Drucker klemmt hinten"
+    assert hit["bearbeiter"] == "Moritz"
+    assert hit["mitbearbeiter"] == ["Tobias"]
+    assert hit["status"] == "Erledigt"
+    for f in ("bilder", "schritte", "kommentare"):
+        assert f in hit
+    assert hit["archiviert"] is False
+
+
+def test_wissen_archiv_hit_ist_markiert(client):
+    archived = {
+        "id": "arch-wissen-2", "nr": 9998, "status": "Erledigt",
+        "fehler": "VPN weg", "nachricht": "VPN bricht ab",
+        "loesung": "Split-Tunnel deaktiviert.", "nutzer": "Erika",
+        "datum": "2026-01-01T10:00:00", "typ": "Fehler",
+    }
+    dev.db.copy_to_archive([archived])
+    hit = next(h for h in client.get("/api/wissen?q=Split-Tunnel").get_json()
+               if h["id"] == "arch-wissen-2")
+    assert hit["archiviert"] is True

@@ -6,6 +6,100 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Geändert
+- Dashboard-Überarbeitung (aus `/impeccable critique`): Tastaturbedienung
+  (Ticket-Karten und Kacheln fokussier-/auslösbar, Modal mit Focus-Trap und
+  Fokus-Rückgabe, `aria-label`s, sichtbarer Fokusring); Meta-Text auf
+  kontraststarkes AuCom-Grau; ruhigere Ruheliste (Neues-Ticket-Formular und
+  Sekundärfilter einklappbar, Karten zeigen nur noch Status + Bearbeiter, Rest
+  unter „Mehr"); Undo-Toast und sichtbare Fehlermeldungen bei Inline-Änderungen,
+  Rückfrage vor „Nicht lösbar"; Prioritäts-Legende; Radius-Vereinheitlichung.
+
+## [1.4.1] – 2026-07-21
+
+Selfservice-Ansicht für Melder und intern/extern getrennte Ticket-Kommentare.
+
+### Hinzugefügt
+- **„Meine Tickets"** (`/meine`, für jeden angemeldeten Nutzer): eigene
+  gemeldete Tickets mit Bearbeitungsstatus, Lösung, Bearbeiter, eigenen
+  Screenshots und dem sichtbaren Kommentarverlauf. Zuordnung über den
+  Anzeigenamen. Neuer Button auf der Startseite.
+- **Externe Kommentare durch den Melder**: der Melder kann eine Rückmeldung an
+  die IT schreiben (`POST /api/meine/tickets/<id>/kommentar`); die zugewiesenen
+  Bearbeiter werden per **Teams-Karte** (@Mention) über den bestehenden Webhook
+  benachrichtigt.
+- **intern/extern-Kennzeichnung** je Ticket-Kommentar: das Team markiert
+  Kommentare pro Eintrag als „für Melder sichtbar" (Default **intern**). Der
+  Melder sieht nur **externe** und **eigene** Kommentare, nie interne Notizen.
+
+### Geändert
+- **Ticket-Kommentare sind nach dem Speichern unveränderlich** (append-only):
+  bestehende Kommentare lassen sich nicht mehr bearbeiten oder löschen
+  (rückwirkend auch für den Bestand); nur neue kommen hinzu. Bestehende
+  Kommentare gelten als intern.
+- Kommentare werden **nicht mehr automatisch beim Verlassen des Feldes**
+  gespeichert, sondern erst per **Enter** oder **Senden-Button** (Shift+Enter =
+  neue Zeile) — so lässt sich der „für Melder sichtbar"-Haken setzen, bevor die
+  append-only-Sperre greift.
+
+## [1.4.0] – 2026-07-21
+
+Ausbau der Wissensdatenbank und Schärfung der Archiv-Ansicht.
+
+### Hinzugefügt
+- Wissensdatenbank: Klick auf einen Treffer öffnet einen **Detail-Dialog** (wie
+  im Langzeitarchiv) mit Nachricht, Bildern, Schritten, Kommentaren und
+  Metadaten (Melder, Bearbeiter, Typ, Status, Zeitstempel). `/api/wissen`
+  liefert dafür die vollen Ticketdaten.
+
+### Geändert
+- Wissensdatenbank: die Suche berücksichtigt zusätzlich **Melder** und
+  **Bearbeiter** (inkl. Mitbearbeiter); der Suchfeld-Platzhalter nennt die neuen
+  Felder.
+- Archiv-Ansicht (`/archiv`) zeigt nur noch Tickets mit Status **„Nicht lösbar"**
+  und heißt entsprechend **„Nicht lösbar"** (Dashboard-Button, Seitentitel,
+  „Zurück"-Link im Langzeitarchiv). **Erledigte** Tickets sind stattdessen über
+  die **Wissensdatenbank** auffindbar. Der 90-Tage-Sweep ins Langzeitarchiv
+  (Erledigt *und* Nicht lösbar) und der Lösch-Button bleiben unverändert.
+
+## [1.3.1] – 2026-07-21
+
+Kleinere Anpassungen aus der TODO-Liste vor dem Merge nach `main`.
+
+### Geändert
+- Onboarding: die Felder **„Mitgliedschaft in welchen Teams?"** und
+  **„Sonstige Informationen"** sind in der Default-Feldliste jetzt **optional**
+  (Pflicht je Feld bleibt im Admin-Editor einstellbar).
+- Dashboard: Button **„Archiv ansehen"** heißt jetzt **„Archivierte Tickets"**.
+
+### Entfernt
+- Dashboard: die Kachel **„Gesamt"** (Gesamtzahl der Tickets); die übrigen vier
+  Kacheln rücken nach.
+- Offboarding: die Felder **Ansprechpartner** und **Deadline** pro Aufgabe
+  (Datenmodell, Fall-Ansicht und Vorlagen-Editor); die **Notiz** bleibt.
+
+## [1.3.0] – 2026-07-17
+
+Neues Offboarding-Modul (App-interner Ersatz für den SharePoint-„Offboarding
+Planner IT") und Langzeitarchivierung für On- und Offboarding.
+
+### Hinzugefügt
+- **Offboarding-Modul** (`/offboarding`, nur Team/Admin): Checkliste je
+  austretender Person, deren Aufgaben aus einer **admin-editierbaren Vorlage**
+  (`/offboarding/vorlage`) kommen. Pro Aufgabe abhakbar mit Notiz,
+  Ansprechpartner und Deadline; der **Gesamt-Status** (Offen / In Bearbeitung /
+  Erledigt) wird aus dem Fortschritt abgeleitet. Default-Vorlage aus dem
+  bisherigen Planner übernommen.
+- **Dashboard-Kacheln** „🧑‍💼 Onboarding" und „👋 Offboarding" (mit Zahl offener
+  Fälle) als Einstieg.
+
+### Geändert
+- **Langzeitarchiv** umfasst jetzt auch **On- und Offboarding**: erledigte Fälle
+  wandern – wie Tickets – nach 90 Tagen nach `archive.db`. Bestehende erledigte
+  Onboardings werden dafür einmalig gestempelt.
+- Dashboard: die Zählerkacheln „Fehler" und „Aufgaben" wurden durch die
+  On-/Offboarding-Kacheln ersetzt; der bisherige Onboarding-Nav-Button entfällt.
+
 ## [1.2.0] – 2026-07-16
 
 Großes Funktions-Release: neues Onboarding-Modul, E-Mail-Benachrichtigungen,

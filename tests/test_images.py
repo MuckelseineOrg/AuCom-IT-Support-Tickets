@@ -109,7 +109,9 @@ def _patch_comments(client, ticket_id, comments):
                         json={"kommentare": comments})
 
 
-def test_comment_keeps_image_reference_and_deletes_on_remove(client):
+def test_comment_image_survives_delete_attempt(client):
+    """Append-only (v1.4.1): ein gespeicherter Kommentar kann per PATCH nicht
+    entfernt werden, sein Bild bleibt also erhalten."""
     t = _make_ticket()
     up = _upload(client, t["id"], kommentar_id="c-bild")
     att_id = up.get_json()["id"]
@@ -120,19 +122,22 @@ def test_comment_keeps_image_reference_and_deletes_on_remove(client):
     saved = resp.get_json()["kommentare"]
     assert saved[0]["bilder"] == [att_id]  # bildonly-Kommentar bleibt
 
-    resp = _patch_comments(client, t["id"], [])  # Kommentar geloescht
+    resp = _patch_comments(client, t["id"], [])  # Loeschversuch -> no-op
     assert resp.status_code == 200
-    assert client.get(f"/api/bilder/{att_id}").status_code == 404
+    assert any(c["id"] == "c-bild" for c in resp.get_json()["kommentare"])
+    assert client.get(f"/api/bilder/{att_id}").status_code == 200
 
 
-def test_removing_image_ref_deletes_attachment(client):
+def test_removing_image_ref_is_noop_on_saved_comment(client):
+    """Append-only: das Editieren eines gespeicherten Kommentars (hier: Bild-Ref
+    entfernen) ist wirkungslos; das Bild bleibt."""
     t = _make_ticket()
     att_id = _upload(client, t["id"], kommentar_id="c2").get_json()["id"]
     _patch_comments(client, t["id"],
                     [{"id": "c2", "text": "mit bild", "bilder": [att_id]}])
     _patch_comments(client, t["id"],
                     [{"id": "c2", "text": "mit bild", "bilder": []}])
-    assert client.get(f"/api/bilder/{att_id}").status_code == 404
+    assert client.get(f"/api/bilder/{att_id}").status_code == 200
 
 
 def test_unknown_image_refs_are_dropped(client):

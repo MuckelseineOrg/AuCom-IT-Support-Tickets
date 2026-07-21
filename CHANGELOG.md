@@ -6,6 +6,15 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Geändert
+- Dashboard-Überarbeitung (aus `/impeccable critique`): Tastaturbedienung
+  (Ticket-Karten und Kacheln fokussier-/auslösbar, Modal mit Focus-Trap und
+  Fokus-Rückgabe, `aria-label`s, sichtbarer Fokusring); Meta-Text auf
+  kontraststarkes AuCom-Grau; ruhigere Ruheliste (Neues-Ticket-Formular und
+  Sekundärfilter einklappbar, Karten zeigen nur noch Status + Bearbeiter, Rest
+  unter „Mehr"); Undo-Toast und sichtbare Fehlermeldungen bei Inline-Änderungen,
+  Rückfrage vor „Nicht lösbar"; Prioritäts-Legende; Radius-Vereinheitlichung.
+
 ## [1.4.1] – 2026-07-21
 
 Selfservice-Ansicht für Melder und intern/extern getrennte Ticket-Kommentare.

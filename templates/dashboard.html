@@ -641,6 +641,10 @@
                   border-radius: 3px; font-size: 11px; padding: 1px 6px; }
         .cbadge.int { background: #cfcac3; color: var(--aucom-grey); }
         .ext-toggle { font-size: 12px; color: var(--aucom-grey); cursor: pointer; }
+        .c-send { background: var(--aucom-orange); color: var(--white); border: none;
+                  border-radius: 4px; padding: 5px 12px; font-size: 12px; cursor: pointer;
+                  font-family: inherit; }
+        .c-send:hover { opacity: 0.9; }
 
         /* Bild-Anhänge */
         .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
@@ -1747,12 +1751,14 @@
                 const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
                 const toggle = `<label class="ext-toggle"><input type="checkbox" ${c.extern ? 'checked' : ''}
                                  onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar</label>`;
+                const send = `<button class="c-send" onclick="sendComment('${idE}')">Senden</button>`;
                 return `<div class="comment-box">
-                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info…"
-                              oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')"
+                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
+                              oninput="setCommentText('${idE}', this.value)"
+                              onkeydown="commentKey(event, '${idE}')"
                               onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
                     ${renderThumbs(c.bilder || [], c.id)}
-                    <div class="comment-meta"><span>${toggle}</span><span>${attach}</span></div>
+                    <div class="comment-meta"><span>${toggle}${attach}</span><span>${send}</span></div>
                 </div>`;
             }).join('');
             document.getElementById('sec-comments').innerHTML =
@@ -1816,12 +1822,26 @@
             if (c && !c.zeit) c.extern = val;
         }
 
-        async function commentBlur(id) {
+        function commentKey(ev, id) {
+            // Enter sendet, Shift+Enter fuegt eine neue Zeile ein.
+            if (ev.key === 'Enter' && !ev.shiftKey) {
+                ev.preventDefault();
+                sendComment(id);
+            }
+        }
+
+        // Kommentare werden NICHT automatisch gespeichert (sonst sperrt die
+        // append-only-Regel sie, bevor der Sichtbar-Haken gesetzt ist). Erst
+        // hier - per Enter oder Senden-Button - wird der Entwurf uebermittelt.
+        async function sendComment(id) {
+            const c = modalState && modalState.kommentare.find(x => x.id === id);
+            if (!c || c.zeit) return;
+            if (!(c.text || '').trim() && !(c.bilder || []).length) return;
+            c.submit = true;                 // ab jetzt Teil des PATCH-Payloads
             await saveModal();
             if (!modalState) return;
-            // Neu gespeichert -> Kommentar sperren und eine frische Eingabezeile zeigen.
-            const c = modalState.kommentare.find(x => x.id === id);
-            if (c && c.zeit) fillComments();
+            // Nach dem Speichern: gesperrt darstellen + frische Eingabezeile.
+            fillComments();
         }
 
         // Sendet den vollständigen Detail-Zustand; Server vergibt Timestamps.
@@ -1848,6 +1868,10 @@
                     .filter(s => (s.text || '').trim())
                     .map(s => ({ id: s.id, text: s.text, done: s.done })),
                 kommentare: modalState.kommentare
+                    // Gespeicherte immer mitsenden; Entwuerfe nur, wenn explizit
+                    // gesendet (submit) - sonst wuerde ein anderer Auto-Save den
+                    // Entwurf verfrueht fixieren.
+                    .filter(c => c.zeit || c.submit)
                     .filter(c => (c.text || '').trim() || (c.bilder || []).length)
                     .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [],
                                  extern: !!c.extern }))

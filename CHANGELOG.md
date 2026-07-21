@@ -28,6 +28,10 @@ Selfservice-Ansicht für Melder und intern/extern getrennte Ticket-Kommentare.
   bestehende Kommentare lassen sich nicht mehr bearbeiten oder löschen
   (rückwirkend auch für den Bestand); nur neue kommen hinzu. Bestehende
   Kommentare gelten als intern.
+- Kommentare werden **nicht mehr automatisch beim Verlassen des Feldes**
+  gespeichert, sondern erst per **Enter** oder **Senden-Button** (Shift+Enter =
+  neue Zeile) — so lässt sich der „für Melder sichtbar"-Haken setzen, bevor die
+  append-only-Sperre greift.
 
 ## [1.4.0] – 2026-07-21
 

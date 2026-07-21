@@ -636,10 +636,17 @@
             display: flex; justify-content: space-between; align-items: center;
             font-size: 11px; color: #8a847b; margin-top: 3px;
         }
-        .comment-ro { white-space: pre-wrap; font-size: 14px; padding: 6px 0; }
+        .comment-ro { white-space: pre-wrap; font-size: 14px; padding: 2px 0; }
+        /* Gespeicherte Kommentare klar nach Sichtbarkeit abheben */
+        .comment-ro-box { border-radius: 4px; padding: 8px 10px; }
+        .comment-ro-box.extern { border-left: 4px solid var(--aucom-orange);
+                                 background: #fdf1e9; }
+        .comment-ro-box.intern { border-left: 4px solid #cfcac3;
+                                 background: #f5f4f2; }
+        .comment-meta.top { margin-top: 0; margin-bottom: 4px; }
         .cbadge { background: var(--aucom-orange); color: var(--white);
-                  border-radius: 3px; font-size: 11px; padding: 1px 6px; }
-        .cbadge.int { background: #cfcac3; color: var(--aucom-grey); }
+                  border-radius: 3px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
+        .cbadge.int { background: #cfcac3; color: var(--aucom-grey); font-weight: 400; }
         .ext-toggle { font-size: 12px; color: var(--aucom-grey); cursor: pointer; }
         .c-send { background: var(--aucom-orange); color: var(--white); border: none;
                   border-radius: 4px; padding: 5px 12px; font-size: 12px; cursor: pointer;
@@ -1737,14 +1744,15 @@
             }
             const boxes = modalState.kommentare.map(c => {
                 const idE = escapeHtml(c.id);
-                const badge = c.extern ? '<span class="cbadge">🌐 extern</span>'
-                                       : '<span class="cbadge int">intern</span>';
+                const badge = c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
+                                       : '<span class="cbadge int">🔒 intern</span>';
                 if (c.zeit) {  // gespeichert -> unveraenderlich (kein Edit/Loeschen)
                     const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
-                    return `<div class="comment-box">
+                    const cls = c.extern ? 'comment-ro-box extern' : 'comment-ro-box intern';
+                    return `<div class="comment-box ${cls}">
+                        <div class="comment-meta top"><span>${badge}</span><span>${stamp}</span></div>
                         <div class="comment-ro">${escapeHtml(c.text)}</div>
                         ${renderThumbs(c.bilder || [], null)}
-                        <div class="comment-meta"><span>${stamp}</span><span>${badge}</span></div>
                     </div>`;
                 }
                 if (READONLY) return '';

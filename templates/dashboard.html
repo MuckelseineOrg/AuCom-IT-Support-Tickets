@@ -636,6 +636,11 @@
             display: flex; justify-content: space-between; align-items: center;
             font-size: 11px; color: #8a847b; margin-top: 3px;
         }
+        .comment-ro { white-space: pre-wrap; font-size: 14px; padding: 6px 0; }
+        .cbadge { background: var(--aucom-orange); color: var(--white);
+                  border-radius: 3px; font-size: 11px; padding: 1px 6px; }
+        .cbadge.int { background: #cfcac3; color: var(--aucom-grey); }
+        .ext-toggle { font-size: 12px; color: var(--aucom-grey); cursor: pointer; }
 
         /* Bild-Anhänge */
         .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
@@ -1501,7 +1506,8 @@
                     id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null })),
                 kommentare: (ticket.kommentare || []).map(c => ({
                     id: c.id, text: c.text || '', zeit: c.zeit || null,
-                    autor: c.autor || null, bilder: (c.bilder || []).slice() }))
+                    autor: c.autor || null, bilder: (c.bilder || []).slice(),
+                    extern: !!c.extern }))
             };
             renderModal();
             document.getElementById('ticketModal').classList.add('open');
@@ -1719,29 +1725,38 @@
         }
 
         function fillComments() {
-            if (!READONLY && modalState.kommentare.length === 0) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
+            // Append-only: es gibt immer genau EINE leere Eingabezeile fuer einen
+            // neuen Kommentar; gespeicherte Kommentare sind unveraenderlich.
+            if (!READONLY && modalState.kommentare.filter(c => !c.zeit).length === 0) {
+                modalState.kommentare.push({ id: uid(), text: '', zeit: null,
+                    autor: null, bilder: [], extern: false });
             }
-            const dis = READONLY ? 'disabled' : '';
             const boxes = modalState.kommentare.map(c => {
                 const idE = escapeHtml(c.id);
-                // Autor + Zeit gemeinsam im Span, damit commentBlur() beides in
-                // einem Zug aktualisieren kann (sonst fehlt der Autor bis zum Re-Render).
-                const stampTxt = c.zeit ? ((c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit))) : '';
-                const meta = `<span data-cstamp="${idE}">${stampTxt}</span>`;
-                const del = READONLY ? '' : `<button class="row-del" title="Kommentar entfernen" onclick="deleteComment('${idE}')">×</button>`;
-                const attach = READONLY ? '' : `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
+                const badge = c.extern ? '<span class="cbadge">🌐 extern</span>'
+                                       : '<span class="cbadge int">intern</span>';
+                if (c.zeit) {  // gespeichert -> unveraenderlich (kein Edit/Loeschen)
+                    const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
+                    return `<div class="comment-box">
+                        <div class="comment-ro">${escapeHtml(c.text)}</div>
+                        ${renderThumbs(c.bilder || [], null)}
+                        <div class="comment-meta"><span>${stamp}</span><span>${badge}</span></div>
+                    </div>`;
+                }
+                if (READONLY) return '';
+                const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
+                const toggle = `<label class="ext-toggle"><input type="checkbox" ${c.extern ? 'checked' : ''}
+                                 onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar</label>`;
                 return `<div class="comment-box">
-                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info…" ${dis}
+                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info…"
                               oninput="setCommentText('${idE}', this.value)" onchange="commentBlur('${idE}')"
                               onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
                     ${renderThumbs(c.bilder || [], c.id)}
-                    <div class="comment-meta"><span>${meta}</span><span>${attach}${del}</span></div>
+                    <div class="comment-meta"><span>${toggle}</span><span>${attach}</span></div>
                 </div>`;
             }).join('');
-            const addBtn = READONLY ? '' : `<button class="add-row" onclick="addComment()">+ Kommentar hinzufügen</button>`;
             document.getElementById('sec-comments').innerHTML =
-                `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}${addBtn}`;
+                `<h3>Kommentare / Infos</h3>${boxes || '<div class="modal-meta">Keine Kommentare.</div>'}`;
         }
 
         async function uploadCommentImage(commentId, file) {
@@ -1793,33 +1808,20 @@
 
         function setCommentText(id, val) {
             const c = modalState.kommentare.find(x => x.id === id);
-            if (c) c.text = val;
+            if (c && !c.zeit) c.text = val;
         }
 
-        function addComment() {
-            let idx = modalState.kommentare.findIndex(c => !(c.text || '').trim() && !(c.bilder || []).length);
-            if (idx === -1) {
-                modalState.kommentare.push({ id: uid(), text: '', zeit: null, autor: null, bilder: [] });
-                idx = modalState.kommentare.length - 1;
-            }
-            fillComments();
-            const boxes = document.querySelectorAll('#sec-comments .comment-text');
-            if (boxes[idx]) boxes[idx].focus();
+        function setCommentExtern(id, val) {
+            const c = modalState.kommentare.find(x => x.id === id);
+            if (c && !c.zeit) c.extern = val;
         }
 
         async function commentBlur(id) {
             await saveModal();
             if (!modalState) return;
+            // Neu gespeichert -> Kommentar sperren und eine frische Eingabezeile zeigen.
             const c = modalState.kommentare.find(x => x.id === id);
-            const el = document.querySelector(`[data-cstamp="${id}"]`);
-            // textContent (kein innerHTML) -> Autor wird sicher maskiert
-            if (el && c) el.textContent = c.zeit ? ((c.autor ? c.autor + ' · ' : '') + fmtStamp(c.zeit)) : '';
-        }
-
-        async function deleteComment(id) {
-            modalState.kommentare = modalState.kommentare.filter(x => x.id !== id);
-            fillComments();
-            await saveModal();
+            if (c && c.zeit) fillComments();
         }
 
         // Sendet den vollständigen Detail-Zustand; Server vergibt Timestamps.
@@ -1847,7 +1849,8 @@
                     .map(s => ({ id: s.id, text: s.text, done: s.done })),
                 kommentare: modalState.kommentare
                     .filter(c => (c.text || '').trim() || (c.bilder || []).length)
-                    .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [] }))
+                    .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [],
+                                 extern: !!c.extern }))
             };
             // Leere Nachricht nicht senden (Server lehnt sie ab); der letzte
             // gültige Text bleibt erhalten, bis wieder Text eingegeben wird.
@@ -1884,7 +1887,7 @@
             modalState.kommentare.forEach(c => {
                 const srv = srvCom[c.id];
                 if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null;
-                           c.bilder = (srv.bilder || []).slice(); }
+                           c.bilder = (srv.bilder || []).slice(); c.extern = !!srv.extern; }
             });
             modalState.ticket = Object.assign({}, modalState.ticket, updated);
         }
@@ -1912,7 +1915,8 @@
             (t.kommentare || []).forEach(c => {
                 if (!haveCom.has(c.id)) {
                     modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null,
-                                                 autor: c.autor || null, bilder: (c.bilder || []).slice() });
+                                                 autor: c.autor || null, bilder: (c.bilder || []).slice(),
+                                                 extern: !!c.extern });
                     comAdded = true;
                 }
             });

@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-21T00:00:00Z",
+  "title": "Design System: AuCom IT-Support Tickets",
+  "extensions": {
+    "colorMeta": {
+      "aucom-orange": {
+        "role": "primary",
+        "displayName": "AuCom-Orange",
+        "canonical": "oklch(0.64 0.19 45)",
+        "tonalRamp": [
+          "oklch(0.20 0.07 45)", "oklch(0.32 0.11 45)", "oklch(0.44 0.15 45)",
+          "oklch(0.55 0.18 45)", "oklch(0.64 0.19 45)", "oklch(0.74 0.15 45)",
+          "oklch(0.85 0.09 45)", "oklch(0.94 0.04 45)"
+        ]
+      },
+      "aucom-grey": {
+        "role": "neutral",
+        "displayName": "AuCom-Grau",
+        "canonical": "oklch(0.46 0.01 80)",
+        "tonalRamp": [
+          "oklch(0.20 0.01 80)", "oklch(0.30 0.01 80)", "oklch(0.40 0.01 80)",
+          "oklch(0.46 0.01 80)", "oklch(0.58 0.01 80)", "oklch(0.72 0.008 80)",
+          "oklch(0.85 0.006 80)", "oklch(0.95 0.004 80)"
+        ]
+      },
+      "aucom-light": {
+        "role": "neutral",
+        "displayName": "AuCom-Hell",
+        "canonical": "oklch(0.94 0.003 90)",
+        "tonalRamp": [
+          "oklch(0.22 0.003 90)", "oklch(0.34 0.003 90)", "oklch(0.48 0.003 90)",
+          "oklch(0.62 0.003 90)", "oklch(0.76 0.003 90)", "oklch(0.86 0.003 90)",
+          "oklch(0.94 0.003 90)", "oklch(0.98 0.002 90)"
+        ]
+      },
+      "stroke": {
+        "role": "neutral",
+        "displayName": "Kontur-Grau",
+        "canonical": "oklch(0.84 0.006 80)",
+        "tonalRamp": [
+          "oklch(0.30 0.006 80)", "oklch(0.42 0.006 80)", "oklch(0.54 0.006 80)",
+          "oklch(0.66 0.006 80)", "oklch(0.76 0.006 80)", "oklch(0.84 0.006 80)",
+          "oklch(0.90 0.004 80)", "oklch(0.96 0.003 80)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Seitentitel (h1). Keine Hero-Groesse; dies ist ein Werkzeug." },
+      "section": { "displayName": "Section", "purpose": "Abschnittsueberschriften, oft in Versalien; gliedern Dialog und Seitenbereiche." },
+      "body": { "displayName": "Body", "purpose": "Nachrichten, Loesungen, Kommentare. Schwarz auf Weiss/Hell." },
+      "label": { "displayName": "Label/Meta", "purpose": "Autor, Zeitstempel, Zaehler. Grau." }
+    },
+    "shadows": [
+      { "name": "rest", "value": "0 1px 3px rgba(0,0,0,0.08)", "purpose": "Karten, Dialoge, Landing-Karte im Ruhezustand." },
+      { "name": "hover", "value": "0 2px 8px rgba(0,0,0,0.1)", "purpose": "Klickbare Ticket-Karte beim Ueberfahren, mit leichtem translateY." }
+    ],
+    "motion": [
+      { "name": "state", "value": "transform 0.2s, box-shadow 0.2s", "purpose": "Karten-Hover: Anheben + Schatten." },
+      { "name": "hover-opacity", "value": "opacity 0.2s", "purpose": "Primaer-Button Hover (opacity 0.9)." }
+    ],
+    "breakpoints": [
+      { "name": "container", "value": "900px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Senden/Bestaetigen: Melder-Kommentar, Team-Senden, Landing-CTA.",
+      "html": "<button class=\"ds-btn-primary\">Senden</button>",
+      "css": ".ds-btn-primary { background: #EB5D0B; color: #fff; border: none; border-radius: 4px; padding: 8px 14px; font-family: 'DIN Round Pro', Arial, sans-serif; font-size: 14px; cursor: pointer; transition: opacity 0.2s; } .ds-btn-primary:hover { opacity: 0.9; } .ds-btn-primary:focus-visible { outline: 2px solid #EB5D0B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Nav Button",
+      "kind": "nav",
+      "refersTo": "button-nav",
+      "description": "Navigation und ruhige Aktionen; weiss mit Kontur, Hover wechselt auf Orange.",
+      "html": "<a class=\"ds-btn-nav\" href=\"#\">🏠 Startseite</a>",
+      "css": ".ds-btn-nav { display: inline-block; background: #fff; color: #696158; border: 1px solid #cfcac3; border-radius: 4px; padding: 8px 14px; font-family: 'DIN Round Pro', Arial, sans-serif; font-size: 13px; text-decoration: none; } .ds-btn-nav:hover { border-color: #EB5D0B; color: #EB5D0B; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Suchfeld (Wissensdatenbank, Langzeitarchiv); Fokus faerbt den Rand orange.",
+      "html": "<input class=\"ds-input-search\" placeholder=\"Suche…\">",
+      "css": ".ds-input-search { width: 100%; background: #fff; color: #000; border: 1px solid #cfcac3; border-radius: 4px; padding: 10px; font-family: 'DIN Round Pro', Arial, sans-serif; font-size: 14px; } .ds-input-search:focus { outline: none; border-color: #EB5D0B; }"
+    },
+    {
+      "name": "Ticket Card (Prio-Streifen)",
+      "kind": "card",
+      "refersTo": "card-ticket",
+      "description": "Dashboard-Karte; linker Streifen kodiert per Breite die Prioritaet (hier: hoch).",
+      "html": "<div class=\"ds-card-ticket\"><div class=\"betreff\">#42 · Drucker klemmt</div><div class=\"meta\">Offen · 21.07.2026</div></div>",
+      "css": ".ds-card-ticket { background: #fff; border-radius: 4px; border-left: 15px solid #EB5D0B; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); font-family: 'DIN Round Pro', Arial, sans-serif; transition: transform 0.2s, box-shadow 0.2s; } .ds-card-ticket:hover { transform: translateY(-1px); box-shadow: 0 2px 8px rgba(0,0,0,0.1); } .ds-card-ticket .betreff { font-weight: 700; color: #000; } .ds-card-ticket .meta { color: #696158; font-size: 12px; margin-top: 3px; }"
+    },
+    {
+      "name": "Visibility Badges",
+      "kind": "chip",
+      "refersTo": "badge-extern",
+      "description": "Sichtbarkeit eines Team-Kommentars: extern (orange) vs. intern (grau).",
+      "html": "<span class=\"ds-badge-extern\">🌐 Für Melder sichtbar</span> <span class=\"ds-badge-intern\">🔒 intern</span>",
+      "css": ".ds-badge-extern, .ds-badge-intern { border-radius: 3px; font-size: 11px; padding: 1px 6px; font-family: 'DIN Round Pro', Arial, sans-serif; } .ds-badge-extern { background: #EB5D0B; color: #fff; font-weight: 700; } .ds-badge-intern { background: #cfcac3; color: #696158; }"
+    },
+    {
+      "name": "Reporter Chat Bubbles",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Melder-Verlauf: eigene Beitraege rechts/orange, IT-Antworten links/grau.",
+      "html": "<div class=\"ds-verlauf\"><div class=\"ds-bubble it\"><div class=\"who\">IT-Support</div><div class=\"txt\">Wir schauen es uns an.</div></div><div class=\"ds-bubble mine\"><div class=\"who\">Sie</div><div class=\"txt\">Danke!</div></div></div>",
+      "css": ".ds-verlauf { display: flex; flex-direction: column; gap: 8px; font-family: 'DIN Round Pro', Arial, sans-serif; } .ds-bubble { border-radius: 8px; padding: 8px 12px; max-width: 85%; font-size: 14px; } .ds-bubble .who { font-weight: 700; font-size: 12px; margin-bottom: 2px; } .ds-bubble.it { background: #f5f4f2; border-left: 4px solid #cfcac3; align-self: flex-start; } .ds-bubble.mine { background: #fdf1e9; border-left: 4px solid #EB5D0B; align-self: flex-end; } .ds-bubble.mine .who { color: #EB5D0B; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Die Werkbank",
+    "overview": "Eine aufgeraeumte Werkbank: Werkzeuge griffbereit, Arbeitsflaeche frei. Weisse Flaechen schweben auf gedecktem hellem Grund; Struktur kommt aus Tonwert-Schichtung und duennen Konturen, nicht aus Schatten- oder Rahmen-Deko. Grau ankert Ueberschriften und ruhige Info, Orange ist der einzige, sparsame Akzent. Zwei Publika teilen die Flaeche: Team-Tiefe (dichte Uebersichten) und Melder-Klarheit (reduzierte Ansicht) in derselben visuellen Sprache, Dichte skaliert mit der Rolle.",
+    "keyCharacteristics": [
+      "Heller, gedeckter Arbeitsgrund; weisse Karten als Werkstuecke darauf.",
+      "Orange nur als seltener Akzent — Raritaet ist der Punkt.",
+      "Flach im Ruhezustand; Tiefe nur als Reaktion (Hover, Dialog).",
+      "Durchgaengig 4px-Radius; DIN Round Pro als einzige Schriftfamilie.",
+      "Dichte folgt der Rolle: Team dicht, Melder ruhig."
+    ],
+    "rules": [
+      { "name": "Die Ein-Akzent-Regel", "body": "Orange traegt hoechstens ~10 % einer Ansicht. Wird alles orange, ist nichts mehr betont.", "section": "colors" },
+      { "name": "Die Fliesstext-Regel", "body": "Laengerer Text ist Schwarz auf Weiss/Hell, niemals Grau. Grau ist fuer Ueberschriften, Meta und Labels.", "section": "colors" },
+      { "name": "Die Eine-Familie-Regel", "body": "Nur DIN Round Pro. Betonung aus Gewicht und Groesse, nicht aus einer zweiten Schrift.", "section": "typography" },
+      { "name": "Die Flach-im-Ruhezustand-Regel", "body": "Flaechen liegen ruhig. Ein staerkerer Schatten erscheint nur als Antwort auf einen Zustand (Hover, Dialog).", "section": "elevation" }
+    ],
+    "dos": [
+      "Do Orange als seltenen Akzent einsetzen (<=10 % je Ansicht) — Primaer-Aktion, Fokus, das eine Wichtige.",
+      "Do Fliesstext in Schwarz auf Weiss/Hell setzen; Grau nur fuer Ueberschriften, Meta und Labels.",
+      "Do Flaechen flach lassen; Schatten nur als Zustandsantwort (Hover/Dialog).",
+      "Do DIN Round Pro als einzige Familie verwenden; Hierarchie ueber Gewicht/Groesse.",
+      "Do 4px-Radius durchhalten (12px nur fuer Typ-Pills, 8px nur fuer Chat-Bubbles)."
+    ],
+    "donts": [
+      "Don't den ueberladenen Jira/ServiceNow-Enterprise-Look bauen.",
+      "Don't verspielt-buntes Consumer-Design einfuehren.",
+      "Don't den generischen Bootstrap-/Admin-Template-Look uebernehmen.",
+      "Don't eine zweite Schriftfamilie oder graue Fliesstexte einfuehren.",
+      "Don't Orange grossflaechig fluten oder dekorative Glas-/Blur-/Verlaufstext-Effekte verwenden."
+    ]
+  }
+}

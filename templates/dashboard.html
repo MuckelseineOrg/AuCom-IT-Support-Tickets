@@ -98,32 +98,6 @@
 
         header p { color: var(--aucom-grey); font-size: 14px; }
 
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 15px;
-            margin-top: 20px;
-        }
-
-        .stat-box {
-            background: var(--aucom-grey);
-            color: var(--white);
-            padding: 20px;
-            border-radius: 4px;
-            text-align: center;
-        }
-
-        .stat-box .number {
-            font-size: 28px;
-            font-weight: bold;
-        }
-
-        .stat-box .label {
-            font-size: 12px;
-            opacity: 0.9;
-            margin-top: 5px;
-        }
-
         .main-content {
             display: grid;
             grid-template-columns: 1fr 2fr;
@@ -476,12 +450,25 @@
         }
         .chip:hover { color: var(--aucom-orange); border-color: var(--aucom-orange); }
         .chip.active {
-            background: var(--aucom-grey); color: var(--white);
-            border-color: var(--aucom-grey);
+            background: var(--aucom-orange); color: var(--white);
+            border-color: var(--aucom-orange);
         }
+        .chip.active:hover { color: var(--white); }
+
+        /* Zaehler-Badge auf Chips und Nav-Buttons (statt separater KPI-Kacheln) */
+        .cnt {
+            display: inline-block; margin-left: 7px;
+            border-radius: 10px; padding: 0 7px;
+            font-size: 12px; font-weight: 700;
+            min-width: 18px; text-align: center;
+            font-variant-numeric: tabular-nums;
+        }
+        .btn-nav .cnt { background: rgba(255,255,255,0.22); color: var(--white); }
+        .chip .cnt { background: var(--aucom-light); color: var(--aucom-grey); }
+        .chip.active .cnt { background: rgba(255,255,255,0.28); color: var(--white); }
 
         /* Sichtbarer Fokusring fuer Tastaturbedienung (a11y) */
-        .ticket:focus-visible, .stat-box:focus-visible, .chip:focus-visible,
+        .ticket:focus-visible, .chip:focus-visible,
         .btn:focus-visible, .btn-action:focus-visible, .btn-nav:focus-visible,
         .search-input:focus-visible, select:focus-visible, summary:focus-visible,
         input:focus-visible, textarea:focus-visible, a:focus-visible {
@@ -544,17 +531,9 @@
         .ticket-age { color: var(--aucom-grey); font-size: 12px; }
         .ticket-age.old { color: var(--aucom-orange); font-weight: 700; }
 
-        /* Klickbare Stat-Kacheln (Filter-Shortcut) */
-        .stat-box.clickable { cursor: pointer; transition: opacity 0.15s; }
-        .stat-box.clickable:hover { opacity: 0.88; }
-
         @media (max-width: 768px) {
             .main-content {
                 grid-template-columns: 1fr;
-            }
-
-            .summary {
-                grid-template-columns: 1fr 1fr;
             }
         }
 
@@ -777,31 +756,8 @@
                 <a href="/" class="btn-nav">🏠 Startseite</a>
                 <a href="/archiv" class="btn-nav">🚫 Nicht lösbar</a>
                 <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
-            </div>
-            {% endif %}
-
-            {% if page != 'archiv' %}
-            <div class="summary" id="summary">
-                <div class="stat-box clickable" role="button" tabindex="0" onkeydown="keyActivate(event)" onclick="location.href='/onboarding'"
-                     title="Zur Onboarding-Übersicht">
-                    <div class="number" id="count-onboarding">0</div>
-                    <div class="label">🧑‍💼 Onboarding</div>
-                </div>
-                <div class="stat-box clickable" role="button" tabindex="0" onkeydown="keyActivate(event)" onclick="location.href='/offboarding'"
-                     title="Zur Offboarding-Übersicht">
-                    <div class="number" id="count-offboarding">0</div>
-                    <div class="label">👋 Offboarding</div>
-                </div>
-                <div class="stat-box clickable" role="button" tabindex="0" onkeydown="keyActivate(event)" onclick="setQuickFilter('frei')"
-                     title="Klick filtert auf nicht zugewiesene Tickets">
-                    <div class="number" id="count-unassigned">0</div>
-                    <div class="label">📥 Nicht zugewiesen</div>
-                </div>
-                <div class="stat-box clickable" role="button" tabindex="0" onkeydown="keyActivate(event)" onclick="setQuickFilter('meine')"
-                     title="Klick filtert auf meine Tickets">
-                    <div class="number" id="count-mine">0</div>
-                    <div class="label">👤 Meine offenen</div>
-                </div>
+                <a href="/onboarding" class="btn-nav">🧑‍💼 Onboarding<span class="cnt" id="count-onboarding">0</span></a>
+                <a href="/offboarding" class="btn-nav">👋 Offboarding<span class="cnt" id="count-offboarding">0</span></a>
             </div>
             {% endif %}
         </header>
@@ -899,9 +855,9 @@
             <div class="tickets-panel">
                 {% if page != 'archiv' %}
                 <div class="quick-chips" id="quickChips">
-                    <button class="chip active" data-chip="alle" onclick="setQuickFilter('alle')">Alle</button>
-                    <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">👤 Meine</button>
-                    <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">📥 Nicht zugewiesen</button>
+                    <button class="chip active" data-chip="alle" onclick="setQuickFilter('alle')">Alle<span class="cnt" id="chip-count-alle"></span></button>
+                    <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">👤 Meine<span class="cnt" id="chip-count-mine"></span></button>
+                    <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">📥 Nicht zugewiesen<span class="cnt" id="chip-count-frei"></span></button>
                 </div>
                 <div class="prio-legend" title="Der linke Balken einer Karte zeigt die Priorität – breiter = dringender">
                     <span class="item"><span class="bar niedrig"></span>Niedrig</span>
@@ -1091,12 +1047,14 @@
         function updateSummary(summary) {
             lastSummary = summary;
 
-            // Triage-Kacheln (nur Dashboard): nicht zugewiesen / eigene Tickets
+            // Live-Zaehler auf den Filter-Chips (Dashboard): alle / eigene / frei
             const byBearb = summary.by_bearbeiter || {};
-            const unassignedEl = document.getElementById('count-unassigned');
-            if (unassignedEl) unassignedEl.textContent = byBearb[''] || 0;
-            const mineEl = document.getElementById('count-mine');
-            if (mineEl) mineEl.textContent = (CURRENT_USER_NAME && byBearb[CURRENT_USER_NAME]) || 0;
+            const byStatus = summary.by_status || {};
+            const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
+            const setCnt = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
+            setCnt('chip-count-alle', total);
+            setCnt('chip-count-mine', (CURRENT_USER_NAME && byBearb[CURRENT_USER_NAME]) || 0);
+            setCnt('chip-count-frei', byBearb[''] || 0);
 
             renderFilters(summary);
         }
@@ -1412,10 +1370,6 @@
             updateTicket(id, 'mitbearbeiter', cur);
         }
 
-        // Tastatur-Aktivierung fuer klickbare Nicht-Button-Elemente (a11y).
-        function keyActivate(e) {
-            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); }
-        }
         // Enter/Space auf einer Ticketkarte oeffnet das Detail-Modal – aber nur,
         // wenn die Karte selbst den Fokus hat (nicht ein inneres Bedienelement).
         function cardKey(e, id) {

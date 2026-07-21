@@ -1,0 +1,141 @@
+"""Tests fuer die Melder-Selfservice-Ansicht (/api/meine/*)."""
+import dev
+import db
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
+
+
+def _own(client, message="Mein Anliegen"):
+    """Ticket, das im Dev-Modus dem 'Melder' (reporter_name()=='lokal') gehoert."""
+    with dev.app.test_request_context():
+        return dev.add_ticket("lokal", message)
+
+
+def _foreign():
+    with dev.app.test_request_context():
+        return dev.add_ticket("Fremd", "Fremdes Ticket")
+
+
+def _set(ticket_id, **fields):
+    with dev._data_lock:
+        tickets = db.get_tickets()
+        me = next(x for x in tickets if x["id"] == ticket_id)
+        me.update(fields)
+        db.save_tickets(tickets)
+
+
+# --- Projektion / Liste ---
+
+def test_meine_zeigt_nur_eigene(client):
+    mine = _own(client)
+    other = _foreign()
+    ids = {t["id"] for t in client.get("/api/meine/tickets").get_json()}
+    assert mine["id"] in ids
+    assert other["id"] not in ids
+
+
+def test_projektion_ohne_interne_felder(client):
+    t = _own(client)
+    _set(t["id"], prioritaet="Hoch", deadline="2026-01-01",
+         schritte=[{"id": "s", "text": "geheim", "done": False}])
+    hit = next(x for x in client.get("/api/meine/tickets").get_json()
+               if x["id"] == t["id"])
+    for verboten in ("prioritaet", "deadline", "schritte", "ruecksprache",
+                     "keywords"):
+        assert verboten not in hit
+
+
+def test_projektion_nur_externe_und_eigene_kommentare(client):
+    t = _own(client)
+    _set(t["id"], kommentare=[
+        {"id": "i", "text": "intern", "bilder": [], "zeit": "z",
+         "autor": "Team", "extern": False},
+        {"id": "e", "text": "extern", "bilder": [], "zeit": "z",
+         "autor": "Team", "extern": True},
+        {"id": "o", "text": "meiner", "bilder": [], "zeit": "z",
+         "autor": "lokal", "extern": False}])
+    hit = next(x for x in client.get("/api/meine/tickets").get_json()
+               if x["id"] == t["id"])
+    texte = {c["text"] for c in hit["kommentare"]}
+    assert texte == {"extern", "meiner"}
+    assert "intern" not in texte
+
+
+def test_meine_seite_laedt(client):
+    r = client.get("/meine")
+    assert r.status_code == 200
+    assert "Meine Tickets" in r.get_data(as_text=True)
+
+
+# --- Bild-Endpoint ---
+
+def test_meine_bilder_eigenes_ok_fremdes_404(client):
+    mine = _own(client)
+    _set(mine["id"], bilder=["att-mine"])
+    db.insert_attachment({"id": "att-mine", "ticket_id": mine["id"],
+                          "kommentar_id": None, "filename": "m.png",
+                          "mime": "image/png", "size": 3,
+                          "zeit": "2026-01-01T10:00:00", "data": PNG})
+    other = _foreign()
+    _set(other["id"], bilder=["att-foreign"])
+    db.insert_attachment({"id": "att-foreign", "ticket_id": other["id"],
+                          "kommentar_id": None, "filename": "f.png",
+                          "mime": "image/png", "size": 3,
+                          "zeit": "2026-01-01T10:00:00", "data": PNG})
+    assert client.get("/api/meine/bilder/att-mine").status_code == 200
+    assert client.get("/api/meine/bilder/att-foreign").status_code == 404
+
+
+def test_meine_bilder_interner_kommentar_404(client):
+    t = _own(client)
+    _set(t["id"], kommentare=[{"id": "ic", "text": "intern", "bilder": ["att-int"],
+                              "zeit": "z", "autor": "Team", "extern": False}])
+    db.insert_attachment({"id": "att-int", "ticket_id": t["id"],
+                          "kommentar_id": "ic", "filename": "i.png",
+                          "mime": "image/png", "size": 3,
+                          "zeit": "2026-01-01T10:00:00", "data": PNG})
+    assert client.get("/api/meine/bilder/att-int").status_code == 404
+
+
+# --- Melder-Kommentar ---
+
+def test_melder_kommentar_anhaengen(client):
+    t = _own(client)
+    r = client.post(f"/api/meine/tickets/{t['id']}/kommentar",
+                    json={"text": "Gibt es Neuigkeiten?"})
+    assert r.status_code == 201
+    hit = next(x for x in client.get("/api/meine/tickets").get_json()
+               if x["id"] == t["id"])
+    neu = [c for c in hit["kommentare"] if c["text"] == "Gibt es Neuigkeiten?"]
+    assert len(neu) == 1 and neu[0]["extern"] is True
+
+
+def test_melder_kommentar_fremdes_ticket_404(client):
+    other = _foreign()
+    r = client.post(f"/api/meine/tickets/{other['id']}/kommentar",
+                    json={"text": "hallo"})
+    assert r.status_code == 404
+
+
+def test_melder_kommentar_leer_400(client):
+    t = _own(client)
+    r = client.post(f"/api/meine/tickets/{t['id']}/kommentar", json={"text": "   "})
+    assert r.status_code == 400
+
+
+def test_melder_kommentar_zu_lang_400(client):
+    t = _own(client)
+    r = client.post(f"/api/meine/tickets/{t['id']}/kommentar",
+                    json={"text": "x" * (dev.MAX_COMMENT_LEN + 1)})
+    assert r.status_code == 400
+
+
+# --- Teams-Benachrichtigung ---
+
+def test_comment_payload_mentions_assignee(monkeypatch):
+    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@x"})
+    ticket = {"nr": 7, "bearbeiter": "Moritz", "mitbearbeiter": [],
+              "fehler": "B", "nutzer": "lokal"}
+    payload = dev._comment_teams_payload(ticket, "neue Info", None)
+    entities = payload["attachments"][0]["content"].get("msteams", {}).get("entities", [])
+    assert {e["mentioned"]["name"] for e in entities} == {"Moritz"}

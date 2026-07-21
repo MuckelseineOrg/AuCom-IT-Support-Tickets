@@ -771,6 +771,53 @@ def notify_teams(ticket):
                      daemon=True).start()
 
 
+def _comment_teams_payload(ticket, text, base_url):
+    """Adaptive Card: a reporter added an external comment to their ticket."""
+    if len(text) > TEAMS_MESSAGE_MAX:
+        text = text[:TEAMS_MESSAGE_MAX].rstrip() + "…"
+    nr = ticket.get('nr')
+    facts = [
+        {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
+        {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
+    ]
+    card = {
+        "type": "AdaptiveCard",
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "version": "1.4",
+        "body": [
+            {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
+             "text": f"💬 Neue Melder-Rückmeldung zu #{nr}" if isinstance(nr, int)
+                     else "💬 Neue Melder-Rückmeldung"},
+            {"type": "FactSet", "facts": facts},
+            {"type": "TextBlock", "wrap": True, "text": text},
+        ],
+    }
+    mention_text, entities = _assignee_mentions(ticket)
+    if entities:
+        card["body"].insert(1, {"type": "TextBlock", "wrap": True,
+                                "text": f"🔔 {mention_text}, bitte antworten."})
+        card["msteams"] = {"entities": entities}
+    if base_url:
+        card["actions"] = [{"type": "Action.OpenUrl", "title": "Im Dashboard öffnen",
+                            "url": base_url.rstrip('/') + "/dashboard"}]
+    return {"type": "message",
+            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
+                             "content": card}]}
+
+
+def notify_teams_comment(ticket, text):
+    """Sends the reporter-comment card in a background thread. No-op without URL."""
+    url = TEAMS_WEBHOOK_URL
+    if not url:
+        return
+    try:
+        base_url = request.url_root
+    except RuntimeError:
+        base_url = None
+    payload = _comment_teams_payload(ticket, text, base_url)
+    threading.Thread(target=_post_teams, args=(url, payload), daemon=True).start()
+
+
 def _overdue_teams_payload(ticket, base_url):
     """Adaptive Card fuer eine ueberfaellige Deadline (Erinnerung)."""
     nr = ticket.get('nr')
@@ -1973,6 +2020,95 @@ def get_config():
         "status": STATUS,
     })
 
+# ---------------------------------------------------------------------------
+# Reporter self-service (v1.5.0): a signed-in user sees their own tickets as a
+# projection (only reporter-visible fields, only external/own comments) and can
+# add external comments. No team_required - matched by display name ('nutzer').
+# ---------------------------------------------------------------------------
+
+def _reporter_owns(ticket):
+    """True if the ticket was reported by the currently signed-in user
+    (matched by display name, the value stored as 'nutzer')."""
+    return (ticket.get('nutzer') or '') == reporter_name()
+
+
+# Fields a reporter may see. Everything else (prio, deadline, ruecksprache,
+# schritte, keywords, source, geloest_am, ...) stays internal.
+_REPORTER_FIELDS = ("id", "nr", "fehler", "nachricht", "status", "loesung",
+                    "bearbeiter", "mitbearbeiter", "datum", "bilder")
+
+
+def _project_ticket_for_reporter(ticket):
+    """Server-side projection: only reporter-visible fields, only external or
+    own comments, comment authors rendered as display names."""
+    me = current_user()
+    out = {k: ticket.get(k) for k in _REPORTER_FIELDS}
+    komm = []
+    for c in (ticket.get('kommentare') or []):
+        if not isinstance(c, dict):
+            continue
+        if c.get('extern') or c.get('autor') == me:
+            komm.append({"id": c.get('id'), "text": c.get('text') or '',
+                         "bilder": c.get('bilder') or [],
+                         "zeit": c.get('zeit'),
+                         "autor": display_name(c.get('autor') or ''),
+                         "extern": bool(c.get('extern'))})
+    out["kommentare"] = komm
+    return out
+
+
+@app.route('/meine')
+def meine_tickets():
+    if REQUIRE_LOGIN and principal_name() is None:
+        return redirect(url_for('landing'))
+    return render_template('meine_tickets.html')
+
+
+@app.route('/api/meine/tickets')
+def api_meine_tickets():
+    """Reporter self-service: the signed-in user's own tickets as a projection."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return jsonify({"error": "Nicht angemeldet"}), 401
+    with _data_lock:
+        tickets = db.get_tickets()
+    mine = []
+    for t in tickets:
+        normalize_ticket(t)
+        if _reporter_owns(t):
+            mine.append(_project_ticket_for_reporter(t))
+    mine.sort(key=lambda h: h.get('datum') or '', reverse=True)
+    return jsonify(mine)
+
+
+@app.route('/api/meine/tickets/<ticket_id>/kommentar', methods=['POST'])
+def api_meine_add_comment(ticket_id):
+    """Reporter appends one external comment to their own ticket (text only)."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return jsonify({"error": "Nicht angemeldet"}), 401
+    data = request.get_json(silent=True) or {}
+    text = (data.get('text') or '').strip()
+    if not text:
+        return jsonify({"error": "Kommentar darf nicht leer sein."}), 400
+    if len(text) > MAX_COMMENT_LEN:
+        return jsonify({"error": f"Kommentar zu lang (max. {MAX_COMMENT_LEN})."}), 400
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        if ticket is None or not _reporter_owns(ticket):
+            return jsonify({"error": "Ticket nicht gefunden"}), 404
+        normalize_ticket(ticket)
+        if len(ticket['kommentare']) >= MAX_COMMENTS:
+            return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
+        ticket['kommentare'].append({
+            "id": uuid.uuid4().hex, "text": text, "bilder": [],
+            "zeit": datetime.now().isoformat(),
+            "autor": current_user() or "unbekannt", "extern": True})
+        db.save_tickets(tickets)
+    audit("Melder-Kommentar", ticket_summary(ticket), ticket['id'])
+    notify_teams_comment(ticket, text)
+    return jsonify({"ok": True}), 201
+
+
 @app.route('/api/tickets')
 @team_required
 def get_tickets():
@@ -2279,6 +2415,41 @@ def api_upload_ticket_image(ticket_id):
 def api_get_image(att_id):
     """Serves an attachment inline. Team only - reporters can upload but not
     browse attachments (no probing of foreign ids)."""
+    att = db.get_attachment(att_id)
+    if att is None:
+        return jsonify({"error": "Bild nicht gefunden"}), 404
+    resp = app.response_class(att["data"], mimetype=att["mime"])
+    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+
+def _reporter_visible_att_ids():
+    """All attachment ids the signed-in reporter may fetch: ticket-level
+    screenshots plus images on external/own comments of their own tickets."""
+    me = current_user()
+    ids = set()
+    with _data_lock:
+        tickets = db.get_tickets()
+    for t in tickets:
+        if (t.get('nutzer') or '') != reporter_name():
+            continue
+        ids.update(t.get('bilder') or [])
+        for c in (t.get('kommentare') or []):
+            if isinstance(c, dict) and (c.get('extern') or c.get('autor') == me):
+                ids.update(c.get('bilder') or [])
+    return ids
+
+
+@app.route('/api/meine/bilder/<att_id>')
+def api_meine_image(att_id):
+    """Reporter-scoped image: served only if the id is among the reporter's
+    visible references (own ticket screenshots / external+own comment images)."""
+    if REQUIRE_LOGIN and principal_name() is None:
+        return jsonify({"error": "Nicht angemeldet"}), 401
+    if att_id not in _reporter_visible_att_ids():
+        return jsonify({"error": "Bild nicht gefunden"}), 404
     att = db.get_attachment(att_id)
     if att is None:
         return jsonify({"error": "Bild nicht gefunden"}), 404

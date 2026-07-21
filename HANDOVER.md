@@ -1,8 +1,5 @@
 # Handover
 
-> ⚠️ **Zentral gepflegt auf Branch `roadmap`** — dort liegt immer die neueste
-> Version. Diese Kopie kann veraltet sein.
-
 Lebendes Übergabedokument. **Wer zuletzt arbeitet, aktualisiert es** (in place,
 kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
@@ -61,10 +58,19 @@ Webhook, feuert also ohne weiteres Setup mit.
 
 ## Als Nächstes
 
-1. **`offboarding-imp` review + nach `main` mergen** (nach Freigabe) — v1.3.0
-   ist auf dem Branch fertig getaggt (Commit + Tag `v1.3.0`), aber **noch nicht
-   gepusht/gemergt**. Kein zusätzliches Setup nötig (keine neuen App-Settings).
-2. **Neue App-Settings setzen** (Setup, kein Code) — sonst sind die Funktionen aus:
+1. **Aktuelle TODOs in `offboarding-imp` einarbeiten → manuell testen → dann
+   nach `main` mergen** (nach Freigabe). Vor dem Merge umzusetzen:
+   - Onboarding-Felder **„Sonstiges"/„Teams" optional** (Pflicht je Feld
+     admin-editierbar).
+   - Dashboard-Kachel **„Gesamt Tickets" entfernen** (die 4 übrigen nachrücken).
+   - Offboarding-Aufgaben **ohne Ansprechpartner/Deadline** (Notiz bleibt).
+   v1.3.0 ist auf dem Branch getaggt, aber **noch nicht gepusht/gemergt**. Kein
+   zusätzliches Setup nötig (keine neuen App-Settings).
+2. **Feature „Normale Nutzer"** — eigene „Meine Tickets"-Ansicht auf der
+   Startseite + interne/externe Ticket-Kommentare (inkl. Kommentar-Sperre).
+   **Eigener Branch nach dem `offboarding-imp`-Merge**, vorher eigene Spec.
+   Details/Umfang: [TODO.md](TODO.md).
+3. **Neue App-Settings setzen** (Setup, kein Code) — sonst sind die Funktionen aus:
    - `DEPARTMENT_HEAD_USERS` (Abteilungsleiter, UPN-Liste aus Entra) → dürfen
      Onboarding einreichen und sehen den „Onboarding"-Button auf der Startseite
      (Team/Admin ohnehin). Ohne Eintrag kann außer Team/Admin niemand einreichen.
@@ -74,17 +80,21 @@ Webhook, feuert also ohne weiteres Setup mit.
    - `ASSIGNEE_UPNS` → @Mention des Bearbeiters in der Teams-Karte (prüfen, ob
      der Ping am Flow ankommt).
    - `TEAMS_DEV_WEBHOOK_URL` (GitHub-Repo-Secret) → Push-Benachrichtigungen.
-3. **`TEAM_USERS` prüfen**: fehlte zuletzt (nur `ADMIN_USERS` gesetzt) — ohne
+4. **`TEAM_USERS` prüfen**: fehlte zuletzt (nur `ADMIN_USERS` gesetzt) — ohne
    Eintrag hat das Team keinen Dashboard-Zugriff (laut DEPLOY-AZURE
    z. B. `alex.neemann@aucom.com`).
-4. **Release-Tags nachziehen**: getaggt sind `v0.8.0`, `v1.1.0`, `v1.2.0` und
+5. **Release-Tags nachziehen**: getaggt sind `v0.8.0`, `v1.1.0`, `v1.2.0` und
    `v1.3.0` (plus alle bis `v0.5.0`); es fehlen noch `v0.5.1`, `v0.6.0`,
    `v0.7.0`, `v0.9.0`–`v0.11.0` und `v1.0.0` auf ihren Release-Commits.
-5. **Itemea-Mails → Tickets** — *zurückgestellt* (HTTP-Endpoint für per Power
-   Automate weitergeleitete Mails; erst bei Bedarf).
+6. **Später** (erst bei Bedarf): Itemea-Mails → Tickets (HTTP-Endpoint für per
+   Power Automate weitergeleitete Mails); **vollwertigen MCP-Server** fürs
+   Ticketsystem prüfen; **Resourcenmanagement-Liste** (Hardware-Bestand) als
+   letzter Punkt.
 
 ## Hinweise
 
+- **TODO/HANDOVER/CHANGELOG** werden zentral auf Branch `roadmap` gepflegt
+  (immer die neueste Version); alle anderen Branches verweisen nur darauf.
 - **Nicht** eigenständig nach `main` mergen/pushen; Push/PR erst nach Rücksprache.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
 - Geheimnisse (Webhook-URLs, Adressen) nie einchecken — nur als App-Setting in

@@ -1,8 +1,5 @@
 # TODO
 
-> ⚠️ **Zentral gepflegt auf Branch `roadmap`** — dort liegt immer die neueste
-> Version. Diese Kopie kann veraltet sein.
-
 Offene Aufgaben und Ideen für das Ticketsystem. Diese Liste wird laufend
 gepflegt — **vor der Arbeit hier reinschauen** und Erledigtes abhaken.
 
@@ -123,12 +120,55 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     jetzt auch für On- und Offboarding. Spec:
     [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
 
+- [ ] **Onboarding: „Sonstiges" & „Teams" optional** *(in `offboarding-imp` einarbeiten)*
+  - Pflicht-Flag der Felder **„Sonstiges"** und **„Teams"** raus (optional).
+  - Pflicht je Feld durch **alle Admins** editierbar — der Admin-Editor unter
+    `/onboarding` setzt „Pflicht" bereits pro Feld; ggf. reicht das ohne Code,
+    sonst Default-Feldliste anpassen.
+
+- [ ] **Dashboard: Kachel „Gesamt Tickets" entfernen** *(in `offboarding-imp` einarbeiten)*
+  - Nur die **Gesamt-Zähler-Kachel** raus (Gesamtzahl irrelevant); die übrigen
+    **4 Kacheln** in der Position nachrücken. Nur UI.
+
+- [ ] **Offboarding: Ansprechpartner & Deadline entfernen** *(in `offboarding-imp`)*
+  - Pro Offboarding-Aufgabe die Felder **Ansprechpartner** und **Deadline**
+    komplett raus (Datenmodell + UI); **Notiz bleibt**.
+
+- [ ] **Button „Archiv ansehen" umbenennen in „Archivierte Tickets"**
+  - Nur der Button-Text im Dashboard (`templates/dashboard.html`). Nur UI.
+
+- [ ] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(eigener Branch nach `offboarding-imp`)*
+  - Startseite: neuer Button **„Meine Tickets"** für jeden Tenant-Nutzer →
+    Liste der **selbst gemeldeten** Tickets mit Zusatzinfos.
+  - Ersteller sieht: **Bearbeitungsstatus**, **Lösungstext**, **Bearbeiter**,
+    **eigene Kommentare** und die **externen Kommentare** des Bearbeiters. Alles
+    Interne (Prio, Deadline, interne Kommentare/Boxen) bleibt verborgen; das Team
+    sieht intern **und** extern.
+  - Kommentar-Modell: jeder Ticket-Kommentar **intern/extern** markiert.
+  - Ersteller kann **selbst (externe) Kommentare** schreiben, um den Bearbeitern
+    ein Statusupdate zu geben. Team-Benachrichtigung (Teams/E-Mail) — noch klären.
+  - Umfang = eigenes Feature-Release → **eigene Spec** (brainstorming) vor der
+    Umsetzung.
+
+- [ ] **Ticket-Kommentare nicht mehr bearbeitbar** *(mit Feature „Normale Nutzer")*
+  - Nur **Ticket-Kommentare**: einmal gespeichert **nicht editierbar und nicht
+    löschbar** (Verlauf nicht verfälschen), **rückwirkend** auch für Bestand.
+  - Gehört fachlich zur intern/extern-Trennung (s. „Normale Nutzer").
+
 - [ ] **Itemea-Mails in Aufgaben/Tickets umwandeln** *(zurückgestellt)*
   - Eingang über **HTTP-Endpoint**: Postfachregel/Power Automate leitet Mails
     an einen neuen App-Endpoint weiter, der daraus Tickets erzeugt (kein
     Postfach-Polling).
   - **Filtern**: nur relevante Mails werden zu Tickets, andere (reine
     Info-Mails, Watchguard etc.) per Regel verworfen.
+
+- [ ] **Claude-Anbindung: vollwertiger MCP-Server** *(später)*
+  - Prüfen: **vollwertiger MCP-Server** fürs Ticketsystem (Tickets lesen/anlegen
+    aus Claude). Harter Teil ist die **Auth** hinter Entra Easy Auth.
+    Machbarkeit später bewerten.
+
+- [ ] **Resourcenmanagement-Liste** *(später — letzter Punkt)*
+  - Bestandsliste für **Hardware** und Kleinzeug. Scope/Felder später festlegen.
 
 ## Erledigt
 

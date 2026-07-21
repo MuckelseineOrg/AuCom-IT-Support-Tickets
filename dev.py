@@ -202,12 +202,13 @@ def first_sentence(text, limit=60):
 STATUS = ["Offen", "In Arbeit", "Wartet", "Erledigt", "Nicht lösbar"]
 DEFAULT_STATUS = "Offen"
 OPEN_STATUS = ["Offen", "In Arbeit", "Wartet"]
-ARCHIVE_STATUS = ["Erledigt", "Nicht lösbar"]  # buckets on the archive page
+ARCHIVE_STATUS = ["Erledigt", "Nicht lösbar"]  # "resolved": sweep + delete guard
+ARCHIVE_PAGE_STATUS = ["Nicht lösbar"]  # the /archiv view; Erledigt lives in /wissen
 
 def bucket_status(bucket):
     """Returns the allowed statuses for a bucket name."""
     if bucket == "archiv":
-        return ARCHIVE_STATUS
+        return ARCHIVE_PAGE_STATUS
     if bucket == "alle":
         return STATUS
     return OPEN_STATUS  # default: only open tickets
@@ -1831,9 +1832,12 @@ def api_wissen():
     (folded substring) over subject/message/solution. Empty q returns all."""
     q = _fold((request.args.get('q') or '').strip())
     with _data_lock:
-        combined = db.get_tickets() + db.get_archive_tickets()
+        # Live tickets first so they win the dedup over their archived copy;
+        # the flag drives which image endpoint the detail modal calls.
+        combined = ([(t, False) for t in db.get_tickets()]
+                    + [(t, True) for t in db.get_archive_tickets()])
     seen, hits = set(), []
-    for t in combined:
+    for t, archived in combined:
         tid = str(t.get('id'))
         if tid in seen:
             continue
@@ -1844,8 +1848,11 @@ def api_wissen():
         if not loesung:
             continue
         if q:
-            hay = _fold(" ".join(str(t.get(f) or '')
-                                 for f in ('fehler', 'nachricht', 'loesung')))
+            parts = [str(t.get(f) or '')
+                     for f in ('fehler', 'nachricht', 'loesung', 'nutzer',
+                               'bearbeiter')]
+            parts += [str(m) for m in (t.get('mitbearbeiter') or [])]
+            hay = _fold(" ".join(parts))
             if q not in hay:
                 continue
         hits.append({
@@ -1853,6 +1860,14 @@ def api_wissen():
             "fehler": t.get('fehler'), "nutzer": t.get('nutzer'),
             "loesung": loesung, "datum": t.get('datum'),
             "geloest_am": t.get('geloest_am'),
+            "nachricht": t.get('nachricht') or '',
+            "bearbeiter": t.get('bearbeiter') or '',
+            "mitbearbeiter": t.get('mitbearbeiter') or [],
+            "status": t.get('status'),
+            "bilder": t.get('bilder') or [],
+            "schritte": t.get('schritte') or [],
+            "kommentare": t.get('kommentare') or [],
+            "archiviert": archived,
         })
     hits.sort(key=lambda h: (h.get('geloest_am') or h.get('datum') or ''),
               reverse=True)

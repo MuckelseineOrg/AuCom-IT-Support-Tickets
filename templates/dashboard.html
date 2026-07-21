@@ -676,8 +676,8 @@
             </div>
             {% endif %}
             {% if page == 'archiv' %}
-            <h1>📦 Archiv</h1>
-            <p>Erledigte und nicht lösbare Tickets</p>
+            <h1>🚫 Nicht lösbar</h1>
+            <p>Als nicht lösbar markierte Tickets</p>
             <div class="header-nav">
                 <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
                 <a href="/langzeitarchiv" class="btn-nav">🗄️ Langzeitarchiv</a>
@@ -686,7 +686,7 @@
             <h1>IT-Support Tickets</h1>
             <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
             <div class="header-nav">
-                <a href="/archiv" class="btn-nav">📦 Archivierte Tickets</a>
+                <a href="/archiv" class="btn-nav">🚫 Nicht lösbar</a>
                 <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
             </div>
             {% endif %}
@@ -1021,7 +1021,7 @@
             const statusEl = document.getElementById('statusFilters');
             if (statusEl) {
                 const byStatus = summary.by_status || {};
-                const statusList = PAGE === 'archiv' ? ARCHIV_STATUS : OPEN_STATUS;
+                const statusList = PAGE === 'archiv' ? ['Nicht lösbar'] : OPEN_STATUS;
                 statusEl.innerHTML = statusList.map(s => {
                     const checked = activeFilters.status.has(s) ? ' checked' : '';
                     const e = escapeHtml(s);

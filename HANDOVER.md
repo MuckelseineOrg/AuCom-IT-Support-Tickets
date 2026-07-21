@@ -5,7 +5,7 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-21 · Branch `offboarding-imp` (v1.3.1, **noch nicht** nach
+**Stand:** 2026-07-21 · Branch `offboarding-imp` (v1.4.0, **noch nicht** nach
 `main` gemergt/gepusht) · zuletzt: Moritz
 
 ## Aktueller Stand
@@ -28,6 +28,12 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   die Aufgaben-Vorlage im Admin-Editor unter `/offboarding/vorlage` anpassen.
   Details: [CHANGELOG.md](CHANGELOG.md),
   [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
+- **v1.4.0** (auf demselben Branch, ebenfalls noch nicht gemergt): drei TODO-
+  Punkte umgesetzt — Wissensdatenbank-Suche zusätzlich über **Melder** und
+  **Bearbeiter**; Wissenstreffer per Klick als **Detail-Dialog** (volle
+  Ticketdaten aus `/api/wissen`); Archiv-Ansicht `/archiv` zeigt nur noch
+  **„Nicht lösbar"** (umbenannt), Erledigte laufen über die Wissensdatenbank.
+  Sweep und Lösch-Button unverändert.
 
 Wesentliche Features dieses Release (Details siehe [CHANGELOG.md](CHANGELOG.md)):
 
@@ -62,9 +68,11 @@ Webhook, feuert also ohne weiteres Setup mit.
    Freigabe). Die vor dem Merge geplanten TODOs sind umgesetzt (**v1.3.1**,
    2026-07-21): Onboarding-Felder „Sonstiges"/„Teams" optional, Dashboard-
    Kachel „Gesamt" entfernt, Offboarding-Aufgaben ohne Ansprechpartner/Deadline
-   (Notiz bleibt), Button „Archivierte Tickets". v1.3.0 und v1.3.1 sind auf dem
-   Branch getaggt, aber **noch nicht gepusht/gemergt**. Kein zusätzliches Setup
-   nötig (keine neuen App-Settings).
+   (Notiz bleibt), Button „Archivierte Tickets". Zusätzlich **v1.4.0**
+   (2026-07-21): Wissensdatenbank-Suche über Melder/Bearbeiter + Detail-Dialog,
+   Archiv-Ansicht → „Nicht lösbar". v1.3.0 und v1.3.1 sind auf dem Branch
+   getaggt (v1.4.0 noch nicht), alles **noch nicht gepusht/gemergt**. Kein
+   zusätzliches Setup nötig (keine neuen App-Settings).
 2. **Feature „Normale Nutzer"** — eigene „Meine Tickets"-Ansicht auf der
    Startseite + interne/externe Ticket-Kommentare (inkl. Kommentar-Sperre).
    **Eigener Branch nach dem `offboarding-imp`-Merge**, vorher eigene Spec.

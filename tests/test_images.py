@@ -110,7 +110,7 @@ def _patch_comments(client, ticket_id, comments):
 
 
 def test_comment_image_survives_delete_attempt(client):
-    """Append-only (v1.5.0): ein gespeicherter Kommentar kann per PATCH nicht
+    """Append-only (v1.4.1): ein gespeicherter Kommentar kann per PATCH nicht
     entfernt werden, sein Bild bleibt also erhalten."""
     t = _make_ticket()
     up = _upload(client, t["id"], kommentar_id="c-bild")

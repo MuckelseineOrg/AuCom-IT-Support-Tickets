@@ -158,7 +158,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - **Lösch-Button** bleibt in der Ansicht (betrifft damit praktisch nur noch
     „Nicht lösbar"-Tickets).
 
-- [ ] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(eigener Branch nach `offboarding-imp`)*
+- [x] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(v1.4.1)*
   - Startseite: neuer Button **„Meine Tickets"** für jeden Tenant-Nutzer →
     Liste der **selbst gemeldeten** Tickets mit Zusatzinfos.
   - Ersteller sieht: **Bearbeitungsstatus**, **Lösungstext**, **Bearbeiter**,
@@ -167,11 +167,10 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     sieht intern **und** extern.
   - Kommentar-Modell: jeder Ticket-Kommentar **intern/extern** markiert.
   - Ersteller kann **selbst (externe) Kommentare** schreiben, um den Bearbeitern
-    ein Statusupdate zu geben. Team-Benachrichtigung (Teams/E-Mail) — noch klären.
-  - Umfang = eigenes Feature-Release → **eigene Spec** (brainstorming) vor der
-    Umsetzung.
+    ein Statusupdate zu geben. Team-Benachrichtigung per Teams-Webhook.
+  - Spec: [docs/superpowers/specs/2026-07-21-normale-nutzer-design.md](docs/superpowers/specs/2026-07-21-normale-nutzer-design.md).
 
-- [ ] **Ticket-Kommentare nicht mehr bearbeitbar** *(mit Feature „Normale Nutzer")*
+- [x] **Ticket-Kommentare nicht mehr bearbeitbar** *(v1.4.1)*
   - Nur **Ticket-Kommentare**: einmal gespeichert **nicht editierbar und nicht
     löschbar** (Verlauf nicht verfälschen), **rückwirkend** auch für Bestand.
   - Gehört fachlich zur intern/extern-Trennung (s. „Normale Nutzer").

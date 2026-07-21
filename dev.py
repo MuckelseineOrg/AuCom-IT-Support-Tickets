@@ -261,7 +261,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("kommentare", [])
     for _c in ticket["kommentare"]:
         if isinstance(_c, dict):
-            _c.setdefault("extern", False)   # v1.5.0: intern/extern
+            _c.setdefault("extern", False)   # v1.4.1: intern/extern
     ticket.setdefault("bilder", [])
     ticket.setdefault("geloest_am", None)
     ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
@@ -1080,7 +1080,7 @@ def reconcile_steps(old_steps, incoming):
     return result
 
 def reconcile_comments(old_comments, incoming, valid_attachment_ids):
-    """Append-only (v1.5.0): existing comments are immutable (text, images,
+    """Append-only (v1.4.1): existing comments are immutable (text, images,
     timestamp, author, extern kept from storage) and cannot be removed; only
     unknown ids are appended. New comments capture author + extern flag.
     Comments without text AND images are dropped only when new."""
@@ -2021,7 +2021,7 @@ def get_config():
     })
 
 # ---------------------------------------------------------------------------
-# Reporter self-service (v1.5.0): a signed-in user sees their own tickets as a
+# Reporter self-service (v1.4.1): a signed-in user sees their own tickets as a
 # projection (only reporter-visible fields, only external/own comments) and can
 # add external comments. No team_required - matched by display name ('nutzer').
 # ---------------------------------------------------------------------------

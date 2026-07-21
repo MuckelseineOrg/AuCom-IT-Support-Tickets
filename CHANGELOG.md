@@ -6,6 +6,29 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.4.1] – 2026-07-21
+
+Selfservice-Ansicht für Melder und intern/extern getrennte Ticket-Kommentare.
+
+### Hinzugefügt
+- **„Meine Tickets"** (`/meine`, für jeden angemeldeten Nutzer): eigene
+  gemeldete Tickets mit Bearbeitungsstatus, Lösung, Bearbeiter, eigenen
+  Screenshots und dem sichtbaren Kommentarverlauf. Zuordnung über den
+  Anzeigenamen. Neuer Button auf der Startseite.
+- **Externe Kommentare durch den Melder**: der Melder kann eine Rückmeldung an
+  die IT schreiben (`POST /api/meine/tickets/<id>/kommentar`); die zugewiesenen
+  Bearbeiter werden per **Teams-Karte** (@Mention) über den bestehenden Webhook
+  benachrichtigt.
+- **intern/extern-Kennzeichnung** je Ticket-Kommentar: das Team markiert
+  Kommentare pro Eintrag als „für Melder sichtbar" (Default **intern**). Der
+  Melder sieht nur **externe** und **eigene** Kommentare, nie interne Notizen.
+
+### Geändert
+- **Ticket-Kommentare sind nach dem Speichern unveränderlich** (append-only):
+  bestehende Kommentare lassen sich nicht mehr bearbeiten oder löschen
+  (rückwirkend auch für den Bestand); nur neue kommen hinzu. Bestehende
+  Kommentare gelten als intern.
+
 ## [1.4.0] – 2026-07-21
 
 Ausbau der Wissensdatenbank und Schärfung der Archiv-Ansicht.

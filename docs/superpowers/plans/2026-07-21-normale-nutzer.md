@@ -10,7 +10,7 @@
 
 ## Global Constraints
 
-- **Version:** neue Minor-Version **1.5.0** in `version.py` (neues Feature; 1.4.0 ist bereits getaggt). Nur **einmal** bumpen.
+- **Version:** neue Patch-Version **1.4.1** in `version.py`. Nur **einmal** bumpen.
 - **Sprachen:** Doku/UI/CHANGELOG/Commits **Deutsch**; Code-Identifier + Kommentare **Englisch**.
 - **Vor jedem Commit:** `python -m pytest` — nur mit grünen Tests committen.
 - **Kein Push/PR/Merge** ohne Rückfrage.
@@ -102,7 +102,7 @@ In `normalize_ticket`, direkt nach `ticket.setdefault("kommentare", [])` (Zeile 
     ticket.setdefault("kommentare", [])
     for _c in ticket["kommentare"]:
         if isinstance(_c, dict):
-            _c.setdefault("extern", False)   # v1.5.0: intern/extern
+            _c.setdefault("extern", False)   # v1.4.1: intern/extern
 ```
 
 - [ ] **Step 4: `reconcile_comments` — append-only + extern**
@@ -111,7 +111,7 @@ In `normalize_ticket`, direkt nach `ticket.setdefault("kommentare", [])` (Zeile 
 
 ```python
 def reconcile_comments(old_comments, incoming, valid_attachment_ids):
-    """Append-only (v1.5.0): existing comments are immutable (text, images,
+    """Append-only (v1.4.1): existing comments are immutable (text, images,
     timestamp, author, extern kept from storage) and cannot be removed; only
     unknown ids are appended. New comments capture author + extern flag.
     Comments without text AND images are dropped only when new."""
@@ -903,26 +903,26 @@ git commit -m "feat: Landing-Button Meine Tickets"
 
 ---
 
-### Task 8: Release-Pflege (v1.5.0)
+### Task 8: Release-Pflege (v1.4.1)
 
 **Files:**
 - Modify: `version.py`, `CHANGELOG.md`, `TODO.md`, `HANDOVER.md`
 
-- [ ] **Step 1: Version bumpen** — `version.py`: `__version__ = "1.5.0"`.
+- [ ] **Step 1: Version bumpen** — `version.py`: `__version__ = "1.4.1"`.
 
-- [ ] **Step 2: CHANGELOG** — neuer Abschnitt `## [1.5.0] – 2026-07-21` unter `[Unreleased]`, Kategorien **Hinzugefügt** (Meine-Tickets-Ansicht, intern/extern-Kommentare, Melder-Kommentar + Teams-Benachrichtigung) und **Geändert** (Kommentare append-only/unveränderlich, rückwirkend).
+- [ ] **Step 2: CHANGELOG** — neuer Abschnitt `## [1.4.1] – 2026-07-21` unter `[Unreleased]`, Kategorien **Hinzugefügt** (Meine-Tickets-Ansicht, intern/extern-Kommentare, Melder-Kommentar + Teams-Benachrichtigung) und **Geändert** (Kommentare append-only/unveränderlich, rückwirkend).
 
-- [ ] **Step 3: TODO** — die zwei Punkte „Normale Nutzer…" und „Ticket-Kommentare nicht mehr bearbeitbar" auf `[x] *(v1.5.0)*` setzen.
+- [ ] **Step 3: TODO** — die zwei Punkte „Normale Nutzer…" und „Ticket-Kommentare nicht mehr bearbeitbar" auf `[x] *(v1.4.1)*` setzen.
 
-- [ ] **Step 4: HANDOVER** — Stand auf v1.5.0 / Branch `normale-nutzer` aktualisieren; nächste Schritte anpassen (verbleibend: Itemea, MCP, Resourcenliste).
+- [ ] **Step 4: HANDOVER** — Stand auf v1.4.1 / Branch `normale-nutzer` aktualisieren; nächste Schritte anpassen (verbleibend: Itemea, MCP, Resourcenliste).
 
 - [ ] **Step 5: Volltest + Release-Commit + Tag**
 
 ```bash
 python -m pytest -q
 git add version.py CHANGELOG.md TODO.md HANDOVER.md
-git commit -m "v1.5.0: Meine-Tickets-Ansicht + intern/extern-Kommentare"
-git tag v1.5.0
+git commit -m "v1.4.1: Meine-Tickets-Ansicht + intern/extern-Kommentare"
+git tag v1.4.1
 ```
 
 ---

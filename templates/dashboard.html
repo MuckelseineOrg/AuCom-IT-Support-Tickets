@@ -83,7 +83,7 @@
             margin-top: 16px;
             text-align: right;
             font-size: 11px;
-            color: #a8a29a;
+            color: var(--aucom-grey);
             text-decoration: none;
         }
 
@@ -147,6 +147,18 @@
             letter-spacing: 0.04em;
             text-transform: uppercase;
         }
+
+        /* Panel-Titel deutlich ueber den (eingeklappten) Filter-Sektionen */
+        .filter-panel h3.panel-title {
+            font-size: 15px;
+            border-bottom: 1px solid #cfcac3;
+            padding-bottom: 12px;
+        }
+
+        /* Neues-Ticket-Formular standardmaessig eingeklappt (Uebersicht vor Dichte) */
+        .add-ticket-details { margin-bottom: 20px; }
+        .add-ticket-details > summary { margin-bottom: 0; }
+        .add-ticket-details[open] > summary { margin-bottom: 15px; }
 
         .filter-section {
             margin-bottom: 20px;
@@ -247,11 +259,11 @@
         }
 
         .ticket-time {
-            color: #8a847b;
+            color: var(--aucom-grey);
             font-size: 12px;
         }
 
-        .ticket-error {
+        .ticket-subject {
             display: inline-block;
             background: var(--aucom-grey);
             color: var(--white);
@@ -285,7 +297,7 @@
             display: inline-block;
             font-size: 11px;
             font-weight: 700;
-            color: #8a847b;
+            color: var(--aucom-grey);
             margin-right: 6px;
             margin-bottom: 6px;
             font-variant-numeric: tabular-nums;
@@ -456,7 +468,7 @@
         }
         .chip {
             background: var(--white); color: var(--aucom-grey);
-            border: 1px solid #cfcac3; border-radius: 16px;
+            border: 1px solid #cfcac3; border-radius: 12px;
             padding: 6px 14px;
             font-family: inherit; font-size: 13px; font-weight: 700;
             cursor: pointer;
@@ -468,8 +480,68 @@
             border-color: var(--aucom-grey);
         }
 
+        /* Sichtbarer Fokusring fuer Tastaturbedienung (a11y) */
+        .ticket:focus-visible, .stat-box:focus-visible, .chip:focus-visible,
+        .btn:focus-visible, .btn-action:focus-visible, .btn-nav:focus-visible,
+        .search-input:focus-visible, select:focus-visible, summary:focus-visible,
+        input:focus-visible, textarea:focus-visible, a:focus-visible {
+            outline: 2px solid var(--aucom-orange);
+            outline-offset: 2px;
+        }
+
+        /* Sekundaere Kartensteuerung einklappbar ("Mehr") -> ruhige Ruheliste */
+        .more-controls { flex-basis: 100%; }
+        .more-controls > summary {
+            list-style: none; cursor: pointer;
+            font-size: 11px; color: var(--aucom-grey);
+            text-transform: uppercase; letter-spacing: 0.04em;
+        }
+        .more-controls > summary::-webkit-details-marker { display: none; }
+        .more-controls > summary::before { content: "\25B8  "; }
+        .more-controls[open] > summary::before { content: "\25BE  "; }
+        .more-controls[open] > summary { margin-bottom: 10px; }
+        .more-controls .control-group {
+            display: flex; gap: 16px; flex-wrap: wrap;
+        }
+
+        /* Prioritaets-Legende: der Streifen-Breitencode erklaert sich sonst nicht */
+        .prio-legend {
+            display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
+            margin-bottom: 16px; font-size: 12px; color: var(--aucom-grey);
+        }
+        .prio-legend .item { display: flex; align-items: center; gap: 6px; }
+        .prio-legend .bar { display: inline-block; height: 14px; border-radius: 2px; }
+        .prio-legend .bar.niedrig  { width: 4px;  background: #cfcac3; }
+        .prio-legend .bar.mittel   { width: 9px;  background: var(--aucom-grey); }
+        .prio-legend .bar.hoch     { width: 15px; background: var(--aucom-orange); }
+        .prio-legend .bar.dringend { width: 22px; background: var(--aucom-orange); }
+
+        /* Toast: Bestaetigung/Undo/Fehler bei Inline-Aenderungen (harden) */
+        .toast-wrap {
+            position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+            display: flex; flex-direction: column; gap: 8px; z-index: 1000;
+            align-items: center;
+        }
+        .toast {
+            background: var(--aucom-grey); color: var(--white);
+            border-radius: 4px; padding: 10px 14px; font-size: 13px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+            display: flex; align-items: center; gap: 12px;
+        }
+        .toast.error { background: var(--aucom-orange); }
+        .toast button {
+            background: transparent; color: var(--white);
+            border: 1px solid rgba(255,255,255,0.6); border-radius: 4px;
+            padding: 3px 10px; font-family: inherit; font-size: 12px;
+            font-weight: 700; cursor: pointer;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .toast { animation: toast-in 0.2s ease-out; }
+        }
+        @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+
         /* Alters-Anzeige (v0.9.0): dezent, ab 7 Tagen orange */
-        .ticket-age { color: #8a847b; font-size: 12px; }
+        .ticket-age { color: var(--aucom-grey); font-size: 12px; }
         .ticket-age.old { color: var(--aucom-orange); font-weight: 700; }
 
         /* Klickbare Stat-Kacheln (Filter-Shortcut) */
@@ -508,7 +580,7 @@
 
         .modal {
             background: var(--white);
-            border-radius: 6px;
+            border-radius: 4px;
             width: 100%; max-width: 680px;
             box-shadow: 0 10px 40px rgba(0,0,0,0.28);
             overflow: hidden;
@@ -541,7 +613,7 @@
         }
         .modal-title-edit:hover { border-color: #cfcac3; background: var(--white); }
         .modal-title-edit:focus { outline: none; border-color: var(--aucom-orange); background: var(--white); }
-        .modal-meta { font-size: 13px; color: #6f685f; margin-top: 4px; }
+        .modal-meta { font-size: 13px; color: var(--aucom-grey); margin-top: 4px; }
 
         .modal-close {
             background: transparent; border: none;
@@ -606,14 +678,14 @@
             font-size: 14px; color: var(--black); cursor: pointer;
         }
         .ruecksprache-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex: none; }
-        .ruecksprache-time { font-size: 12px; color: #8a847b; }
+        .ruecksprache-time { font-size: 12px; color: var(--aucom-grey); }
 
         /* Schritte */
         .step-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
         .step-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex: none; }
         .step-row .step-text { flex: 1; }
-        .step-row.done .step-text { text-decoration: line-through; color: #8a847b; }
-        .step-time { font-size: 11px; color: #8a847b; white-space: nowrap; flex: none; }
+        .step-row.done .step-text { text-decoration: line-through; color: var(--aucom-grey); }
+        .step-time { font-size: 11px; color: var(--aucom-grey); white-space: nowrap; flex: none; }
 
         .row-del {
             background: transparent; border: none; color: #b9b3aa;
@@ -634,7 +706,7 @@
         .comment-box .comment-text { min-height: 60px; resize: vertical; }
         .comment-meta {
             display: flex; justify-content: space-between; align-items: center;
-            font-size: 11px; color: #8a847b; margin-top: 3px;
+            font-size: 11px; color: var(--aucom-grey); margin-top: 3px;
         }
         .comment-ro { white-space: pre-wrap; font-size: 14px; padding: 2px 0; }
         /* Gespeicherte Kommentare klar nach Sichtbarkeit abheben */
@@ -710,22 +782,22 @@
 
             {% if page != 'archiv' %}
             <div class="summary" id="summary">
-                <div class="stat-box clickable" onclick="location.href='/onboarding'"
+                <div class="stat-box clickable" role="button" tabindex="0" onkeydown="keyActivate(event)" onclick="location.href='/onboarding'"
                      title="Zur Onboarding-Übersicht">
                     <div class="number" id="count-onboarding">0</div>
                     <div class="label">🧑‍💼 Onboarding</div>
                 </div>
-                <div class="stat-box clickable" onclick="location.href='/offboarding'"
+                <div class="stat-box clickable" role="button" tabindex="0" onkeydown="keyActivate(event)" onclick="location.href='/offboarding'"
                      title="Zur Offboarding-Übersicht">
                     <div class="number" id="count-offboarding">0</div>
                     <div class="label">👋 Offboarding</div>
                 </div>
-                <div class="stat-box clickable" onclick="setQuickFilter('frei')"
+                <div class="stat-box clickable" role="button" tabindex="0" onkeydown="keyActivate(event)" onclick="setQuickFilter('frei')"
                      title="Klick filtert auf nicht zugewiesene Tickets">
                     <div class="number" id="count-unassigned">0</div>
                     <div class="label">📥 Nicht zugewiesen</div>
                 </div>
-                <div class="stat-box clickable" onclick="setQuickFilter('meine')"
+                <div class="stat-box clickable" role="button" tabindex="0" onkeydown="keyActivate(event)" onclick="setQuickFilter('meine')"
                      title="Klick filtert auf meine Tickets">
                     <div class="number" id="count-mine">0</div>
                     <div class="label">👤 Meine offenen</div>
@@ -736,11 +808,12 @@
 
         <div class="main-content">
             <div class="filter-panel">
-                {% if page == 'archiv' %}<h3>🔎 Filter</h3>{% else %}<h3>🔧 Neues Ticket & Filter</h3>{% endif %}
+                {% if page == 'archiv' %}<h3 class="panel-title">🔎 Filter</h3>{% else %}<h3 class="panel-title">🔧 Aktionen &amp; Filter</h3>{% endif %}
 
                 {% if page != 'archiv' %}
-                <div class="add-ticket-form">
-                    <h4 style="margin-bottom: 12px; color: var(--aucom-grey);">Neues Ticket erstellen</h4>
+                <details class="add-ticket-details">
+                    <summary class="filter-summary">➕ Neues Ticket erstellen</summary>
+                    <div class="add-ticket-form">
                     <div class="form-group">
                         <label>Nutzer</label>
                         <input type="text" id="testUser" placeholder="z.B. Max Mustermann">
@@ -770,7 +843,8 @@
                         <textarea id="testMessage" placeholder="z.B. Das Programm läuft nicht..."></textarea>
                     </div>
                     <button class="btn" onclick="addTestTicket()">Ticket hinzufügen</button>
-                </div>
+                    </div>
+                </details>
                 {% endif %}
 
                 <div class="filter-section">
@@ -789,25 +863,25 @@
                     </select>
                 </div>
 
-                <div class="filter-section">
-                    <h3>Nach Status</h3>
+                <details class="filter-section" open>
+                    <summary class="filter-summary">Nach Status</summary>
                     <div id="statusFilters"></div>
-                </div>
+                </details>
 
-                <div class="filter-section">
-                    <h3>Nach Art</h3>
+                <details class="filter-section">
+                    <summary class="filter-summary">Nach Art</summary>
                     <div id="typFilters"></div>
-                </div>
+                </details>
 
-                <div class="filter-section">
-                    <h3>Nach Priorität</h3>
+                <details class="filter-section">
+                    <summary class="filter-summary">Nach Priorität</summary>
                     <div id="prioFilters"></div>
-                </div>
+                </details>
 
-                <div class="filter-section">
-                    <h3>Nach Bearbeiter</h3>
+                <details class="filter-section">
+                    <summary class="filter-summary">Nach Bearbeiter</summary>
                     <div id="bearbeiterFilters"></div>
-                </div>
+                </details>
 
                 <details class="filter-section">
                     <summary class="filter-summary">Nach Nutzer</summary>
@@ -829,9 +903,15 @@
                     <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">👤 Meine</button>
                     <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">📥 Nicht zugewiesen</button>
                 </div>
+                <div class="prio-legend" title="Der linke Balken einer Karte zeigt die Priorität – breiter = dringender">
+                    <span class="item"><span class="bar niedrig"></span>Niedrig</span>
+                    <span class="item"><span class="bar mittel"></span>Mittel</span>
+                    <span class="item"><span class="bar hoch"></span>Hoch</span>
+                    <span class="item"><span class="bar dringend"></span>Dringend</span>
+                </div>
                 {% endif %}
                 <div id="ticketsContainer">
-                    <p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>
+                    <p style="text-align: center; color: var(--aucom-grey);">Keine Tickets vorhanden...</p>
                 </div>
             </div>
         </div>
@@ -839,9 +919,11 @@
 
     <footer class="app-version">Version {{ app_version }}</footer>
 
+    <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
     <!-- Ticket-Detail-Popup (v0.1.4) -->
     <div class="modal-overlay" id="ticketModal" onclick="if(event.target===this)closeModal()">
-        <div class="modal{% if page == 'archiv' %} readonly{% endif %}" role="dialog" aria-modal="true">
+        <div class="modal{% if page == 'archiv' %} readonly{% endif %}" role="dialog" aria-modal="true" aria-label="Ticket-Details" tabindex="-1">
             <div class="modal-head" id="modalHead"></div>
             <div class="modal-body" id="modalBody"></div>
         </div>
@@ -1058,7 +1140,7 @@
                     `data-value="${e}"> ${TYP_ICON[t] || ''} ${e} (${byTyp[t] || 0})</label>`;
             }).join('');
             document.getElementById('typFilters').innerHTML =
-                typHTML || '<p style="color: #999; font-size: 12px;">Keine Arten</p>';
+                typHTML || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Arten</p>';
 
             // Prioritäts-Filter aus der festen Prioritätenliste (mit Anzahl)
             const byPrio = summary.by_prioritaet || {};
@@ -1070,12 +1152,12 @@
                     `data-value="${e}"> ${e} (${byPrio[p] || 0})</label>`;
             }).join('');
             document.getElementById('prioFilters').innerHTML =
-                prioHTML || '<p style="color: #999; font-size: 12px;">Keine Prioritäten</p>';
+                prioHTML || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Prioritäten</p>';
 
             document.getElementById('errorFilters').innerHTML =
-                buildFilter('error', summary.by_error) || '<p style="color: #999; font-size: 12px;">Kein Betreff</p>';
+                buildFilter('error', summary.by_error) || '<p style="color: var(--aucom-grey); font-size: 12px;">Kein Betreff</p>';
             document.getElementById('userFilters').innerHTML =
-                buildFilter('user', summary.by_user) || '<p style="color: #999; font-size: 12px;">Keine Nutzer</p>';
+                buildFilter('user', summary.by_user) || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Nutzer</p>';
 
             // Bearbeiter-Filter aus der festen Bearbeiter-Liste + "Nicht zugewiesen"
             const byBearb = summary.by_bearbeiter || {};
@@ -1088,7 +1170,7 @@
                     `data-value="${v}"> ${escapeHtml(label)} (${byBearb[value] || 0})</label>`;
             }).join('');
             document.getElementById('bearbeiterFilters').innerHTML =
-                bearbHTML || '<p style="color: #999; font-size: 12px;">Keine Bearbeiter</p>';
+                bearbHTML || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Bearbeiter</p>';
         }
 
         function passesFilter(ticket) {
@@ -1167,7 +1249,7 @@
                                 </select>
                             </label>`;
             return `
-                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" onclick="openTicketModal('${ticket.id}', event)">
+                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" role="button" tabindex="0" aria-label="Ticket ${Number.isInteger(ticket.nr) ? '#' + ticket.nr : ''} ${escapeHtml(ticket.fehler || '')} – Details öffnen" onclick="openTicketModal('${ticket.id}', event)" onkeydown="cardKey(event, '${ticket.id}')">
                         <div class="ticket-header">
                             <div>
                                 ${nrBadge}
@@ -1179,35 +1261,44 @@
                             </div>
                             <div class="ticket-actions">${renderActions(ticket)}</div>
                         </div>
-                        <div class="ticket-error">${escapeHtml(ticket.fehler)}</div>
+                        <div class="ticket-subject">${escapeHtml(ticket.fehler)}</div>
                         <div class="ticket-message">${escapeHtml(ticket.nachricht)}</div>
-                        <div class="ticket-controls">
+                        <div class="ticket-controls">${PAGE === 'archiv' ? `
                             <label class="control">
                                 <span>Art</span>
-                                <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">
-                                    ${buildOptions(config.typen, typ, null)}
-                                </select>
+                                <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">${buildOptions(config.typen, typ, null)}</select>
                             </label>
                             <label class="control">
                                 <span>Priorität</span>
-                                <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">
-                                    ${buildOptions(config.prioritaeten, ticket.prioritaet, null)}
-                                </select>
+                                <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">${buildOptions(config.prioritaeten, ticket.prioritaet, null)}</select>
                             </label>
+                            <label class="control">
+                                <span>Bearbeiter</span>
+                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}</select>
+                            </label>` : `
                             ${statusControl}
                             <label class="control">
                                 <span>Bearbeiter</span>
-                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">
-                                    ${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}
-                                </select>
+                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}</select>
                             </label>
-                            ${PAGE === 'archiv' ? '' : `<label class="control">
-                                <span>Mitbearbeiter</span>
-                                <select onchange="addMitbearbeiter('${ticket.id}', this.value); this.value='';">
-                                    ${buildAddOptions(config.bearbeiter, ticket.mitbearbeiter)}
-                                </select>
-                            </label>
-                            ${(ticket.mitbearbeiter || []).length ? `<div class="mb-chips">${mitbearbeiterChips(ticket)}</div>` : ''}`}
+                            <details class="more-controls">
+                                <summary>Mehr (Art, Priorität, Mitbearbeiter)</summary>
+                                <div class="control-group">
+                                    <label class="control">
+                                        <span>Art</span>
+                                        <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">${buildOptions(config.typen, typ, null)}</select>
+                                    </label>
+                                    <label class="control">
+                                        <span>Priorität</span>
+                                        <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">${buildOptions(config.prioritaeten, ticket.prioritaet, null)}</select>
+                                    </label>
+                                    <label class="control">
+                                        <span>Mitbearbeiter</span>
+                                        <select onchange="addMitbearbeiter('${ticket.id}', this.value); this.value='';">${buildAddOptions(config.bearbeiter, ticket.mitbearbeiter)}</select>
+                                    </label>
+                                    ${(ticket.mitbearbeiter || []).length ? `<div class="mb-chips">${mitbearbeiterChips(ticket)}</div>` : ''}
+                                </div>
+                            </details>`}
                         </div>
                     </div>`;
         }
@@ -1216,7 +1307,7 @@
             const container = document.getElementById('ticketsContainer');
 
             if (Object.keys(grouped).length === 0) {
-                commitRender(container, '<p style="text-align: center; color: #999;">Keine Tickets vorhanden...</p>');
+                commitRender(container, '<p style="text-align: center; color: var(--aucom-grey);">Keine Tickets vorhanden...</p>');
                 return;
             }
 
@@ -1256,7 +1347,7 @@
             }
 
             commitRender(container, html ||
-                '<p style="text-align: center; color: #999;">Keine Tickets für die gewählten Filter.</p>');
+                '<p style="text-align: center; color: var(--aucom-grey);">Keine Tickets für die gewählten Filter.</p>');
         }
 
         function formatDate(dateStr) {
@@ -1301,6 +1392,7 @@
         function mitbearbeiterChips(ticket) {
             return (ticket.mitbearbeiter || []).map((m, i) =>
                 `<span class="mb-chip">${escapeHtml(m)}<button type="button" ` +
+                `aria-label="Mitbearbeiter ${escapeHtml(m)} entfernen" ` +
                 `onclick="event.stopPropagation(); removeMitbearbeiterAt('${ticket.id}', ${i})">×</button></span>`
             ).join('');
         }
@@ -1320,7 +1412,50 @@
             updateTicket(id, 'mitbearbeiter', cur);
         }
 
+        // Tastatur-Aktivierung fuer klickbare Nicht-Button-Elemente (a11y).
+        function keyActivate(e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); }
+        }
+        // Enter/Space auf einer Ticketkarte oeffnet das Detail-Modal – aber nur,
+        // wenn die Karte selbst den Fokus hat (nicht ein inneres Bedienelement).
+        function cardKey(e, id) {
+            if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                e.preventDefault();
+                openTicketModal(id, e);
+            }
+        }
+
+        // Toast: kurze Bestaetigung/Undo/Fehler bei Inline-Aenderungen (harden).
+        let toastTimer = null;
+        function showToast(msg, opts = {}) {
+            const wrap = document.getElementById('toastWrap');
+            if (!wrap) return;
+            wrap.textContent = '';
+            const el = document.createElement('div');
+            el.className = 'toast' + (opts.error ? ' error' : '');
+            const span = document.createElement('span');
+            span.textContent = msg;
+            el.appendChild(span);
+            if (opts.undo) {
+                const btn = document.createElement('button');
+                btn.textContent = 'Rückgängig';
+                btn.onclick = () => { wrap.textContent = ''; opts.undo(); };
+                el.appendChild(btn);
+            }
+            wrap.appendChild(el);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => { wrap.textContent = ''; }, opts.undo ? 7000 : 2500);
+        }
+
         async function updateTicket(id, field, value) {
+            // Bestaetigung vor dem (leicht versehentlichen) Archivieren.
+            if (field === 'status' && value === 'Nicht lösbar'
+                && !confirm('Ticket als „Nicht lösbar" markieren?')) {
+                loadTickets();  // Dropdown zuruecksetzen
+                return;
+            }
+            const before = findTicket(id);
+            const oldValue = before ? before[field] : undefined;
             try {
                 const response = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
@@ -1330,17 +1465,25 @@
                 if (response.ok) {
                     loadTickets();
                     loadSummary();
+                    // Undo nur fuer einfache Feldwechsel (nicht Status: dort greifen
+                    // Loesungspflicht / Nicht-loesbar-Bestaetigung).
+                    if (field !== 'status' && oldValue !== undefined) {
+                        showToast('Gespeichert.', { undo: () => updateTicket(id, field, oldValue) });
+                    } else {
+                        showToast('Gespeichert.');
+                    }
                 } else {
                     const data = await response.json().catch(() => ({}));
                     loadTickets();  // Dropdown auf tatsächlichen Stand zurücksetzen
                     if (field === 'status' && value === 'Erledigt') {
                         promptLoesung(id);  // führt zum Lösungsfeld statt nüchternem Alert
                     } else {
-                        alert(data.error || 'Änderung fehlgeschlagen.');
+                        showToast(data.error || 'Änderung fehlgeschlagen.', { error: true });
                     }
                 }
             } catch (error) {
                 console.error('Error updating ticket:', error);
+                showToast('Netzwerkfehler – nicht gespeichert.', { error: true });
             }
         }
 
@@ -1475,7 +1618,7 @@
                 return;
             }
             const chips = (modalState.mitbearbeiter || []).map((m, i) =>
-                `<span class="mb-chip">${escapeHtml(m)}<button type="button" onclick="removeModalMitbearbeiter(${i})">×</button></span>`
+                `<span class="mb-chip">${escapeHtml(m)}<button type="button" aria-label="Mitbearbeiter ${escapeHtml(m)} entfernen" onclick="removeModalMitbearbeiter(${i})">×</button></span>`
             ).join('');
             el.innerHTML = `
                 <h3>Mitbearbeiter <span style="font-weight:400;">(zusätzlich zum Bearbeiter)</span></h3>
@@ -1522,14 +1665,32 @@
                     extern: !!c.extern }))
             };
             renderModal();
+            lastFocused = document.activeElement;
             document.getElementById('ticketModal').classList.add('open');
             document.body.style.overflow = 'hidden';
+            focusModal();
+        }
+
+        // Fokus-Verwaltung fuers Modal (a11y): Fokus hinein beim Oeffnen,
+        // zurueck zum Ausloeser beim Schliessen; Tab-Trap im Keydown-Handler.
+        let lastFocused = null;
+        function modalFocusables() {
+            const m = document.querySelector('#ticketModal .modal');
+            if (!m) return [];
+            return [...m.querySelectorAll('a[href], button, select, textarea, input, [tabindex]:not([tabindex="-1"])')]
+                .filter(el => !el.disabled && el.offsetParent !== null);
+        }
+        function focusModal() {
+            const f = modalFocusables();
+            (f[0] || document.querySelector('#ticketModal .modal')).focus();
         }
 
         function closeModal() {
             document.getElementById('ticketModal').classList.remove('open');
             document.body.style.overflow = '';
             modalState = null;
+            if (lastFocused && lastFocused.focus) lastFocused.focus();
+            lastFocused = null;
         }
 
         function renderModal() {
@@ -1549,7 +1710,7 @@
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
                     ${t.ansprechpartner ? `<div class="modal-meta">📞 Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
                 </div>
-                <button class="modal-close" onclick="closeModal()" title="Schließen">×</button>`;
+                <button class="modal-close" onclick="closeModal()" title="Schließen" aria-label="Dialog schließen">×</button>`;
 
             document.getElementById('modalBody').innerHTML = `
                 <div class="modal-section">
@@ -1959,7 +2120,14 @@
         }
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && modalState) closeModal();
+            if (e.key === 'Escape' && modalState) { closeModal(); return; }
+            if (e.key === 'Tab' && modalState) {
+                const f = modalFocusables();
+                if (!f.length) return;
+                const first = f[0], last = f[f.length - 1];
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }
         });
 
         setInterval(() => {

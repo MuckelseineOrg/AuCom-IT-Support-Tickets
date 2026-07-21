@@ -112,12 +112,62 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     bisherigen MS-Forms (ohne VPN-Frage). Spec:
     [docs/superpowers/specs/2026-07-16-onboarding-design.md](docs/superpowers/specs/2026-07-16-onboarding-design.md).
 
+- [x] **Offboarding-Modul** *(v1.3.0)*
+  - App-interner Ersatz für den SharePoint-„Offboarding Planner IT": Checkliste
+    je austretender Person (`/offboarding`, `/offboarding/neu`), Aufgaben aus
+    einer admin-editierbaren Vorlage (`/offboarding/vorlage`), Gesamt-Status
+    aus dem Fortschritt abgeleitet. Nur Team/Admin. Langzeitarchiv (90 Tage)
+    jetzt auch für On- und Offboarding. Spec:
+    [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
+
+- [x] **Onboarding: „Sonstiges" & „Teams" optional** *(v1.3.1)*
+  - Pflicht-Flag der Felder **„Sonstiges"** und **„Teams"** raus (optional):
+    Default-Feldliste angepasst; Pflicht je Feld bleibt im Admin-Editor
+    unter `/onboarding` editierbar.
+
+- [x] **Dashboard: Kachel „Gesamt Tickets" entfernen** *(v1.3.1)*
+  - Nur die **Gesamt-Zähler-Kachel** raus (Gesamtzahl irrelevant); die übrigen
+    **4 Kacheln** in der Position nachrücken. Nur UI.
+
+- [x] **Offboarding: Ansprechpartner & Deadline entfernen** *(v1.3.1)*
+  - Pro Offboarding-Aufgabe die Felder **Ansprechpartner** und **Deadline**
+    komplett raus (Datenmodell + UI); **Notiz bleibt**.
+
+- [x] **Button „Archiv ansehen" umbenennen in „Archivierte Tickets"** *(v1.3.1)*
+  - Nur der Button-Text im Dashboard (`templates/dashboard.html`). Nur UI.
+
+- [ ] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(eigener Branch nach `offboarding-imp`)*
+  - Startseite: neuer Button **„Meine Tickets"** für jeden Tenant-Nutzer →
+    Liste der **selbst gemeldeten** Tickets mit Zusatzinfos.
+  - Ersteller sieht: **Bearbeitungsstatus**, **Lösungstext**, **Bearbeiter**,
+    **eigene Kommentare** und die **externen Kommentare** des Bearbeiters. Alles
+    Interne (Prio, Deadline, interne Kommentare/Boxen) bleibt verborgen; das Team
+    sieht intern **und** extern.
+  - Kommentar-Modell: jeder Ticket-Kommentar **intern/extern** markiert.
+  - Ersteller kann **selbst (externe) Kommentare** schreiben, um den Bearbeitern
+    ein Statusupdate zu geben. Team-Benachrichtigung (Teams/E-Mail) — noch klären.
+  - Umfang = eigenes Feature-Release → **eigene Spec** (brainstorming) vor der
+    Umsetzung.
+
+- [ ] **Ticket-Kommentare nicht mehr bearbeitbar** *(mit Feature „Normale Nutzer")*
+  - Nur **Ticket-Kommentare**: einmal gespeichert **nicht editierbar und nicht
+    löschbar** (Verlauf nicht verfälschen), **rückwirkend** auch für Bestand.
+  - Gehört fachlich zur intern/extern-Trennung (s. „Normale Nutzer").
+
 - [ ] **Itemea-Mails in Aufgaben/Tickets umwandeln** *(zurückgestellt)*
   - Eingang über **HTTP-Endpoint**: Postfachregel/Power Automate leitet Mails
     an einen neuen App-Endpoint weiter, der daraus Tickets erzeugt (kein
     Postfach-Polling).
   - **Filtern**: nur relevante Mails werden zu Tickets, andere (reine
     Info-Mails, Watchguard etc.) per Regel verworfen.
+
+- [ ] **Claude-Anbindung: vollwertiger MCP-Server** *(später)*
+  - Prüfen: **vollwertiger MCP-Server** fürs Ticketsystem (Tickets lesen/anlegen
+    aus Claude). Harter Teil ist die **Auth** hinter Entra Easy Auth.
+    Machbarkeit später bewerten.
+
+- [ ] **Resourcenmanagement-Liste** *(später — letzter Punkt)*
+  - Bestandsliste für **Hardware** und Kleinzeug. Scope/Felder später festlegen.
 
 ## Erledigt
 

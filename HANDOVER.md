@@ -5,7 +5,8 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-16 · Branch `main` (Release v1.2.0) · zuletzt: Moritz
+**Stand:** 2026-07-21 · Branch `offboarding-imp` (v1.3.1, **noch nicht** nach
+`main` gemergt/gepusht) · zuletzt: Moritz
 
 ## Aktueller Stand
 
@@ -14,6 +15,19 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   Rollenlisten `TEAM_USERS` + `ADMIN_USERS`).
 - Der bisherige Arbeitsbranch `implement+bugfix` ist damit vollständig in `main`
   aufgegangen.
+- **Branch `offboarding-imp`** (nicht gemergt): **v1.3.0** — neues
+  **Offboarding-Modul** als App-interner Ersatz für den SharePoint-„Offboarding
+  Planner IT". Routen `/offboarding` (Team-Übersicht), `/offboarding/neu`
+  (neuer Fall) und `/offboarding/vorlage` (admin-editierbare Aufgaben-Vorlage).
+  Checkliste je austretender Person mit Notiz pro Aufgabe, Gesamt-Status aus
+  dem Fortschritt abgeleitet. Zusätzlich:
+  Langzeitarchiv (90 Tage) jetzt auch für On- und Offboarding, Dashboard-
+  Kacheln „Onboarding"/„Offboarding" ersetzen die bisherigen Fehler-/Aufgaben-
+  Zähler. **Keine neuen App-Settings nötig** — nur Team/Admin, nutzt die
+  bestehenden Rollenlisten (`TEAM_USERS`/`ADMIN_USERS`). Bei Bedarf lässt sich
+  die Aufgaben-Vorlage im Admin-Editor unter `/offboarding/vorlage` anpassen.
+  Details: [CHANGELOG.md](CHANGELOG.md),
+  [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
 
 Wesentliche Features dieses Release (Details siehe [CHANGELOG.md](CHANGELOG.md)):
 
@@ -22,11 +36,20 @@ Wesentliche Features dieses Release (Details siehe [CHANGELOG.md](CHANGELOG.md))
 - **Deadline** (Fälligkeitsdatum, nur Team) mit **einmaliger Teams-Erinnerung**
   über den täglichen Job (`notify_overdue` in `_daily_sweep`).
 - **Mehrere Bearbeiter** je Ticket (Primär `bearbeiter` + `mitbearbeiter`);
+  Zuweisung per Dropdown (Default „Nicht zugewiesen") + entfernbare Chips;
   Teams-@Mention und Filter „nach Bearbeiter" berücksichtigen alle.
 - **E-Mail-Benachrichtigung** bei Zuweisung/Erledigt (Power-Automate-Webhook).
-- **Onboarding-Modul** (`/onboarding`, löst das MS-Forms ab) mit Team-Übersicht,
-  Status und admin-editierbarer Feldliste. Spec:
+- **Onboarding-Modul** (`/onboarding`, löst das MS-Forms ab): Einreichen durch
+  **Abteilungsleiter/Team/Admin** (neue Rolle `DEPARTMENT_HEAD_USERS`),
+  Team-Übersicht mit Status, admin-editierbare Feldliste; auf der Startseite
+  eigener „Onboarding"-Button (Abteilungsleiter → Einreichen, Team/Admin →
+  Übersicht). Spec:
   [docs/superpowers/specs/2026-07-16-onboarding-design.md](docs/superpowers/specs/2026-07-16-onboarding-design.md).
+
+**Nacharbeiten nach dem Release** (auf `main`, **gleiche Version 1.2.0**,
+gepusht/deployt): `b986313` Mitbearbeiter-Dropdown statt Mehrfachauswahl;
+`f342d82` Rolle Abteilungsleiter + Onboarding-Button auf der Startseite,
+Einreichen auf Abteilungsleiter/Team/Admin beschränkt.
 
 **Betrieb (Stand Jonathan, 14.07.):** Die **Teams-Ticket-Benachrichtigung ist
 aktiv** — `TEAMS_WEBHOOK_URL` ist auf `aucom-it-tickets` gesetzt (Power-Automate-
@@ -35,7 +58,18 @@ Webhook, feuert also ohne weiteres Setup mit.
 
 ## Als Nächstes
 
-1. **Neue App-Settings setzen** (Setup, kein Code) — sonst sind die Funktionen aus:
+1. **`offboarding-imp` manuell testen → dann nach `main` mergen** (nach
+   Freigabe). Die vor dem Merge geplanten TODOs sind umgesetzt (**v1.3.1**,
+   2026-07-21): Onboarding-Felder „Sonstiges"/„Teams" optional, Dashboard-
+   Kachel „Gesamt" entfernt, Offboarding-Aufgaben ohne Ansprechpartner/Deadline
+   (Notiz bleibt), Button „Archivierte Tickets". v1.3.0 und v1.3.1 sind auf dem
+   Branch getaggt, aber **noch nicht gepusht/gemergt**. Kein zusätzliches Setup
+   nötig (keine neuen App-Settings).
+2. **Feature „Normale Nutzer"** — eigene „Meine Tickets"-Ansicht auf der
+   Startseite + interne/externe Ticket-Kommentare (inkl. Kommentar-Sperre).
+   **Eigener Branch nach dem `offboarding-imp`-Merge**, vorher eigene Spec.
+   Details/Umfang: [TODO.md](TODO.md).
+3. **Neue App-Settings setzen** (Setup, kein Code) — sonst sind die Funktionen aus:
    - `DEPARTMENT_HEAD_USERS` (Abteilungsleiter, UPN-Liste aus Entra) → dürfen
      Onboarding einreichen und sehen den „Onboarding"-Button auf der Startseite
      (Team/Admin ohnehin). Ohne Eintrag kann außer Team/Admin niemand einreichen.
@@ -45,17 +79,21 @@ Webhook, feuert also ohne weiteres Setup mit.
    - `ASSIGNEE_UPNS` → @Mention des Bearbeiters in der Teams-Karte (prüfen, ob
      der Ping am Flow ankommt).
    - `TEAMS_DEV_WEBHOOK_URL` (GitHub-Repo-Secret) → Push-Benachrichtigungen.
-2. **`TEAM_USERS` prüfen**: fehlte zuletzt (nur `ADMIN_USERS` gesetzt) — ohne
+4. **`TEAM_USERS` prüfen**: fehlte zuletzt (nur `ADMIN_USERS` gesetzt) — ohne
    Eintrag hat das Team keinen Dashboard-Zugriff (laut DEPLOY-AZURE
    z. B. `alex.neemann@aucom.com`).
-3. **Release-Tags nachziehen**: letzter gesetzter Tag war `v0.5.0`; `v0.6.0` …
-   `v1.1.0` fehlen auf ihren Release-Commits. `v1.2.0` ist mit diesem Release
-   getaggt.
-4. **Itemea-Mails → Tickets** — *zurückgestellt* (HTTP-Endpoint für per Power
-   Automate weitergeleitete Mails; erst bei Bedarf).
+5. **Release-Tags nachziehen**: getaggt sind `v0.8.0`, `v1.1.0`, `v1.2.0` und
+   `v1.3.0` (plus alle bis `v0.5.0`); es fehlen noch `v0.5.1`, `v0.6.0`,
+   `v0.7.0`, `v0.9.0`–`v0.11.0` und `v1.0.0` auf ihren Release-Commits.
+6. **Später** (erst bei Bedarf): Itemea-Mails → Tickets (HTTP-Endpoint für per
+   Power Automate weitergeleitete Mails); **vollwertigen MCP-Server** fürs
+   Ticketsystem prüfen; **Resourcenmanagement-Liste** (Hardware-Bestand) als
+   letzter Punkt.
 
 ## Hinweise
 
+- **TODO/HANDOVER/CHANGELOG** werden zentral auf Branch `roadmap` gepflegt
+  (immer die neueste Version); alle anderen Branches verweisen nur darauf.
 - **Nicht** eigenständig nach `main` mergen/pushen; Push/PR erst nach Rücksprache.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
 - Geheimnisse (Webhook-URLs, Adressen) nie einchecken — nur als App-Setting in

@@ -686,26 +686,23 @@
             <h1>IT-Support Tickets</h1>
             <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
             <div class="header-nav">
-                <a href="/archiv" class="btn-nav">📦 Archiv ansehen</a>
+                <a href="/archiv" class="btn-nav">📦 Archivierte Tickets</a>
                 <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
-                <a href="/onboarding" class="btn-nav">🧑‍💼 Onboarding</a>
             </div>
             {% endif %}
 
+            {% if page != 'archiv' %}
             <div class="summary" id="summary">
-                <div class="stat-box">
-                    <div class="number" id="total-tickets">0</div>
-                    <div class="label">Gesamt</div>
+                <div class="stat-box clickable" onclick="location.href='/onboarding'"
+                     title="Zur Onboarding-Übersicht">
+                    <div class="number" id="count-onboarding">0</div>
+                    <div class="label">🧑‍💼 Onboarding</div>
                 </div>
-                <div class="stat-box stat-fehler">
-                    <div class="number" id="count-fehler">0</div>
-                    <div class="label">⚠️ Fehler</div>
+                <div class="stat-box clickable" onclick="location.href='/offboarding'"
+                     title="Zur Offboarding-Übersicht">
+                    <div class="number" id="count-offboarding">0</div>
+                    <div class="label">👋 Offboarding</div>
                 </div>
-                <div class="stat-box stat-aufgabe">
-                    <div class="number" id="count-aufgabe">0</div>
-                    <div class="label">🗒️ Aufgaben</div>
-                </div>
-                {% if page != 'archiv' %}
                 <div class="stat-box clickable" onclick="setQuickFilter('frei')"
                      title="Klick filtert auf nicht zugewiesene Tickets">
                     <div class="number" id="count-unassigned">0</div>
@@ -716,8 +713,8 @@
                     <div class="number" id="count-mine">0</div>
                     <div class="label">👤 Meine offenen</div>
                 </div>
-                {% endif %}
             </div>
+            {% endif %}
         </header>
 
         <div class="main-content">
@@ -994,10 +991,6 @@
 
         function updateSummary(summary) {
             lastSummary = summary;
-            const byTyp = summary.by_typ || {};
-            document.getElementById('total-tickets').textContent = summary.total;
-            document.getElementById('count-fehler').textContent = byTyp['Fehler'] || 0;
-            document.getElementById('count-aufgabe').textContent = byTyp['Aufgabe'] || 0;
 
             // Triage-Kacheln (nur Dashboard): nicht zugewiesen / eigene Tickets
             const byBearb = summary.by_bearbeiter || {};
@@ -1951,6 +1944,25 @@
             loadTickets();
             loadSummary();
         });
+
+        // Offene On-/Offboarding-Faelle fuer die Dashboard-Kacheln (nur main).
+        async function loadModuleCounts() {
+            const obEl = document.getElementById('count-onboarding');
+            const offEl = document.getElementById('count-offboarding');
+            if (!obEl && !offEl) return;
+            const openCount = list => list.filter(x => x.status !== 'Erledigt').length;
+            try {
+                if (obEl) {
+                    const r = await apiFetch('/api/onboarding');
+                    if (r.ok) obEl.textContent = openCount(await r.json());
+                }
+                if (offEl) {
+                    const r = await apiFetch('/api/offboarding');
+                    if (r.ok) offEl.textContent = openCount(await r.json());
+                }
+            } catch (e) { /* Kacheln bleiben auf 0 */ }
+        }
+        loadModuleCounts();
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>

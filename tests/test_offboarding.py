@@ -1,0 +1,222 @@
+"""Tests fuer das Offboarding-Modul: Persistenz, Kern (Fall + Auto-Status),
+Vorlagen-Editor und Retention/Archiv."""
+from datetime import datetime, timedelta
+
+import pytest
+
+import db
+import dev
+
+
+# --- Phase 1: Persistenz ---
+
+def test_offboarding_roundtrip_and_counter():
+    n1 = db.next_offboarding_nr()
+    n2 = db.next_offboarding_nr()
+    assert n2 == n1 + 1
+    db.save_offboardings([{"id": "off-1", "nr": n1, "name": "Max", "status": "Offen"}])
+    got = db.get_offboardings()
+    assert any(o["id"] == "off-1" and o["name"] == "Max" for o in got)
+
+
+def test_copy_records_to_archive_idempotent():
+    rec = {"id": "off-arch-1", "nr": 1, "name": "Erika", "status": "Erledigt"}
+    assert db.copy_offboardings_to_archive([rec]) == 1
+    assert db.copy_offboardings_to_archive([rec]) == 1  # kein Duplikat
+    archived = db.get_archive_offboardings()
+    assert sum(1 for x in archived if x["id"] == "off-arch-1") == 1
+
+
+# --- Phase 2: Kern (Fall + Auto-Status) ---
+
+def _new_case(client, name="Max Muster", austritt="2026-08-01"):
+    return client.post("/api/offboarding",
+                       json={"name": name, "austrittsdatum": austritt, "notiz": ""})
+
+
+def test_create_case_seeds_tasks_from_template(client):
+    r = _new_case(client)
+    assert r.status_code == 201, r.get_data(as_text=True)
+    body = r.get_json()
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    assert entry["name"] == "Max Muster"
+    assert entry["status"] == "Offen"
+    assert entry["geloest_am"] is None
+    assert len(entry["tasks"]) == len(dev.get_offboarding_vorlage())
+    assert entry["tasks"][0]["erledigt"] is False
+    assert "ansprechpartner" not in entry["tasks"][0]
+    assert "deadline" not in entry["tasks"][0]
+
+
+def test_create_requires_name(client):
+    assert client.post("/api/offboarding", json={"name": "  "}).status_code == 400
+
+
+def test_create_rejects_bad_date(client):
+    assert _new_case(client, austritt="2026-99-99").status_code == 400
+
+
+def test_status_auto_from_progress(client):
+    body = _new_case(client).get_json()
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    tasks = entry["tasks"]
+    # eine Task erledigt -> In Bearbeitung
+    tasks[0]["erledigt"] = True
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
+    assert r.get_json()["status"] == "In Bearbeitung"
+    assert r.get_json()["geloest_am"] is None
+    # alle Tasks erledigt -> Erledigt + geloest_am
+    for t in tasks:
+        t["erledigt"] = True
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
+    assert r.get_json()["status"] == "Erledigt"
+    assert r.get_json()["geloest_am"]
+    # Haken zurueck -> reopen, geloest_am geloescht
+    tasks[0]["erledigt"] = False
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
+    assert r.get_json()["status"] == "In Bearbeitung"
+    assert r.get_json()["geloest_am"] is None
+
+
+def test_patch_keeps_titel_fixed_edits_details(client):
+    body = _new_case(client).get_json()
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    tasks = entry["tasks"]
+    orig_titel = tasks[0]["titel"]
+    tasks[0]["titel"] = "GEHACKT"
+    tasks[0]["notiz"] = "Notiz gesetzt"
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": tasks})
+    t0 = r.get_json()["tasks"][0]
+    assert t0["titel"] == orig_titel          # Titel bleibt aus Snapshot
+    assert t0["notiz"] == "Notiz gesetzt"     # Detail uebernommen
+
+
+def test_patch_unknown_case_404(client):
+    assert client.patch("/api/offboarding/nope", json={"tasks": []}).status_code == 404
+
+
+def test_list_returns_cases(client):
+    _new_case(client, name="Erika Beispiel")
+    r = client.get("/api/offboarding")
+    assert r.status_code == 200
+    assert any(o["name"] == "Erika Beispiel" for o in r.get_json())
+
+
+# --- Phase 3: Vorlagen-Editor ---
+
+@pytest.fixture(autouse=True)
+def _reset_offboarding_vorlage():
+    dev.db.set_kv("offboarding_vorlage", None)
+    yield
+    dev.db.set_kv("offboarding_vorlage", None)
+
+
+MINI_VORLAGE = [{"bucket": "Lizenzen", "titel": "Test-Task",
+                 "arbeitsschritte": "• Schritt", "notiz": ""}]
+
+
+def test_vorlage_get_returns_default(client):
+    r = client.get("/api/offboarding/vorlage")
+    assert r.status_code == 200
+    assert any(t["titel"] == "Mail an Vorgesetzten" for t in r.get_json())
+
+
+def test_vorlage_save_valid(client):
+    r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE})
+    assert r.status_code == 200
+    assert dev.get_offboarding_vorlage()[0]["titel"] == "Test-Task"
+
+
+def test_saved_vorlage_drives_new_case(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE})
+    body = _new_case(client).get_json()
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    assert len(entry["tasks"]) == 1
+    assert entry["tasks"][0]["titel"] == "Test-Task"
+
+
+def test_vorlage_empty_rejected(client):
+    assert client.put("/api/offboarding/vorlage", json={"tasks": []}).status_code == 400
+
+
+def test_vorlage_task_without_titel_rejected(client):
+    bad = [{"bucket": "", "titel": "  ", "arbeitsschritte": "", "notiz": ""}]
+    assert client.put("/api/offboarding/vorlage", json={"tasks": bad}).status_code == 400
+
+
+def test_vorlage_put_requires_admin(client, monkeypatch):
+    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
+    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset({"admin@aucom.com"}))
+    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({"team@aucom.com"}))
+    P = "X-MS-CLIENT-PRINCIPAL-NAME"
+    # Team member (non-admin) is denied
+    r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},
+                   headers={P: "team@aucom.com"})
+    assert r.status_code == 403
+    # Admin is allowed
+    r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},
+                   headers={P: "admin@aucom.com"})
+    assert r.status_code == 200
+
+
+# --- Phase 4: Retention / Archiv ---
+
+def test_onboarding_geloest_am_set_and_cleared(client):
+    # Onboarding anlegen (Default-Form) und auf Erledigt/zurueck schalten
+    ans = {"vorname": "A", "nachname": "B", "geburtsdatum": "1990-01-01",
+           "startdatum": "2026-09-01", "job_titel": "Eng", "abteilung": "Marketing",
+           "vorgesetzter": "C", "epicor_ref": "ab", "teams": "T",
+           "notebook": ["Sonstiges"], "zubehoer": ["Maus"], "headset": "Nein",
+           "arbeitsplatz": "Bestehend", "m365_lizenz": "Exchange Online (Nur Mailing)",
+           "sonstige_infos": "-"}
+    nid = client.post("/api/onboarding", json={"antworten": ans}).get_json()["id"]
+    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Erledigt"})
+    assert r.get_json()["geloest_am"]
+    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Neu"})
+    assert r.get_json()["geloest_am"] is None
+
+
+def _resolve_offboarding_days_ago(case_id, days):
+    old = (datetime.now() - timedelta(days=days)).isoformat()
+    with dev._data_lock:
+        items = db.get_offboardings()
+        me = next(o for o in items if o["id"] == case_id)
+        for t in me["tasks"]:
+            t["erledigt"] = True
+        me["status"] = "Erledigt"
+        me["geloest_am"] = old
+        db.save_offboardings(items)
+
+
+def test_sweep_moves_old_resolved_offboarding(client):
+    old_id = _new_case(client).get_json()["id"]
+    _resolve_offboarding_days_ago(old_id, 91)
+    fresh_id = _new_case(client).get_json()["id"]  # bleibt Offen
+
+    dev.run_sweep()
+
+    live_ids = {o["id"] for o in db.get_offboardings()}
+    assert old_id not in live_ids
+    assert fresh_id in live_ids
+    assert any(o["id"] == old_id for o in db.get_archive_offboardings())
+
+
+# --- Phase 5: Dashboard ---
+
+def test_dashboard_has_offboarding_tile_not_type_counters(client):
+    html = client.get("/dashboard").get_data(as_text=True)
+    assert 'id="count-offboarding"' in html
+    assert 'id="count-onboarding"' in html
+    assert 'id="count-fehler"' not in html
+    assert 'id="count-aufgabe"' not in html
+
+
+# --- Phase 6: Langzeitarchiv-Ansicht ---
+
+def test_archive_api_lists_swept_offboarding(client):
+    old_id = _new_case(client).get_json()["id"]
+    _resolve_offboarding_days_ago(old_id, 91)
+    dev.run_sweep()
+    r = client.get("/api/offboarding/archiv")
+    assert r.status_code == 200
+    assert any(o["id"] == old_id for o in r.get_json())

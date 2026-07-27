@@ -191,6 +191,15 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 - [ ] **Resourcenmanagement-Liste** *(später — letzter Punkt)*
   - Bestandsliste für **Hardware** und Kleinzeug. Scope/Felder später festlegen.
 
+- [ ] **On-/Offboarding: Bearbeiter zuweisen + Auto-Aufgabe als Info**
+  - **Bearbeiter** (Team/Admin) zu einem **Onboarding-** und **Offboarding-**
+    Vorgang hinzufügen können (Zuweisung wie bei Tickets).
+  - Beim **Hinzufügen eines Bearbeiters** automatisch eine **Aufgabe/Info**
+    erzeugen — als Hinweis an den zugewiesenen Bearbeiter.
+  - **Noch zu klären:** Aufgabe als eigenes Ticket vs. interne Notiz im Vorgang;
+    Benachrichtigung (Teams/E-Mail) beim Zuweisen; mehrere Bearbeiter analog zu
+    Tickets.
+
 - [ ] **Unnötige Smileys & Icons raus — erwachseneres Design**
   - Überflüssige **Emojis/Smileys** und dekorative **Icons** aus der UI
     entfernen; nur funktionale Icons behalten. Ziel: nüchterner, professioneller

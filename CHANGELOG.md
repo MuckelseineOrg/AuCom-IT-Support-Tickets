@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Hinzugefügt
+- On-/Offboarding: je Vorgang kann ein **Bearbeiter** zugewiesen werden
+  (Dropdown in der Team-Übersicht). Beim Zuweisen entsteht automatisch eine
+  **Info-Notiz** im Vorgang (wer, wann, durch wen) und es geht — wie bei
+  Tickets — eine **Teams-Karte** (mit @Mention) und eine **E-Mail** über den
+  Power-Automate-Webhook an den Bearbeiter.
+
 ### Geändert
 - Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,
   Navigations-Buttons, Filter-Chips und beschrifteten Labels entfernt;

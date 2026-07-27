@@ -955,6 +955,74 @@ def notify_email(ticket, anlass):
                      daemon=True).start()
 
 
+def notify_boarding_assigned(art, entry, person, link_path):
+    """Teams-Karte + E-Mail bei Zuweisung eines On-/Offboarding-Vorgangs
+    (fire-and-forget wie bei Tickets). art: 'Onboarding' | 'Offboarding';
+    person ist der Name der betroffenen Person. No-op ohne Bearbeiter/URLs."""
+    bearbeiter = (entry.get('bearbeiter') or '').strip()
+    if not bearbeiter:
+        return
+    nr = entry.get('nr')
+    try:
+        base_url = request.url_root
+    except RuntimeError:  # called outside a request (tests, console)
+        base_url = None
+    link = (base_url.rstrip('/') + link_path) if base_url else ""
+    if TEAMS_WEBHOOK_URL:
+        card = {
+            "type": "AdaptiveCard",
+            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+            "version": "1.4",
+            "body": [
+                {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
+                 "text": f"{art} #{nr} zugewiesen" if isinstance(nr, int)
+                         else f"{art} zugewiesen"},
+                {"type": "FactSet", "facts": [
+                    {"title": "Person", "value": person},
+                    {"title": "Bearbeiter", "value": bearbeiter},
+                ]},
+            ],
+        }
+        mention_text, entities = _assignee_mentions({'bearbeiter': bearbeiter})
+        if entities:
+            card["body"].insert(1, {"type": "TextBlock", "wrap": True,
+                                    "text": f"🔔 {mention_text} ist zuständig."})
+            card["msteams"] = {"entities": entities}
+        if link:
+            card["actions"] = [{"type": "Action.OpenUrl", "title": "Öffnen",
+                                "url": link}]
+        payload = {"type": "message",
+                   "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
+                                    "content": card}]}
+        threading.Thread(target=_post_teams, args=(TEAMS_WEBHOOK_URL, payload),
+                         daemon=True).start()
+    if EMAIL_WEBHOOK_URL:
+        empfaenger = _email_recipients({'bearbeiter': bearbeiter,
+                                        'mitbearbeiter': []})
+        if empfaenger:
+            nr_str = f" #{nr}" if isinstance(nr, int) else ""
+            payload = {
+                "empfaenger": empfaenger,
+                "betreff": f"[{art}{nr_str}] Zugewiesen: {person}",
+                "anlass": "zuweisung",
+                # Same shape as the ticket mails so the Power-Automate flow
+                # parses it unchanged.
+                "ticket": {
+                    "nr": nr,
+                    "betreff": f"{art}: {person}",
+                    "melder": entry.get('eingereicht_von')
+                              or entry.get('erstellt_von') or '',
+                    "status": entry.get('status', ''),
+                    "bearbeiter": bearbeiter,
+                    "mitbearbeiter": [],
+                    "link": link,
+                },
+            }
+            threading.Thread(target=_post_teams,
+                             args=(EMAIL_WEBHOOK_URL, payload),
+                             daemon=True).start()
+
+
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner=""):
     keywords = extract_keywords(message)
@@ -1459,7 +1527,8 @@ def api_onboarding_create():
 def onboarding_overview():
     """Team overview of onboarding submissions."""
     return render_template('onboarding.html', form=get_onboarding_form(),
-                           status_list=ONBOARDING_STATUS, is_admin=user_is_admin())
+                           status_list=ONBOARDING_STATUS, is_admin=user_is_admin(),
+                           bearbeiter=ASSIGNEES)
 
 
 @app.route('/api/onboarding', methods=['GET'])
@@ -1474,32 +1543,61 @@ def api_onboarding_archive():
     return jsonify(db.get_archive_onboardings())
 
 
+def _apply_boarding_assignment(entry, new_bearbeiter, changes):
+    """Sets bearbeiter + the automatic info note (zuweisung_info) on an
+    on-/offboarding case. Returns True when a non-empty new assignee was set
+    (that triggers the notification)."""
+    if (entry.get('bearbeiter') or '') == new_bearbeiter:
+        return False
+    entry['bearbeiter'] = new_bearbeiter
+    if new_bearbeiter:
+        actor = _upn_titlecase(current_user() or '')
+        entry['zuweisung_info'] = (
+            f"Zugewiesen an {new_bearbeiter} am "
+            f"{datetime.now().strftime('%d.%m.%Y')} durch {actor}")
+        changes.append(f"Bearbeiter: {new_bearbeiter}")
+        return True
+    entry['zuweisung_info'] = ""
+    changes.append("Bearbeiter entfernt")
+    return False
+
+
 @app.route('/api/onboarding/<onboarding_id>', methods=['PATCH'])
 @team_required
 def api_onboarding_update(onboarding_id):
-    """Team can change the status of a submission (answers stay read-only)."""
+    """Team can change status and assignee of a submission (answers stay
+    read-only)."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Ungültiger JSON-Body"}), 400
     if 'status' in data and data['status'] not in ONBOARDING_STATUS:
         return jsonify({"error": "Ungültiger Status"}), 400
+    if ('bearbeiter' in data and data['bearbeiter'] not in ASSIGNEES
+            and data['bearbeiter'] != UNASSIGNED):
+        return jsonify({"error": "Unbekannter Bearbeiter"}), 400
     with _data_lock:
         items = db.get_onboardings()
         entry = next((o for o in items if str(o['id']) == onboarding_id), None)
         if entry is None:
             return jsonify({"error": "Onboarding nicht gefunden"}), 404
         changes = []
+        assigned = False
         if 'status' in data and entry.get('status') != data['status']:
             entry['status'] = data['status']
             changes.append(f"Status: {data['status']}")
             entry['geloest_am'] = (datetime.now().isoformat()
                                    if data['status'] == "Erledigt" else None)
+        if 'bearbeiter' in data:
+            assigned = _apply_boarding_assignment(entry, data['bearbeiter'],
+                                                  changes)
         if changes:
             db.save_onboardings(items)
+    name = f"{entry['antworten'].get('vorname', '')} {entry['antworten'].get('nachname', '')}".strip()
     if changes:
-        name = f"{entry['antworten'].get('vorname', '')} {entry['antworten'].get('nachname', '')}".strip()
         audit("Onboarding geändert",
               f"#{entry.get('nr')} {name}: {', '.join(changes)}", onboarding_id)
+    if assigned:
+        notify_boarding_assigned("Onboarding", entry, name, "/onboarding")
     return jsonify(entry)
 
 
@@ -1714,7 +1812,8 @@ def offboarding_overview():
     return render_template('offboarding.html',
                            status_list=OFFBOARDING_STATUS,
                            buckets=OFFBOARDING_BUCKETS,
-                           is_admin=user_is_admin())
+                           is_admin=user_is_admin(),
+                           bearbeiter=ASSIGNEES)
 
 
 @app.route('/offboarding/neu')
@@ -1761,6 +1860,9 @@ def api_offboarding_update(offboarding_id):
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Ungültiger JSON-Body"}), 400
+    if ('bearbeiter' in data and data['bearbeiter'] not in ASSIGNEES
+            and data['bearbeiter'] != UNASSIGNED):
+        return jsonify({"error": "Unbekannter Bearbeiter"}), 400
     with _data_lock:
         items = db.get_offboardings()
         entry = next((o for o in items if str(o['id']) == offboarding_id), None)
@@ -1784,6 +1886,9 @@ def api_offboarding_update(offboarding_id):
                 up = incoming[i] if isinstance(incoming[i], dict) else {}
                 task['erledigt'] = bool(up.get('erledigt'))
                 task['notiz'] = (str(up.get('notiz') or "")).strip()[:MAX_OFFBOARDING_TEXT]
+        assigned = False
+        if 'bearbeiter' in data:
+            assigned = _apply_boarding_assignment(entry, data['bearbeiter'], [])
         new_status = _offboarding_status(entry['tasks'])
         if new_status == "Erledigt" and not entry.get('geloest_am'):
             entry['geloest_am'] = datetime.now().isoformat()
@@ -1793,6 +1898,9 @@ def api_offboarding_update(offboarding_id):
         db.save_offboardings(items)
     audit("Offboarding geändert", f"#{entry.get('nr')} {entry['name']}: {entry['status']}",
           offboarding_id)
+    if assigned:
+        notify_boarding_assigned("Offboarding", entry, entry.get('name', ''),
+                                 "/offboarding")
     return jsonify(entry)
 
 

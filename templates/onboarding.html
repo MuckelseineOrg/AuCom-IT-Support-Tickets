@@ -88,6 +88,7 @@
     <script>
         const FORM = {{ form|tojson }};
         const STATUS = {{ status_list|tojson }};
+        const BEARBEITER = {{ bearbeiter|tojson }};
         const LABELS = {}; FORM.forEach(f => LABELS[f.id] = f.label);
         let items = [];
         let filter = 'Alle';
@@ -129,8 +130,14 @@
                 const name = `${ans(o, 'vorname')} ${ans(o, 'nachname')}`.trim() || '(ohne Namen)';
                 const statusSel = STATUS.map(s =>
                     `<option value="${escapeHtml(s)}"${s === o.status ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
-                const statusRow = showArchive ? '' : `<div style="margin-top:6px;" onclick="event.stopPropagation()">
+                const bearbSel = `<option value=""${!o.bearbeiter ? ' selected' : ''}>Nicht zugewiesen</option>` +
+                    BEARBEITER.map(b =>
+                        `<option value="${escapeHtml(b)}"${b === o.bearbeiter ? ' selected' : ''}>${escapeHtml(b)}</option>`).join('');
+                const statusRow = showArchive
+                    ? (o.bearbeiter ? `<div class="meta">Bearbeiter: ${escapeHtml(o.bearbeiter)}</div>` : '')
+                    : `<div style="margin-top:6px;" onclick="event.stopPropagation()">
                         Status: <select onchange="changeStatus('${o.id}', this.value)">${statusSel}</select>
+                        Bearbeiter: <select onchange="changeBearbeiter('${o.id}', this.value)">${bearbSel}</select>
                     </div>`;
                 return `<div class="row" onclick="openModal('${o.id}', event)">
                     <div class="head">
@@ -156,8 +163,9 @@
                 const val = f.typ === 'datum' ? fmtDate(v) : v;
                 return `<div class="answer"><div class="lbl">${escapeHtml(f.label)}</div><div class="val">${escapeHtml(val)}</div></div>`;
             }).join('');
+            const zuweisung = `<div class="answer"><div class="lbl">Bearbeiter</div><div class="val">${escapeHtml(o.bearbeiter || 'Nicht zugewiesen')}${o.zuweisung_info ? '\n' + escapeHtml(o.zuweisung_info) : ''}</div></div>`;
             document.getElementById('modalBody').innerHTML =
-                `<div class="answer"><div class="lbl">Status</div><div class="val">${escapeHtml(o.status)}</div></div>` + body;
+                `<div class="answer"><div class="lbl">Status</div><div class="val">${escapeHtml(o.status)}</div></div>` + zuweisung + body;
             document.getElementById('modal').classList.add('open');
         }
         function closeModal() { document.getElementById('modal').classList.remove('open'); }
@@ -170,6 +178,17 @@
                 });
                 if (resp.ok) { await loadList(); }
                 else { alert('Statusänderung fehlgeschlagen.'); }
+            } catch (e) { alert('Netzwerkfehler.'); }
+        }
+
+        async function changeBearbeiter(id, bearbeiter) {
+            try {
+                const resp = await apiFetch(`/api/onboarding/${id}`, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bearbeiter })
+                });
+                if (resp.ok) { await loadList(); }
+                else { alert('Zuweisung fehlgeschlagen.'); }
             } catch (e) { alert('Netzwerkfehler.'); }
         }
 

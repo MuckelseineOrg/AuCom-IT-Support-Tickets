@@ -191,14 +191,15 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 - [ ] **Resourcenmanagement-Liste** *(später — letzter Punkt)*
   - Bestandsliste für **Hardware** und Kleinzeug. Scope/Felder später festlegen.
 
-- [ ] **On-/Offboarding: Bearbeiter zuweisen + Auto-Aufgabe als Info**
-  - **Bearbeiter** (Team/Admin) zu einem **Onboarding-** und **Offboarding-**
-    Vorgang hinzufügen können (Zuweisung wie bei Tickets).
-  - Beim **Hinzufügen eines Bearbeiters** automatisch eine **Aufgabe/Info**
-    erzeugen — als Hinweis an den zugewiesenen Bearbeiter.
-  - **Noch zu klären:** Aufgabe als eigenes Ticket vs. interne Notiz im Vorgang;
-    Benachrichtigung (Teams/E-Mail) beim Zuweisen; mehrere Bearbeiter analog zu
-    Tickets.
+- [x] **On-/Offboarding: Bearbeiter zuweisen + Auto-Aufgabe als Info** *(v1.5.0)*
+  - **Bearbeiter** (aus der Bearbeiter-Liste) je **Onboarding-** und
+    **Offboarding-**Vorgang zuweisbar (Dropdown in der Übersicht, Zuweisung
+    wie bei Tickets).
+  - Beim Zuweisen entsteht automatisch eine **Info-Notiz im Vorgang**
+    (`zuweisung_info`: wer, wann, durch wen) — kein separates Ticket.
+  - **Benachrichtigung wie bei Tickets**: Teams-Karte (mit @Mention) und
+    E-Mail über den Power-Automate-Webhook.
+  - Entschieden: **ein** Bearbeiter je Vorgang (keine Mitbearbeiter).
 
 - [x] **Unnötige Smileys & Icons raus — erwachseneres Design** *(umgesetzt)*
   - Überflüssige **Emojis/Smileys** und dekorative **Icons** aus der UI

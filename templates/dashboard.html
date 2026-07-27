@@ -737,38 +737,38 @@
             </div>
             {% if current_user or is_admin %}
             <div class="user-bar">
-                {% if current_user %}👤 Angemeldet als <strong>{{ current_user }}</strong>{% endif %}
+                {% if current_user %}Angemeldet als <strong>{{ current_user }}</strong>{% endif %}
                 {% if is_admin %}<a href="/benutzer">Verwaltung</a>{% endif %}
                 {% if auth_logout_url %}<a href="{{ auth_logout_url }}">Abmelden</a>{% endif %}
             </div>
             {% endif %}
             {% if page == 'archiv' %}
-            <h1>🚫 Nicht lösbar</h1>
+            <h1>Nicht lösbar</h1>
             <p>Als nicht lösbar markierte Tickets</p>
             <div class="header-nav">
                 <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
-                <a href="/langzeitarchiv" class="btn-nav">🗄️ Langzeitarchiv</a>
+                <a href="/langzeitarchiv" class="btn-nav">Langzeitarchiv</a>
             </div>
             {% else %}
             <h1>IT-Support Tickets</h1>
             <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
             <div class="header-nav">
-                <a href="/" class="btn-nav">🏠 Startseite</a>
-                <a href="/archiv" class="btn-nav">🚫 Nicht lösbar</a>
-                <a href="/wissen" class="btn-nav">🧠 Wissensdatenbank</a>
-                <a href="/onboarding" class="btn-nav">🧑‍💼 Onboarding<span class="cnt" id="count-onboarding">0</span></a>
-                <a href="/offboarding" class="btn-nav">👋 Offboarding<span class="cnt" id="count-offboarding">0</span></a>
+                <a href="/" class="btn-nav">Startseite</a>
+                <a href="/archiv" class="btn-nav">Nicht lösbar</a>
+                <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
+                <a href="/onboarding" class="btn-nav">Onboarding<span class="cnt" id="count-onboarding">0</span></a>
+                <a href="/offboarding" class="btn-nav">Offboarding<span class="cnt" id="count-offboarding">0</span></a>
             </div>
             {% endif %}
         </header>
 
         <div class="main-content">
             <div class="filter-panel">
-                {% if page == 'archiv' %}<h3 class="panel-title">🔎 Filter</h3>{% else %}<h3 class="panel-title">🔧 Aktionen &amp; Filter</h3>{% endif %}
+                {% if page == 'archiv' %}<h3 class="panel-title">Filter</h3>{% else %}<h3 class="panel-title">Aktionen &amp; Filter</h3>{% endif %}
 
                 {% if page != 'archiv' %}
                 <details class="add-ticket-details">
-                    <summary class="filter-summary">➕ Neues Ticket erstellen</summary>
+                    <summary class="filter-summary">Neues Ticket erstellen</summary>
                     <div class="add-ticket-form">
                     <div class="form-group">
                         <label>Nutzer</label>
@@ -804,7 +804,7 @@
                 {% endif %}
 
                 <div class="filter-section">
-                    <h3>🔍 Suche</h3>
+                    <h3>Suche</h3>
                     <input type="text" id="ticketSearch" class="search-input"
                            placeholder="Stichwort, Nutzer, Betreff, Nachricht…"
                            oninput="setSearch(this.value)">
@@ -856,8 +856,8 @@
                 {% if page != 'archiv' %}
                 <div class="quick-chips" id="quickChips">
                     <button class="chip active" data-chip="alle" onclick="setQuickFilter('alle')">Alle<span class="cnt" id="chip-count-alle"></span></button>
-                    <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">👤 Meine<span class="cnt" id="chip-count-mine"></span></button>
-                    <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">📥 Nicht zugewiesen<span class="cnt" id="chip-count-frei"></span></button>
+                    <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">Meine<span class="cnt" id="chip-count-mine"></span></button>
+                    <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">Nicht zugewiesen<span class="cnt" id="chip-count-frei"></span></button>
                 </div>
                 <div class="prio-legend" title="Der linke Balken einer Karte zeigt die Priorität – breiter = dringender">
                     <span class="item"><span class="bar niedrig"></span>Niedrig</span>
@@ -932,7 +932,7 @@
             }
             const claim = (!ticket.bearbeiter && CURRENT_USER_NAME &&
                            (config.bearbeiter || []).includes(CURRENT_USER_NAME))
-                ? `<button class="btn-action" onclick="assignToMe('${ticket.id}')">👤 Mir zuweisen</button>` : '';
+                ? `<button class="btn-action" onclick="assignToMe('${ticket.id}')">Mir zuweisen</button>` : '';
             return claim +
                    `<button class="btn-action act-done" onclick="moveTicket('${ticket.id}', 'Erledigt')">✓ Erledigt</button>` +
                    `<button class="btn-action act-unsolvable" onclick="moveTicket('${ticket.id}', 'Nicht lösbar')">⊘ Nicht lösbar</button>`;
@@ -1298,7 +1298,7 @@
                     if (tickets.length === 0) continue;
 
                     html += `<div class="ticket-date">
-                        <div class="ticket-date-header">📅 ${formatDate(date)}</div>`;
+                        <div class="ticket-date-header">${formatDate(date)}</div>`;
                     for (const ticket of tickets) html += ticketCardHTML(ticket, false);
                     html += '</div>';
                 }
@@ -1543,7 +1543,7 @@
         function deadlineBadge(ticket) {
             if (!ticket.deadline) return '';
             const over = isOverdue(ticket);
-            return `<div class="ticket-deadline${over ? ' overdue' : ''}">📅 Fällig: ${fmtDate(ticket.deadline)}${over ? ' · überfällig' : ''}</div>`;
+            return `<div class="ticket-deadline${over ? ' overdue' : ''}">Fällig: ${fmtDate(ticket.deadline)}${over ? ' · überfällig' : ''}</div>`;
         }
 
         function fillDeadline() {
@@ -1551,7 +1551,7 @@
             if (!el) return;
             if (READONLY) {
                 el.innerHTML = modalState.deadline
-                    ? `<h3>Deadline</h3><div class="modal-message">📅 ${fmtDate(modalState.deadline)}</div>`
+                    ? `<h3>Deadline</h3><div class="modal-message">${fmtDate(modalState.deadline)}</div>`
                     : '';
                 return;
             }
@@ -1567,7 +1567,7 @@
             if (!el) return;
             if (READONLY) {
                 el.innerHTML = (modalState.mitbearbeiter || []).length
-                    ? `<h3>Mitbearbeiter</h3><div class="modal-message">🛠 ${(modalState.mitbearbeiter || []).map(escapeHtml).join(', ')}</div>`
+                    ? `<h3>Mitbearbeiter</h3><div class="modal-message">${(modalState.mitbearbeiter || []).map(escapeHtml).join(', ')}</div>`
                     : '';
                 return;
             }
@@ -1662,7 +1662,7 @@
                             value="${escapeHtml(modalState.fehler || '')}"
                             oninput="modalState.fehler = this.value" onchange="saveModal()">`}
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
-                    ${t.ansprechpartner ? `<div class="modal-meta">📞 Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
+                    ${t.ansprechpartner ? `<div class="modal-meta">Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
                 </div>
                 <button class="modal-close" onclick="closeModal()" title="Schließen" aria-label="Dialog schließen">×</button>`;
 

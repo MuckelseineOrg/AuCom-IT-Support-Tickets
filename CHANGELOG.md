@@ -6,6 +6,15 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Geändert
+- Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,
+  Navigations-Buttons, Filter-Chips und beschrifteten Labels entfernt;
+  funktionale Icons (Status/Typ, Häkchen, Warnhinweis, Büroklammer,
+  intern/extern-Badges, Feldmarker in Metazeilen) bleiben erhalten.
+- Teams-Push-Benachrichtigung (GitHub Actions) läuft nur noch bei Push/Merge
+  auf die Kern-Branches `main`, `Ready-to-publish` und `roadmap`;
+  Arbeits-/Feature-Branches bleiben stumm.
+
 ## [1.4.0] – 2026-07-21
 
 Ausbau der Wissensdatenbank und Schärfung der Archiv-Ansicht.

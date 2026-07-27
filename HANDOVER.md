@@ -5,17 +5,30 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-21 · Branch `offboarding-imp` (v1.4.0, **noch nicht** nach
-`main` gemergt/gepusht) · zuletzt: Moritz
+**Stand:** 2026-07-27 · Branch `new-featuers-3` (v1.4.1, gepusht, **noch
+nicht** gemergt) · zuletzt: Moritz
 
 ## Aktueller Stand
 
-- `main` = **v1.2.0** (deployt): großes Funktions-Release. Enthält auch das
-  zuvor nie separat nach `main` gemergte **v1.1.0** (Bearbeiter aus den
-  Rollenlisten `TEAM_USERS` + `ADMIN_USERS`).
-- Der bisherige Arbeitsbranch `implement+bugfix` ist damit vollständig in `main`
-  aufgegangen.
-- **Branch `offboarding-imp`** (nicht gemergt): **v1.3.0** — neues
+- **Branch `new-featuers-3`** (basiert auf `main` nach PR #16, v1.4.1;
+  Version bleibt vorerst 1.4.1, Änderungen im CHANGELOG unter
+  [Unreleased]) — vier TODO-Punkte umgesetzt:
+  - **On-/Offboarding: Bearbeiter zuweisen** — je Vorgang ein Bearbeiter
+    (Dropdown in beiden Team-Übersichten), automatische **Info-Notiz**
+    (`zuweisung_info`) im Vorgang, **Teams-Karte + E-Mail** bei Zuweisung
+    (gleiche Webhooks/Payload-Form wie Tickets). Entscheidungen: Info-Notiz
+    statt eigenem Ticket; ein Bearbeiter (keine Mitbearbeiter).
+  - **Dekorative Emojis/Icons entfernt** (Überschriften, Nav-Buttons, Chips,
+    beschriftete Labels); funktionale Icons bleiben.
+  - **notify-push.yml** feuert nur noch bei Push/Merge auf `main`,
+    `Ready-to-publish`, `roadmap`.
+  - TODO.md abgeglichen: „Normale Nutzer" + „Kommentar-Sperre" waren auf
+    diesem Stand bereits umgesetzt (v1.4.1) und sind jetzt abgehakt.
+- `main` = **v1.4.1** (deployt, Stand PR #16 „Ready to publish"): enthält
+  Offboarding-Modul, Wissensdatenbank-Ausbau, Feature „Normale Nutzer"
+  (Meine Tickets + interne/externe Kommentare inkl. Kommentar-Sperre) und das
+  Impeccable-Design-Release (PR #15).
+- **Branch `offboarding-imp`** (inzwischen in `main` aufgegangen): **v1.3.0** — neues
   **Offboarding-Modul** als App-interner Ersatz für den SharePoint-„Offboarding
   Planner IT". Routen `/offboarding` (Team-Übersicht), `/offboarding/neu`
   (neuer Fall) und `/offboarding/vorlage` (admin-editierbare Aufgaben-Vorlage).
@@ -64,19 +77,13 @@ Webhook, feuert also ohne weiteres Setup mit.
 
 ## Als Nächstes
 
-1. **`offboarding-imp` manuell testen → dann nach `main` mergen** (nach
-   Freigabe). Die vor dem Merge geplanten TODOs sind umgesetzt (**v1.3.1**,
-   2026-07-21): Onboarding-Felder „Sonstiges"/„Teams" optional, Dashboard-
-   Kachel „Gesamt" entfernt, Offboarding-Aufgaben ohne Ansprechpartner/Deadline
-   (Notiz bleibt), Button „Archivierte Tickets". Zusätzlich **v1.4.0**
-   (2026-07-21): Wissensdatenbank-Suche über Melder/Bearbeiter + Detail-Dialog,
-   Archiv-Ansicht → „Nicht lösbar". v1.3.0 und v1.3.1 sind auf dem Branch
-   getaggt (v1.4.0 noch nicht), alles **noch nicht gepusht/gemergt**. Kein
-   zusätzliches Setup nötig (keine neuen App-Settings).
-2. **Feature „Normale Nutzer"** — eigene „Meine Tickets"-Ansicht auf der
-   Startseite + interne/externe Ticket-Kommentare (inkl. Kommentar-Sperre).
-   **Eigener Branch nach dem `offboarding-imp`-Merge**, vorher eigene Spec.
-   Details/Umfang: [TODO.md](TODO.md).
+1. **`new-featuers-3` manuell testen → PR nach Freigabe.** Enthält
+   On-/Offboarding-Bearbeiter, Emoji-Bereinigung, Workflow-Filter
+   (alles unter [Unreleased], Versions-Bump erst zum Release).
+   Kein zusätzliches Setup nötig — nutzt die bestehenden Webhooks
+   (`TEAMS_WEBHOOK_URL`, `EMAIL_WEBHOOK_URL`).
+2. **Verbleibende TODOs** sind zurückgestellt/„später": Itemea-Mails →
+   Tickets, MCP-Server, Resourcenmanagement-Liste (siehe [TODO.md](TODO.md)).
 3. **Neue App-Settings setzen** (Setup, kein Code) — sonst sind die Funktionen aus:
    - `DEPARTMENT_HEAD_USERS` (Abteilungsleiter, UPN-Liste aus Entra) → dürfen
      Onboarding einreichen und sehen den „Onboarding"-Button auf der Startseite

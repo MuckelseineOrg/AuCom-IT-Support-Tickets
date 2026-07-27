@@ -158,7 +158,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - **Lösch-Button** bleibt in der Ansicht (betrifft damit praktisch nur noch
     „Nicht lösbar"-Tickets).
 
-- [ ] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(eigener Branch nach `offboarding-imp`)*
+- [x] **Normale Nutzer: eigene Ticket-Ansicht + interne/externe Kommentare** *(v1.4.1: umgesetzt)*
   - Startseite: neuer Button **„Meine Tickets"** für jeden Tenant-Nutzer →
     Liste der **selbst gemeldeten** Tickets mit Zusatzinfos.
   - Ersteller sieht: **Bearbeitungsstatus**, **Lösungstext**, **Bearbeiter**,
@@ -171,7 +171,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Umfang = eigenes Feature-Release → **eigene Spec** (brainstorming) vor der
     Umsetzung.
 
-- [ ] **Ticket-Kommentare nicht mehr bearbeitbar** *(mit Feature „Normale Nutzer")*
+- [x] **Ticket-Kommentare nicht mehr bearbeitbar** *(v1.4.1: umgesetzt)*
   - Nur **Ticket-Kommentare**: einmal gespeichert **nicht editierbar und nicht
     löschbar** (Verlauf nicht verfälschen), **rückwirkend** auch für Bestand.
   - Gehört fachlich zur intern/extern-Trennung (s. „Normale Nutzer").
@@ -191,28 +191,28 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 - [ ] **Resourcenmanagement-Liste** *(später — letzter Punkt)*
   - Bestandsliste für **Hardware** und Kleinzeug. Scope/Felder später festlegen.
 
-- [ ] **On-/Offboarding: Bearbeiter zuweisen + Auto-Aufgabe als Info**
-  - **Bearbeiter** (Team/Admin) zu einem **Onboarding-** und **Offboarding-**
-    Vorgang hinzufügen können (Zuweisung wie bei Tickets).
-  - Beim **Hinzufügen eines Bearbeiters** automatisch eine **Aufgabe/Info**
-    erzeugen — als Hinweis an den zugewiesenen Bearbeiter.
-  - **Noch zu klären:** Aufgabe als eigenes Ticket vs. interne Notiz im Vorgang;
-    Benachrichtigung (Teams/E-Mail) beim Zuweisen; mehrere Bearbeiter analog zu
-    Tickets.
+- [x] **On-/Offboarding: Bearbeiter zuweisen + Auto-Aufgabe als Info** *(umgesetzt)*
+  - **Bearbeiter** (aus der Bearbeiter-Liste) je **Onboarding-** und
+    **Offboarding-**Vorgang zuweisbar (Dropdown in der Übersicht, Zuweisung
+    wie bei Tickets).
+  - Beim Zuweisen entsteht automatisch eine **Info-Notiz im Vorgang**
+    (`zuweisung_info`: wer, wann, durch wen) — kein separates Ticket.
+  - **Benachrichtigung wie bei Tickets**: Teams-Karte (mit @Mention) und
+    E-Mail über den Power-Automate-Webhook.
+  - Entschieden: **ein** Bearbeiter je Vorgang (keine Mitbearbeiter).
 
-- [ ] **Unnötige Smileys & Icons raus — erwachseneres Design**
+- [x] **Unnötige Smileys & Icons raus — erwachseneres Design** *(umgesetzt)*
   - Überflüssige **Emojis/Smileys** und dekorative **Icons** aus der UI
-    entfernen; nur funktionale Icons behalten. Ziel: nüchterner, professioneller
-    Auftritt (Business-Tauglichkeit).
-  - Betrifft v. a. Templates (`templates/`) — Dashboard, Detail-Dialog,
-    Buttons/Labels. Nur UI.
+    entfernt (Überschriften, Nav-Buttons, Chips, Labels mit erklärendem Text);
+    funktionale Icons bleiben (Status/Typ, ✓/✕/☑, ⚠-Hinweis, 📎,
+    intern/extern-Badges, 👤/🛠 als Feldmarker in Metazeilen).
 
-- [ ] **Benachrichtigungs-Workflow: nur bei Push & Merge auf Kern-Branches**
+- [x] **Benachrichtigungs-Workflow: nur bei Push & Merge auf Kern-Branches** *(umgesetzt)*
   - Repo-Benachrichtigungen (**Push** *und* **Merge**) ausschließlich für
-    **`ready-to-publish`**, **`main`** und **`roadmap`** auslösen — Aktivität auf
+    **`Ready-to-publish`**, **`main`** und **`roadmap`** auslösen — Aktivität auf
     Arbeits-/Feature-Branches bleibt stumm.
-  - Umsetzung offen: GitHub-Actions-Workflow (`on: push` / `pull_request` mit
-    `branches`-Filter) bzw. Repo-/Watch-Einstellungen.
+  - Umgesetzt über `branches`-Filter in `notify-push.yml` (ein Merge auf diese
+    Branches ist ebenfalls ein Push-Event, damit sind beide Fälle abgedeckt).
 
 ## Erledigt
 

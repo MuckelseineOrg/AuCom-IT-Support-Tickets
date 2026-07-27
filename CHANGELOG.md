@@ -6,6 +6,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.5.0] – 2026-07-27
+
+Bearbeiter-Zuweisung für On-/Offboarding-Vorgänge und ein nüchterneres,
+professionelleres UI.
+
 ### Hinzugefügt
 - On-/Offboarding: je Vorgang kann ein **Bearbeiter** zugewiesen werden
   (Dropdown in der Team-Übersicht). Beim Zuweisen entsteht automatisch eine

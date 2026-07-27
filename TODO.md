@@ -191,7 +191,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 - [ ] **Resourcenmanagement-Liste** *(später — letzter Punkt)*
   - Bestandsliste für **Hardware** und Kleinzeug. Scope/Felder später festlegen.
 
-- [x] **On-/Offboarding: Bearbeiter zuweisen + Auto-Aufgabe als Info** *(v1.5.0)*
+- [x] **On-/Offboarding: Bearbeiter zuweisen + Auto-Aufgabe als Info** *(umgesetzt)*
   - **Bearbeiter** (aus der Bearbeiter-Liste) je **Onboarding-** und
     **Offboarding-**Vorgang zuweisbar (Dropdown in der Übersicht, Zuweisung
     wie bei Tickets).

@@ -5,13 +5,14 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-27 · Branch `new-featuers-3` (v1.5.0, **noch nicht**
-gepusht/gemergt) · zuletzt: Moritz
+**Stand:** 2026-07-27 · Branch `new-featuers-3` (v1.4.1, gepusht, **noch
+nicht** gemergt) · zuletzt: Moritz
 
 ## Aktueller Stand
 
-- **Branch `new-featuers-3`** (basiert auf `main` nach PR #16, v1.4.1):
-  **v1.5.0** — vier TODO-Punkte umgesetzt:
+- **Branch `new-featuers-3`** (basiert auf `main` nach PR #16, v1.4.1;
+  Version bleibt vorerst 1.4.1, Änderungen im CHANGELOG unter
+  [Unreleased]) — vier TODO-Punkte umgesetzt:
   - **On-/Offboarding: Bearbeiter zuweisen** — je Vorgang ein Bearbeiter
     (Dropdown in beiden Team-Übersichten), automatische **Info-Notiz**
     (`zuweisung_info`) im Vorgang, **Teams-Karte + E-Mail** bei Zuweisung
@@ -76,8 +77,9 @@ Webhook, feuert also ohne weiteres Setup mit.
 
 ## Als Nächstes
 
-1. **`new-featuers-3` manuell testen → Push/PR nach Freigabe.** Enthält
-   v1.5.0 (On-/Offboarding-Bearbeiter, Emoji-Bereinigung, Workflow-Filter).
+1. **`new-featuers-3` manuell testen → PR nach Freigabe.** Enthält
+   On-/Offboarding-Bearbeiter, Emoji-Bereinigung, Workflow-Filter
+   (alles unter [Unreleased], Versions-Bump erst zum Release).
    Kein zusätzliches Setup nötig — nutzt die bestehenden Webhooks
    (`TEAMS_WEBHOOK_URL`, `EMAIL_WEBHOOK_URL`).
 2. **Verbleibende TODOs** sind zurückgestellt/„später": Itemea-Mails →

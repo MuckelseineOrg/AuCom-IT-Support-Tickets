@@ -33,8 +33,10 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Admins änder- und löschbar, Antwort auf 50 Einträge begrenzt, Betreff aus
     der ersten Zeile. *(im Arbeits-Branch, noch nicht gemergt; Klicktest im
     Browser steht aus)*
-  - [ ] **Phase 4, Backend entflechten:** `dev.py` in Module, `db.py`
-    zeilenweise speichern, `DATABASE_URL` und toter Code raus.
+  - [ ] **Phase 4, Backend entflechten:** erledigt sind `db.py` mit
+    zeilenweisem Speichern, `DATABASE_URL` gestrichen, gemeinsame Helfer
+    (Login, Rollen, Bild-Antwort, Teams-Karte, Name je Seite) und toter Code.
+    Offen ist der Umzug von `dev.py` in Module. *(im Arbeits-Branch)*
   - [ ] **Phase 5, Frontend zusammenführen:** Basis-Template, gemeinsame
     CSS- und JS-Helfer, ein Dialog.
   - [ ] **Phase 6, Betrieb:** tägliches Backup beider Datenbanken, Zeitzone,

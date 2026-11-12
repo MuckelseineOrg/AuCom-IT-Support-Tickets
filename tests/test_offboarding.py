@@ -6,6 +6,7 @@ import pytest
 
 import db
 import dev
+import boarding
 import jobs
 import core
 
@@ -44,7 +45,7 @@ def test_create_case_seeds_tasks_from_template(client):
     assert entry["name"] == "Max Muster"
     assert entry["status"] == "Offen"
     assert entry["geloest_am"] is None
-    assert len(entry["tasks"]) == len(dev.get_offboarding_vorlage())
+    assert len(entry["tasks"]) == len(boarding.get_offboarding_vorlage())
     assert entry["tasks"][0]["erledigt"] is False
     assert "ansprechpartner" not in entry["tasks"][0]
     assert "deadline" not in entry["tasks"][0]
@@ -126,7 +127,7 @@ def test_vorlage_get_returns_default(client):
 def test_vorlage_save_valid(client):
     r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE})
     assert r.status_code == 200
-    assert dev.get_offboarding_vorlage()[0]["titel"] == "Test-Task"
+    assert boarding.get_offboarding_vorlage()[0]["titel"] == "Test-Task"
 
 
 def test_saved_vorlage_drives_new_case(client):

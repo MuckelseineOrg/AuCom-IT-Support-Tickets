@@ -4,6 +4,7 @@ inklusive konditionaler Pflichtfelder."""
 import pytest
 
 import dev
+import boarding
 
 
 @pytest.fixture(autouse=True)
@@ -35,7 +36,7 @@ def _post(client, answers):
 
 
 def test_form_seeded_with_defaults():
-    form = dev.get_onboarding_form()
+    form = boarding.get_onboarding_form()
     ids = [f["id"] for f in form]
     assert "vorname" in ids and "headset_typ" in ids
     assert not any("vpn" in f["id"].lower() for f in form)  # Feld 16 raus
@@ -127,7 +128,7 @@ def test_form_get(client):
 def test_save_valid_form(client):
     r = client.put("/api/onboarding/form", json={"felder": MINI_FORM})
     assert r.status_code == 200
-    assert dev.get_onboarding_form()[0]["id"] == "name"
+    assert boarding.get_onboarding_form()[0]["id"] == "name"
 
 
 def test_saved_form_drives_submission(client):
@@ -196,13 +197,13 @@ def test_regular_user_may_not_submit(client, prod):
 # --- Eingaben begrenzen (D9) ---
 
 def test_mehrfachauswahl_lehnt_doppelte_werte_ab(client):
-    form = dev.get_onboarding_form()
+    form = boarding.get_onboarding_form()
     feld = next(f for f in form if f["typ"] == "mehrfachauswahl")
     antworten = {feld["id"]: [feld["optionen"][0]] * 3}
-    fehler = dev.validate_onboarding_answers([feld], antworten)
+    fehler = boarding.validate_onboarding_answers([feld], antworten)
     assert fehler and "Auswahl" in fehler
 
 
 def test_feld_id_mit_zeilenumbruch_wird_abgelehnt():
     feld = {"id": "abc\n", "label": "X", "typ": "text", "pflicht": False}
-    assert dev.validate_form_definition([feld]) is not None
+    assert boarding.validate_form_definition([feld]) is not None

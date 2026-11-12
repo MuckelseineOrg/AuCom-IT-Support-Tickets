@@ -25,22 +25,6 @@ def test_geloest_am_set_on_resolve_and_cleared_on_reopen(client):
     assert resp.get_json()["geloest_am"] is None
 
 
-def test_backfill_stamps_legacy_archived_tickets():
-    t = _make_ticket()
-    with dev._data_lock:
-        tickets = db.get_tickets()
-        me = next(x for x in tickets if x["id"] == t["id"])
-        me["status"] = "Erledigt"
-        me.pop("geloest_am", None)
-        db.save_tickets(tickets)
-
-    dev._backfill_geloest_am()
-
-    with dev._data_lock:
-        me = next(x for x in db.get_tickets() if x["id"] == t["id"])
-    assert me["geloest_am"]
-
-
 def test_copy_to_archive_is_idempotent_and_takes_attachments():
     t = _make_ticket()
     db.insert_attachment({"id": "arch-att", "ticket_id": t["id"],
@@ -124,6 +108,30 @@ def test_sweep_removes_orphan_attachments(client):
 
     assert db.get_attachment("orphan") is None      # alt + unreferenziert
     assert db.get_attachment("frisch") is not None  # Karenzzeit
+
+
+def test_sweep_removes_old_uploads_without_comment(client):
+    """Ein Upload ohne Kommentar-Bezug, auf den nichts verweist, blieb frueher
+    fuer immer liegen."""
+    t = _make_ticket()
+    old = (datetime.now() - timedelta(hours=48)).isoformat()
+    db.insert_attachment({"id": "lose", "ticket_id": t["id"],
+                          "kommentar_id": None, "filename": "l.png",
+                          "mime": "image/png", "size": 3, "zeit": old,
+                          "data": b"l"})
+    db.insert_attachment({"id": "meldung", "ticket_id": t["id"],
+                          "kommentar_id": None, "filename": "m.png",
+                          "mime": "image/png", "size": 3, "zeit": old,
+                          "data": b"m"})
+    with dev._data_lock:
+        tickets = db.get_tickets()
+        next(x for x in tickets if x["id"] == t["id"])["bilder"] = ["meldung"]
+        db.save_tickets(tickets)
+
+    dev.run_sweep()
+
+    assert db.get_attachment("lose") is None         # nichts verweist darauf
+    assert db.get_attachment("meldung") is not None  # Screenshot der Meldung
 
 
 def test_daily_sweep_runs_once_per_day(client, monkeypatch):

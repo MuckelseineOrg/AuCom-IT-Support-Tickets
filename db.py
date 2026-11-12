@@ -283,25 +283,6 @@ def delete_attachments(ids):
         conn.execute(delete(attachments_t).where(attachments_t.c.id.in_(ids)))
 
 
-def delete_attachments_by_comment(ticket_id, comment_ids):
-    comment_ids = list(comment_ids)
-    if not comment_ids:
-        return
-    with engine().begin() as conn:
-        conn.execute(delete(attachments_t)
-                     .where(attachments_t.c.ticket_id == str(ticket_id))
-                     .where(attachments_t.c.kommentar_id.in_(comment_ids)))
-
-
-def delete_attachments_for_tickets(ticket_ids):
-    ticket_ids = [str(t) for t in ticket_ids]
-    if not ticket_ids:
-        return
-    with engine().begin() as conn:
-        conn.execute(delete(attachments_t)
-                     .where(attachments_t.c.ticket_id.in_(ticket_ids)))
-
-
 def get_attachments_index():
     """Slim index of all attachments (id, ticket_id, kommentar_id, zeit) for
     the orphan sweep."""

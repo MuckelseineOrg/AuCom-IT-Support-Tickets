@@ -276,42 +276,6 @@ def normalize_ticket(ticket):
     return ticket
 
 
-def _backfill_geloest_am():
-    """v0.8.0 migration: tickets that were already archived before geloest_am
-    existed get stamped NOW - they expire 90 days after this deploy instead of
-    disappearing immediately."""
-    with _data_lock:
-        tickets = db.get_tickets()
-        stamp = datetime.now().isoformat()
-        changed = False
-        for t in tickets:
-            if t.get('status') in ARCHIVE_STATUS and not t.get('geloest_am'):
-                t['geloest_am'] = stamp
-                changed = True
-        if changed:
-            db.save_tickets(tickets)
-
-
-_backfill_geloest_am()
-
-
-def _backfill_onboarding_geloest_am():
-    """Onboardings that were already 'Erledigt' before geloest_am existed get
-    stamped NOW - they expire 90 days after this deploy instead of immediately."""
-    with _data_lock:
-        items = db.get_onboardings()
-        stamp = datetime.now().isoformat()
-        changed = False
-        for o in items:
-            if o.get('status') == "Erledigt" and not o.get('geloest_am'):
-                o['geloest_am'] = stamp
-                changed = True
-        if changed:
-            db.save_onboardings(items)
-
-
-_backfill_onboarding_geloest_am()
-
 # ---------------------------------------------------------------------------
 # Long-term archive sweep: once per day (on the first request), resolved
 # tickets older than SWEEP_AFTER_DAYS move - with their attachments - into
@@ -330,7 +294,7 @@ _sweep_retry_at = None   # after a failed run: earliest next attempt
 
 def _cleanup_orphan_attachments(tickets):
     """Deletes attachments nothing points to any more: their ticket is gone,
-    or their comment upload was never saved (older than the grace period)."""
+    or the upload was never saved to a comment (older than the grace period)."""
     by_id = {str(t["id"]): t for t in tickets}
     referenced = set()
     for t in tickets:
@@ -346,7 +310,7 @@ def _cleanup_orphan_attachments(tickets):
         ticket = by_id.get(att["ticket_id"])
         if ticket is None:
             doomed.append(att["id"])
-        elif att["kommentar_id"] is not None and att["zeit"] < grace:
+        elif att["zeit"] < grace:
             doomed.append(att["id"])
     db.delete_attachments(doomed)
     return len(doomed)
@@ -2569,20 +2533,10 @@ def update_ticket(ticket_id):
             if new_comments != old_comments:
                 old_ids = {c.get("id") for c in old_comments
                            if isinstance(c, dict)}
-                removed_comment_ids = old_ids - {c["id"] for c in new_comments}
-                old_refs = {b for c in old_comments if isinstance(c, dict)
-                            for b in (c.get("bilder") or [])}
-                dropped_refs = old_refs - {b for c in new_comments
-                                           for b in c["bilder"]}
                 ticket['kommentare'] = new_comments
                 replied = any(c["extern"] for c in new_comments
                               if c["id"] not in old_ids)
                 changes.append(f"Kommentare aktualisiert ({len(new_comments)})")
-                # Cascade: a deleted comment takes its images along, a removed
-                # image reference deletes the stored blob.
-                db.delete_attachments_by_comment(str(ticket['id']),
-                                                 removed_comment_ids)
-                db.delete_attachments(dropped_refs)
 
         if 'loesung' in data:
             new_loesung = (data['loesung'] or '').strip()[:MAX_LOESUNG_LEN]

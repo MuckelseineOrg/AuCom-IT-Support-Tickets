@@ -30,9 +30,7 @@ def test_meta_and_count_and_delete():
     assert db.count_attachments("tm", None) == 1
     db.delete_attachments(["m1"])
     assert db.count_attachments("tm", "c1") == 1
-    db.delete_attachments_by_comment("tm", {"c1"})
-    assert db.count_attachments("tm", "c1") == 0
-    db.delete_attachments_for_tickets(["tm"])
+    db.delete_attachments(["m2", "m3"])
     assert db.get_attachments_meta("tm") == []
 
 

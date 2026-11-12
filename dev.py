@@ -2034,54 +2034,146 @@ def wissen():
                            is_admin=user_is_admin())
 
 
+# ---------------------------------------------------------------------------
+# Knowledge base read model. An entry is a resolved ticket that carries a
+# solution, from the live DB or the long-term archive. One selection rule
+# (is_wissen_entry), one search (wissen_search) - the search page and the
+# suggestions in the ticket dialog both go through them.
+# ---------------------------------------------------------------------------
+
+WISSEN_MAX_HITS = 50       # entries per search response; the total goes along
+WISSEN_SUGGESTIONS = 3     # similar entries shown in the ticket dialog
+
+# Filler words (folded) that say nothing about the topic of a ticket.
+_WISSEN_STOPWORDS = frozenset("""
+    ab aber alle als also am an auch auf aus bei beim bin bis bitte da damit
+    danke dann das dass dem den der des die dies diese dieser doch du durch
+    ein eine einem einen einer eines er es euch fuer gruss gruesse guten hab
+    habe haben hallo hat hi hier ich ihr im in ist ja kann kein keine leider
+    mal man mehr mein meine meinem meinen mfg mich mir mit moin morgen nach
+    nicht noch nun nur ob oder schon sehr seit sich sie sind so tag team
+    ueber um und uns unser viele vom von vor war was weil wenn wer werden
+    wie wieder wir wird zu zum zur
+""".split())
+
+
+def is_wissen_entry(ticket):
+    """The selection rule: resolved ('Erledigt') and carrying a solution."""
+    return (ticket.get('status') == "Erledigt"
+            and bool((ticket.get('loesung') or '').strip()))
+
+
+def wissen_entries():
+    """All knowledge-base entries. Live tickets come first so they win the
+    dedup over their archived copy (also when the live one was reopened);
+    'archiviert' tells the client which image endpoint to call. The archive
+    is read outside the lock so a search never holds up a save - a ticket the
+    sweep moves between the two reads shows up in at least one of them."""
+    with _data_lock:
+        live = db.get_tickets()
+    seen, entries = set(), []
+    for archived, tickets in ((False, live), (True, db.get_archive_tickets())):
+        for t in tickets:
+            tid = str(t.get('id'))
+            if tid in seen:
+                continue
+            seen.add(tid)
+            if not is_wissen_entry(t):
+                continue
+            entries.append({
+                "id": t.get('id'), "nr": t.get('nr'), "typ": t.get('typ'),
+                "fehler": t.get('fehler'), "nutzer": t.get('nutzer'),
+                "loesung": t['loesung'].strip(), "datum": t.get('datum'),
+                "geloest_am": t.get('geloest_am'),
+                "nachricht": t.get('nachricht') or '',
+                "bearbeiter": t.get('bearbeiter') or '',
+                "mitbearbeiter": t.get('mitbearbeiter') or [],
+                "status": t.get('status'),
+                "bilder": t.get('bilder') or [],
+                "schritte": t.get('schritte') or [],
+                "kommentare": t.get('kommentare') or [],
+                "archiviert": archived,
+            })
+    return entries
+
+
+def _wissen_terms(text, min_len=1):
+    """Search words of a text: folded, punctuation at the edges removed, no
+    duplicates, filler words dropped. '#57' stays as is and means the ticket
+    number. If only filler words remain they count after all, so a search
+    for 'nicht' still finds something."""
+    terms = []
+    for raw in _fold(text).split():
+        term = raw if re.fullmatch(r'#\d+', raw) else raw.strip('#.,;:!?()[]{}<>*"\'„“”‚‘’')
+        if len(term) >= min_len and term not in terms:
+            terms.append(term)
+    return [t for t in terms if t not in _WISSEN_STOPWORDS] or terms
+
+
+def _wissen_score(entry, terms):
+    """2 per word found in subject or solution (or naming the ticket number),
+    1 per word found anywhere else."""
+    nr = str(entry.get('nr'))
+    strong = _fold(f"{entry.get('fehler') or ''} {entry['loesung']}")
+    weak = _fold(" ".join(
+        [entry['nachricht'], str(entry.get('nutzer') or ''), entry['bearbeiter']]
+        + [str(m) for m in entry['mitbearbeiter']]
+        + [str(x.get('text') or '') for x in entry['schritte'] + entry['kommentare']
+           if isinstance(x, dict)]))
+    score = 0
+    for term in terms:
+        if term.startswith('#'):
+            score += 2 * (term[1:] == nr)
+        elif term in strong or term == nr:
+            score += 2
+        elif term in weak:
+            score += 1
+    return score
+
+
+def wissen_search(entries, query, min_score=1, min_len=1):
+    """Entries that match at least one search word, best first; with the same
+    score the newer solution wins. An empty query returns all, newest first."""
+    # ponytail: substring match over all entries per call. Fine for a few
+    # thousand tickets; an index (SQLite FTS5) is the upgrade path.
+    newest = sorted(entries, reverse=True,
+                    key=lambda e: e.get('geloest_am') or e.get('datum') or '')
+    terms = _wissen_terms(query, min_len)
+    if not terms:
+        return newest
+    scored = [(_wissen_score(e, terms), e) for e in newest]
+    scored = [p for p in scored if p[0] >= min_score]
+    scored.sort(key=lambda p: p[0], reverse=True)  # stable: newest first per score
+    return [e for _, e in scored]
+
+
 @app.route('/api/wissen')
 @team_required
 def api_wissen():
-    """Knowledge base search: resolved tickets ('Erledigt') that carry a
-    solution, from the live DB and the long-term archive; full-text matched
-    (folded substring) over subject/message/solution. Empty q returns all."""
-    q = _fold((request.args.get('q') or '').strip())
+    """Knowledge base search (see wissen_search). The response carries at most
+    WISSEN_MAX_HITS entries, X-Total-Count the number of all matches."""
+    hits = wissen_search(wissen_entries(), request.args.get('q') or '')
+    resp = jsonify(hits[:WISSEN_MAX_HITS])
+    resp.headers['X-Total-Count'] = str(len(hits))
+    return resp
+
+
+@app.route('/api/tickets/<ticket_id>/vorschlaege')
+@team_required
+def api_ticket_suggestions(ticket_id):
+    """Up to WISSEN_SUGGESTIONS knowledge-base entries similar to this ticket,
+    found by the words of its subject and message."""
     with _data_lock:
-        # Live tickets first so they win the dedup over their archived copy;
-        # the flag drives which image endpoint the detail modal calls.
-        combined = ([(t, False) for t in db.get_tickets()]
-                    + [(t, True) for t in db.get_archive_tickets()])
-    seen, hits = set(), []
-    for t, archived in combined:
-        tid = str(t.get('id'))
-        if tid in seen:
-            continue
-        seen.add(tid)
-        if t.get('status') != "Erledigt":
-            continue
-        loesung = (t.get('loesung') or '').strip()
-        if not loesung:
-            continue
-        if q:
-            parts = [str(t.get(f) or '')
-                     for f in ('fehler', 'nachricht', 'loesung', 'nutzer',
-                               'bearbeiter')]
-            parts += [str(m) for m in (t.get('mitbearbeiter') or [])]
-            hay = _fold(" ".join(parts))
-            if q not in hay:
-                continue
-        hits.append({
-            "id": t.get('id'), "nr": t.get('nr'), "typ": t.get('typ'),
-            "fehler": t.get('fehler'), "nutzer": t.get('nutzer'),
-            "loesung": loesung, "datum": t.get('datum'),
-            "geloest_am": t.get('geloest_am'),
-            "nachricht": t.get('nachricht') or '',
-            "bearbeiter": t.get('bearbeiter') or '',
-            "mitbearbeiter": t.get('mitbearbeiter') or [],
-            "status": t.get('status'),
-            "bilder": t.get('bilder') or [],
-            "schritte": t.get('schritte') or [],
-            "kommentare": t.get('kommentare') or [],
-            "archiviert": archived,
-        })
-    hits.sort(key=lambda h: (h.get('geloest_am') or h.get('datum') or ''),
-              reverse=True)
-    return jsonify(hits)
+        ticket = next((t for t in db.get_tickets()
+                       if str(t['id']) == ticket_id), None)
+    if ticket is None:
+        return jsonify({"error": "Ticket nicht gefunden"}), 404
+    others = [e for e in wissen_entries() if str(e['id']) != ticket_id]
+    # ponytail: plain word overlap - a hit needs one word in subject/solution
+    # or two elsewhere. Weight words by rarity if the suggestions get noisy.
+    hits = wissen_search(others, f"{ticket.get('fehler') or ''} {ticket.get('nachricht') or ''}",
+                         min_score=2, min_len=3)
+    return jsonify(hits[:WISSEN_SUGGESTIONS])
 
 
 @app.route('/api/archiv/tickets')

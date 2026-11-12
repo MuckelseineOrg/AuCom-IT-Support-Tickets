@@ -75,7 +75,7 @@
             <p>Durchsucht gelöste Tickets samt Lösungstext – aktuell und im Langzeitarchiv.</p>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
         </header>
-        <input class="search" id="search" placeholder="Suche nach Betreff, Text, Lösung, Melder, Bearbeiter…"
+        <input class="search" id="search" placeholder="Stichwörter, z. B. Drucker Papierstau oder #57"
                oninput="onSearch()" autofocus>
         <div id="list"><div class="empty">Lade…</div></div>
     </div>
@@ -108,7 +108,7 @@
             timer = setTimeout(load, 200);
         }
 
-        function render(hits) {
+        function render(hits, total) {
             const box = document.getElementById('list');
             box.textContent = '';
             if (!hits.length) {
@@ -128,6 +128,12 @@
                     <div class="meta">👤 ${escapeHtml(t.nutzer || '')} ·
                         gelöst ${escapeHtml(fmtStamp(t.geloest_am || t.datum))}</div>`;
                 box.appendChild(row);
+            }
+            if (total > hits.length) {
+                const more = document.createElement('div');
+                more.className = 'empty';
+                more.textContent = `${hits.length} von ${total} Einträgen. Weitere Stichwörter grenzen die Suche ein.`;
+                box.appendChild(more);
             }
         }
 
@@ -174,15 +180,21 @@
             if (e.key === 'Escape') closeDetail();
         });
 
+        let loadSeq = 0;
         async function load() {
+            const seq = ++loadSeq;
             const q = document.getElementById('search').value.trim();
             try {
                 const r = await apiFetch('/api/wissen?q=' + encodeURIComponent(q));
-                render(r.ok ? await r.json() : []);
+                const hits = r.ok ? await r.json() : [];
+                if (seq !== loadSeq) return;  // eine neuere Suche ist schon unterwegs
+                render(hits, Number(r.headers.get('X-Total-Count')) || hits.length);
             } catch (e) {
-                render([]);
+                if (seq === loadSeq) render([], 0);
             }
         }
+        // /wissen?q=… öffnet die Seite mit einer Suche (Verweis aus den Vorschlägen)
+        document.getElementById('search').value = new URLSearchParams(location.search).get('q') || '';
         load();
     </script>
 </body>

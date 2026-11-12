@@ -27,10 +27,12 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     und Tagesjob robust; Startprüfungen; Session-Konfiguration entfernt.
     *(im Arbeits-Branch, noch nicht gemergt; Klicktest des Dialogs im Browser
     steht aus)*
-  - [ ] **Phase 3, Wissensdatenbank:** Stichwortsuche über einzelne Wörter
+  - [x] **Phase 3, Wissensdatenbank:** Stichwortsuche über einzelne Wörter
     mit Rangfolge, Vorschläge „ähnliche gelöste Tickets" im Ticket-Dialog,
-    Lösung nachträglich korrigieren, Archiveinträge für Admins änder- und
-    löschbar.
+    Lösung nachträglich korrigieren, Ticket wieder öffnen, Archiveinträge für
+    Admins änder- und löschbar, Antwort auf 50 Einträge begrenzt, Betreff aus
+    der ersten Zeile. *(im Arbeits-Branch, noch nicht gemergt; Klicktest im
+    Browser steht aus)*
   - [ ] **Phase 4, Backend entflechten:** `dev.py` in Module, `db.py`
     zeilenweise speichern, `DATABASE_URL` und toter Code raus.
   - [ ] **Phase 5, Frontend zusammenführen:** Basis-Template, gemeinsame

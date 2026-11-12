@@ -19,8 +19,8 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 13 Commits über `main`, bisher nur lokal.
-  387 Tests, alle grün.
+- `technische-ueberarbeitung` liegt 18 Commits über `main`, bisher nur lokal.
+  422 Tests, alle grün.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
     und Pushes auf Arbeits-Branches aus. Die Tests schalten den Prod-Modus nur
     noch über die Fixture `prod_mode` in `tests/conftest.py`. Neu sind
@@ -48,6 +48,23 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
     (`anlass` `melder_kommentar`) und bei einer sichtbaren Antwort eine Mail an
     das Konto des Melders (`anlass` `antwort`, Link auf „Meine Tickets"). Die
     Teams-Karte bei Melder-Kommentaren gab es schon.
+  - **Phase 3, Wissensdatenbank:**
+    - Lesemodell aus `is_wissen_entry`, `wissen_entries` und `wissen_search`
+      in `dev.py`. `api_wissen` ruft nur noch auf.
+    - Stichwortsuche. Jedes Wort zählt einzeln, durchsucht werden Betreff,
+      Lösung, Nachricht, Schritte, Kommentare und die Ticketnummer (`#57`).
+      Ein Treffer in Betreff oder Lösung zählt doppelt, bei Gleichstand
+      gewinnt die neuere Lösung. Füllwörter stehen in `_WISSEN_STOPWORDS`.
+    - Der Ticket-Dialog zeigt bis zu drei ähnliche gelöste Tickets
+      (`GET /api/tickets/<id>/vorschlaege`).
+    - `/api/wissen` liefert höchstens 50 Einträge, die Gesamtzahl steht im
+      Header `X-Total-Count`.
+    - Pflege. Im Dialog von `/wissen` lässt sich die Lösung korrigieren und
+      ein Ticket wieder öffnen. Archiveinträge kann ein Admin korrigieren und
+      löschen (`PATCH` und `DELETE /api/archiv/tickets/<id>`).
+    - Das Langzeitarchiv durchsucht und zeigt die Lösung.
+    - Der automatische Betreff ist die erste Zeile der Nachricht. Ein leerer
+      Betreff wird abgelehnt.
 - Lokale Testversion: `python -m flask --app dev run --reload`, dann
   http://127.0.0.1:5000. Der Server lädt bei Code-Änderungen selbst neu.
 
@@ -82,7 +99,10 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
    Kommentar schreiben (die Karte im Dashboard muss „Melder wartet auf
    Antwort" zeigen), dann im Ticket-Dialog mit Haken „für Melder sichtbar"
    antworten (das Kennzeichen muss verschwinden, „Meine Tickets" zeigt
-   „Antwort der IT").
+   „Antwort der IT"). Für Phase 3 in `/wissen` mit zwei Stichwörtern suchen,
+   eine Lösung korrigieren und ein Ticket wieder öffnen. Im Dashboard ein
+   Ticket öffnen, zu dem es ein ähnliches gelöstes gibt (der Abschnitt
+   „Ähnliche gelöste Tickets" muss erscheinen).
 2. **Jonathan, bitte im Azure-Portal nachsehen** und die Antworten hier
    eintragen:
    - Sind `REQUIRE_LOGIN=true` und `DATA_DIR=/home/data` gesetzt und korrekt
@@ -100,10 +120,9 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
      `DEPLOY-AZURE.md` auf dem Arbeits-Branch.
 3. **Arbeits-Branch pushen**, sobald Moritz es freigibt. Erst dann läuft
    `tests.yml` zum ersten Mal. Danach Pull Request nach `main`.
-4. **Phase 3** nach Plan: Wissensdatenbank als eigenes Lesemodell,
-   Stichwortsuche mit Rangfolge, Vorschläge „ähnliche gelöste Tickets" im
-   Ticket-Dialog, Lösung nachträglich korrigieren, Archiveinträge für Admins
-   änder- und löschbar.
+4. **Phase 4** nach Plan: `dev.py` in Module teilen, `db.py` zeilenweise
+   speichern, `DATABASE_URL` und toten Code entfernen. Der Plan nennt die
+   Modulgrenzen.
 5. Seit dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` mit
    Stand 27.07. auf `main`. Sie werden mit der Doku-Angleichung (Phase 6)
    entfernt, samt Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.

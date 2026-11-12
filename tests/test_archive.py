@@ -152,10 +152,8 @@ def test_archiv_bucket_zeigt_nur_nicht_loesbar(client):
     assert erledigt["id"] not in ids
 
 
-def test_langzeitarchiv_requires_team(client, monkeypatch):
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset())
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({"team@aucom.com"}))
+def test_langzeitarchiv_requires_team(client, prod_mode):
+    prod_mode(team=["team@aucom.com"])
     hdr = {"X-MS-CLIENT-PRINCIPAL-NAME": "fremd@aucom.com"}
     assert client.get("/api/archiv/tickets", headers=hdr).status_code == 403
     ok = {"X-MS-CLIENT-PRINCIPAL-NAME": "team@aucom.com"}

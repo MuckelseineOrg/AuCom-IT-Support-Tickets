@@ -39,11 +39,9 @@ def _all_tickets(client):
 
 
 @pytest.fixture()
-def prod(monkeypatch):
+def prod(prod_mode):
     """Produktionsmodus: Easy-Auth-Header wird vertraut, Rollen aus Listen."""
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset({ADMIN}))
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({TEAM}))
+    prod_mode(admins=[ADMIN], team=[TEAM])
 
 
 # ---------------------------------------------------------------------------

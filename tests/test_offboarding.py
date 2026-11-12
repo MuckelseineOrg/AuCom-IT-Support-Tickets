@@ -144,10 +144,8 @@ def test_vorlage_task_without_titel_rejected(client):
     assert client.put("/api/offboarding/vorlage", json={"tasks": bad}).status_code == 400
 
 
-def test_vorlage_put_requires_admin(client, monkeypatch):
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset({"admin@aucom.com"}))
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({"team@aucom.com"}))
+def test_vorlage_put_requires_admin(client, prod_mode):
+    prod_mode(admins=["admin@aucom.com"], team=["team@aucom.com"])
     P = "X-MS-CLIENT-PRINCIPAL-NAME"
     # Team member (non-admin) is denied
     r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},

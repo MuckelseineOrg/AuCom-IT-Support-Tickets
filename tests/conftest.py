@@ -27,6 +27,27 @@ import dev  # noqa: E402  # Import erst NACH dem Setzen von DATA_DIR
 
 
 @pytest.fixture()
+def prod_mode(monkeypatch):
+    """Schaltet fuer einen Test den Produktionsmodus ein:
+    prod_mode(admins=[...], team=[...], heads=[...]). Einzige Stelle, die
+    weiss, wo die Schalter liegen. derive_assignees=True leitet die
+    Bearbeiter-Liste wie beim App-Start aus den Rollenlisten ab."""
+    def enable(admins=(), team=(), heads=(), derive_assignees=False):
+        admins, team, heads = (frozenset(u.casefold() for u in group)
+                               for group in (admins, team, heads))
+        monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
+        monkeypatch.setattr(dev, "ADMIN_USERS", admins)
+        monkeypatch.setattr(dev, "TEAM_USERS", team)
+        monkeypatch.setattr(dev, "DEPARTMENT_HEAD_USERS", heads)
+        if derive_assignees:
+            names, upn_map = dev._derive_assignees(admins | team,
+                                                   dev._ASSIGNEE_FALLBACK)
+            monkeypatch.setattr(dev, "ASSIGNEES", names)
+            monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", upn_map)
+    return enable
+
+
+@pytest.fixture()
 def client():
     dev.app.config["TESTING"] = True
     with dev.app.test_client() as c:

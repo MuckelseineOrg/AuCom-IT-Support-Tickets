@@ -171,12 +171,8 @@ REG_UPN = "random.user@aucom.com"
 
 
 @pytest.fixture()
-def prod(monkeypatch):
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset())
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({TEAM_UPN.casefold()}))
-    monkeypatch.setattr(dev, "DEPARTMENT_HEAD_USERS", frozenset({DEPT_UPN.casefold()}))
-    yield
+def prod(prod_mode):
+    prod_mode(team=[TEAM_UPN], heads=[DEPT_UPN])
 
 
 def test_department_head_may_submit(client, prod):

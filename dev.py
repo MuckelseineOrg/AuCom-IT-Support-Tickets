@@ -1066,9 +1066,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
             attachments.append(att)
             ticket["bilder"].append(att["id"])
         tickets.append(ticket)
-        db.save_tickets(tickets)
-        for att in attachments:
-            db.insert_attachment(att)
+        db.save_tickets(tickets, insert_attachments=attachments)
     suffix = f" ({len(attachments)} Bild(er))" if attachments else ""
     audit("Ticket erstellt", ticket_summary(ticket) + suffix, ticket["id"])
     notify_teams(ticket)
@@ -2587,8 +2585,7 @@ def delete_ticket(ticket_id):
             return jsonify({"error": "Nur archivierte Tickets können gelöscht "
                                      "werden (Erledigt/Nicht lösbar)."}), 409
         tickets.remove(deleted)
-        db.delete_attachments_for_tickets([str(deleted['id'])])
-        db.save_tickets(tickets)
+        db.save_tickets(tickets, delete_attachments_of=[deleted['id']])
     audit("Ticket gelöscht", ticket_summary(deleted), ticket_id)
     return '', 204
 

@@ -42,3 +42,15 @@ def test_attachments_index():
     entry = next(e for e in idx if e["id"] == "idx1")
     assert entry["ticket_id"] == "tidx"
     assert "data" not in entry
+
+
+def test_ticket_und_bilder_entstehen_gemeinsam_oder_gar_nicht():
+    """Scheitert das Speichern eines Bildes, darf kein Ticket mit toten
+    Bildverweisen zurueckbleiben (D2)."""
+    import pytest
+    before = len(db.get_tickets())
+    kaputt = {"filename": "x.png", "mime": "image/png", "size": 1, "data": None}
+    with dev.app.test_request_context():
+        with pytest.raises(Exception):
+            dev.add_ticket("Tester", "Atomar-Test", images=[kaputt])
+    assert len(db.get_tickets()) == before

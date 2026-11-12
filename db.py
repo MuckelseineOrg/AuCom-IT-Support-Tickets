@@ -150,18 +150,27 @@ def get_tickets():
     return [json.loads(r[0]) for r in rows]
 
 
-def save_tickets(tickets):
+def save_tickets(tickets, insert_attachments=(), delete_attachments_of=()):
     """Persist the full ticket list atomically (replace-all in one transaction).
-    Ensures every ticket has an id."""
+    Ensures every ticket has an id. Attachment rows to add (insert_attachments)
+    and ticket ids whose attachments go away (delete_attachments_of) are written
+    in the SAME transaction, so a ticket never exists without its images or the
+    other way round."""
     payload = []
     for t in tickets:
         if not t.get("id"):
             t["id"] = uuid.uuid4().hex
         payload.append({"id": str(t["id"]), "data": _dumps(t)})
+    gone = [str(i) for i in delete_attachments_of]
     with engine().begin() as conn:
         conn.execute(delete(tickets_t))
         if payload:
             conn.execute(insert(tickets_t), payload)
+        for att in insert_attachments:
+            conn.execute(insert(attachments_t).values(**att))
+        if gone:
+            conn.execute(delete(attachments_t)
+                         .where(attachments_t.c.ticket_id.in_(gone)))
 
 
 # ---------------------------------------------------------------------------

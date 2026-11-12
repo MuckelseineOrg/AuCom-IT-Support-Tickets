@@ -19,7 +19,8 @@ def _set_deadline(client, tid, value):
 def _fake_teams(monkeypatch):
     sent = []
     monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
-    monkeypatch.setattr(dev, "_post_teams", lambda url, payload: sent.append(payload))
+    monkeypatch.setattr(dev, "_post_teams",
+                        lambda url, payload: sent.append(payload) or True)
     return sent
 
 
@@ -83,3 +84,16 @@ def test_changing_deadline_reenables_notification(client, monkeypatch):
     _set_deadline(client, t["id"], "2000-02-02")  # neue (andere) Deadline
     dev.notify_overdue()
     assert len(sent) == 2
+
+
+def test_fehlgeschlagene_erinnerung_wird_wiederholt(client, monkeypatch):
+    """Markiert wird erst nach erfolgreichem Versand (D6)."""
+    t = _create(client)
+    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
+    monkeypatch.setattr(dev, "_post_teams", lambda url, payload: False)
+    _set_deadline(client, t["id"], "2000-01-01")
+    assert dev.notify_overdue() == []          # Versand gescheitert
+
+    sent = _fake_teams(monkeypatch)            # Versand klappt wieder
+    assert any(d["id"] == t["id"] for d in dev.notify_overdue())
+    assert sent

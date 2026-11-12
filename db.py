@@ -436,9 +436,12 @@ def archive_engine():
 
 
 def copy_to_archive(tickets):
-    """Copy tickets and their attachments into archive.db. Idempotent (rows
-    that already exist are skipped); does NOT delete anything from the live
-    DB - the caller removes live rows only after this returns."""
+    """Copy tickets and their attachments into archive.db. Idempotent: an
+    existing ticket row is REPLACED (after an interrupted sweep the ticket may
+    have been edited live - the archive must hold the version that is about to
+    leave the live DB), existing attachments are skipped. Does NOT delete
+    anything from the live DB - the caller removes live rows only after this
+    returns."""
     ids = [str(t["id"]) for t in tickets]
     if not ids:
         return 0
@@ -447,12 +450,10 @@ def copy_to_archive(tickets):
             select(attachments_t).where(attachments_t.c.ticket_id.in_(ids))
         ).mappings().all()
     with archive_engine().begin() as conn:
-        have = set(conn.execute(select(archive_tickets_t.c.id)
-                                .where(archive_tickets_t.c.id.in_(ids))).scalars())
-        payload = [{"id": str(t["id"]), "data": _dumps(t)}
-                   for t in tickets if str(t["id"]) not in have]
-        if payload:
-            conn.execute(insert(archive_tickets_t), payload)
+        conn.execute(delete(archive_tickets_t)
+                     .where(archive_tickets_t.c.id.in_(ids)))
+        conn.execute(insert(archive_tickets_t),
+                     [{"id": str(t["id"]), "data": _dumps(t)} for t in tickets])
         att_ids = [r["id"] for r in att_rows]
         have_att = set()
         if att_ids:

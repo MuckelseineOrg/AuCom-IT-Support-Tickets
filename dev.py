@@ -317,8 +317,11 @@ _backfill_onboarding_geloest_am()
 SWEEP_AFTER_DAYS = 90
 ORPHAN_ATTACHMENT_HOURS = 24  # grace period for uploads never saved to a comment
 
+SWEEP_RETRY_MINUTES = 15       # pause before a failed sweep is tried again
+
 _sweep_lock = threading.Lock()
 _last_sweep_date = None  # process-local cache to spare a kv read per request
+_sweep_retry_at = None   # after a failed run: earliest next attempt
 
 
 def _cleanup_orphan_attachments(tickets):
@@ -381,8 +384,7 @@ def run_sweep():
                 keep.append(t)
         if move:
             db.copy_to_archive(move)  # copy first - a crash here just retries
-            db.delete_attachments_for_tickets([str(t['id']) for t in move])
-            db.save_tickets(keep)
+            db.save_tickets(keep, delete_attachments_of=[t['id'] for t in move])
         _cleanup_orphan_attachments(keep)
     if move:
         nrs = ", ".join(f"#{t['nr']}" for t in move if isinstance(t.get('nr'), int))
@@ -395,25 +397,45 @@ def run_sweep():
                    db.copy_offboardings_to_archive, "Offboarding(s)")
 
 
+def _overdue_job(base_url):
+    """Thread target of the daily reminder run - never raises."""
+    try:
+        notify_overdue(base_url)
+    except Exception:
+        app.logger.exception("Deadline-Erinnerung fehlgeschlagen")
+
+
 @app.before_request
 def _daily_sweep():
-    global _last_sweep_date
-    today = datetime.now().date().isoformat()
-    if _last_sweep_date == today:
+    global _last_sweep_date, _sweep_retry_at
+    now = datetime.now()
+    today = now.date().isoformat()
+
+    def nothing_to_do():
+        return _last_sweep_date == today or (_sweep_retry_at and now < _sweep_retry_at)
+
+    if nothing_to_do():
         return None
     with _sweep_lock:
-        if _last_sweep_date == today:
+        if nothing_to_do():
             return None
         if db.get_kv("last_sweep") != today:
             try:
                 run_sweep()
             except Exception:
+                # Not stamped as done: the sweep is tried again after a pause
+                # instead of being skipped until tomorrow.
                 app.logger.exception("Langzeitarchiv-Sweep fehlgeschlagen")
-            try:
-                notify_overdue()
-            except Exception:
-                app.logger.exception("Deadline-Erinnerung fehlgeschlagen")
+                audit("Langzeitarchiv", "Sweep fehlgeschlagen, neuer Versuch in "
+                      f"{SWEEP_RETRY_MINUTES} Minuten", actor="System")
+                _sweep_retry_at = now + timedelta(minutes=SWEEP_RETRY_MINUTES)
+                return None
+            # Reminders go out in the background: webhook latency must not
+            # delay the first request of the day.
+            threading.Thread(target=_overdue_job, args=(request.url_root,),
+                             daemon=True).start()
             db.set_kv("last_sweep", today)
+        _sweep_retry_at = None
         _last_sweep_date = today
     return None
 
@@ -747,14 +769,17 @@ def _teams_payload(ticket, base_url):
 
 
 def _post_teams(url, payload):
-    """One delivery attempt, 5 s timeout. Failures are logged, never raised."""
+    """One delivery attempt, 5 s timeout. Failures are logged, never raised.
+    Returns True when the request went through."""
     try:
         req = urllib.request.Request(
             url, data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"})
         urllib.request.urlopen(req, timeout=5).read()
+        return True
     except Exception:
         app.logger.warning("Teams-Benachrichtigung fehlgeschlagen", exc_info=True)
+        return False
 
 
 def notify_teams(ticket):
@@ -856,38 +881,43 @@ def _overdue_teams_payload(ticket, base_url):
                              "content": card}]}
 
 
-def notify_overdue():
+def notify_overdue(base_url=None):
     """Daily job: sends ONE Teams reminder per open ticket whose deadline has
-    passed (dedup via deadline_notified). No-op without a webhook URL. Returns
-    the list of tickets that were newly flagged."""
+    passed. A ticket is flagged (deadline_notified) only AFTER its reminder
+    went through, so a failed delivery is retried on the next run. No-op
+    without a webhook URL. Returns the tickets that were newly flagged."""
     if not TEAMS_WEBHOOK_URL:
         return []
     today = datetime.now().date().isoformat()
-    try:
-        base_url = request.url_root
-    except RuntimeError:  # called outside a request (tests, daily job wiring)
-        base_url = None
+    if base_url is None:
+        try:
+            base_url = request.url_root
+        except RuntimeError:  # called outside a request (tests)
+            base_url = None
     with _data_lock:
         tickets = db.get_tickets()
-        due = []
-        for t in tickets:
-            normalize_ticket(t)
-            if (t.get('status') not in ARCHIVE_STATUS
-                    and (t.get('deadline') or '')
-                    and t['deadline'] < today
-                    and not t.get('deadline_notified')):
-                t['deadline_notified'] = True
-                due.append(t)
-        if due:
+    due = [t for t in map(normalize_ticket, tickets)
+           if (t.get('status') not in ARCHIVE_STATUS
+               and (t.get('deadline') or '')
+               and t['deadline'] < today
+               and not t.get('deadline_notified'))]
+    sent = [t for t in due
+            if _post_teams(TEAMS_WEBHOOK_URL, _overdue_teams_payload(t, base_url))]
+    if sent:
+        # Flag by id + deadline: a deadline changed in the meantime keeps its
+        # own, still pending reminder.
+        delivered = {t['id']: t['deadline'] for t in sent}
+        with _data_lock:
+            tickets = db.get_tickets()
+            for t in tickets:
+                if delivered.get(t.get('id')) == t.get('deadline'):
+                    t['deadline_notified'] = True
             db.save_tickets(tickets)
-    for t in due:
-        _post_teams(TEAMS_WEBHOOK_URL, _overdue_teams_payload(t, base_url))
-    if due:
-        nrs = ", ".join(f"#{t['nr']}" for t in due if isinstance(t.get('nr'), int))
+        nrs = ", ".join(f"#{t['nr']}" for t in sent if isinstance(t.get('nr'), int))
         audit("Deadline überschritten",
-              f"{len(due)} überfällige(s) Ticket(s)" + (f" ({nrs})" if nrs else ""),
+              f"{len(sent)} überfällige(s) Ticket(s)" + (f" ({nrs})" if nrs else ""),
               actor="System")
-    return due
+    return sent
 
 
 # ---------------------------------------------------------------------------

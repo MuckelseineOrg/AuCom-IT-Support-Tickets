@@ -180,3 +180,94 @@ def test_archive_api_and_image(client):
     page = client.get("/langzeitarchiv")
     assert page.status_code == 200
     assert "Langzeitarchiv" in page.get_data(as_text=True)
+
+
+# --- Sweep-Robustheit (W5, D6) ---
+
+def _aged_solved(client, loesung):
+    """Erledigtes Ticket, dessen Loesungsdatum jenseits der Sweep-Frist liegt."""
+    t = _make_ticket()
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"status": "Erledigt", "loesung": loesung})
+    alt = (datetime.now() - timedelta(days=dev.SWEEP_AFTER_DAYS + 1)).isoformat()
+    with dev._data_lock:
+        tickets = db.get_tickets()
+        next(x for x in tickets if x["id"] == t["id"])["geloest_am"] = alt
+        db.save_tickets(tickets)
+    return t
+
+
+def test_copy_to_archive_ersetzt_die_vorhandene_fassung():
+    """Nach einem abgebrochenen Sweep liegt eine alte Kopie im Archiv. Der
+    naechste Lauf muss sie durch die aktuelle Live-Fassung ersetzen."""
+    t = _make_ticket()
+    db.copy_to_archive([{**t, "loesung": "v1 falsch"}])
+    db.copy_to_archive([{**t, "loesung": "v2 korrigiert"}])
+    rows = [x for x in db.get_archive_tickets() if x["id"] == t["id"]]
+    assert [r["loesung"] for r in rows] == ["v2 korrigiert"]
+
+
+def test_sweep_fehler_laesst_ticket_und_bilder_live(client, monkeypatch):
+    t = _aged_solved(client, "sweepfehler")
+    db.insert_attachment({"id": "sf-att", "ticket_id": t["id"],
+                          "kommentar_id": None, "filename": "s.png",
+                          "mime": "image/png", "size": 1,
+                          "zeit": datetime.now().isoformat(), "data": b"x"})
+
+    def kaputt(*args, **kwargs):
+        raise RuntimeError("database is locked")
+    monkeypatch.setattr(db, "save_tickets", kaputt)
+    try:
+        dev.run_sweep()
+    except RuntimeError:
+        pass
+    monkeypatch.undo()
+
+    assert any(x["id"] == t["id"] for x in db.get_tickets())
+    assert db.get_attachment("sf-att") is not None
+
+
+def test_daily_sweep_fehler_wird_protokolliert_und_wiederholt(client, monkeypatch):
+    calls = []
+
+    def kaputt():
+        calls.append(1)
+        raise RuntimeError("database is locked")
+    monkeypatch.setattr(dev, "run_sweep", kaputt)
+    monkeypatch.setattr(dev, "_last_sweep_date", None)
+    monkeypatch.setattr(dev, "_sweep_retry_at", None)
+    db.set_kv("last_sweep", "2000-01-01")
+
+    assert client.get("/").status_code == 200        # Request scheitert nicht
+    assert db.get_kv("last_sweep") == "2000-01-01"   # nicht als erledigt markiert
+    assert any(e["aktion"] == "Langzeitarchiv" and "fehlgeschlagen" in e["details"]
+               for e in db.get_audit())
+
+    client.get("/")                                  # Pause statt Dauerfeuer
+    assert len(calls) == 1
+    monkeypatch.setattr(dev, "_sweep_retry_at", None)  # Pause vorbei
+    client.get("/")
+    assert len(calls) == 2
+
+
+def test_erinnerung_laeuft_im_hintergrund(client, monkeypatch):
+    """Der erste Request des Tages wartet nicht auf die Webhooks."""
+    import threading
+    done, seen = threading.Event(), {}
+
+    def fake(base_url=None):
+        seen["thread"] = threading.current_thread()
+        seen["base_url"] = base_url
+        done.set()
+        return []
+    monkeypatch.setattr(dev, "notify_overdue", fake)
+    monkeypatch.setattr(dev, "run_sweep", lambda: None)
+    monkeypatch.setattr(dev, "_last_sweep_date", None)
+    monkeypatch.setattr(dev, "_sweep_retry_at", None)
+    db.set_kv("last_sweep", "2000-01-01")
+
+    client.get("/")
+
+    assert done.wait(2)
+    assert seen["thread"] is not threading.main_thread()
+    assert seen["base_url"]

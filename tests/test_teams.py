@@ -102,4 +102,5 @@ def test_post_teams_swallows_errors(monkeypatch):
         raise OSError("kein Netz")
 
     monkeypatch.setattr(urllib.request, "urlopen", boom)
-    dev._post_teams("https://flow.example/hook", {"type": "message"})  # darf nicht werfen
+    # darf nicht werfen, meldet aber den Fehlschlag
+    assert dev._post_teams("https://flow.example/hook", {"type": "message"}) is False

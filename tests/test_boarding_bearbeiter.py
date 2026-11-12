@@ -5,6 +5,7 @@ Tickets; der Versand selbst wird nicht ausgeloest)."""
 import pytest
 
 import dev
+import notify
 import auth
 
 
@@ -72,7 +73,7 @@ def test_onboarding_unassign_clears_info(client):
 
 def test_onboarding_assign_triggers_notification(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "notify_boarding_assigned",
+    monkeypatch.setattr(notify, "notify_boarding_assigned",
                         lambda art, entry, person, link: calls.append((art, person)))
     oid = _new_onboarding(client)
     client.patch(f"/api/onboarding/{oid}", json={"bearbeiter": "Moritz"})
@@ -81,7 +82,7 @@ def test_onboarding_assign_triggers_notification(client, monkeypatch):
 
 def test_onboarding_same_bearbeiter_no_notification(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "notify_boarding_assigned",
+    monkeypatch.setattr(notify, "notify_boarding_assigned",
                         lambda *a: calls.append(a))
     oid = _new_onboarding(client)
     client.patch(f"/api/onboarding/{oid}", json={"bearbeiter": "Moritz"})
@@ -120,7 +121,7 @@ def test_offboarding_unassign_clears_info(client):
 
 def test_offboarding_assign_triggers_notification(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "notify_boarding_assigned",
+    monkeypatch.setattr(notify, "notify_boarding_assigned",
                         lambda art, entry, person, link: calls.append((art, person)))
     oid = _new_offboarding(client)
     client.patch(f"/api/offboarding/{oid}", json={"bearbeiter": "Alex"})
@@ -129,7 +130,7 @@ def test_offboarding_assign_triggers_notification(client, monkeypatch):
 
 def test_offboarding_task_update_no_notification(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "notify_boarding_assigned",
+    monkeypatch.setattr(notify, "notify_boarding_assigned",
                         lambda *a: calls.append(a))
     oid = _new_offboarding(client)
     entry = next(o for o in dev.db.get_offboardings() if o["id"] == oid)
@@ -142,10 +143,10 @@ def test_offboarding_task_update_no_notification(client, monkeypatch):
 
 def test_notify_payload_email(monkeypatch):
     sent = []
-    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "")
-    monkeypatch.setattr(dev, "EMAIL_WEBHOOK_URL", "http://example.test/hook")
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "")
+    monkeypatch.setattr(notify, "EMAIL_WEBHOOK_URL", "http://example.test/hook")
     monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
-    monkeypatch.setattr(dev, "SUPPORT_TEAM_EMAIL", "")
+    monkeypatch.setattr(notify, "SUPPORT_TEAM_EMAIL", "")
 
     class _T:
         def __init__(self, target=None, args=(), daemon=None):
@@ -153,10 +154,10 @@ def test_notify_payload_email(monkeypatch):
         def start(self):
             sent.append(self._args)
 
-    monkeypatch.setattr(dev.threading, "Thread", _T)
+    monkeypatch.setattr(notify.threading, "Thread", _T)
     entry = {"nr": 3, "bearbeiter": "Moritz", "status": "Neu",
              "eingereicht_von": "Chef"}
-    dev.notify_boarding_assigned("Onboarding", entry, "Max Muster", "/onboarding")
+    notify.notify_boarding_assigned("Onboarding", entry, "Max Muster", "/onboarding")
     assert len(sent) == 1
     url, payload = sent[0]
     assert url == "http://example.test/hook"
@@ -167,9 +168,9 @@ def test_notify_payload_email(monkeypatch):
 
 def test_notify_noop_without_bearbeiter(monkeypatch):
     sent = []
-    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "http://example.test/t")
-    monkeypatch.setattr(dev, "EMAIL_WEBHOOK_URL", "http://example.test/m")
-    monkeypatch.setattr(dev.threading, "Thread",
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "http://example.test/t")
+    monkeypatch.setattr(notify, "EMAIL_WEBHOOK_URL", "http://example.test/m")
+    monkeypatch.setattr(notify.threading, "Thread",
                         lambda *a, **k: sent.append(a))
-    dev.notify_boarding_assigned("Onboarding", {"nr": 1}, "Max", "/onboarding")
+    notify.notify_boarding_assigned("Onboarding", {"nr": 1}, "Max", "/onboarding")
     assert sent == []

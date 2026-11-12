@@ -1,5 +1,6 @@
 """Tests fuer die Melder-Selfservice-Ansicht (/api/meine/*)."""
 import dev
+import notify
 import auth
 import core
 import db
@@ -152,7 +153,7 @@ def test_comment_payload_mentions_assignee(monkeypatch):
     monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@x"})
     ticket = {"nr": 7, "bearbeiter": "Moritz", "mitbearbeiter": [],
               "fehler": "B", "nutzer": "lokal"}
-    payload = dev._comment_teams_payload(ticket, "neue Info", None)
+    payload = notify._comment_teams_payload(ticket, "neue Info", None)
     entities = payload["attachments"][0]["content"].get("msteams", {}).get("entities", [])
     assert {e["mentioned"]["name"] for e in entities} == {"Moritz"}
 
@@ -270,7 +271,7 @@ def test_nur_eine_sichtbare_antwort_beendet_das_warten(client):
 
 def test_melder_kommentar_benachrichtigt_bearbeiter_per_mail(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    monkeypatch.setattr(notify, "notify_email", lambda ticket, anlass: calls.append(anlass))
     t = _own(client)
     _ask(client, t["id"])
     assert calls == ["melder_kommentar"]
@@ -278,7 +279,7 @@ def test_melder_kommentar_benachrichtigt_bearbeiter_per_mail(client, monkeypatch
 
 def test_sichtbare_antwort_benachrichtigt_melder_per_mail(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    monkeypatch.setattr(notify, "notify_email", lambda ticket, anlass: calls.append(anlass))
     t = _own(client)
     _team_comment(client, t["id"], "intern-1", extern=False)
     assert calls == []

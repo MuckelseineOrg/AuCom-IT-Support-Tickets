@@ -2,6 +2,7 @@
 Setzen/Validieren via PATCH und die einmalige Teams-Erinnerung ueber den
 Tagesjob (Dedup via deadline_notified)."""
 import dev
+import notify
 
 
 def _create(client, **kw):
@@ -18,8 +19,8 @@ def _set_deadline(client, tid, value):
 
 def _fake_teams(monkeypatch):
     sent = []
-    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
-    monkeypatch.setattr(dev, "_post_teams",
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
+    monkeypatch.setattr(notify, "_post_teams",
                         lambda url, payload: sent.append(payload) or True)
     return sent
 
@@ -89,8 +90,8 @@ def test_changing_deadline_reenables_notification(client, monkeypatch):
 def test_fehlgeschlagene_erinnerung_wird_wiederholt(client, monkeypatch):
     """Markiert wird erst nach erfolgreichem Versand (D6)."""
     t = _create(client)
-    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
-    monkeypatch.setattr(dev, "_post_teams", lambda url, payload: False)
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
+    monkeypatch.setattr(notify, "_post_teams", lambda url, payload: False)
     _set_deadline(client, t["id"], "2000-01-01")
     assert dev.notify_overdue() == []          # Versand gescheitert
 

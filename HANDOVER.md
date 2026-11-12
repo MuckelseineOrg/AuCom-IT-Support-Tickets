@@ -275,6 +275,22 @@ hat am 12.11. bestätigt, dass beide stimmen.
    Ohne das Setting hat niemand die Rolle, an den übrigen Rechten ändert sich
    nichts. Wer zugleich Abteilungsleiter ist, steht zusätzlich in
    `DEPARTMENT_HEAD_USERS`.
+10. **Jonathan, bitte in Entra umstellen: Mitarbeiter ohne Rolle kommen nicht
+    in die App.** Am 12.11. bekam eine Mitarbeiterin ohne Rolle bei der
+    Anmeldung den Fehler `AADSTS50105`. Die Unternehmensanwendung „AuCom
+    IT-Support-Tickets" verlangt eine Zuweisung, deshalb kommen nur
+    zugewiesene Konten bis zur App. Das Meldeformular ist damit für die
+    meisten Mitarbeiter gesperrt, obwohl die App es für alle Konten im Tenant
+    vorsieht. Am Code liegt es nicht.
+    - Behebung im Entra Admin Center unter Unternehmensanwendungen, „AuCom
+      IT-Support-Tickets", Eigenschaften. Dort „Zuweisung erforderlich?" auf
+      „Nein" stellen. Danach kommen alle Konten des Tenants in die App, die
+      Rechte regeln weiter die Rollenlisten.
+    - Das gilt dann auch für Gastkonten im Tenant. Sollen Gäste draußen
+      bleiben, bleibt die Zuweisung an und eine Gruppe mit allen Mitarbeitern
+      wird der Anwendung zugewiesen. Verschachtelte Gruppen zählen dabei
+      nicht.
+    - Bitte hier eintragen, welche Variante gilt.
 
 ## Hinweise
 

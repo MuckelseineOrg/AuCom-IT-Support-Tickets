@@ -31,6 +31,17 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - „Meine Tickets" zeigt in der Liste, wenn die letzte Nachricht von der IT
   stammt, und lädt alle 30 Sekunden nach. Die Bestätigung nach dem Melden
   verweist auf „Meine Tickets".
+- Wissensdatenbank mit Stichwortsuche. Jedes Wort zählt einzeln, durchsucht
+  werden Betreff, Lösung, Nachricht, Schritte, Kommentare und die
+  Ticketnummer (`#57`). Oben steht der Eintrag mit den meisten Treffern, ein
+  Treffer in Betreff oder Lösung zählt doppelt, bei Gleichstand gewinnt die
+  neuere Lösung. Füllwörter wie „der" oder „nicht" zählen nicht.
+- Der Ticket-Dialog zeigt bis zu drei ähnliche gelöste Tickets samt Lösung,
+  berechnet aus Betreff und Nachricht (`GET /api/tickets/<id>/vorschlaege`).
+- Pflege der Wissensdatenbank. Im Dialog von `/wissen` lässt sich die Lösung
+  korrigieren und ein Ticket wieder öffnen. Einträge im Langzeitarchiv kann
+  ein Admin korrigieren und samt Bildern löschen (`PATCH` und `DELETE
+  /api/archiv/tickets/<id>`), beides steht im Protokoll.
 
 ### Geändert
 - Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,
@@ -58,6 +69,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   sind.**
 - Falsche JSON-Typen im Offboarding ergeben 400 statt 500. Das Onboarding
   lehnt doppelte Werte in der Mehrfachauswahl ab.
+- `/api/wissen` liefert höchstens 50 Einträge, die Gesamtzahl steht im Header
+  `X-Total-Count`. Das Archiv wird außerhalb des Datenlocks gelesen, eine
+  Suche hält kein Speichern mehr auf.
+- Das Langzeitarchiv durchsucht und zeigt die Lösung.
+- Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
+  Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
+  abgelehnt.
 
 ### Entfernt
 - Bearbeiter-Auswahl im Meldeformular. Zuweisen kann nur noch das Team.

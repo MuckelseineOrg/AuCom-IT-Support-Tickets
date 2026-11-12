@@ -202,6 +202,8 @@ Vor dem Merge dieser Phase nach `main` muss feststehen, dass in Produktion `REQU
 | Langzeitarchiv zeigt und durchsucht die Lösung | W12 | Test und Blick in den Dialog |
 | Betreff aus der ersten Zeile bilden und auf 60 Zeichen kürzen, statt am ersten Satzzeichen zu schneiden. Leeren Betreff ablehnen | W10 | Die fünf Beispiele aus dem Audit ergeben lesbare Betreffs |
 
+Stand 12.11.2026: umgesetzt im Arbeits-Branch, 422 Tests grün. Es gibt vier Abweichungen vom Plan. Die Gesamtzahl der Treffer steht im Header `X-Total-Count`, damit die Antwort eine Liste bleibt und die Vertragstests weiter gelten. Im Archiv lässt sich nur die Lösung ändern, alles andere nur löschen. Eine reine Grußzeile („Hallo zusammen,") zählt nicht als Betreff. Die Suche im Langzeitarchiv läuft im Browser und ist deshalb im Node-Nachbau geprüft statt mit pytest. Die Dialoge sind noch nicht von Hand im Browser geprüft.
+
 ### Phase 4, Backend entflechten (drei bis vier Tage)
 
 Kein Verhalten ändert sich. Jedes Modul zieht in einem eigenen Commit um. `dev.py` bleibt der Einstieg und importiert die Module, damit `startup.sh` und App Service unberührt bleiben.

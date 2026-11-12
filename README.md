@@ -22,10 +22,15 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
   Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB).
 - **Langzeitarchiv** (`/langzeitarchiv`): Gelöste Tickets werden 90 Tage
   nach Lösung automatisch samt Bildern in eine separate `archive.db`
-  ausgelagert und bleiben dort read-only durchsuchbar.
+  ausgelagert und bleiben dort durchsuchbar. Admins können dort die Lösung
+  korrigieren und Einträge löschen.
 - **Wissensdatenbank** (`/wissen`): Beim Abschließen wird ein **Lösungstext**
   erfasst (Pflicht bei „Erledigt"); gelöste Tickets sind darüber samt Lösung
-  durchsuchbar – inklusive Langzeitarchiv.
+  durchsuchbar – inklusive Langzeitarchiv. Die Suche nimmt einzelne
+  Stichwörter und stellt den besten Treffer nach oben. Der Ticket-Dialog
+  schlägt zu jedem Ticket bis zu drei ähnliche gelöste Tickets vor. Im Dialog
+  der Wissensdatenbank lässt sich die Lösung korrigieren und ein Ticket
+  wieder öffnen.
 - **Automatische Priorität**: Ein neues Fehler-Ticket wird bei Schwere-
   Stichwörtern (z. B. „Ausfall", „kein Zugriff", „dringend") auf „Hoch" gesetzt;
   Aufgaben bleiben „Mittel". Manuell übersteuerbar.

@@ -40,6 +40,20 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Danach folgt die inhaltliche Runde (Begriffe, Statusfarben, Qualität der
     Lösungen).
 
+- [x] **Dialog Melder und IT mit Kennzeichen und Benachrichtigungen**
+  *(2026-11-12, im Arbeits-Branch, noch nicht gemergt)*
+  - Ein Kommentar des Melders unter „Meine Tickets" markiert die Ticketkarte
+    als „Melder wartet auf Antwort", bis die IT für den Melder sichtbar
+    antwortet. Ein offenes Dashboard blendet die neue Rückmeldung ein.
+  - E-Mail in beide Richtungen über den Power-Automate-Webhook. Der
+    Melder-Kommentar geht an die Bearbeiter (`anlass` `melder_kommentar`), die
+    sichtbare Antwort an das Konto des Melders (`anlass` `antwort`).
+  - „Meine Tickets" zeigt eine Antwort der IT in der Liste und lädt nach. Die
+    Bestätigung nach dem Melden verweist dorthin.
+  - [ ] Power-Automate-Flow an die beiden neuen Anlässe anpassen (Jonathan).
+  - [ ] Entscheidung: Mail an den Melder auch bei „Erledigt"?
+  - [ ] Entscheidung: Verhalten bei einem Kommentar auf ein erledigtes Ticket.
+
 - [x] **Hashtags entfernen** — auf Tickets etc. *(v0.9.4: Anzeige entfernt)*
   - Nur die **Anzeige** entfernen: `#`-Pills im Dashboard und im Detail-Modal
     raus (`templates/dashboard.html`).

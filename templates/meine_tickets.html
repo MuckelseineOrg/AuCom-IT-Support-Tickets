@@ -127,18 +127,27 @@
         }
         function closeDetail(){ document.getElementById('overlay').classList.remove('open'); }
         document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDetail(); });
+        let sending=false;  // gehaltene Enter-Taste sendet sonst mehrfach
         async function sendComment(id){
             const el=document.getElementById('newComment');
-            const text=(el.value||'').trim(); if(!text) return;
-            const r=await apiFetch('/api/meine/tickets/'+encodeURIComponent(id)+'/kommentar',
-                {method:'POST', headers:{'Content-Type':'application/json'},
-                 body:JSON.stringify({text})});
-            if(r.ok){ await load(); openDetail(id); }
-            else { alert('Konnte nicht senden.'); }
+            const text=(el.value||'').trim(); if(!text||sending) return;
+            sending=true;
+            try{
+                const r=await apiFetch('/api/meine/tickets/'+encodeURIComponent(id)+'/kommentar',
+                    {method:'POST', headers:{'Content-Type':'application/json'},
+                     body:JSON.stringify({text})});
+                if(r.ok){ await load(); openDetail(id); }
+                else {
+                    const d=await r.json().catch(()=>({}));
+                    alert(d.error||'Konnte nicht senden.');
+                }
+            } catch(e){ alert('Konnte nicht senden. Bitte Verbindung prüfen.'); }
+            finally{ sending=false; }
         }
         async function load(){
-            try{ const r=await apiFetch('/api/meine/tickets'); TICKETS=r.ok?await r.json():[]; }
-            catch(e){ TICKETS=[]; }
+            const data=await loadJson('/api/meine/tickets','list');
+            if(data===null) return;
+            TICKETS=data;
             render();
         }
         load();

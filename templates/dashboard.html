@@ -998,10 +998,17 @@
             }
         }
 
+        // Zählt die Speichervorgänge des Dialogs. Eine Liste, die vor einem
+        // Speichern angefragt wurde, kennt die Änderung noch nicht und brächte
+        // z.B. einen gerade gelöschten Schritt zurück.
+        let saveSeq = 0;
+
         async function loadTickets() {
+            const seq = saveSeq;
             try {
                 const response = await apiFetch(`${API_BASE}/tickets?bucket=${BUCKET}`);
                 const grouped = await response.json();
+                if (seq !== saveSeq) return;  // überholt, der nächste Abruf bringt den neuen Stand
                 announceReporterReplies(grouped);
                 lastGrouped = grouped;
                 renderTickets(grouped);
@@ -1457,7 +1464,9 @@
             }
         }
 
+        let creating = false;  // Schutz vor Doppelklick auf „Ticket hinzufügen"
         async function addTestTicket() {
+            if (creating) return;
             const user = document.getElementById('testUser').value.trim();
             const message = document.getElementById('testMessage').value.trim();
             const fehler = document.getElementById('testFehler').value.trim();
@@ -1470,6 +1479,7 @@
                 return;
             }
 
+            creating = true;
             try {
                 const response = await apiFetch(`${API_BASE}/tickets`, {
                     method: 'POST',
@@ -1486,9 +1496,15 @@
                     document.getElementById('testBearbeiter').value = '';
                     loadTickets();
                     loadSummary();
+                } else {
+                    const data = await response.json().catch(() => ({}));
+                    showToast(data.error || 'Ticket konnte nicht angelegt werden.', { error: true });
                 }
             } catch (error) {
+                showToast('Ticket konnte nicht angelegt werden. Bitte Verbindung prüfen.', { error: true });
                 console.error('Error adding ticket:', error);
+            } finally {
+                creating = false;
             }
         }
 
@@ -2090,12 +2106,14 @@
             const id = modalState.id;
             const payload = buildModalPayload();
             if (!Object.keys(payload).length) return true;
+            saveSeq++;  // Abrufe, die jetzt unterwegs sind, sind danach veraltet
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
+                saveSeq++;  // ebenso Abrufe, die während des Speicherns starteten
                 if (!resp.ok) {
                     const data = await resp.json().catch(() => ({}));
                     showToast(data.error || 'Speichern fehlgeschlagen.', { error: true });

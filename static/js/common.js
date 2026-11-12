@@ -28,6 +28,22 @@ async function apiFetch(url, options) {
     return response;
 }
 
+/* A failed load must not look like an empty list. */
+function showLoadError(boxId) {
+    const box = document.getElementById(boxId);
+    if (box) box.innerHTML = '<div class="empty">Laden fehlgeschlagen. Bitte die Seite neu laden.</div>';
+}
+
+/* JSON for a list view - or null, after showing the load error in `boxId`. */
+async function loadJson(url, boxId) {
+    try {
+        const response = await apiFetch(url);
+        if (response.ok) return await response.json();
+    } catch (e) { /* shown below */ }
+    showLoadError(boxId);
+    return null;
+}
+
 /* Show a status/error message in element `id`. `cls` is a class string
    ('ok' | 'err' | ...); for backward compatibility a boolean is also accepted
    (true -> 'ok', false -> 'err'). Empty text hides the element. */

@@ -257,12 +257,13 @@
             const q = document.getElementById('search').value.trim();
             try {
                 const r = await apiFetch('/api/wissen?q=' + encodeURIComponent(q));
-                const hits = r.ok ? await r.json() : [];
+                const hits = r.ok ? await r.json() : null;
                 if (seq !== loadSeq) return;  // eine neuere Suche ist schon unterwegs
+                if (hits === null) { showLoadError('list'); return; }
                 HITS = hits;
                 render(hits, Number(r.headers.get('X-Total-Count')) || hits.length);
             } catch (e) {
-                if (seq === loadSeq) render([], 0);
+                if (seq === loadSeq) showLoadError('list');
             }
         }
         // /wissen?q=… öffnet die Seite mit einer Suche (Verweis aus den Vorschlägen)

@@ -195,10 +195,9 @@
         });
 
         async function load() {
-            try {
-                const r = await apiFetch('/api/archiv/tickets');
-                if (r.ok) grouped = await r.json();
-            } catch (e) { grouped = {}; }
+            const data = await loadJson('/api/archiv/tickets', 'list');
+            if (data === null) return;
+            grouped = data;
             renderList();
         }
         load();

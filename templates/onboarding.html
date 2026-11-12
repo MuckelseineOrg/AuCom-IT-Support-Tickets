@@ -201,10 +201,9 @@
 
         async function loadList() {
             const url = showArchive ? '/api/onboarding/archiv' : '/api/onboarding';
-            try {
-                const resp = await apiFetch(url);
-                items = resp.ok ? await resp.json() : [];
-            } catch (e) { items = []; }
+            const data = await loadJson(url, 'list');
+            if (data === null) return;
+            items = data;
             renderFilters();
             renderList();
         }

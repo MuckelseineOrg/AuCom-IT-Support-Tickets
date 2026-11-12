@@ -43,11 +43,11 @@ def test_patch_fehler_too_long_rejected(client):
     assert r.status_code == 400
 
 
-def test_patch_empty_fehler_allowed(client):
+def test_patch_empty_fehler_rejected(client):
+    """Der Betreff ist der Titel des Wissenseintrags (W10)."""
     t = _create(client)
     r = client.patch(f"/api/tickets/{t['id']}", json={"fehler": ""})
-    assert r.status_code == 200
-    assert r.get_json()["fehler"] == ""
+    assert r.status_code == 400
 
 
 def test_patch_fehler_is_trimmed(client):

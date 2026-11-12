@@ -183,10 +183,20 @@ def _fold(text):
         text = text.replace(a, b)
     return text
 
+# A line that only greets ("Hallo zusammen,", "Guten Morgen", "Liebes IT-Team,")
+_GREETING_LINE_RE = re.compile(
+    r'(hallo|hi|hey|moin|servus|guten (morgen|tag|abend)|liebe[rs]?|sehr geehrte[rs]?)'
+    r'( [\w.-]+){0,3}\s*[,!.]?', re.IGNORECASE)
+
+
 def first_sentence(text, limit=60):
-    """First sentence/line of the message as a readable subject."""
-    snippet = re.split(r'[.\n?!]', text.strip(), maxsplit=1)[0].strip()
-    snippet = re.sub(r'\s+', ' ', snippet)
+    """First line of the message as a readable subject, cut to `limit`
+    characters. Cutting at the first punctuation mark turned 'z.B. beim
+    Start ...' into 'z'. A line that only greets is skipped if more follows."""
+    lines = [re.sub(r'\s+', ' ', line).strip() for line in text.splitlines()]
+    lines = [line for line in lines if line]
+    content = [line for line in lines if not _GREETING_LINE_RE.fullmatch(line)]
+    snippet = (content or lines or [''])[0]
     if len(snippet) > limit:
         snippet = snippet[:limit].rstrip() + "…"
     return snippet
@@ -2063,6 +2073,15 @@ def is_wissen_entry(ticket):
             and bool((ticket.get('loesung') or '').strip()))
 
 
+def solution_missing(ticket):
+    """The obligation behind the selection rule: a resolved ticket without a
+    solution. Checked wherever status or solution of a ticket change."""
+    return ticket.get('status') == "Erledigt" and not is_wissen_entry(ticket)
+
+
+SOLUTION_REQUIRED = "Für den Status Erledigt ist ein Lösungstext erforderlich."
+
+
 def wissen_entries():
     """All knowledge-base entries. Live tickets come first so they win the
     dedup over their archived copy (also when the live one was reopened);
@@ -2205,8 +2224,8 @@ def api_archive_update(ticket_id):
                 if str(t.get('id')) == ticket_id), None)
     if old is None:
         return jsonify({"error": "Archiveintrag nicht gefunden"}), 404
-    if old.get('status') == "Erledigt" and not loesung:
-        return jsonify({"error": "Für den Status Erledigt ist ein Lösungstext erforderlich."}), 400
+    if solution_missing({**old, "loesung": loesung}):
+        return jsonify({"error": SOLUTION_REQUIRED}), 400
     ticket = db.update_archive_ticket(ticket_id, {"loesung": loesung})
     audit("Archiveintrag geändert",
           f"{ticket_summary(ticket)}: Lösung aktualisiert", ticket_id)
@@ -2518,6 +2537,8 @@ def update_ticket(ticket_id):
     if 'fehler' in data:
         if not isinstance(data['fehler'], str):
             return jsonify({"error": "Betreff muss Text sein."}), 400
+        if not data['fehler'].strip():
+            return jsonify({"error": "Betreff darf nicht leer sein."}), 400
         if len(data['fehler'].strip()) > MAX_USER_LEN:
             return jsonify({"error": "Betreff zu lang."}), 400
     if 'nachricht' in data:
@@ -2662,10 +2683,8 @@ def update_ticket(ticket_id):
         # status or loesung - so the solution of a resolved ticket cannot be
         # blanked afterwards (e.g. by a stale dialog sending loesung=""), while
         # unrelated edits of legacy resolved tickets without one stay possible.
-        if (ticket.get('status') == "Erledigt"
-                and ('status' in data or 'loesung' in data)
-                and not (ticket.get('loesung') or '').strip()):
-            return jsonify({"error": "Für den Status Erledigt ist ein Lösungstext erforderlich."}), 400
+        if ('status' in data or 'loesung' in data) and solution_missing(ticket):
+            return jsonify({"error": SOLUTION_REQUIRED}), 400
 
         # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb
         # des Locks): neue Zuweisung (Primaer geaendert oder Mitbearbeiter dazu)

@@ -2055,13 +2055,16 @@
             const base = modalState.ticket || {};
             const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
             const payload = {};
-            ['fehler', 'deadline', 'loesung'].forEach(f => {
+            ['deadline', 'loesung'].forEach(f => {
                 if ((modalState[f] || '').trim() !== (base[f] || '')) payload[f] = modalState[f] || '';
             });
-            // Leere Nachricht nicht senden (Server lehnt sie ab); der letzte
-            // gültige Text bleibt erhalten, bis wieder Text eingegeben wird.
-            const nachricht = (modalState.nachricht || '').trim();
-            if (nachricht && nachricht !== (base.nachricht || '')) payload.nachricht = modalState.nachricht;
+            // Leeren Betreff und leere Nachricht nicht senden (Server lehnt sie
+            // ab); der letzte gültige Text bleibt erhalten, bis wieder Text
+            // eingegeben wird.
+            ['fehler', 'nachricht'].forEach(f => {
+                const text = (modalState[f] || '').trim();
+                if (text && text !== (base[f] || '')) payload[f] = modalState[f];
+            });
             if (!same(modalState.mitbearbeiter || [], base.mitbearbeiter || [])) {
                 payload.mitbearbeiter = modalState.mitbearbeiter || [];
             }

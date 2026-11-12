@@ -12,6 +12,39 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   **Info-Notiz** im Vorgang (wer, wann, durch wen) und es geht — wie bei
   Tickets — eine **Teams-Karte** (mit @Mention) und eine **E-Mail** über den
   Power-Automate-Webhook an den Bearbeiter.
+- Test-Workflow (GitHub Actions): `pytest` läuft bei jedem Pull Request und bei
+  jedem Push auf einen Arbeits-Branch, nicht mehr erst beim Deploy auf `main`.
+- Sicherheitsnetz für die technische Überarbeitung: 135 neue Tests. Jede Seite
+  wird je Rolle gerendert, dazu Vertragstests der Wissensdatenbank und Tests der
+  Dialog-Logik. Befunde und Plan stehen in
+  `docs/superpowers/plans/2026-11-12-technische-ueberarbeitung.md`.
+- Schreibt der Melder unter „Meine Tickets" einen Kommentar, zeigt die
+  Ticketkarte im Dashboard „Melder wartet auf Antwort", bis die IT für den
+  Melder sichtbar antwortet. Ein offenes Dashboard blendet die neue
+  Rückmeldung zusätzlich kurz ein. Im Ticket-Dialog tragen Kommentare des
+  Melders das Kennzeichen „Vom Melder".
+- E-Mail über den Power-Automate-Webhook in beide Richtungen. Bei einem
+  Kommentar des Melders geht eine Mail an die Bearbeiter (`anlass`
+  `melder_kommentar`). Antwortet die IT sichtbar, geht eine Mail an das Konto
+  des Melders (`anlass` `antwort`, Link auf „Meine Tickets"). **Der Flow muss
+  beide Anlässe kennen und an Melder senden dürfen.**
+- „Meine Tickets" zeigt in der Liste, wenn die letzte Nachricht von der IT
+  stammt, und lädt alle 30 Sekunden nach. Die Bestätigung nach dem Melden
+  verweist auf „Meine Tickets".
+- Wissensdatenbank mit Stichwortsuche. Jedes Wort zählt einzeln, durchsucht
+  werden Betreff, Lösung, Nachricht, Schritte, Kommentare und die
+  Ticketnummer (`#57`). Oben steht der Eintrag mit den meisten Treffern, ein
+  Treffer in Betreff oder Lösung zählt doppelt, bei Gleichstand gewinnt die
+  neuere Lösung. Füllwörter wie „der" oder „nicht" zählen nicht.
+- Der Ticket-Dialog zeigt bis zu drei ähnliche gelöste Tickets samt Lösung,
+  berechnet aus Betreff und Nachricht (`GET /api/tickets/<id>/vorschlaege`).
+- Tägliche Sicherung von `app.db` und `archive.db` nach `DATA_DIR/backups`,
+  aufbewahrt werden sieben Tage. Die Wiederherstellung beider Dateien steht
+  in `DEPLOY-AZURE.md`.
+- Pflege der Wissensdatenbank. Im Dialog von `/wissen` lässt sich die Lösung
+  korrigieren und ein Ticket wieder öffnen. Einträge im Langzeitarchiv kann
+  ein Admin korrigieren und samt Bildern löschen (`PATCH` und `DELETE
+  /api/archiv/tickets/<id>`), beides steht im Protokoll.
 
 ### Geändert
 - Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,
@@ -21,6 +54,74 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Teams-Push-Benachrichtigung (GitHub Actions) läuft nur noch bei Push/Merge
   auf die Kern-Branches `main`, `Ready-to-publish` und `roadmap`;
   Arbeits-/Feature-Branches bleiben stumm.
+- Wissensdatenbank: Die Lösung eines erledigten Tickets lässt sich nicht mehr
+  leeren. Ein länger offener Ticket-Dialog überschreibt keine Eingaben von
+  Kollegen mehr, weil er nur noch geänderte Felder sendet.
+- Ticket-Dialog: Abgelehnte Speicherversuche erscheinen als Meldung. Beim
+  Schließen wird ungespeicherter Text gespeichert, vor dem Verwerfen eines
+  ungesendeten Kommentars fragt der Dialog nach.
+- „Meine Tickets" ordnet Tickets über das Konto (UPN) zu statt über den
+  Anzeigenamen. Der Melder sieht die Lösung erst bei Status „Erledigt".
+- Langzeitarchiv: Ein abgebrochener Sweep verliert keine nachträglichen
+  Änderungen mehr und wird nach 15 Minuten wiederholt. Deadline-Erinnerungen
+  laufen im Hintergrund und werden nach einem Fehlversand am Folgetag
+  wiederholt.
+- Ticket und Bilder werden gemeinsam gespeichert und gelöscht.
+- Auf App Service bricht der Start ab, wenn `REQUIRE_LOGIN` nicht an ist oder
+  `DATA_DIR` fehlt. **Vor dem Deploy prüfen, dass beide App-Settings gesetzt
+  sind.**
+- Falsche JSON-Typen im Offboarding ergeben 400 statt 500. Das Onboarding
+  lehnt doppelte Werte in der Mehrfachauswahl ab.
+- `/api/wissen` liefert höchstens 50 Einträge, die Gesamtzahl steht im Header
+  `X-Total-Count`. Das Archiv wird außerhalb des Datenlocks gelesen, eine
+  Suche hält kein Speichern mehr auf.
+- Das Langzeitarchiv durchsucht und zeigt die Lösung.
+- Speichern schreibt nur noch die Zeilen, die sich geändert haben, statt die
+  ganze Tabelle neu. Die Nummernvergabe für Tickets, Onboarding und
+  Offboarding vergibt auch bei parallelen Aufrufen keine doppelten Nummern.
+- „Übernehmen" im Ticket-Pop-up funktioniert auch auf `/protokoll` und
+  `/benutzer`. Beide Seiten gaben bisher nur den Vornamen weiter.
+- Hochgeladene Bilder ohne Kommentar-Bezug, auf die nichts verweist, räumt
+  der Tagesjob nach 24 Stunden ab. Bisher blieben sie liegen.
+- Die Versionsnummer steht nur noch unten auf der Startseite, nicht mehr auf
+  jeder Seite.
+- `dev.py` ist in Module geteilt (`core`, `auth`, `notify`, `tickets`, `jobs`,
+  `boarding`, `wissen`). `dev:app` bleibt der Einstieg, am Verhalten ändert
+  sich nichts.
+- Ein Ladefehler erscheint als „Laden fehlgeschlagen" statt als leere Liste
+  (Wissensdatenbank, Langzeitarchiv, Meine Tickets, Onboarding, Offboarding).
+- „Ticket hinzufügen" im Dashboard zeigt die Ablehnung des Servers und legt
+  bei Doppelklick nur ein Ticket an. Ein Melder-Kommentar geht bei gehaltener
+  Enter-Taste nur einmal raus. Ein gelöschter Schritt kommt nicht mehr durch
+  eine verspätete Antwort zurück.
+- Eine abgelaufene Anmeldung wird auch erkannt, wenn Easy Auth zum Login
+  umleitet. Die Seite lädt dann neu, statt still den alten Stand zu zeigen.
+  Melde- und Onboarding-Formular behalten dabei die Eingaben. **In Produktion
+  noch nicht beobachtet.**
+- Zeichenlängen, Bildanzahl und Bildgröße kommen vom Server. In den Seiten
+  stehen keine festen Zahlen mehr.
+- Offboarding speichert je Aufgabe nur die geänderten Felder. Zwei Bearbeiter
+  am selben Fall überschreiben sich nichts mehr. Aufgaben aus unbekannten
+  Bereichen werden gezeichnet, die Notiz zum Fall steht im Dialog.
+- Eine Onboarding-Einreichung speichert ihre Felder mit und bleibt nach einer
+  Formularänderung vollständig lesbar.
+- Das Protokoll filtert auf dem Server über alle gespeicherten Einträge.
+  Bisher sah die Seite nur die neuesten 500.
+- `provision.ps1` setzt `TZ=Europe/Berlin`. **Bei der bestehenden App das
+  Setting im Portal nachtragen**, sonst stehen die Uhrzeiten weiter eine bis
+  zwei Stunden zu früh.
+- Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
+  Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
+  abgelehnt.
+
+### Entfernt
+- `TODO.md` und `HANDOVER.md` aus den Code-Branches. Beide liegen nur noch
+  auf `roadmap`, der Changelog bleibt beim Code.
+- `DATABASE_URL`. Die App läuft nur mit SQLite, PostgreSQL und Azure SQL
+  haben nie funktioniert (alle Lesefunktionen sortieren nach `rowid`).
+- Bearbeiter-Auswahl im Meldeformular. Zuweisen kann nur noch das Team.
+- App-Settings `SECRET_KEY`, `SESSION_HOURS` und `SESSION_COOKIE_SECURE`. Die
+  App setzt kein eigenes Cookie.
 
 ## [1.4.0] – 2026-07-21
 

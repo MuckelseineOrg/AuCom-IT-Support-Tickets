@@ -2,7 +2,7 @@
 (nachricht) ueber PATCH /api/tickets/<id>. Constraints spiegeln die
 Erstellung: Betreff optional (<= MAX_USER_LEN), Nachricht Pflicht
 (nicht leer, <= MAX_MESSAGE_LEN)."""
-import dev
+import tickets
 
 
 def _create(client, **kw):
@@ -32,22 +32,22 @@ def test_patch_empty_nachricht_rejected(client):
 def test_patch_nachricht_too_long_rejected(client):
     t = _create(client)
     r = client.patch(f"/api/tickets/{t['id']}",
-                     json={"nachricht": "x" * (dev.MAX_MESSAGE_LEN + 1)})
+                     json={"nachricht": "x" * (tickets.MAX_MESSAGE_LEN + 1)})
     assert r.status_code == 400
 
 
 def test_patch_fehler_too_long_rejected(client):
     t = _create(client)
     r = client.patch(f"/api/tickets/{t['id']}",
-                     json={"fehler": "x" * (dev.MAX_USER_LEN + 1)})
+                     json={"fehler": "x" * (tickets.MAX_USER_LEN + 1)})
     assert r.status_code == 400
 
 
-def test_patch_empty_fehler_allowed(client):
+def test_patch_empty_fehler_rejected(client):
+    """Der Betreff ist der Titel des Wissenseintrags (W10)."""
     t = _create(client)
     r = client.patch(f"/api/tickets/{t['id']}", json={"fehler": ""})
-    assert r.status_code == 200
-    assert r.get_json()["fehler"] == ""
+    assert r.status_code == 400
 
 
 def test_patch_fehler_is_trimmed(client):

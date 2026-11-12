@@ -41,7 +41,6 @@
         .progress { color: var(--aucom-grey); font-size: 12px; }
         .row select { font-family: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid #cfcac3; border-radius: 4px; }
         .empty { color: var(--aucom-grey); text-align: center; padding: 40px 0; }
-        .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px; opacity: 0.6; margin-top: 24px; }
         .modal-overlay { position: fixed; inset: 0; background: rgba(40,36,32,0.5);
                          display: none; align-items: flex-start; justify-content: center;
                          padding: 40px 16px; z-index: 1000; overflow-y: auto; }
@@ -98,7 +97,6 @@
         </div>
     </div>
 
-    <footer class="app-version">Version {{ app_version }}</footer>
     <script src="/static/js/common.js"></script>
     <script>
         const STATUS = {{ status_list|tojson }};
@@ -160,12 +158,19 @@
             }).join('');
         }
 
-        // Sammelt den aktuellen Task-Zustand aus dem Modal.
+        // Sammelt, was im Modal gegenüber dem geladenen Stand geändert wurde.
+        // Je Aufgabe nur die geänderten Felder, null = unverändert. So
+        // überschreibt das Speichern keine Haken und Notizen eines Kollegen.
         function collectTasks() {
-            return current.tasks.map((t, i) => ({
-                erledigt: document.getElementById(`erl-${i}`).checked,
-                notiz: document.getElementById(`notiz-${i}`).value,
-            }));
+            return current.tasks.map((t, i) => {
+                const erl = document.getElementById(`erl-${i}`);
+                const notiz = document.getElementById(`notiz-${i}`);
+                if (!erl || !notiz) return null;
+                const change = {};
+                if (erl.checked !== !!t.erledigt) change.erledigt = erl.checked;
+                if (notiz.value.trim() !== (t.notiz || '')) change.notiz = notiz.value;
+                return Object.keys(change).length ? change : null;
+            });
         }
 
         function taskHtml(t, i) {
@@ -187,9 +192,17 @@
             if (!o) return;
             current = o;
             document.getElementById('modalTitle').textContent = `#${o.nr} ${o.name}`;
-            const groups = [...BUCKETS, ''];  // definierte Buckets, leere zuletzt
+            // Definierte Buckets zuerst, dann alle weiteren, die der Fall
+            // mitbringt (z.B. aus einer älteren Vorlage), Aufgaben ohne Bucket zuletzt.
+            const extra = [...new Set(o.tasks.map(t => t.bucket || ''))]
+                .filter(b => b && !BUCKETS.includes(b));
+            const groups = [...BUCKETS, ...extra, ''];
             let html = o.zuweisung_info
                 ? `<div class="savehint" style="margin-bottom:12px;">${escapeHtml(o.zuweisung_info)}</div>` : '';
+            if (o.notiz) {
+                html += `<div class="bucket"><h3>Notiz zum Fall</h3>
+                    <div class="task"><div class="steps" style="margin-left:0;">${escapeHtml(o.notiz)}</div></div></div>`;
+            }
             groups.forEach(b => {
                 const tasksInBucket = o.tasks
                     .map((t, i) => ({ t, i }))
@@ -221,10 +234,12 @@
 
         async function saveCase() {
             const hint = document.getElementById('savehint');
+            const tasks = collectTasks();
+            if (tasks.every(t => t === null)) { closeModal(); return; }  // nichts geändert
             try {
                 const resp = await apiFetch(`/api/offboarding/${current.id}`, {
                     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ tasks: collectTasks() })
+                    body: JSON.stringify({ tasks })
                 });
                 if (resp.ok) {
                     await loadList();
@@ -247,10 +262,9 @@
 
         async function loadList() {
             const url = showArchive ? '/api/offboarding/archiv' : '/api/offboarding';
-            try {
-                const resp = await apiFetch(url);
-                items = resp.ok ? await resp.json() : [];
-            } catch (e) { items = []; }
+            const data = await loadJson(url, 'list');
+            if (data === null) return;
+            items = data;
             renderFilters();
             renderList();
         }

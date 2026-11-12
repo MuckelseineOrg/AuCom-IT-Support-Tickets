@@ -9,10 +9,8 @@ Identität kommt aus dem Easy-Auth-Header, Rollen aus den App-Settings
 `/mitarbeiter` direkt über ihre Identität.
 
 > ⚠️ **Wichtigste Einschränkung:** SQLite auf dem `/home`-Share ist nur mit
-> **EINER Instanz und EINEM Worker** sicher. Vor jedem Scale-out `DATABASE_URL`
-> auf eine verwaltete DB stellen (PostgreSQL Flexible Server / Azure SQL) und
-> den passenden Treiber in `requirements.txt` ergänzen — `db.py` ist darauf
-> vorbereitet.
+> **EINER Instanz und EINEM Worker** sicher. Die App läuft nur mit SQLite. Ein
+> Scale-out braucht vorher einen Umbau der Datenhaltung in `db.py`.
 
 ## 1. Provisionieren (einmalig)
 
@@ -27,14 +25,20 @@ Auf einem Rechner mit Azure CLI (`az login`, AuCom-Tenant):
 Das Skript ist idempotent und legt an bzw. konfiguriert:
 Resource Group `rg-aucom-it-tickets`, Linux-Plan **B1** (Always On),
 Web App `aucom-it-tickets` (Python 3.12, Startup `startup.sh`, HTTPS Only,
-FTP aus), App Settings (`SECRET_KEY` nur beim ersten Lauf erzeugt,
-`REQUIRE_LOGIN=true`, `SESSION_COOKIE_SECURE=true`, `DATA_DIR=/home/data`,
-`SCM_DO_BUILD_DURING_DEPLOYMENT=true`, `ADMIN_USERS`/`TEAM_USERS` wenn
+FTP aus), App Settings (`REQUIRE_LOGIN=true`, `DATA_DIR=/home/data`,
+`TZ=Europe/Berlin`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`,
+`ADMIN_USERS`/`TEAM_USERS` wenn
 angegeben), Entra-App-Registrierung "AuCom IT-Support-Tickets" (Single Tenant)
 und Easy Auth mit "Require authentication". Andere Namen: Parameter des Skripts.
 
 **Hinweis:** Der Easy-Auth-Client-Secret ist 2 Jahre gültig. Vor Ablauf das
 Skript erneut ausführen — es rotiert das Secret und setzt es sofort neu.
+
+**Zeitzone:** Die App vergibt alle Zeitstempel in der Ortszeit des Servers.
+App Service Linux läuft ohne `TZ` in UTC, der Browser liest die Werte aber
+als Ortszeit. Ohne `TZ=Europe/Berlin` stehen alle Uhrzeiten eine bis zwei
+Stunden zu früh. Bei einer bestehenden App das Setting im Portal nachtragen.
+Zeitstempel, die vorher entstanden sind, bleiben in UTC stehen.
 
 ## 2. Deploy per GitHub Actions
 
@@ -65,11 +69,32 @@ Actions* als Secret **`AZURE_WEBAPP_PUBLISH_PROFILE`** speichern.
 
 ## 4. Datensicherung
 
-Verwaltung → Panel **„Datensicherung"** → *Backup herunterladen* lädt
-einen konsistenten Snapshot der SQLite-DB (`GET /api/backup`, nur Admins,
-wird im Protokoll vermerkt). Regelmäßig ausführen und sicher ablegen — der
-B1-Plan enthält keine automatische Sicherung. Wiederherstellen: App stoppen,
-Datei per SSH/Kudu nach `/home/data/app.db` legen, App starten.
+Es gibt zwei Datenbanken. `app.db` hält die laufenden Tickets, `archive.db`
+das Langzeitarchiv mit allen Wissenseinträgen, die älter als 90 Tage sind.
+
+Die App sichert beide einmal am Tag nach `/home/data/backups`
+(`app-JJJJ-MM-TT.db`, `archive-JJJJ-MM-TT.db`) und behält die letzten sieben
+Tage. Ein Fehlschlag steht im Protokoll unter „Sicherung". Der Ordner liegt
+auf demselben Speicher wie die Datenbanken. Er hilft bei einer beschädigten
+oder geleerten Datenbank, nicht bei einem Verlust des Speichers.
+
+Für eine Kopie außerhalb von Azure dient weiter Verwaltung → Panel
+**„Datensicherung"**. *Backup herunterladen* und *Langzeitarchiv sichern*
+laden je einen konsistenten Snapshot (`GET /api/backup`, nur Admins, wird im
+Protokoll vermerkt). Regelmäßig ausführen und sicher ablegen, der B1-Plan
+enthält keine Plattform-Sicherung.
+
+Wiederherstellen:
+
+1. App stoppen.
+2. Per SSH oder Kudu die gewünschte Sicherung an die Stelle der Datenbank
+   kopieren, also `backups/app-JJJJ-MM-TT.db` nach `/home/data/app.db` und
+   `backups/archive-JJJJ-MM-TT.db` nach `/home/data/archive.db`. Beide vom
+   selben Tag nehmen, sonst fehlen Tickets oder sie liegen doppelt vor.
+3. App starten.
+
+Der Ablauf ist als Test hinterlegt
+(`test_wiederherstellung_aus_der_tagessicherung` in `tests/test_backup.py`).
 
 ## 5. Anmeldung & Rollen
 
@@ -125,6 +150,15 @@ Graph/SMTP-Credential in der App):
 
 Ohne `EMAIL_WEBHOOK_URL` ist die Funktion aus; der Teams-Webhook bleibt davon
 unberührt.
+
+Das Feld `anlass` hat vier Werte. `zuweisung`, `erledigt` und
+`melder_kommentar` (der Melder hat unter „Meine Tickets" geschrieben) gehen an
+die Bearbeiter. `antwort` (die IT hat für den Melder sichtbar kommentiert) geht
+an das Konto des Melders, `ticket.link` zeigt dann auf „Meine Tickets". Der
+Flow muss also an beliebige Konten im Tenant senden dürfen. Der Kommentartext
+steht nicht im Payload. Tickets ohne gespeichertes Melder-Konto (vom Team
+erfasst oder vor der Umstellung auf Konten gemeldet) lösen keine Mail an den
+Melder aus.
 
 ### Entwickler-Push-Benachrichtigung
 

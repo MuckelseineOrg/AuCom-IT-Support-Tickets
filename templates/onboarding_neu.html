@@ -84,11 +84,11 @@
                 <label>{{ field.label }}{% if field.pflicht %} <span class="req">*</span>{% endif %}
                     {% if field.hinweis %}<span class="hint">({{ field.hinweis }})</span>{% endif %}</label>
                 {% if field.typ == 'text' %}
-                    <input type="text" maxlength="2000">
+                    <input type="text" maxlength="{{ limits.onboarding_feld }}">
                 {% elif field.typ == 'datum' %}
                     <input type="date">
                 {% elif field.typ == 'textarea' %}
-                    <textarea maxlength="2000"></textarea>
+                    <textarea maxlength="{{ limits.onboarding_feld }}"></textarea>
                 {% elif field.typ == 'einfachauswahl' %}
                     {% for opt in field.optionen %}
                     <label class="choice"><input type="radio" name="{{ field.id }}" value="{{ opt }}"> {{ opt }}</label>
@@ -168,9 +168,16 @@
             try {
                 const resp = await fetch('/api/onboarding', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'application/json',
+                               'X-Requested-With': 'XMLHttpRequest' },
+                    redirect: 'manual',  // Login-Umleitung nicht verfolgen
                     body: JSON.stringify({ antworten: collectAnswers() })
                 });
+                if (resp.status === 401 || resp.type === 'opaqueredirect') {
+                    // Anmeldung abgelaufen. Nicht neu laden, sonst sind die Angaben weg.
+                    showError('Ihre Anmeldung ist abgelaufen. Bitte die Startseite in einem neuen Tab öffnen, anmelden und hier erneut senden. Ihre Eingaben bleiben erhalten.');
+                    return;
+                }
                 const data = await resp.json().catch(() => ({}));
                 if (resp.ok) {
                     document.getElementById('formView').classList.add('hidden');

@@ -133,13 +133,6 @@
 
         .leer { text-align: center; color: #999; padding: 30px 0; }
 
-        .app-version {
-            text-align: center;
-            color: var(--aucom-grey);
-            font-size: 11px;
-            opacity: 0.6;
-            margin: 24px 0 12px;
-        }
     </style>
 </head>
 <body>
@@ -147,20 +140,20 @@
         <header>
             <div>
                 <h1>Protokoll</h1>
-                <p>Wer hat wann was geändert (neueste zuerst, max. 500 Einträge)</p>
+                <p>Wer hat wann was geändert (neueste zuerst, je Abfrage höchstens 500 Einträge)</p>
             </div>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
         </header>
 
         <div class="panel">
             <div class="filter-row">
-                <select id="filterBenutzer" onchange="renderLog()">
+                <select id="filterBenutzer" onchange="loadLog()">
                     <option value="">Alle Benutzer</option>
                 </select>
-                <select id="filterAktion" onchange="renderLog()">
+                <select id="filterAktion" onchange="loadLog()">
                     <option value="">Alle Aktionen</option>
                 </select>
-                <input type="text" id="filterText" placeholder="In Details suchen…" oninput="renderLog()">
+                <input type="text" id="filterText" placeholder="In Details suchen…" oninput="onFilterText()">
             </div>
             <table>
                 <thead>
@@ -173,12 +166,8 @@
         </div>
     </div>
 
-    <footer class="app-version">Version {{ app_version }}</footer>
-
     <script src="/static/js/common.js"></script>
     <script>
-        let logEntries = [];
-
         // Badge-Stil je Aktion
         function aktionClass(aktion) {
             if (aktion === 'Ticket erstellt') return 'akt-erstellt';
@@ -194,49 +183,69 @@
                 + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
         }
 
-        async function loadLog() {
+        // Die Auswahlwerte kommen aus allen gespeicherten Einträgen, nicht
+        // nur aus den gerade angezeigten.
+        async function loadFilterValues() {
             try {
-                const response = await apiFetch('/api/audit');
-                logEntries = await response.json();
-
-                // Filter-Dropdowns aus den vorhandenen Werten befüllen
-                const benutzer = [...new Set(logEntries.map(e => e.benutzer))].sort();
-                const aktionen = [...new Set(logEntries.map(e => e.aktion))].sort();
+                const response = await apiFetch('/api/audit?werte=1');
+                if (!response.ok) return;
+                const werte = await response.json();
+                const options = list => list.map(v =>
+                    `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
                 document.getElementById('filterBenutzer').innerHTML =
-                    '<option value="">Alle Benutzer</option>' +
-                    benutzer.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+                    '<option value="">Alle Benutzer</option>' + options(werte.benutzer || []);
                 document.getElementById('filterAktion').innerHTML =
-                    '<option value="">Alle Aktionen</option>' +
-                    aktionen.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
-
-                renderLog();
+                    '<option value="">Alle Aktionen</option>' + options(werte.aktionen || []);
             } catch (error) {
+                console.error('Error loading filter values:', error);
+            }
+        }
+
+        let filterTimer = null;
+        function onFilterText() {
+            clearTimeout(filterTimer);
+            filterTimer = setTimeout(loadLog, 200);
+        }
+
+        // Gefiltert wird auf dem Server über alle Einträge. Eine Antwort, die
+        // von einer neueren Abfrage überholt wurde, wird verworfen.
+        let logSeq = 0;
+        async function loadLog() {
+            const seq = ++logSeq;
+            const params = new URLSearchParams({
+                benutzer: document.getElementById('filterBenutzer').value,
+                aktion: document.getElementById('filterAktion').value,
+                q: document.getElementById('filterText').value.trim(),
+            });
+            try {
+                const response = await apiFetch('/api/audit?' + params);
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const entries = await response.json();
+                if (seq !== logSeq) return;
+                renderLog(entries, Number(response.headers.get('X-Total-Count')) || entries.length);
+            } catch (error) {
+                if (seq !== logSeq) return;
                 console.error('Error loading audit log:', error);
                 document.getElementById('logBody').innerHTML =
                     '<tr><td colspan="4" class="leer">Protokoll konnte nicht geladen werden.</td></tr>';
             }
         }
 
-        function renderLog() {
-            const fB = document.getElementById('filterBenutzer').value;
-            const fA = document.getElementById('filterAktion').value;
-            const fT = document.getElementById('filterText').value.toLowerCase();
-
-            const rows = logEntries
-                .filter(e => (!fB || e.benutzer === fB)
-                          && (!fA || e.aktion === fA)
-                          && (!fT || (e.details || '').toLowerCase().includes(fT)))
-                .map(e => `<tr>
+        function renderLog(entries, total) {
+            let rows = entries.map(e => `<tr>
                     <td class="zeit">${formatZeit(e.zeit)}</td>
                     <td class="benutzer">${escapeHtml(e.benutzer)}</td>
                     <td><span class="aktion-badge ${aktionClass(e.aktion)}">${escapeHtml(e.aktion)}</span></td>
                     <td>${escapeHtml(e.details || '')}</td>
                 </tr>`).join('');
-
+            if (total > entries.length) {
+                rows += `<tr><td colspan="4" class="leer">${entries.length} von ${total} Einträgen. Die Filter grenzen die Auswahl ein.</td></tr>`;
+            }
             document.getElementById('logBody').innerHTML =
                 rows || '<tr><td colspan="4" class="leer">Keine Einträge.</td></tr>';
         }
 
+        loadFilterValues();
         loadLog();
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->

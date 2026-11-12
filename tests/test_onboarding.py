@@ -4,6 +4,7 @@ inklusive konditionaler Pflichtfelder."""
 import pytest
 
 import dev
+import boarding
 
 
 @pytest.fixture(autouse=True)
@@ -35,7 +36,7 @@ def _post(client, answers):
 
 
 def test_form_seeded_with_defaults():
-    form = dev.get_onboarding_form()
+    form = boarding.get_onboarding_form()
     ids = [f["id"] for f in form]
     assert "vorname" in ids and "headset_typ" in ids
     assert not any("vpn" in f["id"].lower() for f in form)  # Feld 16 raus
@@ -127,7 +128,7 @@ def test_form_get(client):
 def test_save_valid_form(client):
     r = client.put("/api/onboarding/form", json={"felder": MINI_FORM})
     assert r.status_code == 200
-    assert dev.get_onboarding_form()[0]["id"] == "name"
+    assert boarding.get_onboarding_form()[0]["id"] == "name"
 
 
 def test_saved_form_drives_submission(client):
@@ -171,12 +172,8 @@ REG_UPN = "random.user@aucom.com"
 
 
 @pytest.fixture()
-def prod(monkeypatch):
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset())
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({TEAM_UPN.casefold()}))
-    monkeypatch.setattr(dev, "DEPARTMENT_HEAD_USERS", frozenset({DEPT_UPN.casefold()}))
-    yield
+def prod(prod_mode):
+    prod_mode(team=[TEAM_UPN], heads=[DEPT_UPN])
 
 
 def test_department_head_may_submit(client, prod):
@@ -195,3 +192,35 @@ def test_regular_user_may_not_submit(client, prod):
     r = client.post("/api/onboarding", json={"antworten": _valid_answers()},
                     headers={PRINCIPAL: REG_UPN})
     assert r.status_code == 403
+
+
+# --- Eingaben begrenzen (D9) ---
+
+def test_mehrfachauswahl_lehnt_doppelte_werte_ab(client):
+    form = boarding.get_onboarding_form()
+    feld = next(f for f in form if f["typ"] == "mehrfachauswahl")
+    antworten = {feld["id"]: [feld["optionen"][0]] * 3}
+    fehler = boarding.validate_onboarding_answers([feld], antworten)
+    assert fehler and "Auswahl" in fehler
+
+
+def test_feld_id_mit_zeilenumbruch_wird_abgelehnt():
+    feld = {"id": "abc\n", "label": "X", "typ": "text", "pflicht": False}
+    assert boarding.validate_form_definition([feld]) is not None
+
+
+# --- Feldliste je Einreichung (F5) ---
+
+def test_einreichung_speichert_ihre_felder(client):
+    """Nach einer Formularaenderung bleibt eine alte Einreichung vollstaendig
+    lesbar: sie bringt Bezeichnung und Typ ihrer Felder selbst mit."""
+    eingereicht = _post(client, _valid_answers(job_titel="Schweisser")).get_json()
+    client.put("/api/onboarding/form", json={"felder": MINI_FORM})  # job_titel ist weg
+
+    eintrag = next(o for o in client.get("/api/onboarding").get_json()
+                   if o["id"] == eingereicht["id"])
+    assert eintrag["antworten"]["job_titel"] == "Schweisser"
+    felder = {f["id"]: f for f in eintrag["felder"]}
+    assert felder["job_titel"]["label"]
+    assert felder["startdatum"]["typ"] == "datum"
+    assert set(eintrag["antworten"]) <= set(felder)

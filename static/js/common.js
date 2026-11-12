@@ -12,20 +12,59 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
-/* Central fetch wrapper: on 401 (Anmeldung abgelaufen/fehlend) reload the
-   page - Easy Auth intercepts the navigation and sends the user through the
-   Microsoft login and back. 403 (keine Team-/Admin-Rolle) surfaces as an
-   error. Other non-OK statuses pass through so callers can inspect them. */
+/* True if the response says "sign in again". Behind Easy Auth an expired
+   session shows up as 401 or as a redirect to the Microsoft login. Requests
+   are sent with redirect: 'manual' (see apiFetch) - a followed redirect ends
+   as a CORS error that looks like a network failure. Our own API never
+   redirects, so every redirect means the login. */
+function loginExpired(response) {
+    return response.status === 401 || response.type === 'opaqueredirect';
+}
+
+/* Reload so Easy Auth can send the user through the Microsoft login and
+   back. At most once a minute: a rejection that survives a fresh login must
+   not turn into a reload loop. */
+function reloadForLogin() {
+    let last = 0;
+    try { last = Number(sessionStorage.getItem('loginReload')) || 0; } catch (e) { /* no storage */ }
+    if (Date.now() - last < 60000) return;
+    try { sessionStorage.setItem('loginReload', String(Date.now())); } catch (e) { /* no storage */ }
+    window.location.reload();
+}
+
+/* Central fetch wrapper for the API: an expired sign-in reloads the page
+   (see loginExpired). X-Requested-With marks the call as a script request,
+   which lets Easy Auth answer 401 instead of redirecting. 403 (keine Team-/
+   Admin-Rolle) surfaces as an error. Other non-OK statuses pass through so
+   callers can inspect them. */
 async function apiFetch(url, options) {
-    const response = await fetch(url, options);
-    if (response.status === 401) {
-        window.location.reload();
+    const opts = Object.assign({ redirect: 'manual' }, options);
+    opts.headers = Object.assign({ 'X-Requested-With': 'XMLHttpRequest' }, opts.headers);
+    const response = await fetch(url, opts);
+    if (loginExpired(response)) {
+        reloadForLogin();
         throw new Error('Nicht angemeldet');
     }
     if (response.status === 403) {
         throw new Error('Keine Berechtigung');
     }
     return response;
+}
+
+/* A failed load must not look like an empty list. */
+function showLoadError(boxId) {
+    const box = document.getElementById(boxId);
+    if (box) box.innerHTML = '<div class="empty">Laden fehlgeschlagen. Bitte die Seite neu laden.</div>';
+}
+
+/* JSON for a list view - or null, after showing the load error in `boxId`. */
+async function loadJson(url, boxId) {
+    try {
+        const response = await apiFetch(url);
+        if (response.ok) return await response.json();
+    } catch (e) { /* shown below */ }
+    showLoadError(boxId);
+    return null;
 }
 
 /* Show a status/error message in element `id`. `cls` is a class string

@@ -3,8 +3,7 @@
 Schlankes Ticket-Dashboard für den internen IT-Support. Reine **WSGI-Anwendung**
 (Flask). Anmeldung übernimmt **Azure Entra ID (Easy Auth)** — nur Konten aus dem
 AuCom-Tenant erreichen die App; einen eigenen Passwort-Login gibt es nicht.
-Datenhaltung in **SQLite** (SQLAlchemy); für Scale-out per `DATABASE_URL` auf
-PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
+Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
 (Python/Linux): App Service terminiert HTTPS am Edge und serviert die WSGI-App
 `dev:app` über seinen eigenen gunicorn.
 
@@ -22,10 +21,15 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
   Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB).
 - **Langzeitarchiv** (`/langzeitarchiv`): Gelöste Tickets werden 90 Tage
   nach Lösung automatisch samt Bildern in eine separate `archive.db`
-  ausgelagert und bleiben dort read-only durchsuchbar.
+  ausgelagert und bleiben dort durchsuchbar. Admins können dort die Lösung
+  korrigieren und Einträge löschen.
 - **Wissensdatenbank** (`/wissen`): Beim Abschließen wird ein **Lösungstext**
   erfasst (Pflicht bei „Erledigt"); gelöste Tickets sind darüber samt Lösung
-  durchsuchbar – inklusive Langzeitarchiv.
+  durchsuchbar – inklusive Langzeitarchiv. Die Suche nimmt einzelne
+  Stichwörter und stellt den besten Treffer nach oben. Der Ticket-Dialog
+  schlägt zu jedem Ticket bis zu drei ähnliche gelöste Tickets vor. Im Dialog
+  der Wissensdatenbank lässt sich die Lösung korrigieren und ein Ticket
+  wieder öffnen.
 - **Automatische Priorität**: Ein neues Fehler-Ticket wird bei Schwere-
   Stichwörtern (z. B. „Ausfall", „kein Zugriff", „dringend") auf „Hoch" gesetzt;
   Aufgaben bleiben „Mittel". Manuell übersteuerbar.
@@ -35,6 +39,11 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
 - **E-Mail-Benachrichtigung** bei Zuweisung und Erledigt über einen
   Power-Automate-Webhook (`EMAIL_WEBHOOK_URL`, optional); Empfänger sind die
   zugewiesenen Bearbeiter und der Team-Verteiler (`SUPPORT_TEAM_EMAIL`).
+- **Meine Tickets** (`/meine`): Der Melder sieht Stand, Bearbeiter und Verlauf
+  seiner Tickets und kann nachfragen. Sein Kommentar erzeugt eine Teams-Karte,
+  eine Mail an die Bearbeiter und das Kennzeichen „Melder wartet auf Antwort"
+  auf der Ticketkarte. Antwortet die IT für den Melder sichtbar, bekommt der
+  Melder eine Mail mit Link auf „Meine Tickets".
 - **Fälligkeitsdatum (Deadline)** je Ticket (nur Team): im Detail-Dialog
   setzbar, auf den Karten sichtbar, überfällige hervorgehoben; einmalige
   Teams-Erinnerung über den täglichen Job.
@@ -74,16 +83,16 @@ Kurzfassung:
   deployt bei jedem Push auf `main`; einmalig das Publish-Profil als Secret
   hinterlegen.
 - **Daten:** SQLite unter `DATA_DIR=/home/data` (persistent). Nur
-  **1 Instanz / 1 Worker** — vor Scale-out auf `DATABASE_URL` mit verwalteter
-  DB umstellen. **Backup:** Verwaltung → „Datensicherung".
+  **1 Instanz / 1 Worker**. **Backup:** Verwaltung → „Datensicherung".
 
 ## Konfiguration
 
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
-(Vorlage: `config.example.ini`): `SECRET_KEY`, `REQUIRE_LOGIN`, `ADMIN_USERS`,
-`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `SESSION_HOURS`, `DATA_DIR`,
-`SESSION_COOKIE_SECURE`, optional `DATABASE_URL`, `TEAMS_WEBHOOK_URL`,
-`ASSIGNEE_UPNS`, `EMAIL_WEBHOOK_URL` und `SUPPORT_TEAM_EMAIL`.
+(Vorlage: `config.example.ini`): `REQUIRE_LOGIN`, `ADMIN_USERS`,
+`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `DATA_DIR`, `TZ`, optional
+`TEAMS_WEBHOOK_URL`, `ASSIGNEE_UPNS`, `EMAIL_WEBHOOK_URL` und
+`SUPPORT_TEAM_EMAIL`. Auf App Service bricht der Start ab, wenn `DATA_DIR`
+fehlt oder `REQUIRE_LOGIN` nicht an ist.
 
 ## Voraussetzungen
 

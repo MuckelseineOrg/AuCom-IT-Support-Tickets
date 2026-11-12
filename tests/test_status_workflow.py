@@ -8,24 +8,17 @@ Bearbeiter-Liste steht.
 """
 import pytest
 
-import dev
-
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 ADMIN = "moritz.fleuter@aucom.com"   # -> Bearbeiter "Moritz Fleuter"
 TEAM = "sandra.sonstwer@aucom.com"   # -> Bearbeiter "Sandra Sonstwer"
 
 
 @pytest.fixture()
-def prod(monkeypatch):
+def prod(prod_mode):
     """Produktionsmodus wie in test_auth: Header wird vertraut. Die
     Bearbeiter-Liste wird - wie beim App-Start - aus den Rollenlisten
     abgeleitet."""
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset({ADMIN}))
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({TEAM}))
-    names, upn_map = dev._derive_assignees({ADMIN, TEAM}, dev._ASSIGNEE_FALLBACK)
-    monkeypatch.setattr(dev, "ASSIGNEES", names)
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", upn_map)
+    prod_mode(admins=[ADMIN], team=[TEAM], derive_assignees=True)
 
 
 def make_ticket(client, headers=None, **overrides):

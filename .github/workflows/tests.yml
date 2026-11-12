@@ -1,0 +1,27 @@
+# Fuehrt die Tests bei jedem Pull Request und bei jedem Push auf einen
+# Arbeits-Branch aus, damit ein roter Test VOR dem Merge auffaellt. Auf `main`
+# laufen die Tests weiterhin im Deploy-Workflow; `roadmap` enthaelt nur Doku.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main, roadmap]
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"  # wie die App-Service-Runtime
+
+      - name: Tests
+        run: |
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m pytest -q

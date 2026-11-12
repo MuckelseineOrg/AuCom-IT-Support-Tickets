@@ -506,7 +506,7 @@
         /* Toast: Bestaetigung/Undo/Fehler bei Inline-Aenderungen (harden) */
         .toast-wrap {
             position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-            display: flex; flex-direction: column; gap: 8px; z-index: 1000;
+            display: flex; flex-direction: column; gap: 8px; z-index: 1100;  /* above the ticket dialog */
             align-items: center;
         }
         .toast {
@@ -537,13 +537,6 @@
             }
         }
 
-        .app-version {
-            text-align: center;
-            color: var(--aucom-grey);
-            font-size: 11px;
-            opacity: 0.6;
-            margin: 24px 0 12px;
-        }
 
         /* ---- Ticket-Detail-Popup (v0.1.4) ---------------------------------- */
         .modal-overlay {
@@ -605,6 +598,11 @@
         .modal-body { padding: 20px; }
 
         .modal-section { margin-bottom: 22px; }
+        .vorschlag { background: var(--aucom-light); border-left: 3px solid var(--aucom-orange);
+                     border-radius: 4px; padding: 6px 10px; margin-bottom: 6px; font-size: 14px; }
+        .vorschlag summary { cursor: pointer; font-weight: 600; }
+        .vorschlag .loesung { white-space: pre-wrap; margin: 8px 0; }
+        .vorschlag a { font-size: 12px; color: var(--aucom-grey); }
         .modal-section:last-child { margin-bottom: 0; }
         .modal-section > h3 {
             font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
@@ -637,7 +635,8 @@
 
         /* Deadline auf Karten: dezent, ueberfaellig auffaellig hervorgehoben */
         .ticket-deadline { font-size: 12px; color: var(--aucom-grey); margin-top: 4px; }
-        .ticket-deadline.overdue {
+        .ticket-melder { font-size: 12px; }
+        .ticket-deadline.overdue, .ticket-melder {
             display: inline-block; margin-top: 6px;
             background: var(--aucom-orange); color: var(--white);
             padding: 2px 8px; border-radius: 4px; font-weight: 600;
@@ -873,7 +872,6 @@
         </div>
     </div>
 
-    <footer class="app-version">Version {{ app_version }}</footer>
 
     <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
@@ -953,10 +951,12 @@
                     loadTickets();
                     loadSummary();
                 } else {
-                    if (status === 'Erledigt') {
+                    const data = await response.json().catch(() => ({}));
+                    const t = findTicket(id);
+                    if (status === 'Erledigt' && !((t && t.loesung) || '').trim()) {
                         promptLoesung(id);  // führt zum Lösungsfeld statt stillem Fehler
                     } else {
-                        console.error('Verschieben fehlgeschlagen:', await response.text());
+                        showToast(data.error || 'Verschieben fehlgeschlagen.', { error: true });
                     }
                 }
             } catch (error) {
@@ -971,23 +971,45 @@
             try {
                 const response = await apiFetch(`${API_BASE}/config`);
                 config = await response.json();
-                // "Art"-Dropdown im Eingabeformular füllen
+                // Dropdowns im Eingabeformular füllen. Auf der Seite „Nicht
+                // lösbar" gibt es das Formular nicht.
                 const sel = document.getElementById('testTyp');
-                sel.innerHTML = '<option value="">Automatisch erkennen</option>' +
+                if (sel) sel.innerHTML = '<option value="">Automatisch erkennen</option>' +
                     config.typen.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
-                // "Bearbeiter"-Dropdown im Eingabeformular füllen
                 const selB = document.getElementById('testBearbeiter');
-                selB.innerHTML = '<option value="">Nicht zugewiesen</option>' +
+                if (selB) selB.innerHTML = '<option value="">Nicht zugewiesen</option>' +
                     (config.bearbeiter || []).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
             } catch (error) {
                 console.error('Error loading config:', error);
             }
         }
 
+        // Meldet Tickets, bei denen seit dem letzten Abruf eine Rückmeldung des
+        // Melders eingegangen ist. Der Bestand beim ersten Laden meldet sich
+        // nicht, dafür trägt die Karte das Kennzeichen.
+        let waitingSeen = null;
+        function announceReporterReplies(grouped) {
+            const waiting = Object.values(grouped).flat().filter(t => t.melder_wartet);
+            const fresh = waitingSeen ? waiting.filter(t => !waitingSeen.has(t.id)) : [];
+            waitingSeen = new Set(waiting.map(t => t.id));
+            if (fresh.length) {
+                showToast('Neue Rückmeldung vom Melder: ' + fresh.map(t =>
+                    Number.isInteger(t.nr) ? '#' + t.nr : (t.fehler || 'Ticket')).join(', '));
+            }
+        }
+
+        // Zählt die Speichervorgänge des Dialogs. Eine Liste, die vor einem
+        // Speichern angefragt wurde, kennt die Änderung noch nicht und brächte
+        // z.B. einen gerade gelöschten Schritt zurück.
+        let saveSeq = 0;
+
         async function loadTickets() {
+            const seq = saveSeq;
             try {
                 const response = await apiFetch(`${API_BASE}/tickets?bucket=${BUCKET}`);
                 const grouped = await response.json();
+                if (seq !== saveSeq) return;  // überholt, der nächste Abruf bringt den neuen Stand
+                announceReporterReplies(grouped);
                 lastGrouped = grouped;
                 renderTickets(grouped);
                 syncOpenModal();
@@ -1216,6 +1238,7 @@
                                 <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
                                 ${deadlineBadge(ticket)}
+                                ${ticket.melder_wartet ? '<div class="ticket-melder">Melder wartet auf Antwort</div>' : ''}
                             </div>
                             <div class="ticket-actions">${renderActions(ticket)}</div>
                         </div>
@@ -1441,7 +1464,9 @@
             }
         }
 
+        let creating = false;  // Schutz vor Doppelklick auf „Ticket hinzufügen"
         async function addTestTicket() {
+            if (creating) return;
             const user = document.getElementById('testUser').value.trim();
             const message = document.getElementById('testMessage').value.trim();
             const fehler = document.getElementById('testFehler').value.trim();
@@ -1454,6 +1479,7 @@
                 return;
             }
 
+            creating = true;
             try {
                 const response = await apiFetch(`${API_BASE}/tickets`, {
                     method: 'POST',
@@ -1470,9 +1496,15 @@
                     document.getElementById('testBearbeiter').value = '';
                     loadTickets();
                     loadSummary();
+                } else {
+                    const data = await response.json().catch(() => ({}));
+                    showToast(data.error || 'Ticket konnte nicht angelegt werden.', { error: true });
                 }
             } catch (error) {
+                showToast('Ticket konnte nicht angelegt werden. Bitte Verbindung prüfen.', { error: true });
                 console.error('Error adding ticket:', error);
+            } finally {
+                creating = false;
             }
         }
 
@@ -1616,7 +1648,7 @@
                 kommentare: (ticket.kommentare || []).map(c => ({
                     id: c.id, text: c.text || '', zeit: c.zeit || null,
                     autor: c.autor || null, bilder: (c.bilder || []).slice(),
-                    extern: !!c.extern }))
+                    extern: !!c.extern, melder: !!c.melder }))
             };
             renderModal();
             lastFocused = document.activeElement;
@@ -1639,7 +1671,17 @@
             (f[0] || document.querySelector('#ticketModal .modal')).focus();
         }
 
-        function closeModal() {
+        // Schließt den Dialog. Vorher wird gespeichert, was noch nicht beim
+        // Server ist: die Felder speichern sonst erst beim Verlassen, Escape
+        // würde getippten Text verwerfen.
+        async function closeModal() {
+            if (modalState && !READONLY) {
+                const entwurf = modalState.kommentare.some(c =>
+                    !c.zeit && ((c.text || '').trim() || (c.bilder || []).length));
+                if (entwurf && !confirm('Der Kommentar ist noch nicht gesendet. Dialog trotzdem schließen?')) return;
+                if (!(await saveModal()) &&
+                    !confirm('Speichern fehlgeschlagen. Dialog trotzdem schließen? Ungespeicherte Änderungen gehen verloren.')) return;
+            }
             document.getElementById('ticketModal').classList.remove('open');
             document.body.style.overflow = '';
             modalState = null;
@@ -1658,7 +1700,7 @@
                     ${t.status ? `<span class="ticket-status status-${STATUS_CLASS[t.status] || ''}">${STATUS_ICON[t.status] || ''} ${escapeHtml(t.status)}</span>` : ''}
                     ${READONLY
                         ? `<h2>${escapeHtml(t.fehler || '')}</h2>`
-                        : `<input class="modal-title-edit" maxlength="200" placeholder="Betreff"
+                        : `<input class="modal-title-edit" maxlength="{{ limits.betreff }}" placeholder="Betreff"
                             value="${escapeHtml(modalState.fehler || '')}"
                             oninput="modalState.fehler = this.value" onchange="saveModal()">`}
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
@@ -1672,10 +1714,11 @@
                     ${READONLY
                         ? `<div class="modal-message">${escapeHtml(t.nachricht || '')}</div>`
                         : `<textarea class="note-input" style="min-height:90px;resize:vertical;"
-                            maxlength="2000" placeholder="Beschreibung des Anliegens"
+                            maxlength="{{ limits.nachricht }}" placeholder="Beschreibung des Anliegens"
                             oninput="modalState.nachricht = this.value" onchange="saveModal()">${escapeHtml(modalState.nachricht || '')}</textarea>`}
                     ${renderThumbs(t.bilder || [], null)}
                 </div>
+                <div class="modal-section" id="sec-vorschlaege" hidden></div>
                 <div class="modal-section" id="sec-deadline"></div>
                 <div class="modal-section" id="sec-mitbearbeiter"></div>
                 <div class="modal-section" id="sec-loesung"></div>
@@ -1688,6 +1731,33 @@
             fillRuecksprache();
             fillSteps();
             fillComments();
+            fillVorschlaege();
+        }
+
+        // Ähnliche gelöste Tickets aus der Wissensdatenbank, bis zu drei. Wird
+        // einmal je geöffnetem Dialog geladen. Ohne Treffer bleibt der
+        // Abschnitt unsichtbar.
+        async function fillVorschlaege() {
+            const id = modalState.id;
+            if (!modalState.vorschlaege) {
+                try {
+                    const r = await apiFetch(`${API_BASE}/tickets/${id}/vorschlaege`);
+                    const list = r.ok ? await r.json() : [];
+                    if (!modalState || modalState.id !== id) return;  // Dialog inzwischen zu
+                    modalState.vorschlaege = Array.isArray(list) ? list : [];
+                } catch (e) {
+                    return;
+                }
+            }
+            const el = document.getElementById('sec-vorschlaege');
+            if (!el) return;
+            el.hidden = !modalState.vorschlaege.length;
+            el.innerHTML = '<h3>Ähnliche gelöste Tickets</h3>' + modalState.vorschlaege.map(v => `
+                <details class="vorschlag">
+                    <summary>${Number.isInteger(v.nr) ? '#' + v.nr + ' · ' : ''}${escapeHtml(v.fehler || '')}</summary>
+                    <div class="loesung">${escapeHtml(v.loesung || '')}</div>
+                    ${Number.isInteger(v.nr) ? `<a href="/wissen?q=%23${v.nr}" target="_blank" rel="noopener">In der Wissensdatenbank öffnen</a>` : ''}
+                </details>`).join('');
         }
 
         function fillLoesung() {
@@ -1705,7 +1775,7 @@
                 <h3>Lösung${pflicht}</h3>
                 ${warn}
                 <textarea class="note-input${warnCls}" style="min-height:70px;resize:vertical;"
-                    maxlength="2000" placeholder="Wie wurde das Problem gelöst?" ${dis}
+                    maxlength="{{ limits.loesung }}" placeholder="Wie wurde das Problem gelöst?" ${dis}
                     oninput="modalState.loesung = this.value; clearLoesungWarnung()" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>
                 ${doneBtn}`;
         }
@@ -1738,18 +1808,23 @@
                 promptLoesung(id);
                 return;
             }
-            await saveModal();
+            if (!(await saveModal())) return;  // Fehler steht bereits im Toast
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: 'Erledigt' })
                 });
-                if (!resp.ok) { promptLoesung(id); return; }
+                if (!resp.ok) {
+                    const data = await resp.json().catch(() => ({}));
+                    showToast(data.error || 'Erledigen fehlgeschlagen.', { error: true });
+                    return;
+                }
                 closeModal();
                 loadTickets();
                 loadSummary();
             } catch (e) {
+                showToast('Erledigen fehlgeschlagen. Bitte Verbindung prüfen.', { error: true });
                 console.error('Error completing ticket:', e);
             }
         }
@@ -1766,7 +1841,7 @@
                     <span>Bereits mit dem Nutzer gesprochen / kommuniziert</span>
                     ${stamp}
                 </label>
-                <input class="note-input" style="margin-top:8px;" type="text" maxlength="500"
+                <input class="note-input" style="margin-top:8px;" type="text" maxlength="{{ limits.notiz }}"
                        placeholder="Notiz (wann/wie kommuniziert)" value="${escapeHtml(rs.notiz)}" ${dis}
                        oninput="modalState.ruecksprache.notiz = this.value" onchange="saveModal()">`;
         }
@@ -1790,7 +1865,7 @@
                 const del = READONLY ? '' : `<button class="row-del" title="Schritt entfernen" onclick="deleteStep('${idE}')">×</button>`;
                 return `<div class="step-row${s.done ? ' done' : ''}">
                     <input type="checkbox" ${s.done ? 'checked' : ''} ${dis} onchange="toggleStep('${idE}', this.checked)">
-                    <input class="step-text" type="text" maxlength="500" placeholder="Schritt beschreiben…"
+                    <input class="step-text" type="text" maxlength="{{ limits.schritt }}" placeholder="Schritt beschreiben…"
                            value="${escapeHtml(s.text)}" ${dis}
                            oninput="setStepText('${idE}', this.value)" onchange="saveModal()">
                     ${stamp}${del}
@@ -1860,7 +1935,8 @@
             }
             const boxes = modalState.kommentare.map(c => {
                 const idE = escapeHtml(c.id);
-                const badge = c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
+                const badge = c.melder ? '<span class="cbadge">Vom Melder</span>'
+                            : c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
                                        : '<span class="cbadge int">🔒 intern</span>';
                 if (c.zeit) {  // gespeichert -> unveraenderlich (kein Edit/Loeschen)
                     const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
@@ -1877,7 +1953,7 @@
                                  onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar</label>`;
                 const send = `<button class="c-send" onclick="sendComment('${idE}')">Senden</button>`;
                 return `<div class="comment-box">
-                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
+                    <textarea class="comment-text" maxlength="{{ limits.kommentar }}" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
                               oninput="setCommentText('${idE}', this.value)"
                               onkeydown="commentKey(event, '${idE}')"
                               onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
@@ -1892,8 +1968,8 @@
         async function uploadCommentImage(commentId, file) {
             const c = modalState && modalState.kommentare.find(x => x.id === commentId);
             if (!c || !file) return;
-            if ((c.bilder || []).length >= 3) { alert('Maximal 3 Bilder je Kommentar.'); return; }
-            if (file.size > 5 * 1024 * 1024) { alert('Bild zu groß (max. 5 MB).'); return; }
+            if ((c.bilder || []).length >= {{ limits.bilder_kommentar }}) { alert('Maximal {{ limits.bilder_kommentar }} Bilder je Kommentar.'); return; }
+            if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { alert('Bild zu groß (max. {{ limits.bild_mb }} MB).'); return; }
             const fd = new FormData();
             fd.append('bild', file, file.name || 'screenshot.png');
             fd.append('kommentar_id', commentId);
@@ -1968,7 +2044,7 @@
             fillComments();
         }
 
-        // Sendet den vollständigen Detail-Zustand; Server vergibt Timestamps.
+        // Sendet, was sich im Dialog geändert hat; Server vergibt Timestamps.
         // Speichervorgänge werden SERIALISIERT (verkettet): nie zwei PATCHes
         // gleichzeitig in flight, sonst könnten Antworten out-of-order den
         // neueren Zustand überschreiben. Das Payload wird erst beim Ausführen
@@ -1979,44 +2055,85 @@
             return saveChain;
         }
 
-        async function doSaveModal() {
-            if (!modalState || READONLY) return;
-            const id = modalState.id;
-            const payload = {
-                fehler: modalState.fehler || '',
-                deadline: modalState.deadline || '',
-                mitbearbeiter: modalState.mitbearbeiter || [],
-                loesung: modalState.loesung || '',
-                ruecksprache: { done: modalState.ruecksprache.done, notiz: modalState.ruecksprache.notiz },
-                schritte: modalState.schritte
-                    .filter(s => (s.text || '').trim())
-                    .map(s => ({ id: s.id, text: s.text, done: s.done })),
-                kommentare: modalState.kommentare
-                    // Gespeicherte immer mitsenden; Entwuerfe nur, wenn explizit
-                    // gesendet (submit) - sonst wuerde ein anderer Auto-Save den
-                    // Entwurf verfrueht fixieren.
+        // Baut das PATCH-Payload aus dem, was sich gegenüber dem letzten
+        // bekannten Serverstand (modalState.ticket) geändert hat. Ein länger
+        // offener Dialog überschreibt so nicht die Eingaben eines Kollegen
+        // mit seinem alten Stand.
+        function buildModalPayload() {
+            const base = modalState.ticket || {};
+            const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+            const payload = {};
+            ['deadline', 'loesung'].forEach(f => {
+                if ((modalState[f] || '').trim() !== (base[f] || '')) payload[f] = modalState[f] || '';
+            });
+            // Leeren Betreff und leere Nachricht nicht senden (Server lehnt sie
+            // ab); der letzte gültige Text bleibt erhalten, bis wieder Text
+            // eingegeben wird.
+            ['fehler', 'nachricht'].forEach(f => {
+                const text = (modalState[f] || '').trim();
+                if (text && text !== (base[f] || '')) payload[f] = modalState[f];
+            });
+            if (!same(modalState.mitbearbeiter || [], base.mitbearbeiter || [])) {
+                payload.mitbearbeiter = modalState.mitbearbeiter || [];
+            }
+            const baseRs = base.ruecksprache || {};
+            const rs = modalState.ruecksprache;
+            if (!same({ done: !!rs.done, notiz: (rs.notiz || '').trim() },
+                      { done: !!baseRs.done, notiz: baseRs.notiz || '' })) {
+                payload.ruecksprache = { done: rs.done, notiz: rs.notiz };
+            }
+            const steps = modalState.schritte.filter(s => (s.text || '').trim());
+            const shape = list => list.map(s => ({ id: s.id, text: (s.text || '').trim(), done: !!s.done }));
+            if (!same(shape(steps), shape(base.schritte || []))) {
+                payload.schritte = steps.map(s => ({ id: s.id, text: s.text, done: s.done }));
+            }
+            // Kommentare nur, wenn ein neuer explizit gesendet wurde (submit) -
+            // sonst würde ein anderer Auto-Save den Entwurf verfrüht fixieren.
+            // Gespeicherte gehen dann mit, der Server behält sie unverändert.
+            if (modalState.kommentare.some(c => c.submit && !c.zeit)) {
+                payload.kommentare = modalState.kommentare
                     .filter(c => c.zeit || c.submit)
                     .filter(c => (c.text || '').trim() || (c.bilder || []).length)
                     .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [],
-                                 extern: !!c.extern }))
-            };
-            // Leere Nachricht nicht senden (Server lehnt sie ab); der letzte
-            // gültige Text bleibt erhalten, bis wieder Text eingegeben wird.
-            if ((modalState.nachricht || '').trim()) payload.nachricht = modalState.nachricht;
+                                 extern: !!c.extern }));
+            }
+            return payload;
+        }
+
+        // Liefert true, wenn alles beim Server ist (oder nichts zu speichern war).
+        async function doSaveModal() {
+            if (!modalState || READONLY) return false;
+            const id = modalState.id;
+            const payload = buildModalPayload();
+            if (!Object.keys(payload).length) return true;
+            saveSeq++;  // Abrufe, die jetzt unterwegs sind, sind danach veraltet
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-                if (!resp.ok) { console.error('Speichern fehlgeschlagen:', await resp.text()); return; }
+                saveSeq++;  // ebenso Abrufe, die während des Speicherns starteten
+                if (!resp.ok) {
+                    const data = await resp.json().catch(() => ({}));
+                    showToast(data.error || 'Speichern fehlgeschlagen.', { error: true });
+                    // Abgelehnten Kommentar wieder zum Entwurf machen, sonst
+                    // blockiert er jedes weitere Speichern (z.B. der Lösung).
+                    if (modalState && modalState.id === id) {
+                        modalState.kommentare.forEach(c => { if (!c.zeit) c.submit = false; });
+                    }
+                    return false;
+                }
                 const updated = await resp.json();
-                if (!modalState || modalState.id !== id) return;  // Modal inzwischen geschlossen/gewechselt
+                if (!modalState || modalState.id !== id) return true;  // Modal inzwischen geschlossen/gewechselt
                 mergeServerState(updated);
                 const ref = findTicket(id);  // Hintergrund-Liste in Sync halten
                 if (ref) Object.assign(ref, updated);
+                return true;
             } catch (e) {
+                showToast('Speichern fehlgeschlagen. Bitte Verbindung prüfen.', { error: true });
                 console.error('Error saving modal:', e);
+                return false;
             }
         }
 
@@ -2064,7 +2181,7 @@
                 if (!haveCom.has(c.id)) {
                     modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null,
                                                  autor: c.autor || null, bilder: (c.bilder || []).slice(),
-                                                 extern: !!c.extern });
+                                                 extern: !!c.extern, melder: !!c.melder });
                     comAdded = true;
                 }
             });

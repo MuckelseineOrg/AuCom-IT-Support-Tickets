@@ -74,8 +74,7 @@
         }
 
         .form-group input,
-        .form-group textarea,
-        .form-group select {
+        .form-group textarea {
             width: 100%;
             padding: 10px;
             border: 1px solid #cfcac3;
@@ -88,8 +87,7 @@
         .form-group textarea { min-height: 120px; resize: vertical; }
 
         .form-group input:focus,
-        .form-group textarea:focus,
-        .form-group select:focus {
+        .form-group textarea:focus {
             outline: none;
             border-color: var(--aucom-orange);
         }
@@ -169,16 +167,6 @@
             font-size: 11px; line-height: 18px; cursor: pointer; padding: 0;
         }
 
-        .app-version {
-            position: fixed;
-            bottom: 10px;
-            left: 0;
-            right: 0;
-            text-align: center;
-            color: var(--aucom-grey);
-            font-size: 11px;
-            opacity: 0.6;
-        }
     </style>
 </head>
 <body>
@@ -200,27 +188,20 @@
                 <label for="ansprechpartner">Ansprechpartner (optional)</label>
                 <input type="text" id="ansprechpartner"
                        placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung / Telefon"
-                       maxlength="200">
+                       maxlength="{{ limits.betreff }}">
             </div>
             <div class="form-group">
                 <label for="fehler">Betreff (optional)</label>
                 <input type="text" id="fehler" placeholder="z.B. Drucker offline"
-                       maxlength="200" autofocus>
-            </div>
-            <div class="form-group">
-                <label for="bearbeiter">Bearbeiter (optional)</label>
-                <select id="bearbeiter">
-                    <option value="">Nicht zugewiesen</option>
-                    {% for b in bearbeiter %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
-                </select>
+                       maxlength="{{ limits.betreff }}" autofocus>
             </div>
             <div class="form-group">
                 <label for="message">Ihr Anliegen</label>
                 <textarea id="message" placeholder="z.B. Der Drucker im 1. OG reagiert nicht mehr…"
-                          maxlength="2000"></textarea>
+                          maxlength="{{ limits.nachricht }}"></textarea>
             </div>
             <div class="form-group">
-                <label>Screenshots (optional, max. 5 Bilder à 5 MB)</label>
+                <label>Screenshots (optional, max. {{ limits.bilder_meldung }} Bilder à {{ limits.bild_mb }} MB)</label>
                 <button type="button" class="btn-secondary" style="width:100%;"
                         onclick="document.getElementById('bilder').click()">
                     📎 Bild auswählen – oder Screenshot mit Strg+V einfügen
@@ -242,10 +223,11 @@
         <div id="successView" class="success hidden">
             <div class="check">✓</div>
             <h1>Vielen Dank!</h1>
-            <p>Ihr Ticket wurde übermittelt. Die IT meldet sich bei Ihnen.</p>
+            <p>Ihr Ticket wurde übermittelt. Unter „Meine Tickets" sehen Sie den Stand und können nachfragen.</p>
             <p id="ticketNrLine" class="ticket-nr-line hidden"></p>
             <div class="actions">
-                <button class="btn" onclick="resetForm()">Weiteres Ticket erstellen</button>
+                <a class="btn" href="/meine">Meine Tickets ansehen</a>
+                <button class="btn-secondary" onclick="resetForm()">Weiteres Ticket erstellen</button>
                 <a class="btn-secondary" href="/">Zur Startseite</a>
             </div>
         </div>
@@ -267,8 +249,8 @@
         function addFiles(list) {
             for (const file of list) {
                 if (!file.type.startsWith('image/')) continue;
-                if (pendingImages.length >= 5) { showError('Maximal 5 Bilder.'); return; }
-                if (file.size > 5 * 1024 * 1024) { showError('Bild zu groß (max. 5 MB).'); return; }
+                if (pendingImages.length >= {{ limits.bilder_meldung }}) { showError('Maximal {{ limits.bilder_meldung }} Bilder.'); return; }
+                if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { showError('Bild zu groß (max. {{ limits.bild_mb }} MB).'); return; }
                 pendingImages.push(file);
             }
             renderImageList();
@@ -315,7 +297,6 @@
             const ansprechpartner = document.getElementById('ansprechpartner').value.trim();
             const fehler = document.getElementById('fehler').value.trim();
             const message = document.getElementById('message').value.trim();
-            const bearbeiter = document.getElementById('bearbeiter').value;
 
             if (!message) {
                 showError('Bitte Ihr Anliegen ausfüllen.');
@@ -329,15 +310,17 @@
                 fd.append('message', message);
                 fd.append('fehler', fehler);
                 fd.append('ansprechpartner', ansprechpartner);
-                fd.append('bearbeiter', bearbeiter);
                 pendingImages.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
                 const response = await fetch('/api/mitarbeiter/tickets', {
                     method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    redirect: 'manual',  // Login-Umleitung nicht verfolgen
                     body: fd
                 });
-                if (response.status === 401) {
-                    // Anmeldung abgelaufen -> Seite neu laden (Easy Auth meldet neu an)
-                    window.location.href = '/mitarbeiter';
+                if (response.status === 401 || response.type === 'opaqueredirect') {
+                    // Anmeldung abgelaufen. Nicht neu laden, sonst ist der Text weg.
+                    showError('Ihre Anmeldung ist abgelaufen. Bitte die Startseite in einem neuen Tab öffnen, anmelden und hier erneut senden. Ihre Eingaben bleiben erhalten.');
+                    btn.disabled = false;
                     return;
                 }
                 const data = await response.json().catch(() => ({}));
@@ -365,7 +348,6 @@
             document.getElementById('ansprechpartner').value = '';
             document.getElementById('fehler').value = '';
             document.getElementById('message').value = '';
-            document.getElementById('bearbeiter').value = '';
             pendingImages = [];
             renderImageList();
             hideError();
@@ -375,6 +357,5 @@
             document.getElementById('fehler').focus();
         }
     </script>
-    <div class="app-version">Version {{ app_version }}</div>
 </body>
 </html>

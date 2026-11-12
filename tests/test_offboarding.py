@@ -6,6 +6,9 @@ import pytest
 
 import db
 import dev
+import boarding
+import jobs
+import core
 
 
 # --- Phase 1: Persistenz ---
@@ -42,7 +45,7 @@ def test_create_case_seeds_tasks_from_template(client):
     assert entry["name"] == "Max Muster"
     assert entry["status"] == "Offen"
     assert entry["geloest_am"] is None
-    assert len(entry["tasks"]) == len(dev.get_offboarding_vorlage())
+    assert len(entry["tasks"]) == len(boarding.get_offboarding_vorlage())
     assert entry["tasks"][0]["erledigt"] is False
     assert "ansprechpartner" not in entry["tasks"][0]
     assert "deadline" not in entry["tasks"][0]
@@ -124,7 +127,7 @@ def test_vorlage_get_returns_default(client):
 def test_vorlage_save_valid(client):
     r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE})
     assert r.status_code == 200
-    assert dev.get_offboarding_vorlage()[0]["titel"] == "Test-Task"
+    assert boarding.get_offboarding_vorlage()[0]["titel"] == "Test-Task"
 
 
 def test_saved_vorlage_drives_new_case(client):
@@ -144,10 +147,8 @@ def test_vorlage_task_without_titel_rejected(client):
     assert client.put("/api/offboarding/vorlage", json={"tasks": bad}).status_code == 400
 
 
-def test_vorlage_put_requires_admin(client, monkeypatch):
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset({"admin@aucom.com"}))
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({"team@aucom.com"}))
+def test_vorlage_put_requires_admin(client, prod_mode):
+    prod_mode(admins=["admin@aucom.com"], team=["team@aucom.com"])
     P = "X-MS-CLIENT-PRINCIPAL-NAME"
     # Team member (non-admin) is denied
     r = client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},
@@ -178,7 +179,7 @@ def test_onboarding_geloest_am_set_and_cleared(client):
 
 def _resolve_offboarding_days_ago(case_id, days):
     old = (datetime.now() - timedelta(days=days)).isoformat()
-    with dev._data_lock:
+    with core._data_lock:
         items = db.get_offboardings()
         me = next(o for o in items if o["id"] == case_id)
         for t in me["tasks"]:
@@ -193,7 +194,7 @@ def test_sweep_moves_old_resolved_offboarding(client):
     _resolve_offboarding_days_ago(old_id, 91)
     fresh_id = _new_case(client).get_json()["id"]  # bleibt Offen
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     live_ids = {o["id"] for o in db.get_offboardings()}
     assert old_id not in live_ids
@@ -216,7 +217,65 @@ def test_dashboard_has_offboarding_tile_not_type_counters(client):
 def test_archive_api_lists_swept_offboarding(client):
     old_id = _new_case(client).get_json()["id"]
     _resolve_offboarding_days_ago(old_id, 91)
-    dev.run_sweep()
+    jobs.run_sweep()
     r = client.get("/api/offboarding/archiv")
     assert r.status_code == 200
     assert any(o["id"] == old_id for o in r.get_json())
+
+
+# --- Falsche JSON-Typen ergeben 400 statt 500 (D9) ---
+
+import pytest
+
+
+@pytest.mark.parametrize("body", [{"name": 5}, {"name": ["x"]},
+                                  {"name": "Max", "austrittsdatum": 5},
+                                  {"name": "Max", "notiz": 5}])
+def test_offboarding_anlegen_mit_falschem_typ_ergibt_400(client, body):
+    assert client.post("/api/offboarding", json=body).status_code == 400
+
+
+@pytest.mark.parametrize("body", [{"name": 5}, {"austrittsdatum": 5}, {"notiz": 5}])
+def test_offboarding_aendern_mit_falschem_typ_ergibt_400(client, body):
+    oid = client.post("/api/offboarding", json={"name": "Typ Test"}).get_json()["id"]
+    assert client.patch(f"/api/offboarding/{oid}", json=body).status_code == 400
+
+
+# --- Nur geaenderte Aufgaben speichern (F4) ---
+
+def _tasks(case_id):
+    return next(o for o in dev.db.get_offboardings() if o["id"] == case_id)["tasks"]
+
+
+def test_unveraenderte_aufgaben_bleiben_unberuehrt(client):
+    body = _new_case(client).get_json()
+    vorher = _tasks(body["id"])
+    assert any(t["notiz"] for t in vorher)          # Vorlage bringt Notizen mit
+    aenderung = [None] * len(vorher)
+    aenderung[0] = {"erledigt": True}
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": aenderung})
+    assert r.status_code == 200
+    nachher = _tasks(body["id"])
+    assert nachher[0]["erledigt"] is True
+    assert nachher[0]["notiz"] == vorher[0]["notiz"]  # nicht mitgesendet, bleibt
+    assert nachher[1:] == vorher[1:]
+
+
+def test_zwei_bearbeiter_ueberschreiben_sich_nicht(client):
+    """A hakt Aufgabe 0 ab, B (mit aelterem Stand) schreibt eine Notiz an
+    Aufgabe 1. Beide Aenderungen muessen stehen bleiben."""
+    body = _new_case(client).get_json()
+    n = len(_tasks(body["id"]))
+    von_a = [{"erledigt": True}] + [None] * (n - 1)
+    von_b = [None, {"notiz": "Postfach umgewandelt"}] + [None] * (n - 2)
+    assert client.patch(f"/api/offboarding/{body['id']}", json={"tasks": von_a}).status_code == 200
+    assert client.patch(f"/api/offboarding/{body['id']}", json={"tasks": von_b}).status_code == 200
+    tasks = _tasks(body["id"])
+    assert tasks[0]["erledigt"] is True
+    assert tasks[1]["notiz"] == "Postfach umgewandelt"
+
+
+def test_aufgabenliste_falscher_laenge_bleibt_abgelehnt(client):
+    body = _new_case(client).get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": [None]})
+    assert r.status_code == 400

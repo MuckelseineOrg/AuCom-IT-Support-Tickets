@@ -29,6 +29,7 @@
         .row:hover { border-left-color:var(--aucom-grey); }
         .row .betreff { font-weight:700; }
         .row .meta { color:var(--aucom-grey); font-size:12px; margin-top:3px; }
+        .row .antwort { color:var(--aucom-orange); font-weight:700; }
         .empty { color:var(--aucom-grey); text-align:center; padding:40px 0; }
         .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.45);
                    display:none; align-items:center; justify-content:center; padding:20px; }
@@ -59,8 +60,6 @@
                 border-radius:4px; font-family:inherit; font-size:14px; margin-top:6px; box-sizing:border-box; }
         .send { margin-top:8px; background:var(--aucom-orange); color:#fff; border:none;
                 border-radius:4px; padding:8px 14px; cursor:pointer; font-family:inherit; }
-        .app-version { text-align:center; color:var(--aucom-grey); font-size:11px;
-                       opacity:.6; margin-top:24px; }
     </style>
 </head>
 <body>
@@ -75,7 +74,6 @@
     <div class="overlay" id="overlay" onclick="if(event.target===this) closeDetail()">
         <div class="dialog" id="dialog"></div>
     </div>
-    <footer class="app-version">Version {{ app_version }}</footer>
     <script src="/static/js/common.js"></script>
     <script>
         let TICKETS = [];
@@ -91,8 +89,12 @@
             for(const t of TICKETS){
                 const row=document.createElement('div'); row.className='row';
                 row.onclick=()=>openDetail(t.id);
+                // Letzte Nachricht im Verlauf stammt von der IT: der Melder ist dran.
+                const last=(t.kommentare||[]).slice(-1)[0];
+                const antwort=last&&!last.mine
+                    ? ` · <span class="antwort">Antwort der IT${last.zeit?' vom '+escapeHtml(fmtStamp(last.zeit)):''}</span>` : '';
                 row.innerHTML=`<div class="betreff">${Number.isInteger(t.nr)?'#'+t.nr+' · ':''}${escapeHtml(t.fehler||'')}</div>
-                    <div class="meta">${escapeHtml(t.status||'')} · ${escapeHtml(fmtStamp(t.datum))}</div>`;
+                    <div class="meta">${escapeHtml(t.status||'')} · ${escapeHtml(fmtStamp(t.datum))}${antwort}</div>`;
                 box.appendChild(row);
             }
         }
@@ -117,7 +119,7 @@
                 ${t.loesung?`<h3>Lösung</h3><div class="loesung">${escapeHtml(t.loesung)}</div>`:''}
                 <h3>Verlauf</h3>${comments}
                 <h3>Kommentar hinzufügen</h3>
-                <textarea class="cbox" id="newComment" maxlength="2000"
+                <textarea class="cbox" id="newComment" maxlength="{{ limits.kommentar }}"
                           placeholder="Rückmeldung an die IT… (Enter sendet, Shift+Enter = neue Zeile)"
                           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendComment('${escapeHtml(t.id)}');}"></textarea>
                 <button class="send" onclick="sendComment('${escapeHtml(t.id)}')">Senden</button>`;
@@ -125,21 +127,33 @@
         }
         function closeDetail(){ document.getElementById('overlay').classList.remove('open'); }
         document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDetail(); });
+        let sending=false;  // gehaltene Enter-Taste sendet sonst mehrfach
         async function sendComment(id){
             const el=document.getElementById('newComment');
-            const text=(el.value||'').trim(); if(!text) return;
-            const r=await apiFetch('/api/meine/tickets/'+encodeURIComponent(id)+'/kommentar',
-                {method:'POST', headers:{'Content-Type':'application/json'},
-                 body:JSON.stringify({text})});
-            if(r.ok){ await load(); openDetail(id); }
-            else { alert('Konnte nicht senden.'); }
+            const text=(el.value||'').trim(); if(!text||sending) return;
+            sending=true;
+            try{
+                const r=await apiFetch('/api/meine/tickets/'+encodeURIComponent(id)+'/kommentar',
+                    {method:'POST', headers:{'Content-Type':'application/json'},
+                     body:JSON.stringify({text})});
+                if(r.ok){ await load(); openDetail(id); }
+                else {
+                    const d=await r.json().catch(()=>({}));
+                    alert(d.error||'Konnte nicht senden.');
+                }
+            } catch(e){ alert('Konnte nicht senden. Bitte Verbindung prüfen.'); }
+            finally{ sending=false; }
         }
         async function load(){
-            try{ const r=await apiFetch('/api/meine/tickets'); TICKETS=r.ok?await r.json():[]; }
-            catch(e){ TICKETS=[]; }
+            const data=await loadJson('/api/meine/tickets','list');
+            if(data===null) return;
+            TICKETS=data;
             render();
         }
         load();
+        // Antworten der IT ohne Neuladen anzeigen. Nicht bei offenem Dialog,
+        // sonst ginge ein getippter Kommentar verloren.
+        setInterval(()=>{ if(!document.getElementById('overlay').classList.contains('open')) load(); }, 30000);
     </script>
 </body>
 </html>

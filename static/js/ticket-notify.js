@@ -85,12 +85,15 @@
             let response;
             try {
                 response = await fetch('/api/tickets?bucket=alle', {
-                    headers: { 'Accept': 'application/json' }
+                    headers: { 'Accept': 'application/json',
+                               'X-Requested-With': 'XMLHttpRequest' },
+                    redirect: 'manual'  // Login-Umleitung nicht verfolgen
                 });
             } catch (error) {
                 return;  // Netzwerkfehler – nächstes Intervall versucht es erneut
             }
-            if (response.status === 401) { stopped = true; return; }
+            // Anmeldung abgelaufen (401 oder Umleitung zum Login)
+            if (response.status === 401 || response.type === 'opaqueredirect') { stopped = true; return; }
             if (!response.ok) return;
 
             let grouped;

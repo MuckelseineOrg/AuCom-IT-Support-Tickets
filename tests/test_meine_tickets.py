@@ -1,5 +1,8 @@
 """Tests fuer die Melder-Selfservice-Ansicht (/api/meine/*)."""
-import dev
+import tickets as tickets_mod
+import notify
+import auth
+import core
 import db
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
@@ -7,17 +10,17 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
 
 def _own(client, message="Mein Anliegen"):
     """Ticket, das im Dev-Modus dem 'Melder' (reporter_name()=='lokal') gehoert."""
-    with dev.app.test_request_context():
-        return dev.add_ticket("lokal", message)
+    with core.app.test_request_context():
+        return tickets_mod.add_ticket("lokal", message)
 
 
 def _foreign():
-    with dev.app.test_request_context():
-        return dev.add_ticket("Fremd", "Fremdes Ticket")
+    with core.app.test_request_context():
+        return tickets_mod.add_ticket("Fremd", "Fremdes Ticket")
 
 
 def _set(ticket_id, **fields):
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         me = next(x for x in tickets if x["id"] == ticket_id)
         me.update(fields)
@@ -140,16 +143,149 @@ def test_melder_kommentar_leer_400(client):
 def test_melder_kommentar_zu_lang_400(client):
     t = _own(client)
     r = client.post(f"/api/meine/tickets/{t['id']}/kommentar",
-                    json={"text": "x" * (dev.MAX_COMMENT_LEN + 1)})
+                    json={"text": "x" * (tickets_mod.MAX_COMMENT_LEN + 1)})
     assert r.status_code == 400
 
 
 # --- Teams-Benachrichtigung ---
 
 def test_comment_payload_mentions_assignee(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@x"})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@x"})
     ticket = {"nr": 7, "bearbeiter": "Moritz", "mitbearbeiter": [],
               "fehler": "B", "nutzer": "lokal"}
-    payload = dev._comment_teams_payload(ticket, "neue Info", None)
+    payload = notify._comment_teams_payload(ticket, "neue Info", None)
     entities = payload["attachments"][0]["content"].get("msteams", {}).get("entities", [])
     assert {e["mentioned"]["name"] for e in entities} == {"Moritz"}
+
+
+# --- Besitz ueber das Konto (UPN), nicht ueber den Anzeigenamen (I1) ---
+
+P = "X-MS-CLIENT-PRINCIPAL-NAME"
+
+
+def _hdr(upn, name=None):
+    import base64
+    import json
+    h = {P: upn}
+    if name:
+        claims = {"claims": [{"typ": "name", "val": name}]}
+        h["X-MS-CLIENT-PRINCIPAL"] = base64.b64encode(
+            json.dumps(claims).encode()).decode()
+    return h
+
+
+def _report(client, headers, **extra):
+    r = client.post("/api/mitarbeiter/tickets", headers=headers,
+                    json={"message": "Mein Anliegen", **extra})
+    assert r.status_code == 201
+    return r.get_json()["id"]
+
+
+def _mine(client, headers=None):
+    return {t["id"]: t for t in
+            client.get("/api/meine/tickets", headers=headers or {}).get_json()}
+
+
+def test_namensvetter_sieht_fremdes_ticket_nicht(client, prod_mode):
+    prod_mode()
+    a = _hdr("max.mustermann@aucom.com", "Max Mustermann")
+    b = _hdr("max.mustermann2@aucom.com", "Max Mustermann")
+    tid = _report(client, a)
+    assert tid in _mine(client, a)
+    assert tid not in _mine(client, b)
+    r = client.post(f"/api/meine/tickets/{tid}/kommentar",
+                    json={"text": "fremd"}, headers=b)
+    assert r.status_code == 404
+
+
+def test_eigenes_ticket_bleibt_sichtbar_wenn_der_anzeigename_wechselt(client, prod_mode):
+    prod_mode()
+    tid = _report(client, _hdr("eva.beispiel@aucom.com"))  # ohne Claims-Header
+    spaeter = _hdr("Eva.Beispiel@aucom.com", "Eva Beispiel-Neu")
+    assert tid in _mine(client, spaeter)
+
+
+def test_altbestand_ohne_upn_gehoert_weiter_dem_anzeigenamen(client, prod_mode):
+    prod_mode()
+    with core.app.test_request_context():
+        t = tickets_mod.add_ticket("Max Mustermann", "Altes Ticket ohne UPN")
+    assert t["id"] in _mine(client, _hdr("max.mustermann@aucom.com", "Max Mustermann"))
+
+
+# --- Loesung fuer den Melder erst bei "Erledigt" (W11) ---
+
+def test_melder_sieht_loesung_erst_bei_erledigt(client):
+    t = _own(client)
+    _set(t["id"], loesung="Entwurf: evtl. Geraet tauschen")
+    assert _mine(client)[t["id"]]["loesung"] == ""
+    _set(t["id"], status="Erledigt")
+    assert _mine(client)[t["id"]]["loesung"] == "Entwurf: evtl. Geraet tauschen"
+
+
+# --- Melder weist keinen Bearbeiter zu (I6) ---
+
+def test_melder_kann_keinen_bearbeiter_setzen(client):
+    tid = _report(client, None, bearbeiter=auth.ASSIGNEES[0])
+    ticket = next(t for t in db.get_tickets() if t["id"] == tid)
+    assert ticket["bearbeiter"] == ""
+
+
+def test_meldeformular_hat_keine_bearbeiter_auswahl(client):
+    assert b'id="bearbeiter"' not in client.get("/mitarbeiter").data
+
+
+# --- Dialog Melder <-> IT: Kennzeichen im Dashboard und Benachrichtigungen ---
+
+def _board(client):
+    return {t["id"]: t for day in client.get("/api/tickets").get_json().values()
+            for t in day}
+
+
+def _team_comment(client, ticket_id, cid, extern):
+    r = client.patch(f"/api/tickets/{ticket_id}", json={
+        "kommentare": [{"id": cid, "text": "Antwort", "extern": extern}]})
+    assert r.status_code == 200
+
+
+def _ask(client, ticket_id):
+    r = client.post(f"/api/meine/tickets/{ticket_id}/kommentar",
+                    json={"text": "Gibt es Neuigkeiten?"})
+    assert r.status_code == 201
+
+
+def test_melder_kommentar_markiert_ticket_als_wartend(client):
+    t = _own(client)
+    assert _board(client)[t["id"]]["melder_wartet"] is False
+    _ask(client, t["id"])
+    assert _board(client)[t["id"]]["melder_wartet"] is True
+
+
+def test_nur_eine_sichtbare_antwort_beendet_das_warten(client):
+    t = _own(client)
+    _ask(client, t["id"])
+    _team_comment(client, t["id"], "intern-1", extern=False)
+    assert _board(client)[t["id"]]["melder_wartet"] is True
+    _team_comment(client, t["id"], "extern-1", extern=True)
+    assert _board(client)[t["id"]]["melder_wartet"] is False
+
+
+def test_melder_kommentar_benachrichtigt_bearbeiter_per_mail(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    t = _own(client)
+    _ask(client, t["id"])
+    assert calls == ["melder_kommentar"]
+
+
+def test_sichtbare_antwort_benachrichtigt_melder_per_mail(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    t = _own(client)
+    _team_comment(client, t["id"], "intern-1", extern=False)
+    assert calls == []
+    _team_comment(client, t["id"], "extern-1", extern=True)
+    assert calls == ["antwort"]
+
+
+def test_bestaetigung_verweist_auf_meine_tickets(client):
+    assert b'href="/meine"' in client.get("/mitarbeiter").data

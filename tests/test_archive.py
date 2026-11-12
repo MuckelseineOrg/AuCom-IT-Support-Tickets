@@ -2,12 +2,14 @@
 from datetime import datetime, timedelta
 
 import db
-import dev
+import jobs
+import tickets as tickets_mod
+import core
 
 
 def _make_ticket():
-    with dev.app.test_request_context():
-        return dev.add_ticket("Tester", "Archiv-Testticket")
+    with core.app.test_request_context():
+        return tickets_mod.add_ticket("Tester", "Archiv-Testticket")
 
 
 def test_geloest_am_set_on_resolve_and_cleared_on_reopen(client):
@@ -23,22 +25,6 @@ def test_geloest_am_set_on_resolve_and_cleared_on_reopen(client):
 
     resp = client.patch(f"/api/tickets/{t['id']}", json={"status": "Offen"})
     assert resp.get_json()["geloest_am"] is None
-
-
-def test_backfill_stamps_legacy_archived_tickets():
-    t = _make_ticket()
-    with dev._data_lock:
-        tickets = db.get_tickets()
-        me = next(x for x in tickets if x["id"] == t["id"])
-        me["status"] = "Erledigt"
-        me.pop("geloest_am", None)
-        db.save_tickets(tickets)
-
-    dev._backfill_geloest_am()
-
-    with dev._data_lock:
-        me = next(x for x in db.get_tickets() if x["id"] == t["id"])
-    assert me["geloest_am"]
 
 
 def test_copy_to_archive_is_idempotent_and_takes_attachments():
@@ -69,7 +55,7 @@ def _resolve_days_ago(client, ticket, days):
     client.patch(f"/api/tickets/{ticket['id']}",
                  json={"status": "Erledigt", "loesung": "erledigt"})
     old = (datetime.now() - timedelta(days=days)).isoformat()
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         me = next(x for x in tickets if x["id"] == ticket["id"])
         me["geloest_am"] = old
@@ -84,9 +70,9 @@ def test_sweep_moves_only_old_resolved_tickets(client):
                  json={"status": "Erledigt", "loesung": "erledigt"})
     open_t = _make_ticket()
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
-    with dev._data_lock:
+    with core._data_lock:
         live_ids = {t["id"] for t in db.get_tickets()}
     assert old_t["id"] not in live_ids
     assert fresh_t["id"] in live_ids
@@ -102,7 +88,7 @@ def test_sweep_takes_attachments_along(client):
                           "zeit": datetime.now().isoformat(), "data": b"xyz"})
     _resolve_days_ago(client, t, 91)
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     assert db.get_attachment("sweep-att") is None  # aus Live-DB entfernt
     assert db.get_archive_attachment("sweep-att")["data"] == b"xyz"
@@ -120,16 +106,40 @@ def test_sweep_removes_orphan_attachments(client):
                           "mime": "image/png", "size": 3,
                           "zeit": datetime.now().isoformat(), "data": b"f"})
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     assert db.get_attachment("orphan") is None      # alt + unreferenziert
     assert db.get_attachment("frisch") is not None  # Karenzzeit
 
 
+def test_sweep_removes_old_uploads_without_comment(client):
+    """Ein Upload ohne Kommentar-Bezug, auf den nichts verweist, blieb frueher
+    fuer immer liegen."""
+    t = _make_ticket()
+    old = (datetime.now() - timedelta(hours=48)).isoformat()
+    db.insert_attachment({"id": "lose", "ticket_id": t["id"],
+                          "kommentar_id": None, "filename": "l.png",
+                          "mime": "image/png", "size": 3, "zeit": old,
+                          "data": b"l"})
+    db.insert_attachment({"id": "meldung", "ticket_id": t["id"],
+                          "kommentar_id": None, "filename": "m.png",
+                          "mime": "image/png", "size": 3, "zeit": old,
+                          "data": b"m"})
+    with core._data_lock:
+        tickets = db.get_tickets()
+        next(x for x in tickets if x["id"] == t["id"])["bilder"] = ["meldung"]
+        db.save_tickets(tickets)
+
+    jobs.run_sweep()
+
+    assert db.get_attachment("lose") is None         # nichts verweist darauf
+    assert db.get_attachment("meldung") is not None  # Screenshot der Meldung
+
+
 def test_daily_sweep_runs_once_per_day(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "run_sweep", lambda: calls.append(1))
-    monkeypatch.setattr(dev, "_last_sweep_date", None)
+    monkeypatch.setattr(jobs, "run_sweep", lambda: calls.append(1))
+    monkeypatch.setattr(jobs, "_last_sweep_date", None)
     db.set_kv("last_sweep", "2000-01-01")
 
     client.get("/")
@@ -152,10 +162,8 @@ def test_archiv_bucket_zeigt_nur_nicht_loesbar(client):
     assert erledigt["id"] not in ids
 
 
-def test_langzeitarchiv_requires_team(client, monkeypatch):
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset())
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({"team@aucom.com"}))
+def test_langzeitarchiv_requires_team(client, prod_mode):
+    prod_mode(team=["team@aucom.com"])
     hdr = {"X-MS-CLIENT-PRINCIPAL-NAME": "fremd@aucom.com"}
     assert client.get("/api/archiv/tickets", headers=hdr).status_code == 403
     ok = {"X-MS-CLIENT-PRINCIPAL-NAME": "team@aucom.com"}
@@ -169,7 +177,7 @@ def test_archive_api_and_image(client):
                           "mime": "image/png", "size": 3,
                           "zeit": datetime.now().isoformat(), "data": b"la"})
     _resolve_days_ago(client, t, 91)
-    dev.run_sweep()
+    jobs.run_sweep()
 
     grouped = client.get("/api/archiv/tickets").get_json()
     all_ids = [x["id"] for lst in grouped.values() for x in lst]
@@ -182,3 +190,94 @@ def test_archive_api_and_image(client):
     page = client.get("/langzeitarchiv")
     assert page.status_code == 200
     assert "Langzeitarchiv" in page.get_data(as_text=True)
+
+
+# --- Sweep-Robustheit (W5, D6) ---
+
+def _aged_solved(client, loesung):
+    """Erledigtes Ticket, dessen Loesungsdatum jenseits der Sweep-Frist liegt."""
+    t = _make_ticket()
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"status": "Erledigt", "loesung": loesung})
+    alt = (datetime.now() - timedelta(days=jobs.SWEEP_AFTER_DAYS + 1)).isoformat()
+    with core._data_lock:
+        tickets = db.get_tickets()
+        next(x for x in tickets if x["id"] == t["id"])["geloest_am"] = alt
+        db.save_tickets(tickets)
+    return t
+
+
+def test_copy_to_archive_ersetzt_die_vorhandene_fassung():
+    """Nach einem abgebrochenen Sweep liegt eine alte Kopie im Archiv. Der
+    naechste Lauf muss sie durch die aktuelle Live-Fassung ersetzen."""
+    t = _make_ticket()
+    db.copy_to_archive([{**t, "loesung": "v1 falsch"}])
+    db.copy_to_archive([{**t, "loesung": "v2 korrigiert"}])
+    rows = [x for x in db.get_archive_tickets() if x["id"] == t["id"]]
+    assert [r["loesung"] for r in rows] == ["v2 korrigiert"]
+
+
+def test_sweep_fehler_laesst_ticket_und_bilder_live(client, monkeypatch):
+    t = _aged_solved(client, "sweepfehler")
+    db.insert_attachment({"id": "sf-att", "ticket_id": t["id"],
+                          "kommentar_id": None, "filename": "s.png",
+                          "mime": "image/png", "size": 1,
+                          "zeit": datetime.now().isoformat(), "data": b"x"})
+
+    def kaputt(*args, **kwargs):
+        raise RuntimeError("database is locked")
+    monkeypatch.setattr(db, "save_tickets", kaputt)
+    try:
+        jobs.run_sweep()
+    except RuntimeError:
+        pass
+    monkeypatch.undo()
+
+    assert any(x["id"] == t["id"] for x in db.get_tickets())
+    assert db.get_attachment("sf-att") is not None
+
+
+def test_daily_sweep_fehler_wird_protokolliert_und_wiederholt(client, monkeypatch):
+    calls = []
+
+    def kaputt():
+        calls.append(1)
+        raise RuntimeError("database is locked")
+    monkeypatch.setattr(jobs, "run_sweep", kaputt)
+    monkeypatch.setattr(jobs, "_last_sweep_date", None)
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)
+    db.set_kv("last_sweep", "2000-01-01")
+
+    assert client.get("/").status_code == 200        # Request scheitert nicht
+    assert db.get_kv("last_sweep") == "2000-01-01"   # nicht als erledigt markiert
+    assert any(e["aktion"] == "Langzeitarchiv" and "fehlgeschlagen" in e["details"]
+               for e in db.get_audit())
+
+    client.get("/")                                  # Pause statt Dauerfeuer
+    assert len(calls) == 1
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)  # Pause vorbei
+    client.get("/")
+    assert len(calls) == 2
+
+
+def test_erinnerung_laeuft_im_hintergrund(client, monkeypatch):
+    """Der erste Request des Tages wartet nicht auf die Webhooks."""
+    import threading
+    done, seen = threading.Event(), {}
+
+    def fake(base_url=None):
+        seen["thread"] = threading.current_thread()
+        seen["base_url"] = base_url
+        done.set()
+        return []
+    monkeypatch.setattr(jobs, "notify_overdue", fake)
+    monkeypatch.setattr(jobs, "run_sweep", lambda: None)
+    monkeypatch.setattr(jobs, "_last_sweep_date", None)
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)
+    db.set_kv("last_sweep", "2000-01-01")
+
+    client.get("/")
+
+    assert done.wait(2)
+    assert seen["thread"] is not threading.main_thread()
+    assert seen["base_url"]

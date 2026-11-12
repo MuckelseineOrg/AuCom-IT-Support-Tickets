@@ -5,8 +5,8 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-11-12 · Arbeits-Branch `technische-ueberarbeitung` (gepusht,
-Entwurfs-PR #18 nach `main`, `tests.yml` grün) · zuletzt: Moritz (mit Claude)
+**Stand:** 2026-11-12 · `main` enthält die technische Überarbeitung
+(PR #18 gemergt und deployt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
@@ -19,9 +19,13 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 45 Commits über `main` und ist seit dem
-  12.11. auf GitHub (der letzte Commit, ein Skriptfehler auf `/archiv`, ist
-  noch nicht gepusht). 466 Tests, alle grün, auch im ersten Lauf von `tests.yml`
+- **Seit dem 12.11. enthält `main` auch die technische Überarbeitung.** Pull
+  Request #18 ist als Merge-Commit `db40e98` gemergt, die 46 Einzel-Commits
+  bleiben erhalten. Der Deploy-Workflow lief erfolgreich durch. Ob die App in
+  der Produktion gestartet ist, muss noch jemand durch Öffnen der Seite
+  bestätigen, von außen ist das wegen der Anmeldung nicht zu sehen.
+- `technische-ueberarbeitung` ist vollständig in `main` gemergt und liegt
+  nicht mehr vor `main`. 466 Tests, alle grün, auch im ersten Lauf von `tests.yml`
   (Python 3.12, Ubuntu). Die Versionsnummer steht nur noch unten auf der
   Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
@@ -185,10 +189,12 @@ hat am 12.11. bestätigt, dass beide stimmen.
      im Feld `anlass`, und darf er an beliebige Konten im Tenant senden? Bei
      `antwort` ist der Melder der Empfänger. Einzelheiten stehen in
      `DEPLOY-AZURE.md` auf dem Arbeits-Branch.
-3. **Pull Request #18** (Entwurf) von `technische-ueberarbeitung` nach `main`
-   ist angelegt, die Tests sind grün. Der Klicktest ist erledigt (Punkt 1).
-   Offen sind der Push des letzten Commits, „Ready for review" und der
-   Merge. Der Merge deployt in die Produktion und braucht Moritz' Okay.
+3. **Pull Request #18 ist gemergt und deployt** (12.11.). Als Nächstes bitte
+   die App in der Produktion öffnen und prüfen, dass sie startet und die
+   Tickets da sind. Zeigt sie „Application Error", fehlt `DATA_DIR` oder
+   `REQUIRE_LOGIN` hat einen falschen Wert (siehe oben). Für neue Arbeit
+   einen frischen Arbeits-Branch von `main` anlegen oder
+   `technische-ueberarbeitung` weiterverwenden, der Branch besteht noch.
 4. **Phase 5 abschließen:** Basis-Template mit gemeinsamen CSS- und
    JS-Helfern und ein gemeinsamer Dialog. Beides ändert das Aussehen jeder
    Seite und braucht einen Blick im Browser, deshalb erst nach dem Klicktest.

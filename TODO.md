@@ -8,6 +8,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 ## Offen
 
 - [ ] **Technische Überarbeitung** *(läuft seit 2026-11-12)*
+  - Stand 2026-11-12: Phasen 1 bis 4 und die erledigten Teile der Phasen 5
+    und 6 sind mit Pull Request #18 in `main` und deployt.
   - Audit von `main` (v1.4.1) mit 55 Befunden. Befunde, Belege und Plan:
     `docs/superpowers/plans/2026-11-12-technische-ueberarbeitung.md` auf Branch
     `technische-ueberarbeitung`. Entscheidungen dazu stehen im
@@ -19,39 +21,37 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     abgelaufene Sitzung).
   - [x] **Phase 1, Sicherheitsnetz:** 135 neue Tests (Seiten je Rolle,
     Vertrag der Wissensdatenbank, Dialog-Logik), Prod-Fixture zentral.
-    *(im Arbeits-Branch, noch nicht gemergt)*
+    *(in `main` seit PR #18)*
   - [x] **Phase 2, Fehler, die Wissen oder Daten kosten:** Lösung nicht mehr
     leerbar; Dialog sendet nur Änderungen, zeigt Fehler und speichert beim
     Schließen; Besitz über das Konto in „Meine Tickets"; Lösung für Melder
     erst bei „Erledigt"; Bearbeiter-Auswahl im Meldeformular entfernt; Sweep
     und Tagesjob robust; Startprüfungen; Session-Konfiguration entfernt.
-    *(im Arbeits-Branch, noch nicht gemergt; Klicktest des Dialogs im Browser
-    steht aus)*
+    *(in `main` seit PR #18)*
   - [x] **Phase 3, Wissensdatenbank:** Stichwortsuche über einzelne Wörter
     mit Rangfolge, Vorschläge „ähnliche gelöste Tickets" im Ticket-Dialog,
     Lösung nachträglich korrigieren, Ticket wieder öffnen, Archiveinträge für
     Admins änder- und löschbar, Antwort auf 50 Einträge begrenzt, Betreff aus
-    der ersten Zeile. *(im Arbeits-Branch, noch nicht gemergt; Klicktest im
-    Browser steht aus)*
+    der ersten Zeile. *(in `main` seit PR #18)*
   - [x] **Phase 4, Backend entflechten:** `db.py` mit zeilenweisem Speichern,
     `DATABASE_URL` gestrichen, gemeinsame Helfer (Login, Rollen, Bild-Antwort,
     Teams-Karte, Name je Seite), toter Code entfernt, `dev.py` in sieben
-    Module geteilt. *(im Arbeits-Branch, noch nicht gemergt)*
+    Module geteilt. *(in `main` seit PR #18)*
   - [ ] **Phase 5, Frontend zusammenführen:** erledigt sind die Logik-Punkte
     (Ladefehler sichtbar, Schutz vor Doppelklick, abgelaufene Anmeldung
     erkennen, Grenzwerte vom Server, Offboarding speichert nur Änderungen,
     Onboarding speichert die Feldliste). Offen sind Basis-Template, gemeinsame
-    CSS- und JS-Helfer und ein Dialog. *(im Arbeits-Branch)*
+    CSS- und JS-Helfer und ein Dialog. *(in `main` seit PR #18)*
   - [ ] **Phase 6, Betrieb:** erledigt sind das tägliche Backup beider
     Datenbanken, die Zeitzone in `provision.ps1` und der Protokoll-Filter auf
     dem Server, dazu die Doku-Angleichung (`TODO.md` und `HANDOVER.md` nur
     noch auf `roadmap`). Offen ist der Prüfaufruf nach dem Deploy samt Heben
-    der Abhängigkeiten. *(im Arbeits-Branch, Entwurfs-PR #18)*
+    der Abhängigkeiten. *(in `main` seit PR #18)*
   - Danach folgt die inhaltliche Runde (Begriffe, Statusfarben, Qualität der
     Lösungen).
 
 - [x] **Dialog Melder und IT mit Kennzeichen und Benachrichtigungen**
-  *(2026-11-12, im Arbeits-Branch, noch nicht gemergt)*
+  *(2026-11-12, in `main` seit PR #18)*
   - Ein Kommentar des Melders unter „Meine Tickets" markiert die Ticketkarte
     als „Melder wartet auf Antwort", bis die IT für den Melder sichtbar
     antwortet. Ein offenes Dashboard blendet die neue Rückmeldung ein.

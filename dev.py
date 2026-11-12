@@ -2458,10 +2458,13 @@ def update_ticket(ticket_id):
                 ticket['mitbearbeiter'] = cleaned
                 changes.append("Mitbearbeiter aktualisiert")
 
-        # Knowledge base (v1.0.0): resolving a ticket requires a solution text.
-        # Enforced only on the transition to "Erledigt" (not on unrelated edits
-        # of already-resolved or legacy tickets).
-        if ('status' in data and data['status'] == "Erledigt"
+        # Knowledge base (v1.0.0): a resolved ticket carries a solution text.
+        # Checked against the RESULTING state whenever the request touches
+        # status or loesung - so the solution of a resolved ticket cannot be
+        # blanked afterwards (e.g. by a stale dialog sending loesung=""), while
+        # unrelated edits of legacy resolved tickets without one stay possible.
+        if (ticket.get('status') == "Erledigt"
+                and ('status' in data or 'loesung' in data)
                 and not (ticket.get('loesung') or '').strip()):
             return jsonify({"error": "Für den Status Erledigt ist ein Lösungstext erforderlich."}), 400
 

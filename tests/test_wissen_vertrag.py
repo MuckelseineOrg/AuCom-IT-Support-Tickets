@@ -127,3 +127,38 @@ def test_eintrag_ueberlebt_den_sweep_samt_bild(client):
     assert hit["bilder"] == ["vertrag-att"]
     assert client.get("/api/archiv/bilder/vertrag-att").status_code == 200
     assert client.get("/api/bilder/vertrag-att").status_code == 404
+
+
+# --- Regel "Erledigt hat eine Loesung" gilt am Endzustand (W1, W2) ---
+
+def test_loesung_eines_erledigten_tickets_laesst_sich_nicht_leeren(client):
+    t = _solved(client, "Regel leeren", "leerentest treiber neu installiert")
+    r = client.patch(f"/api/tickets/{t['id']}", json={"loesung": "   "})
+    assert r.status_code == 400
+    assert any(h["id"] == t["id"] for h in _hits(client, "leerentest"))
+
+
+def test_alter_dialogstand_ueberschreibt_die_loesung_nicht(client):
+    """Ein Dialog, der vor dem Loesen geoeffnet wurde, sendet loesung=''."""
+    t = _solved(client, "Regel alter Dialog", "dialogtest zertifikat erneuert")
+    stale = {"fehler": t["fehler"], "deadline": "", "mitbearbeiter": [],
+             "loesung": "", "ruecksprache": {"done": False, "notiz": ""},
+             "schritte": [], "kommentare": []}
+    assert client.patch(f"/api/tickets/{t['id']}", json=stale).status_code == 400
+    hit = next(h for h in _hits(client, "dialogtest") if h["id"] == t["id"])
+    assert hit["loesung"] == "dialogtest zertifikat erneuert"
+
+
+def test_loesung_leeren_geht_zusammen_mit_wiedereroeffnen(client):
+    t = _solved(client, "Regel wieder oeffnen", "wird verworfen")
+    r = client.patch(f"/api/tickets/{t['id']}", json={"loesung": "", "status": "Offen"})
+    assert r.status_code == 200
+    assert r.get_json()["loesung"] == ""
+
+
+def test_altbestand_ohne_loesung_bleibt_bearbeitbar(client):
+    """Vor v1.0.0 erledigte Tickets ohne Loesung: andere Felder aenderbar."""
+    t = _solved(client, "Regel Altbestand", "wird gleich entfernt")
+    _set(t["id"], loesung="")
+    r = client.patch(f"/api/tickets/{t['id']}", json={"prioritaet": "Hoch"})
+    assert r.status_code == 200

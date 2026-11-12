@@ -82,6 +82,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   der Tagesjob nach 24 Stunden ab. Bisher blieben sie liegen.
 - Die Versionsnummer steht nur noch unten auf der Startseite, nicht mehr auf
   jeder Seite.
+- `dev.py` ist in Module geteilt (`core`, `auth`, `notify`, `tickets`, `jobs`,
+  `boarding`, `wissen`). `dev:app` bleibt der Einstieg, am Verhalten ändert
+  sich nichts.
 - Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
   Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
   abgelehnt.

@@ -19,7 +19,7 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 25 Commits über `main`, bisher nur lokal.
+- `technische-ueberarbeitung` liegt 33 Commits über `main`, bisher nur lokal.
   448 Tests, alle grün. Die Versionsnummer steht nur noch unten auf der
   Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
@@ -66,7 +66,7 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
     - Das Langzeitarchiv durchsucht und zeigt die Lösung.
     - Der automatische Betreff ist die erste Zeile der Nachricht. Ein leerer
       Betreff wird abgelehnt.
-  - **Phase 4, Backend entflechten (vier von fünf Schritten):**
+  - **Phase 4, Backend entflechten:**
     - `db.py` hat eine generische Ablage (`_load`, `_store`, `_next_nr`).
       Speichern schreibt nur geänderte Zeilen. `DATABASE_URL` gibt es nicht
       mehr, die App läuft nur mit SQLite.
@@ -77,8 +77,15 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
     - Toter Code ist entfernt (Backfills, Kaskaden-Löschung, zwei
       `db`-Funktionen). Geblieben sind `/gast`, `ASSIGNEE_UPNS` und die
       Lese-Endpunkte für Formular und Vorlage.
-    - Offen ist der Umzug in Module (`core.py`, `auth.py`, `notify.py`,
-      `tickets.py`, `boarding.py`, `wissen.py`, `jobs.py`).
+    - `dev.py` ist in Module geteilt und nur noch der Einstieg (`dev:app`,
+      rund 130 Zeilen). Reihenfolge der Module: `core`, `auth`, `notify`,
+      `tickets`, `jobs`, `boarding`, `wissen`. Ein Modul importiert nur
+      frühere. Routen, Request-Hooks und alle Teams- und Mail-Payloads sind
+      nach jedem Schritt mit dem Ausgangsstand verglichen und identisch.
+    - **Für Tests wichtig:** Einstellungen werden am besitzenden Modul
+      gepatcht (`core.REQUIRE_LOGIN`, `auth.ASSIGNEES`, `notify.notify_email`,
+      `jobs.run_sweep`). `monkeypatch.setattr(dev, ...)` wirkt nicht mehr.
+      Die Tabelle steht in `CLAUDE.md` auf dem Arbeits-Branch.
 - Lokale Testversion: `python -m flask --app dev run --reload`, dann
   http://127.0.0.1:5000. Der Server lädt bei Code-Änderungen selbst neu.
 
@@ -134,11 +141,11 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
      `DEPLOY-AZURE.md` auf dem Arbeits-Branch.
 3. **Arbeits-Branch pushen**, sobald Moritz es freigibt. Erst dann läuft
    `tests.yml` zum ersten Mal. Danach Pull Request nach `main`.
-4. **Phase 4 abschließen:** `dev.py` in Module teilen, der Plan nennt die
-   Grenzen. Der Umzug verschiebt jede Funktion und ändert, wie die Tests auf
-   Modul-Globals zugreifen (`dev.REQUIRE_LOGIN`, `dev.notify_email` und rund
-   20 weitere). Vorher sollte der Branch gepusht, durch `tests.yml` gelaufen
-   und im Browser geprüft sein.
+4. **Phase 5** nach Plan: Frontend zusammenführen. Das Basis-Template und
+   der gemeinsame Dialog ändern das Aussehen jeder Seite und brauchen einen
+   Blick im Browser. Die Logik-Punkte (Fehler beim Laden anzeigen, Schutz vor
+   Doppelklick, Offboarding speichert nur Änderungen) lassen sich vorab
+   erledigen.
 5. Seit dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` mit
    Stand 27.07. auf `main`. Sie werden mit der Doku-Angleichung (Phase 6)
    entfernt, samt Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.

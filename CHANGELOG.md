@@ -115,6 +115,8 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   abgelehnt.
 
 ### Entfernt
+- `TODO.md` und `HANDOVER.md` aus den Code-Branches. Beide liegen nur noch
+  auf `roadmap`, der Changelog bleibt beim Code.
 - `DATABASE_URL`. Die App läuft nur mit SQLite, PostgreSQL und Azure SQL
   haben nie funktioniert (alle Lesefunktionen sortieren nach `rowid`).
 - Bearbeiter-Auswahl im Meldeformular. Zuweisen kann nur noch das Team.

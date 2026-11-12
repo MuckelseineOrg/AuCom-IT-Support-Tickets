@@ -100,11 +100,14 @@ Grundsätze für jede Arbeit an diesem Code (gelten für alle Beiträge).
 
 ## Arbeitsregeln
 
-- **[TODO.md](TODO.md) beachten** — dort stehen offene Aufgaben und Ideen. Vor
-  der Arbeit reinschauen; Umgesetztes direkt abhaken.
-- **[HANDOVER.md](HANDOVER.md) pflegen** — am Ende jeder Arbeitssitzung das
-  Handover aktualisieren (aktueller Stand + nächste Schritte), in place und
-  egal wer gearbeitet hat, damit die/der andere nahtlos weitermachen kann.
+- **`TODO.md` beachten** — dort stehen offene Aufgaben und Ideen. Vor der
+  Arbeit reinschauen; Umgesetztes direkt abhaken.
+- **`HANDOVER.md` pflegen** — am Ende jeder Arbeitssitzung das Handover
+  aktualisieren (aktueller Stand + nächste Schritte), in place und egal wer
+  gearbeitet hat, damit die/der andere nahtlos weitermachen kann.
+- **Beide Dateien liegen nur auf dem Branch `roadmap`**, siehe
+  [DOCS-AUF-ROADMAP.md](DOCS-AUF-ROADMAP.md). Der Changelog liegt in den
+  Code-Branches.
 - **`main` deployt automatisch in die Produktion** (GitHub Actions bei jedem
   Push). Änderungen laufen immer über Feature-Branch + Pull Request.
 - **Nie eigenständig nach `main` mergen oder pushen** — vorher immer

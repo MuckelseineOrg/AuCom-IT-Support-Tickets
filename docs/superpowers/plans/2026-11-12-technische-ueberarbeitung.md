@@ -255,7 +255,7 @@ Stand 12.11.2026: Die Schritte ohne Eingriff ins Aussehen sind im Arbeits-Branch
 
 Stand 12.11.2026: Drei von fünf Schritten sind im Arbeits-Branch umgesetzt, 462 Tests grün. Die tägliche Sicherung schreibt beide Datenbanken nach `DATA_DIR/backups` und behält sieben Tage, die Wiederherstellung läuft als Test in einem eigenen Prozess durch. Der Ordner liegt auf demselben Speicher wie die Datenbanken, eine Kopie außerhalb von Azure entsteht weiter nur über den Download in der Verwaltung. `provision.ps1` setzt `TZ=Europe/Berlin`, bei der bestehenden App muss das Setting im Portal nachgetragen werden. Das Protokoll filtert auf dem Server.
 
-Offen sind zwei Schritte. Die Doku-Angleichung löscht die Kopien von `TODO.md` und `HANDOVER.md` aus den Code-Branches und braucht dafür eine Freigabe. Der Prüfaufruf nach dem Deploy sieht hinter Easy Auth nur die Umleitung zum Login, nicht die App. Er braucht einen Pfad, den Easy Auth ohne Anmeldung durchlässt, und damit eine Änderung in Azure. Das Heben der Abhängigkeiten gehört in einen eigenen kleinen Pull Request nach dem Merge dieses Branches.
+Die Doku-Angleichung ist nach Freigabe erledigt: `TODO.md` und `HANDOVER.md` liegen nur noch auf `roadmap`, der Changelog bleibt beim Code, ein Test prüft die Links in den Markdown-Dateien. Offen ist ein Schritt. Der Prüfaufruf nach dem Deploy sieht hinter Easy Auth nur die Umleitung zum Login, nicht die App. Er braucht einen Pfad, den Easy Auth ohne Anmeldung durchlässt, und damit eine Änderung in Azure. Das Heben der Abhängigkeiten gehört in einen eigenen kleinen Pull Request nach dem Merge dieses Branches.
 
 ## Entscheidungen vom 12.11.2026
 

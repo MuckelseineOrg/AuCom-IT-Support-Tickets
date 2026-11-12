@@ -6,7 +6,7 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-11-12 · Arbeits-Branch `technische-ueberarbeitung` (lokal,
-**noch nicht** gepusht) · zuletzt: Moritz (mit Claude)
+Push von Moritz zurückgestellt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
@@ -16,46 +16,65 @@ Schwachstellen im Betrieb. Befunde mit Belegen und der Plan in sieben Phasen
 stehen in `docs/superpowers/plans/2026-11-12-technische-ueberarbeitung.md` auf
 dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 
-- `main` = **v1.4.1**, unverändert, in Produktion.
-- `new-featuers-3` → `main`: **Pull Request #17** ist als Entwurf offen
-  (On-/Offboarding-Bearbeiter, Emoji-Bereinigung, Workflow-Filter).
-  Automatisch geprüft sind 211 Tests, das Rendern aller 15 Seiten und die
-  Syntax aller Inline-Skripte. Es fehlt der Klicktest im Browser. Der Merge
-  löst das Produktions-Deploy aus.
-- `technische-ueberarbeitung` setzt auf `new-featuers-3` auf und hat vier
-  Commits, bisher nur lokal:
-  - `.github/workflows/tests.yml` führt `pytest` bei jedem Pull Request und
-    bei jedem Push auf einen Arbeits-Branch aus.
-  - Die Tests schalten den Prod-Modus nur noch über die Fixture `prod_mode`
-    in `tests/conftest.py`.
-  - 135 neue Tests, zusammen 346, alle grün. `test_seiten.py` rendert jede
-    Seite je Rolle, `test_wissen_vertrag.py` hält das Verhalten der
-    Wissensdatenbank fest, `test_detail_felder.py` deckt die Dialog-Logik ab.
-    Die Abdeckung von `dev.py` liegt bei 92,2 %.
-  - Plan-Dokument und Changelog-Einträge unter [Unreleased].
-- Gelöscht wurden `offboarding-imp` (lokal, zuletzt `d968e39`) und
-  `origin/impeccable-design` (zuletzt `0fbfe47`). Beide enthielten gegenüber
-  `main` nur den Doku-Verweis-Commit.
+- `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
+  Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
+  12.11. gemergt, das Deploy lief erfolgreich durch.
+- `technische-ueberarbeitung` liegt 12 Commits über `main`, bisher nur lokal.
+  379 Tests, alle grün.
+  - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
+    und Pushes auf Arbeits-Branches aus. Die Tests schalten den Prod-Modus nur
+    noch über die Fixture `prod_mode` in `tests/conftest.py`. Neu sind
+    `test_seiten.py` (jede Seite je Rolle), `test_wissen_vertrag.py` und
+    `test_detail_felder.py`.
+  - **Phase 2, Fehler, die Wissen oder Daten kosten:**
+    - Die Lösung eines erledigten Tickets lässt sich nicht mehr leeren.
+    - Der Ticket-Dialog sendet nur geänderte Felder, zeigt abgelehnte
+      Speicherversuche als Meldung und speichert beim Schließen.
+    - „Meine Tickets" ordnet über das Konto zu (`nutzer_upn` am Ticket), der
+      Anzeigename gilt nur noch für Altbestand. Der Melder sieht die Lösung
+      erst bei „Erledigt". Die Bearbeiter-Auswahl im Meldeformular ist weg.
+    - Der Sweep verliert keine nachträglichen Änderungen mehr, ein Fehlschlag
+      wird nach 15 Minuten wiederholt und steht im Protokoll. Erinnerungen
+      laufen im Hintergrund.
+    - Ticket und Bilder werden in einer Transaktion geschrieben und gelöscht.
+    - Auf App Service bricht der Start ab, wenn `REQUIRE_LOGIN` nicht an ist
+      oder `DATA_DIR` fehlt. `SECRET_KEY`, `SESSION_HOURS` und
+      `SESSION_COOKIE_SECURE` gibt es nicht mehr.
+- Lokale Testversion: `python -m flask --app dev run --reload`, dann
+  http://127.0.0.1:5000. Der Server lädt bei Code-Änderungen selbst neu.
+
+**Achtung vor dem Merge nach `main`:** In Produktion müssen die App-Settings
+`REQUIRE_LOGIN=true` und `DATA_DIR=/home/data` gesetzt sein. Fehlt eines oder
+ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
 
 ## Entscheidungen vom 12.11.2026 (Moritz)
 
 1. Die Wissensdatenbank wird als Funktion ausgebaut. Einzelne Stichwörter
    sollen alle passenden Einträge finden, und die App soll inhaltlich passende
    Einträge vorschlagen. Artikel als Dateien im Repo kommen nicht.
-2. `new-featuers-3` geht zuerst nach `main`.
+2. `new-featuers-3` ging zuerst nach `main` (erledigt).
 3. Admins dürfen Archiveinträge korrigieren und löschen. Eine
    Aufbewahrungsfrist ist nicht nötig.
 4. Der Changelog kommt zurück in die Code-Branches.
 5. `DATABASE_URL` wird gestrichen, die App bleibt bei SQLite.
 6. Versionsnummern steigen künftig deutlich langsamer, überwiegend in der
    Patch-Stelle. Alte Tags werden nicht nachgezogen.
+7. Der Melder sieht die Lösung erst bei „Erledigt".
+8. Der Melder wählt im Meldeformular keinen Bearbeiter mehr, zuweisen kann nur
+   das Team.
 
 ## Als Nächstes
 
-1. **Moritz:** Pull Request #17 im Browser durchklicken (Checkliste steht im
-   PR), auf „Ready for review" stellen und mergen.
+1. **Moritz:** den Ticket-Dialog lokal im Browser prüfen. Lösung tippen und
+   mit Escape schließen (Text muss gespeichert sein). Dasselbe Ticket in zwei
+   Tabs öffnen, in einem die Lösung eintragen, im anderen einen Schritt
+   abhaken (Lösung muss bleiben). Einen Kommentar tippen und den Dialog
+   schließen (Rückfrage muss kommen). Das Meldeformular ansehen (keine
+   Bearbeiter-Auswahl).
 2. **Jonathan, bitte im Azure-Portal nachsehen** und die Antworten hier
    eintragen:
+   - Sind `REQUIRE_LOGIN=true` und `DATA_DIR=/home/data` gesetzt und korrekt
+     geschrieben? Das ist Voraussetzung für den Merge (siehe oben).
    - Ist das App-Setting `TZ` gesetzt? Ohne `TZ=Europe/Berlin` zeigt die App
      alle Uhrzeiten eine bis zwei Stunden zu früh.
    - Gibt es im B1-Plan Plattform-Backups, und wann wurde zuletzt ein Backup
@@ -63,19 +82,16 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
      90 Tage liegen in `archive.db`.
    - Was passiert in einem Dashboard-Tab, wenn die Easy-Auth-Sitzung abläuft?
      Vermutung aus dem Code ist, dass die Liste still stehen bleibt.
-   - Sind `REQUIRE_LOGIN=true` und `DATA_DIR=/home/data` korrekt geschrieben?
-     Ein Tippfehler bei `REQUIRE_LOGIN` schaltet den Rollenschutz ab.
-3. **Zwei offene Fragen an Moritz** vor Phase 2: Darf der Melder im
-   Meldeformular einen Bearbeiter wählen? Soll der Melder die Lösung erst bei
-   „Erledigt" sehen?
-4. **Arbeits-Branch pushen** (noch nicht freigegeben). Erst dann läuft
-   `tests.yml` zum ersten Mal.
-5. **Phase 2** nach Plan: Fehler, die Wissen oder Daten kosten. Jeder Fehler
-   bekommt zuerst einen Test, der ihn zeigt.
-6. Nach dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` auf
-   `main`. Sie werden mit der Doku-Angleichung (Phase 6) entfernt, samt
-   Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.
-7. Aus der Sitzung vom 27.07. übernommen, Stand unbekannt: App-Settings
+3. **Arbeits-Branch pushen**, sobald Moritz es freigibt. Erst dann läuft
+   `tests.yml` zum ersten Mal. Danach Pull Request nach `main`.
+4. **Phase 3** nach Plan: Wissensdatenbank als eigenes Lesemodell,
+   Stichwortsuche mit Rangfolge, Vorschläge „ähnliche gelöste Tickets" im
+   Ticket-Dialog, Lösung nachträglich korrigieren, Archiveinträge für Admins
+   änder- und löschbar.
+5. Seit dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` mit
+   Stand 27.07. auf `main`. Sie werden mit der Doku-Angleichung (Phase 6)
+   entfernt, samt Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.
+6. Aus der Sitzung vom 27.07. übernommen, Stand unbekannt: App-Settings
    `DEPARTMENT_HEAD_USERS`, `EMAIL_WEBHOOK_URL` mit `SUPPORT_TEAM_EMAIL`,
    `ASSIGNEE_UPNS` und das Repo-Secret `TEAMS_DEV_WEBHOOK_URL` setzen.
    Prüfen, ob `TEAM_USERS` gesetzt ist, sonst hat das Team keinen
@@ -86,9 +102,11 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `TODO.md` und `HANDOVER.md` werden auf Branch `roadmap` gepflegt und nach
   jeder Sitzung aktualisiert. Für `TODO.md`, `HANDOVER.md` und `CHANGELOG.md`
   auf `roadmap` gilt eine Dauerfreigabe für Commit und Push.
+- Auf dem Arbeits-Branch darf nach grünem `pytest` ohne Rückfrage lokal
+  committet werden. Push, Pull Request und alles Richtung `main` brauchen
+  weiter eine Freigabe.
 - Der Changelog gehört laut Entscheidung 4 in die Code-Branches. Bis zur
   Doku-Angleichung wird die Kopie auf `roadmap` mitgepflegt.
-- **Nicht** eigenständig nach `main` mergen/pushen; Push/PR erst nach Rücksprache.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
 - Geheimnisse (Webhook-URLs, Adressen) nie einchecken — nur als App-Setting in
   Portal/GitHub.

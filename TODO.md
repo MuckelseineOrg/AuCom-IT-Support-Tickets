@@ -12,16 +12,21 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     `docs/superpowers/plans/2026-11-12-technische-ueberarbeitung.md` auf Branch
     `technische-ueberarbeitung`. Entscheidungen dazu stehen im
     [HANDOVER.md](HANDOVER.md).
-  - [ ] **Phase 0, Aufräumen:** `new-featuers-3` nach `main` (PR #17 als
-    Entwurf offen, Klicktest fehlt); Test-Workflow für Pull Requests (liegt im
-    Arbeits-Branch); alte Branches sind gelöscht; Portal-Fragen an Jonathan
-    (Zeitzone, Backup, abgelaufene Sitzung).
+  - [ ] **Phase 0, Aufräumen:** `new-featuers-3` ist seit 2026-11-12 in `main`
+    (PR #17, Deploy erfolgreich); alte Branches sind gelöscht. Offen: der
+    Test-Workflow läuft erst, wenn der Arbeits-Branch gepusht ist, und die
+    Portal-Fragen an Jonathan (`REQUIRE_LOGIN`/`DATA_DIR`, Zeitzone, Backup,
+    abgelaufene Sitzung).
   - [x] **Phase 1, Sicherheitsnetz:** 135 neue Tests (Seiten je Rolle,
     Vertrag der Wissensdatenbank, Dialog-Logik), Prod-Fixture zentral.
     *(im Arbeits-Branch, noch nicht gemergt)*
-  - [ ] **Phase 2, Fehler, die Wissen oder Daten kosten:** Lösung nach
-    „Erledigt" leerbar, veralteter Dialog überschreibt Kollegen, Besitz per
-    Anzeigename in „Meine Tickets", Sweep-Reihenfolge, Startprüfungen.
+  - [x] **Phase 2, Fehler, die Wissen oder Daten kosten:** Lösung nicht mehr
+    leerbar; Dialog sendet nur Änderungen, zeigt Fehler und speichert beim
+    Schließen; Besitz über das Konto in „Meine Tickets"; Lösung für Melder
+    erst bei „Erledigt"; Bearbeiter-Auswahl im Meldeformular entfernt; Sweep
+    und Tagesjob robust; Startprüfungen; Session-Konfiguration entfernt.
+    *(im Arbeits-Branch, noch nicht gemergt; Klicktest des Dialogs im Browser
+    steht aus)*
   - [ ] **Phase 3, Wissensdatenbank:** Stichwortsuche über einzelne Wörter
     mit Rangfolge, Vorschläge „ähnliche gelöste Tickets" im Ticket-Dialog,
     Lösung nachträglich korrigieren, Archiveinträge für Admins änder- und

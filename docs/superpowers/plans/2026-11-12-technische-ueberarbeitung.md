@@ -227,6 +227,8 @@ Kein Verhalten ändert sich. Jedes Modul zieht in einem eigenen Commit um. `dev.
 | Toten Code löschen | S5 | Tests grün, beim Import läuft kein vollständiges `SELECT` mehr |
 | Module nach der Tabelle oben herausziehen | S6 | Die Liste der 45 Routen ist vor und nach jedem Commit gleich |
 
+Stand 12.11.2026: Die ersten vier Schritte sind im Arbeits-Branch umgesetzt, 433 Tests grün. Offen ist das Herausziehen der Module. `_store` in `db.py` gleicht die Liste gegen die gespeicherten Zeilen ab und schreibt nur Abweichungen, die Aufrufstellen in `dev.py` bleiben deshalb unverändert. Die Teams- und Mail-Payloads sind vor und nach dem Karten-Helfer identisch (108 gebaute, 36 versendete im Vergleich). Nicht entfernt wurden `/gast` (alte Lesezeichen), `ASSIGNEE_UPNS` (löst alte Bearbeiter-Namen auf) und die beiden Lese-Endpunkte für Formular und Vorlage (getestet, harmlos). Der Modulumzug verschiebt jede Funktion und ändert, wie die Tests auf Modul-Globals zugreifen. Vorher sollte der Branch gepusht, durch `tests.yml` gelaufen und im Browser geprüft sein.
+
 ### Phase 5, Frontend zusammenführen (drei bis vier Tage)
 
 | Schritt | Befund | Prüfung |

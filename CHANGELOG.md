@@ -76,6 +76,10 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Speichern schreibt nur noch die Zeilen, die sich geändert haben, statt die
   ganze Tabelle neu. Die Nummernvergabe für Tickets, Onboarding und
   Offboarding vergibt auch bei parallelen Aufrufen keine doppelten Nummern.
+- „Übernehmen" im Ticket-Pop-up funktioniert auch auf `/protokoll` und
+  `/benutzer`. Beide Seiten gaben bisher nur den Vornamen weiter.
+- Hochgeladene Bilder ohne Kommentar-Bezug, auf die nichts verweist, räumt
+  der Tagesjob nach 24 Stunden ab. Bisher blieben sie liegen.
 - Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
   Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
   abgelehnt.

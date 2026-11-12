@@ -506,7 +506,7 @@
         /* Toast: Bestaetigung/Undo/Fehler bei Inline-Aenderungen (harden) */
         .toast-wrap {
             position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-            display: flex; flex-direction: column; gap: 8px; z-index: 1000;
+            display: flex; flex-direction: column; gap: 8px; z-index: 1100;  /* above the ticket dialog */
             align-items: center;
         }
         .toast {
@@ -953,10 +953,12 @@
                     loadTickets();
                     loadSummary();
                 } else {
-                    if (status === 'Erledigt') {
+                    const data = await response.json().catch(() => ({}));
+                    const t = findTicket(id);
+                    if (status === 'Erledigt' && !((t && t.loesung) || '').trim()) {
                         promptLoesung(id);  // führt zum Lösungsfeld statt stillem Fehler
                     } else {
-                        console.error('Verschieben fehlgeschlagen:', await response.text());
+                        showToast(data.error || 'Verschieben fehlgeschlagen.', { error: true });
                     }
                 }
             } catch (error) {
@@ -1639,7 +1641,17 @@
             (f[0] || document.querySelector('#ticketModal .modal')).focus();
         }
 
-        function closeModal() {
+        // Schließt den Dialog. Vorher wird gespeichert, was noch nicht beim
+        // Server ist: die Felder speichern sonst erst beim Verlassen, Escape
+        // würde getippten Text verwerfen.
+        async function closeModal() {
+            if (modalState && !READONLY) {
+                const entwurf = modalState.kommentare.some(c =>
+                    !c.zeit && ((c.text || '').trim() || (c.bilder || []).length));
+                if (entwurf && !confirm('Der Kommentar ist noch nicht gesendet. Dialog trotzdem schließen?')) return;
+                if (!(await saveModal()) &&
+                    !confirm('Speichern fehlgeschlagen. Dialog trotzdem schließen? Ungespeicherte Änderungen gehen verloren.')) return;
+            }
             document.getElementById('ticketModal').classList.remove('open');
             document.body.style.overflow = '';
             modalState = null;
@@ -1738,18 +1750,23 @@
                 promptLoesung(id);
                 return;
             }
-            await saveModal();
+            if (!(await saveModal())) return;  // Fehler steht bereits im Toast
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ status: 'Erledigt' })
                 });
-                if (!resp.ok) { promptLoesung(id); return; }
+                if (!resp.ok) {
+                    const data = await resp.json().catch(() => ({}));
+                    showToast(data.error || 'Erledigen fehlgeschlagen.', { error: true });
+                    return;
+                }
                 closeModal();
                 loadTickets();
                 loadSummary();
             } catch (e) {
+                showToast('Erledigen fehlgeschlagen. Bitte Verbindung prüfen.', { error: true });
                 console.error('Error completing ticket:', e);
             }
         }
@@ -1968,7 +1985,7 @@
             fillComments();
         }
 
-        // Sendet den vollständigen Detail-Zustand; Server vergibt Timestamps.
+        // Sendet, was sich im Dialog geändert hat; Server vergibt Timestamps.
         // Speichervorgänge werden SERIALISIERT (verkettet): nie zwei PATCHes
         // gleichzeitig in flight, sonst könnten Antworten out-of-order den
         // neueren Zustand überschreiben. Das Payload wird erst beim Ausführen
@@ -1979,44 +1996,80 @@
             return saveChain;
         }
 
-        async function doSaveModal() {
-            if (!modalState || READONLY) return;
-            const id = modalState.id;
-            const payload = {
-                fehler: modalState.fehler || '',
-                deadline: modalState.deadline || '',
-                mitbearbeiter: modalState.mitbearbeiter || [],
-                loesung: modalState.loesung || '',
-                ruecksprache: { done: modalState.ruecksprache.done, notiz: modalState.ruecksprache.notiz },
-                schritte: modalState.schritte
-                    .filter(s => (s.text || '').trim())
-                    .map(s => ({ id: s.id, text: s.text, done: s.done })),
-                kommentare: modalState.kommentare
-                    // Gespeicherte immer mitsenden; Entwuerfe nur, wenn explizit
-                    // gesendet (submit) - sonst wuerde ein anderer Auto-Save den
-                    // Entwurf verfrueht fixieren.
+        // Baut das PATCH-Payload aus dem, was sich gegenüber dem letzten
+        // bekannten Serverstand (modalState.ticket) geändert hat. Ein länger
+        // offener Dialog überschreibt so nicht die Eingaben eines Kollegen
+        // mit seinem alten Stand.
+        function buildModalPayload() {
+            const base = modalState.ticket || {};
+            const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+            const payload = {};
+            ['fehler', 'deadline', 'loesung'].forEach(f => {
+                if ((modalState[f] || '').trim() !== (base[f] || '')) payload[f] = modalState[f] || '';
+            });
+            // Leere Nachricht nicht senden (Server lehnt sie ab); der letzte
+            // gültige Text bleibt erhalten, bis wieder Text eingegeben wird.
+            const nachricht = (modalState.nachricht || '').trim();
+            if (nachricht && nachricht !== (base.nachricht || '')) payload.nachricht = modalState.nachricht;
+            if (!same(modalState.mitbearbeiter || [], base.mitbearbeiter || [])) {
+                payload.mitbearbeiter = modalState.mitbearbeiter || [];
+            }
+            const baseRs = base.ruecksprache || {};
+            const rs = modalState.ruecksprache;
+            if (!same({ done: !!rs.done, notiz: (rs.notiz || '').trim() },
+                      { done: !!baseRs.done, notiz: baseRs.notiz || '' })) {
+                payload.ruecksprache = { done: rs.done, notiz: rs.notiz };
+            }
+            const steps = modalState.schritte.filter(s => (s.text || '').trim());
+            const shape = list => list.map(s => ({ id: s.id, text: (s.text || '').trim(), done: !!s.done }));
+            if (!same(shape(steps), shape(base.schritte || []))) {
+                payload.schritte = steps.map(s => ({ id: s.id, text: s.text, done: s.done }));
+            }
+            // Kommentare nur, wenn ein neuer explizit gesendet wurde (submit) -
+            // sonst würde ein anderer Auto-Save den Entwurf verfrüht fixieren.
+            // Gespeicherte gehen dann mit, der Server behält sie unverändert.
+            if (modalState.kommentare.some(c => c.submit && !c.zeit)) {
+                payload.kommentare = modalState.kommentare
                     .filter(c => c.zeit || c.submit)
                     .filter(c => (c.text || '').trim() || (c.bilder || []).length)
                     .map(c => ({ id: c.id, text: c.text, bilder: c.bilder || [],
-                                 extern: !!c.extern }))
-            };
-            // Leere Nachricht nicht senden (Server lehnt sie ab); der letzte
-            // gültige Text bleibt erhalten, bis wieder Text eingegeben wird.
-            if ((modalState.nachricht || '').trim()) payload.nachricht = modalState.nachricht;
+                                 extern: !!c.extern }));
+            }
+            return payload;
+        }
+
+        // Liefert true, wenn alles beim Server ist (oder nichts zu speichern war).
+        async function doSaveModal() {
+            if (!modalState || READONLY) return false;
+            const id = modalState.id;
+            const payload = buildModalPayload();
+            if (!Object.keys(payload).length) return true;
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
-                if (!resp.ok) { console.error('Speichern fehlgeschlagen:', await resp.text()); return; }
+                if (!resp.ok) {
+                    const data = await resp.json().catch(() => ({}));
+                    showToast(data.error || 'Speichern fehlgeschlagen.', { error: true });
+                    // Abgelehnten Kommentar wieder zum Entwurf machen, sonst
+                    // blockiert er jedes weitere Speichern (z.B. der Lösung).
+                    if (modalState && modalState.id === id) {
+                        modalState.kommentare.forEach(c => { if (!c.zeit) c.submit = false; });
+                    }
+                    return false;
+                }
                 const updated = await resp.json();
-                if (!modalState || modalState.id !== id) return;  // Modal inzwischen geschlossen/gewechselt
+                if (!modalState || modalState.id !== id) return true;  // Modal inzwischen geschlossen/gewechselt
                 mergeServerState(updated);
                 const ref = findTicket(id);  // Hintergrund-Liste in Sync halten
                 if (ref) Object.assign(ref, updated);
+                return true;
             } catch (e) {
+                showToast('Speichern fehlgeschlagen. Bitte Verbindung prüfen.', { error: true });
                 console.error('Error saving modal:', e);
+                return false;
             }
         }
 

@@ -80,6 +80,8 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   `/benutzer`. Beide Seiten gaben bisher nur den Vornamen weiter.
 - Hochgeladene Bilder ohne Kommentar-Bezug, auf die nichts verweist, räumt
   der Tagesjob nach 24 Stunden ab. Bisher blieben sie liegen.
+- Die Versionsnummer steht nur noch unten auf der Startseite, nicht mehr auf
+  jeder Seite.
 - Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
   Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
   abgelehnt.

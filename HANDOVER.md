@@ -19,8 +19,9 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 24 Commits über `main`, bisher nur lokal.
-  433 Tests, alle grün.
+- `technische-ueberarbeitung` liegt 25 Commits über `main`, bisher nur lokal.
+  448 Tests, alle grün. Die Versionsnummer steht nur noch unten auf der
+  Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
     und Pushes auf Arbeits-Branches aus. Die Tests schalten den Prod-Modus nur
     noch über die Fixture `prod_mode` in `tests/conftest.py`. Neu sind

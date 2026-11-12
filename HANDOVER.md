@@ -6,7 +6,8 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-11-12 · `main` enthält die technische Überarbeitung
-(PR #18 gemergt und deployt) · zuletzt: Moritz (mit Claude)
+(PR #18 gemergt und deployt) · die neue Rolle Personalabteilung liegt lokal
+auf dem Arbeits-Branch · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
@@ -24,8 +25,28 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
   bleiben erhalten. Der Deploy-Workflow lief erfolgreich durch. Ob die App in
   der Produktion gestartet ist, muss noch jemand durch Öffnen der Seite
   bestätigen, von außen ist das wegen der Anmeldung nicht zu sehen.
-- `technische-ueberarbeitung` ist vollständig in `main` gemergt und liegt
-  nicht mehr vor `main`. 466 Tests, alle grün, auch im ersten Lauf von `tests.yml`
+- `Ready-to-publish` ist seit dem 12.11. auf dem Stand von `main`
+  (Merge-Commit `f11a595`, Inhalt identisch zu `main`). Der Branch sammelt ab
+  jetzt geprüfte Änderungen, siehe Entscheidung 9.
+- Auf `technische-ueberarbeitung` liegen drei Commits vor `main`, alle nur
+  lokal und nicht gepusht. Zwei betreffen die Anleitung zur
+  E-Mail-Benachrichtigung, der dritte (`9c7c090`) bringt die Rolle
+  Personalabteilung. 493 Tests, alle grün.
+  - Konten im App-Setting `HR_USERS` dürfen Offboarding-Fälle anlegen,
+    ansehen und bearbeiten, das Offboarding-Archiv einsehen und die
+    Aufgaben-Vorlage ändern. Dashboard, Tickets, Onboarding-Übersicht,
+    Protokoll und Backup bleiben für sie gesperrt.
+  - Auf der Startseite sehen sie die Kachel „Offboarding". Die
+    Offboarding-Übersicht führt sie zurück zur Startseite, weil sie das
+    Dashboard nicht öffnen können.
+  - Rollen addieren sich. Ein Konto kann in mehreren Listen stehen, zum
+    Beispiel in `HR_USERS` und `DEPARTMENT_HEAD_USERS`.
+  - Im Code sind das `HR_USERS`, `user_is_hr()` und der Decorator
+    `hr_or(...)` in `auth.py`. Die Offboarding-Routen in `boarding.py` tragen
+    `@hr_or(team_required)`, die drei Routen der Vorlage
+    `@hr_or(admin_required)`.
+- Mit Pull Request #18 kamen die folgenden Teile nach `main`. Der Stand
+  damals waren 466 Tests, alle grün, auch im ersten Lauf von `tests.yml`
   (Python 3.12, Ubuntu). Die Versionsnummer steht nur noch unten auf der
   Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
@@ -142,6 +163,12 @@ hat am 12.11. bestätigt, dass beide stimmen.
 7. Der Melder sieht die Lösung erst bei „Erledigt".
 8. Der Melder wählt im Meldeformular keinen Bearbeiter mehr, zuweisen kann nur
    das Team.
+9. Geprüfte und freigegebene Änderungen gehen zuerst nach `Ready-to-publish`.
+   Dort wird gesammelt, von dort geht es später nach `main`. Der direkte Weg
+   vom Arbeits-Branch nach `main` entfällt.
+10. Die Personalabteilung bekommt eine eigene Rolle mit Zugriff auf
+    Offboarding-Fälle und Offboarding-Vorlage. Die Vorlage ist damit keine
+    reine Admin-Sache mehr.
 
 ## Als Nächstes
 
@@ -233,6 +260,14 @@ hat am 12.11. bestätigt, dass beide stimmen.
      verfügbar ist.
    - Nach dem Einrichten bitte hier eintragen: eingerichtet am,
      Absender-Postfach, Verteiler ja oder nein.
+9. **Rolle Personalabteilung ausrollen.** Der Commit liegt lokal auf
+   `technische-ueberarbeitung`. Moritz prüft und gibt frei, danach gehen Push
+   und Merge nach `Ready-to-publish` und später gesammelt nach `main`. Sobald
+   die Rolle in `main` ist, legt Jonathan im Azure-Portal das App-Setting
+   `HR_USERS` an. Es ist eine UPN-Liste, getrennt durch Komma oder Semikolon.
+   Ohne das Setting hat niemand die Rolle, an den übrigen Rechten ändert sich
+   nichts. Wer zugleich Abteilungsleiter ist, steht zusätzlich in
+   `DEPARTMENT_HEAD_USERS`.
 
 ## Hinweise
 

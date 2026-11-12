@@ -57,6 +57,16 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
   - Danach den Stand im [HANDOVER.md](HANDOVER.md) eintragen.
 
+- [ ] **Rolle Personalabteilung (`HR_USERS`)** *(2026-11-12, lokal auf dem
+  Arbeits-Branch)*
+  - Zugriff auf Offboarding-Fälle samt Archiv und auf die
+    Offboarding-Vorlage, dazu die Kachel „Offboarding" auf der Startseite.
+    Rollen addieren sich, ein Konto kann in mehreren Listen stehen.
+  - [x] Umsetzung mit Tests, lokal committet (493 Tests grün).
+  - [ ] Nach Prüfung und Freigabe nach `Ready-to-publish`, später nach
+    `main`.
+  - [ ] App-Setting `HR_USERS` im Azure-Portal anlegen (Jonathan).
+
 - [x] **Dialog Melder und IT mit Kennzeichen und Benachrichtigungen**
   *(2026-11-12, in `main` seit PR #18)*
   - Ein Kommentar des Melders unter „Meine Tickets" markiert die Ticketkarte

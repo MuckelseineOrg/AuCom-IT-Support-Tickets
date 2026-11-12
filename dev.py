@@ -565,31 +565,28 @@ def reporter_name():
     return principal_display_name() or 'lokal'
 
 
-def user_is_admin():
-    """True if the current user is in ADMIN_USERS. In dev mode
+def _has_role(*role_lists):
+    """True if the signed-in user is in one of the role lists. In dev mode
     (REQUIRE_LOGIN off, only reachable locally) full permission applies."""
     if not REQUIRE_LOGIN:
         return True
     name = principal_name()
-    return name is not None and name.casefold() in ADMIN_USERS
+    return name is not None and any(name.casefold() in users
+                                    for users in role_lists)
+
+
+def user_is_admin():
+    return _has_role(ADMIN_USERS)
 
 
 def user_in_team():
     """Support-team member (TEAM_USERS) or admin - may use the dashboard."""
-    if not REQUIRE_LOGIN:
-        return True
-    name = principal_name()
-    return name is not None and (name.casefold() in TEAM_USERS
-                                 or name.casefold() in ADMIN_USERS)
+    return _has_role(TEAM_USERS, ADMIN_USERS)
 
 
 def user_is_department_head():
-    """Abteilungsleiter (DEPARTMENT_HEAD_USERS): darf Onboarding einreichen.
-    Dev-Modus: volle Rechte."""
-    if not REQUIRE_LOGIN:
-        return True
-    name = principal_name()
-    return name is not None and name.casefold() in DEPARTMENT_HEAD_USERS
+    """Abteilungsleiter (DEPARTMENT_HEAD_USERS): darf Onboarding einreichen."""
+    return _has_role(DEPARTMENT_HEAD_USERS)
 
 
 def user_can_onboard():
@@ -629,6 +626,19 @@ def _auth_response():
             return jsonify({"error": "Nur für das Support-Team"}), 403
         return redirect(url_for('landing'))
     return None
+
+def login_required(view):
+    """For what every signed-in tenant user may use without a role (report
+    form, own tickets). Pages redirect to the landing page, API calls get a
+    401. In dev mode there is no identity and everyone passes."""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if REQUIRE_LOGIN and principal_name() is None:
+            if request.path.startswith('/api/'):
+                return jsonify({"error": "Nicht angemeldet"}), 401
+            return redirect(url_for('landing'))
+        return view(*args, **kwargs)
+    return wrapped
 
 def team_required(view):
     """Protects dashboard pages and ticket APIs (support team / admins).
@@ -1354,23 +1364,20 @@ def gast_redirect():
 
 
 @app.route('/mitarbeiter')
+@login_required
 def mitarbeiter():
     """Self-service ticket form for every signed-in tenant user - Easy Auth has
     already authenticated them, so there is no password. The reporter name is
     fixed to the identity."""
-    if REQUIRE_LOGIN and principal_name() is None:
-        return redirect(url_for('landing'))
     return render_template('mitarbeiter_ticket.html', melder=reporter_name())
 
 @app.route('/api/mitarbeiter/tickets', methods=['POST'])
+@login_required
 def api_mitarbeiter_create_ticket():
     """Self-service ticket creation - creation only, open to every signed-in
     tenant user. The reporter name ('nutzer') is set authoritatively from the
     identity; a client-supplied 'user' is ignored. Accepts JSON or multipart/
     form-data with up to MAX_IMAGES_PER_REPORT screenshots."""
-    if REQUIRE_LOGIN and principal_name() is None:
-        return jsonify({"error": "Nicht angemeldet"}), 401
-
     images = []
     if request.content_type and request.content_type.startswith('multipart/'):
         payload = request.form.to_dict()
@@ -1553,16 +1560,15 @@ def add_onboarding(answers):
 @app.route('/onboarding/neu')
 def onboarding_neu():
     """Onboarding submission form (Abteilungsleiter, Team, Admin)."""
-    if REQUIRE_LOGIN and (principal_name() is None or not user_can_onboard()):
+    if not user_can_onboard():
         return redirect(url_for('landing'))
     return render_template('onboarding_neu.html', form=get_onboarding_form())
 
 
 @app.route('/api/onboarding', methods=['POST'])
+@login_required
 def api_onboarding_create():
     """Create an onboarding submission (Abteilungsleiter, Team, Admin)."""
-    if REQUIRE_LOGIN and principal_name() is None:
-        return jsonify({"error": "Nicht angemeldet"}), 401
     if not user_can_onboard():
         return jsonify({"error": "Nur für Abteilungsleiter, Team oder Admin"}), 403
     data = request.get_json(silent=True)
@@ -2245,10 +2251,9 @@ def api_archive_delete(ticket_id):
     return '', 204
 
 
-@app.route('/api/archiv/bilder/<att_id>')
-@team_required
-def api_archive_image(att_id):
-    att = db.get_archive_attachment(att_id)
+def _image_response(att):
+    """Serves a stored image inline, or 404 if there is none. nosniff: the
+    stored MIME type comes from our own magic-byte check at upload."""
     if att is None:
         return jsonify({"error": "Bild nicht gefunden"}), 404
     resp = app.response_class(att["data"], mimetype=att["mime"])
@@ -2256,6 +2261,12 @@ def api_archive_image(att_id):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Cache-Control"] = "private, max-age=3600"
     return resp
+
+
+@app.route('/api/archiv/bilder/<att_id>')
+@team_required
+def api_archive_image(att_id):
+    return _image_response(db.get_archive_attachment(att_id))
 
 
 @app.route('/protokoll')
@@ -2371,17 +2382,15 @@ def _project_ticket_for_reporter(ticket):
 
 
 @app.route('/meine')
+@login_required
 def meine_tickets():
-    if REQUIRE_LOGIN and principal_name() is None:
-        return redirect(url_for('landing'))
     return render_template('meine_tickets.html')
 
 
 @app.route('/api/meine/tickets')
+@login_required
 def api_meine_tickets():
     """Reporter self-service: the signed-in user's own tickets as a projection."""
-    if REQUIRE_LOGIN and principal_name() is None:
-        return jsonify({"error": "Nicht angemeldet"}), 401
     with _data_lock:
         tickets = db.get_tickets()
     mine = []
@@ -2394,10 +2403,9 @@ def api_meine_tickets():
 
 
 @app.route('/api/meine/tickets/<ticket_id>/kommentar', methods=['POST'])
+@login_required
 def api_meine_add_comment(ticket_id):
     """Reporter appends one external comment to their own ticket (text only)."""
-    if REQUIRE_LOGIN and principal_name() is None:
-        return jsonify({"error": "Nicht angemeldet"}), 401
     data = request.get_json(silent=True) or {}
     text = (data.get('text') or '').strip()
     if not text:
@@ -2747,14 +2755,7 @@ def api_upload_ticket_image(ticket_id):
 def api_get_image(att_id):
     """Serves an attachment inline. Team only - reporters can upload but not
     browse attachments (no probing of foreign ids)."""
-    att = db.get_attachment(att_id)
-    if att is None:
-        return jsonify({"error": "Bild nicht gefunden"}), 404
-    resp = app.response_class(att["data"], mimetype=att["mime"])
-    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
-    resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["Cache-Control"] = "private, max-age=3600"
-    return resp
+    return _image_response(db.get_attachment(att_id))
 
 
 def _reporter_visible_att_ids():
@@ -2775,21 +2776,13 @@ def _reporter_visible_att_ids():
 
 
 @app.route('/api/meine/bilder/<att_id>')
+@login_required
 def api_meine_image(att_id):
     """Reporter-scoped image: served only if the id is among the reporter's
     visible references (own ticket screenshots / external+own comment images)."""
-    if REQUIRE_LOGIN and principal_name() is None:
-        return jsonify({"error": "Nicht angemeldet"}), 401
     if att_id not in _reporter_visible_att_ids():
         return jsonify({"error": "Bild nicht gefunden"}), 404
-    att = db.get_attachment(att_id)
-    if att is None:
-        return jsonify({"error": "Bild nicht gefunden"}), 404
-    resp = app.response_class(att["data"], mimetype=att["mime"])
-    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
-    resp.headers["X-Content-Type-Options"] = "nosniff"
-    resp.headers["Cache-Control"] = "private, max-age=3600"
-    return resp
+    return _image_response(db.get_attachment(att_id))
 
 
 @app.route('/api/tickets/<ticket_id>', methods=['DELETE'])

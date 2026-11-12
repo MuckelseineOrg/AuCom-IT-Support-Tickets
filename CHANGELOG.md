@@ -12,6 +12,12 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   **Info-Notiz** im Vorgang (wer, wann, durch wen) und es geht — wie bei
   Tickets — eine **Teams-Karte** (mit @Mention) und eine **E-Mail** über den
   Power-Automate-Webhook an den Bearbeiter.
+- Test-Workflow (GitHub Actions): `pytest` läuft bei jedem Pull Request und bei
+  jedem Push auf einen Arbeits-Branch, nicht mehr erst beim Deploy auf `main`.
+- Sicherheitsnetz für die technische Überarbeitung: 135 neue Tests. Jede Seite
+  wird je Rolle gerendert, dazu Vertragstests der Wissensdatenbank und Tests der
+  Dialog-Logik. Befunde und Plan stehen in
+  `docs/superpowers/plans/2026-11-12-technische-ueberarbeitung.md`.
 
 ### Geändert
 - Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,

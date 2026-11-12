@@ -50,6 +50,13 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Danach folgt die inhaltliche Runde (Begriffe, Statusfarben, Qualität der
     Lösungen).
 
+- [ ] **E-Mail-Benachrichtigung einschalten** *(optional, Jonathan)*
+  - Power-Automate-Flow bauen und dessen URL als App-Setting
+    `EMAIL_WEBHOOK_URL` setzen. Ohne das Setting ist die Funktion aus.
+  - Anleitung samt Auftrag für eine Claude-Instanz:
+    [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
+  - Danach den Stand im [HANDOVER.md](HANDOVER.md) eintragen.
+
 - [x] **Dialog Melder und IT mit Kennzeichen und Benachrichtigungen**
   *(2026-11-12, in `main` seit PR #18)*
   - Ein Kommentar des Melders unter „Meine Tickets" markiert die Ticketkarte

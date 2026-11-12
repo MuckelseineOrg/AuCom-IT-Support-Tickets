@@ -41,6 +41,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Tägliche Sicherung von `app.db` und `archive.db` nach `DATA_DIR/backups`,
   aufbewahrt werden sieben Tage. Die Wiederherstellung beider Dateien steht
   in `DEPLOY-AZURE.md`.
+- Anleitung zum Einrichten der E-Mail-Benachrichtigung
+  (`docs/email-benachrichtigung-einrichten.md`): Vertrag zwischen App und
+  Flow, Schritte, Test, Fehlersuche und ein Auftrag für eine Claude-Instanz.
 - Pflege der Wissensdatenbank. Im Dialog von `/wissen` lässt sich die Lösung
   korrigieren und ein Ticket wieder öffnen. Einträge im Langzeitarchiv kann
   ein Admin korrigieren und samt Bildern löschen (`PATCH` und `DELETE

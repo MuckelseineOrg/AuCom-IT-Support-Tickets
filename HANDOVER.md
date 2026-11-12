@@ -212,6 +212,27 @@ hat am 12.11. bestätigt, dass beide stimmen.
    ein erledigtes Ticket kommentiert? Es steht dann nicht mehr im Dashboard,
    das Kennzeichen sieht dort niemand. Teams-Karte und Mail gehen trotzdem
    raus.
+8. **Jonathan, optional: E-Mail-Benachrichtigung einschalten.** Die App kann
+   bei einer Zuweisung, bei „Erledigt", bei einem Kommentar des Melders und
+   bei einer sichtbaren Antwort der IT eine Mail auslösen. Dafür braucht sie
+   einen Power-Automate-Flow und dessen URL im App-Setting
+   `EMAIL_WEBHOOK_URL`. Ohne das Setting ist die Funktion aus, es eilt also
+   nicht. Ein guter Zugewinn ist sie trotzdem, weil Melder von einer Antwort
+   erfahren, ohne in die App zu schauen.
+   - Die vollständige Anleitung liegt hier auf `roadmap`:
+     [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
+     Sie enthält die Felder und ein Schema für den Flow, Beispiele, die
+     Schritte samt Test, eine Fehlersuche und am Ende einen Auftrag, den eine
+     Claude-Instanz bei dir abarbeiten kann.
+   - Kurzfassung: Flow mit HTTP-Trigger bauen, der `empfaenger`, `betreff`,
+     `anlass` und `ticket` annimmt und eine Mail sendet. Die URL als
+     `EMAIL_WEBHOOK_URL` setzen, auf Wunsch `SUPPORT_TEAM_EMAIL` für einen
+     Verteiler. Die URL ist ein Geheimnis und gehört nicht ins Repo.
+   - Vorab zu klären: aus welchem Postfach gesendet wird, ob es schon einen
+     Flow für diese App gibt und welcher Trigger im Tenant ohne Zusatzlizenz
+     verfügbar ist.
+   - Nach dem Einrichten bitte hier eintragen: eingerichtet am,
+     Absender-Postfach, Verteiler ja oder nein.
 
 ## Hinweise
 
@@ -223,6 +244,9 @@ hat am 12.11. bestätigt, dass beide stimmen.
   weiter eine Freigabe.
 - Der Changelog gehört laut Entscheidung 4 in die Code-Branches. Die Kopie
   auf `roadmap` wird weiter mitgepflegt.
+- Auf `roadmap` liegt außerdem eine Kopie der Anleitung
+  `docs/email-benachrichtigung-einrichten.md`. Gepflegt wird sie im
+  Code-Branch, hier wird sie gespiegelt.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
 - Geheimnisse (Webhook-URLs, Adressen) nie einchecken — nur als App-Setting in
   Portal/GitHub.

@@ -5,6 +5,7 @@ from flask import request
 from datetime import datetime, timedelta
 import threading
 
+import config
 import db
 import notify
 from core import app, _data_lock
@@ -102,12 +103,45 @@ def run_sweep():
                    db.copy_offboardings_to_archive, "Offboarding(s)")
 
 
-def _overdue_job(base_url):
-    """Thread target of the daily reminder run - never raises."""
+BACKUP_KEEP_DAYS = 7  # daily snapshots kept per database
+
+
+def backup_dir():
+    return config.resolve_data_dir() / "backups"
+
+
+def run_backup(day):
+    """Snapshot of app.db and archive.db into DATA_DIR/backups, named by day
+    (SQLite online backup - consistent while the app keeps running). Keeps
+    the newest BACKUP_KEEP_DAYS files per database. The folder lies on the
+    same share as the databases: it covers a broken or emptied database,
+    not the loss of the storage itself."""
+    # ponytail: full copies of both files every day. If the archive grows
+    # large, thin out its copies (it only changes when the sweep moves tickets).
+    folder = backup_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    db.backup_sqlite_to(folder / f"app-{day}.db")
+    try:
+        db.backup_archive_to(folder / f"archive-{day}.db")
+    except FileNotFoundError:
+        pass  # no long-term archive yet
+    for prefix in ("app-", "archive-"):
+        for old in sorted(folder.glob(prefix + "*.db"))[:-BACKUP_KEEP_DAYS]:
+            old.unlink()
+
+
+def _after_sweep(base_url):
+    """Thread target of the daily background work: reminders for overdue
+    deadlines, then the backup. Never raises."""
     try:
         notify_overdue(base_url)
     except Exception:
         app.logger.exception("Deadline-Erinnerung fehlgeschlagen")
+    try:
+        run_backup(datetime.now().date().isoformat())
+    except Exception:
+        app.logger.exception("Tagessicherung fehlgeschlagen")
+        audit("Sicherung", "Tagessicherung fehlgeschlagen", actor="System")
 
 
 @app.before_request
@@ -135,9 +169,10 @@ def _daily_sweep():
                       f"{SWEEP_RETRY_MINUTES} Minuten", actor="System")
                 _sweep_retry_at = now + timedelta(minutes=SWEEP_RETRY_MINUTES)
                 return None
-            # Reminders go out in the background: webhook latency must not
-            # delay the first request of the day.
-            threading.Thread(target=_overdue_job, args=(request.url_root,),
+            # Reminders and the backup run in the background: webhook latency
+            # and copying the databases must not delay the first request of
+            # the day.
+            threading.Thread(target=_after_sweep, args=(request.url_root,),
                              daemon=True).start()
             db.set_kv("last_sweep", today)
         _sweep_retry_at = None

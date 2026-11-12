@@ -62,11 +62,32 @@ Actions* als Secret **`AZURE_WEBAPP_PUBLISH_PROFILE`** speichern.
 
 ## 4. Datensicherung
 
-Verwaltung → Panel **„Datensicherung"** → *Backup herunterladen* lädt
-einen konsistenten Snapshot der SQLite-DB (`GET /api/backup`, nur Admins,
-wird im Protokoll vermerkt). Regelmäßig ausführen und sicher ablegen — der
-B1-Plan enthält keine automatische Sicherung. Wiederherstellen: App stoppen,
-Datei per SSH/Kudu nach `/home/data/app.db` legen, App starten.
+Es gibt zwei Datenbanken. `app.db` hält die laufenden Tickets, `archive.db`
+das Langzeitarchiv mit allen Wissenseinträgen, die älter als 90 Tage sind.
+
+Die App sichert beide einmal am Tag nach `/home/data/backups`
+(`app-JJJJ-MM-TT.db`, `archive-JJJJ-MM-TT.db`) und behält die letzten sieben
+Tage. Ein Fehlschlag steht im Protokoll unter „Sicherung". Der Ordner liegt
+auf demselben Speicher wie die Datenbanken. Er hilft bei einer beschädigten
+oder geleerten Datenbank, nicht bei einem Verlust des Speichers.
+
+Für eine Kopie außerhalb von Azure dient weiter Verwaltung → Panel
+**„Datensicherung"**. *Backup herunterladen* und *Langzeitarchiv sichern*
+laden je einen konsistenten Snapshot (`GET /api/backup`, nur Admins, wird im
+Protokoll vermerkt). Regelmäßig ausführen und sicher ablegen, der B1-Plan
+enthält keine Plattform-Sicherung.
+
+Wiederherstellen:
+
+1. App stoppen.
+2. Per SSH oder Kudu die gewünschte Sicherung an die Stelle der Datenbank
+   kopieren, also `backups/app-JJJJ-MM-TT.db` nach `/home/data/app.db` und
+   `backups/archive-JJJJ-MM-TT.db` nach `/home/data/archive.db`. Beide vom
+   selben Tag nehmen, sonst fehlen Tickets oder sie liegen doppelt vor.
+3. App starten.
+
+Der Ablauf ist als Test hinterlegt
+(`test_wiederherstellung_aus_der_tagessicherung` in `tests/test_backup.py`).
 
 ## 5. Anmeldung & Rollen
 

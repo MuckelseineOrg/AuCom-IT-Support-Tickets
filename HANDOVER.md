@@ -5,8 +5,8 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-11-12 · Arbeits-Branch `technische-ueberarbeitung` (lokal,
-Push von Moritz zurückgestellt) · zuletzt: Moritz (mit Claude)
+**Stand:** 2026-11-12 · Arbeits-Branch `technische-ueberarbeitung` (gepusht,
+`tests.yml` grün, noch kein Pull Request) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
@@ -19,8 +19,9 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 43 Commits über `main`, bisher nur lokal.
-  462 Tests, alle grün. Die Versionsnummer steht nur noch unten auf der
+- `technische-ueberarbeitung` liegt 43 Commits über `main` und ist seit dem
+  12.11. auf GitHub. 462 Tests, alle grün, auch im ersten Lauf von `tests.yml`
+  (Python 3.12, Ubuntu). Die Versionsnummer steht nur noch unten auf der
   Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
     und Pushes auf Arbeits-Branches aus. Die Tests schalten den Prod-Modus nur
@@ -171,8 +172,9 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
      im Feld `anlass`, und darf er an beliebige Konten im Tenant senden? Bei
      `antwort` ist der Melder der Empfänger. Einzelheiten stehen in
      `DEPLOY-AZURE.md` auf dem Arbeits-Branch.
-3. **Arbeits-Branch pushen**, sobald Moritz es freigibt. Erst dann läuft
-   `tests.yml` zum ersten Mal. Danach Pull Request nach `main`.
+3. **Pull Request nach `main`**, sobald Moritz ihn freigibt. Vorher müssen
+   der Klicktest (Punkt 1) und Jonathans Bestätigung von `REQUIRE_LOGIN` und
+   `DATA_DIR` (Punkt 2) vorliegen.
 4. **Phase 5 abschließen:** Basis-Template mit gemeinsamen CSS- und
    JS-Helfern und ein gemeinsamer Dialog. Beides ändert das Aussehen jeder
    Seite und braucht einen Blick im Browser, deshalb erst nach dem Klicktest.

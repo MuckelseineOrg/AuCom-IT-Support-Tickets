@@ -13,8 +13,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     `technische-ueberarbeitung`. Entscheidungen dazu stehen im
     [HANDOVER.md](HANDOVER.md).
   - [ ] **Phase 0, Aufräumen:** `new-featuers-3` ist seit 2026-11-12 in `main`
-    (PR #17, Deploy erfolgreich); alte Branches sind gelöscht. Offen: der
-    Test-Workflow läuft erst, wenn der Arbeits-Branch gepusht ist, und die
+    (PR #17, Deploy erfolgreich); alte Branches sind gelöscht. Der
+    Arbeits-Branch ist gepusht, der Test-Workflow lief grün. Offen sind die
     Portal-Fragen an Jonathan (`REQUIRE_LOGIN`/`DATA_DIR`, Zeitzone, Backup,
     abgelaufene Sitzung).
   - [x] **Phase 1, Sicherheitsnetz:** 135 neue Tests (Seiten je Rolle,

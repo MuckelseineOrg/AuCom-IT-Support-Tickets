@@ -21,6 +21,7 @@ import jobs  # noqa: F401
 import boarding
 import wissen  # noqa: F401
 from core import app
+from tickets import _fold
 from auth import (admin_required, assignee_name, audit, _audit_lock,
                   team_required, user_can_onboard, user_in_team, user_is_admin)
 
@@ -78,9 +79,17 @@ def protokoll():
                            current_user=assignee_name(),
                            is_admin=user_is_admin())
 
+AUDIT_PAGE = 500  # entries per response
+
+
 @app.route('/api/audit')
 @team_required
 def get_audit():
+    """Action log, newest first. The filters run over ALL stored entries, so
+    an old entry stays reachable: 'benutzer' and 'aktion' match exactly, 'q'
+    is a folded substring of the details. The response carries at most
+    AUDIT_PAGE entries, X-Total-Count the number of matches. With 'werte=1'
+    it returns the users and actions that occur, for the filter dropdowns."""
     with _audit_lock:  # do not read against a concurrent audit() write
         try:
             log = db.get_audit()
@@ -89,8 +98,21 @@ def get_audit():
             log = []
     if not isinstance(log, list):
         log = []
-    # Newest first, limited to a manageable amount
-    return jsonify(list(reversed(log))[:500])
+    if request.args.get('werte'):
+        return jsonify({
+            "benutzer": sorted({str(e.get('benutzer') or '') for e in log} - {''}),
+            "aktionen": sorted({str(e.get('aktion') or '') for e in log} - {''}),
+        })
+    benutzer = request.args.get('benutzer') or ''
+    aktion = request.args.get('aktion') or ''
+    q = _fold((request.args.get('q') or '').strip())
+    hits = [e for e in reversed(log)
+            if (not benutzer or e.get('benutzer') == benutzer)
+            and (not aktion or e.get('aktion') == aktion)
+            and (not q or q in _fold(str(e.get('details') or '')))]
+    resp = jsonify(hits[:AUDIT_PAGE])
+    resp.headers['X-Total-Count'] = str(len(hits))
+    return resp
 
 @app.route('/api/backup')
 @admin_required

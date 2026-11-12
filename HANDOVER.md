@@ -19,8 +19,9 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 44 Commits über `main` und ist seit dem
-  12.11. auf GitHub. 466 Tests, alle grün, auch im ersten Lauf von `tests.yml`
+- `technische-ueberarbeitung` liegt 45 Commits über `main` und ist seit dem
+  12.11. auf GitHub (der letzte Commit, ein Skriptfehler auf `/archiv`, ist
+  noch nicht gepusht). 466 Tests, alle grün, auch im ersten Lauf von `tests.yml`
   (Python 3.12, Ubuntu). Die Versionsnummer steht nur noch unten auf der
   Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
@@ -140,7 +141,17 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-1. **Moritz:** den Ticket-Dialog lokal im Browser prüfen. Lösung tippen und
+1. **Klicktest:** am 12.11. automatisiert in einem echten Browser
+   durchgespielt (Edge ohne Fenster, Server im Produktionsmodus mit den drei
+   Konten Melder, Team und Admin), 48 Prüfungen ohne Abweichung und ohne
+   Skriptfehler. Abgedeckt sind Rollen, Meldeformular, „Meine Tickets",
+   Pop-up mit „Übernehmen", Kennzeichen „Melder wartet auf Antwort", Antwort
+   im Dialog, Speichern beim Schließen mit Escape, Erledigen,
+   Stichwortsuche, Lösung korrigieren, Vorschläge, Wieder öffnen,
+   Offboarding und Protokoll-Filter. Nicht abgedeckt sind zwei Tabs
+   gleichzeitig und das Aussehen auf dem Handy. Die Liste für einen Blick von
+   Hand bleibt stehen:
+   **Moritz:** den Ticket-Dialog lokal im Browser prüfen. Lösung tippen und
    mit Escape schließen (Text muss gespeichert sein). Dasselbe Ticket in zwei
    Tabs öffnen, in einem die Lösung eintragen, im anderen einen Schritt
    abhaken (Lösung muss bleiben). Einen Kommentar tippen und den Dialog
@@ -175,8 +186,9 @@ hat am 12.11. bestätigt, dass beide stimmen.
      `antwort` ist der Melder der Empfänger. Einzelheiten stehen in
      `DEPLOY-AZURE.md` auf dem Arbeits-Branch.
 3. **Pull Request #18** (Entwurf) von `technische-ueberarbeitung` nach `main`
-   ist angelegt, die Tests sind grün. Vor dem Merge fehlt der Klicktest
-   (Punkt 1). Der Merge deployt in die Produktion und braucht Moritz' Okay.
+   ist angelegt, die Tests sind grün. Der Klicktest ist erledigt (Punkt 1).
+   Offen sind der Push des letzten Commits, „Ready for review" und der
+   Merge. Der Merge deployt in die Produktion und braucht Moritz' Okay.
 4. **Phase 5 abschließen:** Basis-Template mit gemeinsamen CSS- und
    JS-Helfern und ein gemeinsamer Dialog. Beides ändert das Aussehen jeder
    Seite und braucht einen Blick im Browser, deshalb erst nach dem Klicktest.

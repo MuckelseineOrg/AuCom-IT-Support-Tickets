@@ -718,21 +718,40 @@ def extract_keywords(text):
 TEAMS_MESSAGE_MAX = 300
 
 
+def _base_url():
+    """Root URL of the current request; None outside a request (daily job,
+    tests, console)."""
+    try:
+        return request.url_root
+    except RuntimeError:
+        return None
+
+
+def _link(base_url, path):
+    return (base_url.rstrip('/') + path) if base_url else ""
+
+
+def _assigned_names(ticket):
+    """Primary assignee first, then the co-assignees, without duplicates."""
+    names = []
+    for name in [ticket.get('bearbeiter'), *(ticket.get('mitbearbeiter') or [])]:
+        name = (name or '').strip()
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
+def _assignee_upn(name):
+    return (ASSIGNEE_UPN_BY_NAME.get(name.casefold())
+            or ASSIGNEE_UPNS.get(name.casefold()))
+
+
 def _assignee_mentions(ticket):
     """Returns (text, entities) for the Teams @mentions of the primary bearbeiter
     and any co-assignees (mitbearbeiter) whose UPN we know. Empty if none resolve."""
-    names = []
-    primary = (ticket.get('bearbeiter') or '').strip()
-    if primary:
-        names.append(primary)
-    for m in (ticket.get('mitbearbeiter') or []):
-        m = (m or '').strip()
-        if m and m not in names:
-            names.append(m)
     tags, entities = [], []
-    for name in names:
-        upn = (ASSIGNEE_UPN_BY_NAME.get(name.casefold())
-               or ASSIGNEE_UPNS.get(name.casefold()))
+    for name in _assigned_names(ticket):
+        upn = _assignee_upn(name)
         if upn:
             tag = f"<at>{name}</at>"
             tags.append(tag)
@@ -741,12 +760,40 @@ def _assignee_mentions(ticket):
     return ", ".join(tags), entities
 
 
+def _card_payload(title, facts, ticket, mention_suffix, text=None, link="",
+                  link_title="Im Dashboard öffnen"):
+    """Adaptive Card in the Bot-Framework envelope the Teams workflow template
+    expects: title, facts, an optional text block and a button. Assignees
+    whose UPN we know are @mentioned (`mention_suffix` ends that sentence);
+    without a mapping their names still show as plain facts. Plain ticket
+    data only - no secrets."""
+    body = [{"type": "TextBlock", "weight": "Bolder", "size": "Medium", "text": title},
+            {"type": "FactSet", "facts": facts}]
+    if text is not None:
+        body.append({"type": "TextBlock", "wrap": True, "text": text})
+    card = {"type": "AdaptiveCard",
+            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+            "version": "1.4", "body": body}
+    mention_text, entities = _assignee_mentions(ticket)
+    if entities:
+        body.insert(1, {"type": "TextBlock", "wrap": True,
+                        "text": f"🔔 {mention_text}{mention_suffix}"})
+        card["msteams"] = {"entities": entities}
+    if link:
+        card["actions"] = [{"type": "Action.OpenUrl", "title": link_title, "url": link}]
+    return {"type": "message",
+            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
+                             "content": card}]}
+
+
+def _shorten(text):
+    if len(text) > TEAMS_MESSAGE_MAX:
+        return text[:TEAMS_MESSAGE_MAX].rstrip() + "…"
+    return text
+
+
 def _teams_payload(ticket, base_url):
-    """Adaptive Card in the Bot-Framework envelope the Teams workflow
-    template expects. Plain ticket data only - no secrets."""
-    msg = (ticket.get('nachricht') or '')
-    if len(msg) > TEAMS_MESSAGE_MAX:
-        msg = msg[:TEAMS_MESSAGE_MAX].rstrip() + "…"
+    """Card for a new ticket."""
     nr = ticket.get('nr')
     facts = [
         {"title": "Art", "value": str(ticket.get('typ') or '')},
@@ -761,32 +808,11 @@ def _teams_payload(ticket, base_url):
     if ticket.get('mitbearbeiter'):
         facts.append({"title": "Mitbearbeiter",
                       "value": ", ".join(ticket['mitbearbeiter'])})
-    card = {
-        "type": "AdaptiveCard",
-        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-        "version": "1.4",
-        "body": [
-            {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
-             "text": f"Neues Support-Ticket #{nr}" if isinstance(nr, int)
-                     else "Neues Support-Ticket"},
-            {"type": "FactSet", "facts": facts},
-            {"type": "TextBlock", "wrap": True, "text": msg},
-        ],
-    }
-    # @mention primary + co-assignees in Teams where we know the UPN. Without a
-    # mapping the names still show as plain facts.
-    mention_text, entities = _assignee_mentions(ticket)
-    if entities:
-        card["body"].insert(1, {"type": "TextBlock", "wrap": True,
-                                "text": f"🔔 {mention_text} ist zuständig."})
-        card["msteams"] = {"entities": entities}
-    if base_url:
-        card["actions"] = [{"type": "Action.OpenUrl",
-                            "title": "Im Dashboard öffnen",
-                            "url": base_url.rstrip('/') + "/dashboard"}]
-    return {"type": "message",
-            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
-                             "content": card}]}
+    return _card_payload(
+        f"Neues Support-Ticket #{nr}" if isinstance(nr, int) else "Neues Support-Ticket",
+        facts, ticket, " ist zuständig.",
+        text=_shorten(ticket.get('nachricht') or ''),
+        link=_link(base_url, "/dashboard"))
 
 
 def _post_teams(url, payload):
@@ -803,69 +829,39 @@ def _post_teams(url, payload):
         return False
 
 
+def _send(url, payload):
+    """Fire-and-forget delivery in a background thread."""
+    threading.Thread(target=_post_teams, args=(url, payload), daemon=True).start()
+
+
 def notify_teams(ticket):
     """Sends the new-ticket card in a background thread. No-op without URL."""
-    url = TEAMS_WEBHOOK_URL
-    if not url:
-        return
-    try:
-        base_url = request.url_root
-    except RuntimeError:  # called outside a request (tests, console)
-        base_url = None
-    payload = _teams_payload(ticket, base_url)
-    threading.Thread(target=_post_teams, args=(url, payload),
-                     daemon=True).start()
+    if TEAMS_WEBHOOK_URL:
+        _send(TEAMS_WEBHOOK_URL, _teams_payload(ticket, _base_url()))
 
 
 def _comment_teams_payload(ticket, text, base_url):
-    """Adaptive Card: a reporter added an external comment to their ticket."""
-    if len(text) > TEAMS_MESSAGE_MAX:
-        text = text[:TEAMS_MESSAGE_MAX].rstrip() + "…"
+    """Card: a reporter added an external comment to their ticket."""
     nr = ticket.get('nr')
     facts = [
         {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
         {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
     ]
-    card = {
-        "type": "AdaptiveCard",
-        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-        "version": "1.4",
-        "body": [
-            {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
-             "text": f"💬 Neue Melder-Rückmeldung zu #{nr}" if isinstance(nr, int)
-                     else "💬 Neue Melder-Rückmeldung"},
-            {"type": "FactSet", "facts": facts},
-            {"type": "TextBlock", "wrap": True, "text": text},
-        ],
-    }
-    mention_text, entities = _assignee_mentions(ticket)
-    if entities:
-        card["body"].insert(1, {"type": "TextBlock", "wrap": True,
-                                "text": f"🔔 {mention_text}, bitte antworten."})
-        card["msteams"] = {"entities": entities}
-    if base_url:
-        card["actions"] = [{"type": "Action.OpenUrl", "title": "Im Dashboard öffnen",
-                            "url": base_url.rstrip('/') + "/dashboard"}]
-    return {"type": "message",
-            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
-                             "content": card}]}
+    return _card_payload(
+        f"💬 Neue Melder-Rückmeldung zu #{nr}" if isinstance(nr, int)
+        else "💬 Neue Melder-Rückmeldung",
+        facts, ticket, ", bitte antworten.",
+        text=_shorten(text), link=_link(base_url, "/dashboard"))
 
 
 def notify_teams_comment(ticket, text):
     """Sends the reporter-comment card in a background thread. No-op without URL."""
-    url = TEAMS_WEBHOOK_URL
-    if not url:
-        return
-    try:
-        base_url = request.url_root
-    except RuntimeError:
-        base_url = None
-    payload = _comment_teams_payload(ticket, text, base_url)
-    threading.Thread(target=_post_teams, args=(url, payload), daemon=True).start()
+    if TEAMS_WEBHOOK_URL:
+        _send(TEAMS_WEBHOOK_URL, _comment_teams_payload(ticket, text, _base_url()))
 
 
 def _overdue_teams_payload(ticket, base_url):
-    """Adaptive Card fuer eine ueberfaellige Deadline (Erinnerung)."""
+    """Card for an overdue deadline (reminder)."""
     nr = ticket.get('nr')
     facts = [
         {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
@@ -877,29 +873,9 @@ def _overdue_teams_payload(ticket, base_url):
     if ticket.get('mitbearbeiter'):
         facts.append({"title": "Mitbearbeiter",
                       "value": ", ".join(ticket['mitbearbeiter'])})
-    card = {
-        "type": "AdaptiveCard",
-        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-        "version": "1.4",
-        "body": [
-            {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
-             "text": f"⏰ Überfällig: Ticket #{nr}" if isinstance(nr, int)
-                     else "⏰ Überfälliges Ticket"},
-            {"type": "FactSet", "facts": facts},
-        ],
-    }
-    mention_text, entities = _assignee_mentions(ticket)
-    if entities:
-        card["body"].insert(1, {"type": "TextBlock", "wrap": True,
-                                "text": f"🔔 {mention_text}, bitte kümmern."})
-        card["msteams"] = {"entities": entities}
-    if base_url:
-        card["actions"] = [{"type": "Action.OpenUrl",
-                            "title": "Im Dashboard öffnen",
-                            "url": base_url.rstrip('/') + "/dashboard"}]
-    return {"type": "message",
-            "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
-                             "content": card}]}
+    return _card_payload(
+        f"⏰ Überfällig: Ticket #{nr}" if isinstance(nr, int) else "⏰ Überfälliges Ticket",
+        facts, ticket, ", bitte kümmern.", link=_link(base_url, "/dashboard"))
 
 
 def notify_overdue(base_url=None):
@@ -911,10 +887,7 @@ def notify_overdue(base_url=None):
         return []
     today = datetime.now().date().isoformat()
     if base_url is None:
-        try:
-            base_url = request.url_root
-        except RuntimeError:  # called outside a request (tests)
-            base_url = None
+        base_url = _base_url()
     with _data_lock:
         tickets = db.get_tickets()
     due = [t for t in map(normalize_ticket, tickets)
@@ -949,18 +922,9 @@ def notify_overdue(base_url=None):
 def _email_recipients(ticket):
     """Empfaenger einer Ticket-Mail: zugewiesene Bearbeiter (Primaer +
     Mitbearbeiter, per UPN) plus optionaler Team-Verteiler."""
-    names = []
-    primary = (ticket.get('bearbeiter') or '').strip()
-    if primary:
-        names.append(primary)
-    for m in (ticket.get('mitbearbeiter') or []):
-        m = (m or '').strip()
-        if m and m not in names:
-            names.append(m)
     emails = []
-    for name in names:
-        upn = (ASSIGNEE_UPN_BY_NAME.get(name.casefold())
-               or ASSIGNEE_UPNS.get(name.casefold()))
+    for name in _assigned_names(ticket):
+        upn = _assignee_upn(name)
         if upn and upn not in emails:
             emails.append(upn)
     if SUPPORT_TEAM_EMAIL and SUPPORT_TEAM_EMAIL not in emails:
@@ -987,7 +951,7 @@ def _email_payload(ticket, anlass, empfaenger, base_url):
             "status": ticket.get('status', ''),
             "bearbeiter": ticket.get('bearbeiter', ''),
             "mitbearbeiter": ticket.get('mitbearbeiter', []),
-            "link": (base_url.rstrip('/') + page) if base_url else "",
+            "link": _link(base_url, page),
         },
     }
 
@@ -1003,15 +967,9 @@ def notify_email(ticket, anlass):
         empfaenger = [ticket['nutzer_upn']] if ticket.get('nutzer_upn') else []
     else:
         empfaenger = _email_recipients(ticket)
-    if not empfaenger:
-        return
-    try:
-        base_url = request.url_root
-    except RuntimeError:  # called outside a request
-        base_url = None
-    payload = _email_payload(ticket, anlass, empfaenger, base_url)
-    threading.Thread(target=_post_teams, args=(EMAIL_WEBHOOK_URL, payload),
-                     daemon=True).start()
+    if empfaenger:
+        _send(EMAIL_WEBHOOK_URL,
+              _email_payload(ticket, anlass, empfaenger, _base_url()))
 
 
 def notify_boarding_assigned(art, entry, person, link_path):
@@ -1022,39 +980,14 @@ def notify_boarding_assigned(art, entry, person, link_path):
     if not bearbeiter:
         return
     nr = entry.get('nr')
-    try:
-        base_url = request.url_root
-    except RuntimeError:  # called outside a request (tests, console)
-        base_url = None
-    link = (base_url.rstrip('/') + link_path) if base_url else ""
+    link = _link(_base_url(), link_path)
     if TEAMS_WEBHOOK_URL:
-        card = {
-            "type": "AdaptiveCard",
-            "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-            "version": "1.4",
-            "body": [
-                {"type": "TextBlock", "weight": "Bolder", "size": "Medium",
-                 "text": f"{art} #{nr} zugewiesen" if isinstance(nr, int)
-                         else f"{art} zugewiesen"},
-                {"type": "FactSet", "facts": [
-                    {"title": "Person", "value": person},
-                    {"title": "Bearbeiter", "value": bearbeiter},
-                ]},
-            ],
-        }
-        mention_text, entities = _assignee_mentions({'bearbeiter': bearbeiter})
-        if entities:
-            card["body"].insert(1, {"type": "TextBlock", "wrap": True,
-                                    "text": f"🔔 {mention_text} ist zuständig."})
-            card["msteams"] = {"entities": entities}
-        if link:
-            card["actions"] = [{"type": "Action.OpenUrl", "title": "Öffnen",
-                                "url": link}]
-        payload = {"type": "message",
-                   "attachments": [{"contentType": "application/vnd.microsoft.card.adaptive",
-                                    "content": card}]}
-        threading.Thread(target=_post_teams, args=(TEAMS_WEBHOOK_URL, payload),
-                         daemon=True).start()
+        _send(TEAMS_WEBHOOK_URL, _card_payload(
+            f"{art} #{nr} zugewiesen" if isinstance(nr, int) else f"{art} zugewiesen",
+            [{"title": "Person", "value": person},
+             {"title": "Bearbeiter", "value": bearbeiter}],
+            {'bearbeiter': bearbeiter}, " ist zuständig.",
+            link=link, link_title="Öffnen"))
     if EMAIL_WEBHOOK_URL:
         empfaenger = _email_recipients({'bearbeiter': bearbeiter,
                                         'mitbearbeiter': []})
@@ -1077,9 +1010,7 @@ def notify_boarding_assigned(art, entry, person, link_path):
                     "link": link,
                 },
             }
-            threading.Thread(target=_post_teams,
-                             args=(EMAIL_WEBHOOK_URL, payload),
-                             daemon=True).start()
+            _send(EMAIL_WEBHOOK_URL, payload)
 
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",

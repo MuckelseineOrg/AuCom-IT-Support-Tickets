@@ -7,6 +7,7 @@ erstes angefasst.
 import pytest
 
 import dev
+import tickets
 
 
 @pytest.fixture()
@@ -47,16 +48,16 @@ def test_unsichere_schritt_id_wird_ersetzt(client, ticket):
     steps = _patch(client, ticket, schritte=[
         {"id": "x');alert(1)//", "text": "Test", "done": False},
     ]).get_json()["schritte"]
-    assert dev._SAFE_ID_RE.match(steps[0]["id"])
+    assert tickets._SAFE_ID_RE.match(steps[0]["id"])
     assert steps[0]["id"] != "x');alert(1)//"
 
 
 @pytest.mark.parametrize("schritte", [
     "kein-array",
-    [{"id": "s", "text": "x", "done": False}] * (dev.MAX_STEPS + 1),
+    [{"id": "s", "text": "x", "done": False}] * (tickets.MAX_STEPS + 1),
     ["kein-objekt"],
     [{"id": "s", "text": 5}],
-    [{"id": "s", "text": "x" * (dev.MAX_STEP_LEN + 1)}],
+    [{"id": "s", "text": "x" * (tickets.MAX_STEP_LEN + 1)}],
 ])
 def test_ungueltige_schritte_werden_abgelehnt(client, ticket, schritte):
     assert _patch(client, ticket, schritte=schritte).status_code == 400
@@ -83,7 +84,7 @@ def test_ruecksprache_zeit_und_autor_gesetzt_gehalten_und_geloescht(client, tick
 @pytest.mark.parametrize("rs", [
     "kein-objekt",
     {"done": True, "notiz": 5},
-    {"done": True, "notiz": "x" * (dev.MAX_NOTE_LEN + 1)},
+    {"done": True, "notiz": "x" * (tickets.MAX_NOTE_LEN + 1)},
 ])
 def test_ungueltige_ruecksprache_wird_abgelehnt(client, ticket, rs):
     assert _patch(client, ticket, ruecksprache=rs).status_code == 400
@@ -93,12 +94,12 @@ def test_ungueltige_ruecksprache_wird_abgelehnt(client, ticket, rs):
 
 @pytest.mark.parametrize("kommentare", [
     "kein-array",
-    [{"id": "c", "text": "x"}] * (dev.MAX_COMMENTS + 1),
+    [{"id": "c", "text": "x"}] * (tickets.MAX_COMMENTS + 1),
     ["kein-objekt"],
     [{"id": "c", "text": 5}],
-    [{"id": "c", "text": "x" * (dev.MAX_COMMENT_LEN + 1)}],
+    [{"id": "c", "text": "x" * (tickets.MAX_COMMENT_LEN + 1)}],
     [{"id": "c", "text": "x", "bilder": "kein-array"}],
-    [{"id": "c", "text": "x", "bilder": ["a"] * (dev.MAX_IMAGES_PER_COMMENT + 1)}],
+    [{"id": "c", "text": "x", "bilder": ["a"] * (tickets.MAX_IMAGES_PER_COMMENT + 1)}],
     [{"id": "c", "text": "x", "bilder": [5]}],
 ])
 def test_ungueltige_kommentare_werden_abgelehnt(client, ticket, kommentare):

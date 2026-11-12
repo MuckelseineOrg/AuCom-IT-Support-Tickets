@@ -3,12 +3,13 @@ from datetime import datetime, timedelta
 
 import db
 import dev
+import tickets as tickets_mod
 import core
 
 
 def _make_ticket():
     with core.app.test_request_context():
-        return dev.add_ticket("Tester", "Archiv-Testticket")
+        return tickets_mod.add_ticket("Tester", "Archiv-Testticket")
 
 
 def test_geloest_am_set_on_resolve_and_cleared_on_reopen(client):

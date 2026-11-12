@@ -4,6 +4,7 @@ import io
 
 import db
 import dev
+import tickets
 import core
 
 # 1x1 transparentes PNG (gueltige Magic Bytes + Struktur)
@@ -14,7 +15,7 @@ PNG = base64.b64decode(
 
 def _make_ticket():
     with core.app.test_request_context():
-        return dev.add_ticket("Tester", "Bild-Testticket")
+        return tickets.add_ticket("Tester", "Bild-Testticket")
 
 
 def _upload(client, ticket_id, data=PNG, name="shot.png", kommentar_id=None):
@@ -54,25 +55,25 @@ def test_upload_rejects_non_image(client):
 
 
 def test_upload_rejects_oversize(client, monkeypatch):
-    monkeypatch.setattr(dev, "MAX_IMAGE_BYTES", 10)
+    monkeypatch.setattr(tickets, "MAX_IMAGE_BYTES", 10)
     t = _make_ticket()
     resp = _upload(client, t["id"])  # PNG ist groesser als 10 Bytes
     assert resp.status_code == 400
 
 
 def test_comment_image_limit(client, monkeypatch):
-    monkeypatch.setattr(dev, "MAX_IMAGES_PER_COMMENT", 1)
+    monkeypatch.setattr(tickets, "MAX_IMAGES_PER_COMMENT", 1)
     t = _make_ticket()
     assert _upload(client, t["id"], kommentar_id="c1").status_code == 201
     assert _upload(client, t["id"], kommentar_id="c1").status_code == 400
 
 
 def test_sniff_image_formats():
-    assert dev._sniff_image(PNG) == "image/png"
-    assert dev._sniff_image(b"\xff\xd8\xff\xe0rest") == "image/jpeg"
-    assert dev._sniff_image(b"GIF89a rest") == "image/gif"
-    assert dev._sniff_image(b"RIFF\x00\x00\x00\x00WEBPrest") == "image/webp"
-    assert dev._sniff_image(b"<svg></svg>") is None
+    assert tickets._sniff_image(PNG) == "image/png"
+    assert tickets._sniff_image(b"\xff\xd8\xff\xe0rest") == "image/jpeg"
+    assert tickets._sniff_image(b"GIF89a rest") == "image/gif"
+    assert tickets._sniff_image(b"RIFF\x00\x00\x00\x00WEBPrest") == "image/webp"
+    assert tickets._sniff_image(b"<svg></svg>") is None
 
 
 def test_mitarbeiter_multipart_with_images(client):
@@ -91,7 +92,7 @@ def test_mitarbeiter_multipart_with_images(client):
 
 
 def test_mitarbeiter_multipart_rejects_too_many_images(client, monkeypatch):
-    monkeypatch.setattr(dev, "MAX_IMAGES_PER_REPORT", 1)
+    monkeypatch.setattr(tickets, "MAX_IMAGES_PER_REPORT", 1)
     resp = client.post("/api/mitarbeiter/tickets", data={
         "user": "Max", "message": "Zu viele Bilder",
         "bilder": [(io.BytesIO(PNG), "1.png"), (io.BytesIO(PNG), "2.png")],

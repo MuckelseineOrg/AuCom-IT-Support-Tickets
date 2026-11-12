@@ -1,6 +1,7 @@
 """Tests fuer die Wissensdatenbank (v1.0.0): Loesungs-Pflichtfeld bei
 'Erledigt' und die Suche ueber geloeste Tickets (inkl. Langzeitarchiv)."""
 import dev
+import tickets
 
 
 def _create(client, **kw):
@@ -45,7 +46,7 @@ def test_nicht_loesbar_ohne_loesung_ok(client):
 def test_loesung_zu_lang_wird_abgelehnt(client):
     t = _create(client)
     r = client.patch(f"/api/tickets/{t['id']}",
-                     json={"loesung": "x" * (dev.MAX_LOESUNG_LEN + 1)})
+                     json={"loesung": "x" * (tickets.MAX_LOESUNG_LEN + 1)})
     assert r.status_code == 400
 
 

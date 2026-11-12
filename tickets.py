@@ -1,0 +1,987 @@
+"""Tickets: classification, validation, images, the report form, the
+reporter's own view and the ticket API.
+"""
+from flask import jsonify, render_template, request
+from datetime import datetime
+from werkzeug.utils import secure_filename
+import re
+import uuid
+
+import db
+import auth
+import notify
+from core import app, _data_lock
+from auth import (assignee_name, audit, current_user, display_name,
+                  login_required, principal_name, reporter_name, team_required,
+                  _upn_titlecase, user_is_admin)
+
+
+MAX_MESSAGE_LEN = 2000
+MAX_USER_LEN = 200
+
+# Limits for the ticket detail fields (v0.1.4): step checklist, comment
+# boxes and the communication note. Kept generous but bounded so a client
+# cannot bloat the database.
+MAX_STEP_LEN = 500
+MAX_STEPS = 50
+MAX_COMMENT_LEN = 2000
+MAX_COMMENTS = 50
+MAX_NOTE_LEN = 500
+MAX_LOESUNG_LEN = 2000  # solution text captured when a ticket is resolved
+SUBFIELD_ID_MAX = 64
+
+# Image attachments (v0.8.0): allowed formats are checked by magic bytes,
+# never by filename or client-supplied MIME. SVG stays out (scriptable).
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+MAX_IMAGES_PER_COMMENT = 3
+MAX_IMAGES_PER_REPORT = 5
+
+# Keywords grouped by type - controls the automatic classification.
+# Longer/more specific variants are deduplicated automatically in
+# extract_keywords (a generic match contained in a specific one is dropped).
+ERROR_KEYWORDS = [
+    "problem", "läuft nicht", "funktioniert nicht", "geht nicht mehr",
+    "geht nicht", "startet nicht", "öffnet nicht", "lädt nicht",
+    "reagiert nicht", "lässt sich nicht", "bleibt hängen", "friert ein",
+    "eingefroren", "stürzt ab", "abgestürzt", "fehlermeldung", "fehler",
+    "bluescreen", "bsod", "kein zugriff", "kein zugang", "keine verbindung",
+    "verbindung verloren", "offline", "sehr langsam", "extrem langsam",
+    "viel zu langsam", "bug", "crash", "hängt", "kaputt", "defekt",
+]
+# Requests / asking for help (specific variants first)
+TASK_KEYWORDS = [
+    "kannst du für mich", "kannst du mir helfen", "kannst du mir",
+    "kannst du vorbeikommen", "kannst du das übernehmen", "kannst du",
+    "könntest du", "würdest du", "kümmerst du dich", "übernimmst du",
+    "erledigst du das", "erledigst du", "machst du das", "machst du",
+    "hilfst du", "brauche hilfe", "brauche unterstützung", "bitte um hilfe",
+    "bitte", "benötige", "brauche", "einrichten", "einrichtung", "installier",
+    "konfigurier", "aufsetzen", "bestellen", "bestellung", "beantragen",
+    "anlegen", "freischalten", "freischaltung", "berechtigung",
+    "passwort zurücksetzen", "zurücksetzen", "zugriff einrichten",
+    "neuer mitarbeiter", "neue mitarbeiterin", "umziehen",
+]
+KEYWORDS = ERROR_KEYWORDS + TASK_KEYWORDS
+
+# Severity signals that raise a malfunction to "Hoch" - a curated list,
+# deliberately narrower than ERROR_KEYWORDS ("sehr langsam"/"bug" must not
+# escalate). The priority level "Dringend" is never auto-assigned; the team
+# sets it manually.
+SEVERITY_KEYWORDS = [
+    "ausfall", "geht nicht mehr", "geht nicht", "kein zugriff", "kein zugang",
+    "keine verbindung", "abgestürzt", "stürzt ab", "bluescreen", "bsod",
+    "produktion steht", "alle betroffen", "niemand kann", "dringend", "sofort",
+    "kritisch", "notfall",
+]
+
+# Ticket type
+TYPES = ["Fehler", "Aufgabe"]
+DEFAULT_TYPE = "Fehler"
+
+def _fold(text):
+    """Lowercase + umlaut folding so 'laeuft nicht' matches 'läuft nicht'."""
+    text = text.lower()
+    for a, b in (("ä", "ae"), ("ö", "oe"), ("ü", "ue"), ("ß", "ss")):
+        text = text.replace(a, b)
+    return text
+
+# A line that only greets ("Hallo zusammen,", "Guten Morgen", "Liebes IT-Team,")
+_GREETING_LINE_RE = re.compile(
+    r'(hallo|hi|hey|moin|servus|guten (morgen|tag|abend)|liebe[rs]?|sehr geehrte[rs]?)'
+    r'( [\w.-]+){0,3}\s*[,!.]?', re.IGNORECASE)
+
+
+def first_sentence(text, limit=60):
+    """First line of the message as a readable subject, cut to `limit`
+    characters. Cutting at the first punctuation mark turned 'z.B. beim
+    Start ...' into 'z'. A line that only greets is skipped if more follows."""
+    lines = [re.sub(r'\s+', ' ', line).strip() for line in text.splitlines()]
+    lines = [line for line in lines if line]
+    content = [line for line in lines if not _GREETING_LINE_RE.fullmatch(line)]
+    snippet = (content or lines or [''])[0]
+    if len(snippet) > limit:
+        snippet = snippet[:limit].rstrip() + "…"
+    return snippet
+
+# Status / buckets. "In Arbeit" and "Wartet" (v0.9.0) still count as open:
+# they never set geloest_am and are untouched by the archive sweep.
+STATUS = ["Offen", "In Arbeit", "Wartet", "Erledigt", "Nicht lösbar"]
+DEFAULT_STATUS = "Offen"
+OPEN_STATUS = ["Offen", "In Arbeit", "Wartet"]
+ARCHIVE_STATUS = ["Erledigt", "Nicht lösbar"]  # "resolved": sweep + delete guard
+ARCHIVE_PAGE_STATUS = ["Nicht lösbar"]  # the /archiv view; Erledigt lives in /wissen
+
+def bucket_status(bucket):
+    """Returns the allowed statuses for a bucket name."""
+    if bucket == "archiv":
+        return ARCHIVE_PAGE_STATUS
+    if bucket == "alle":
+        return STATUS
+    return OPEN_STATUS  # default: only open tickets
+
+# Selection lists for the ticket dropdowns
+PRIORITIES = ["Niedrig", "Mittel", "Hoch", "Dringend"]
+DEFAULT_PRIORITY = "Mittel"
+UNASSIGNED = ""  # "Nicht zugewiesen"
+
+def classify_type(text, keywords):
+    """Determines the type by scoring error vs. task signals. A question mark
+    counts as a request hint. The higher score wins; on a tie a malfunction
+    stays a malfunction (DEFAULT_TYPE) unless the message is a question."""
+    err = sum(kw in ERROR_KEYWORDS for kw in keywords)
+    task = sum(kw in TASK_KEYWORDS for kw in keywords)
+    if "?" in text:
+        task += 1
+    if task > err:
+        return "Aufgabe"
+    if err > task:
+        return "Fehler"
+    return "Aufgabe" if "?" in text else DEFAULT_TYPE
+
+def classify_priority(text, type_value):
+    """Rule-based severity: a malfunction ('Fehler') containing a severity
+    keyword becomes 'Hoch', everything else stays DEFAULT_PRIORITY. Tasks are
+    never auto-escalated. Matched like extract_keywords (folded + word
+    boundary). Runs only at creation; manual changes are never overwritten."""
+    if type_value != "Fehler":
+        return DEFAULT_PRIORITY
+    folded = _fold(text)
+    if any(re.search(r'\b' + re.escape(_fold(kw)), folded) for kw in SEVERITY_KEYWORDS):
+        return "Hoch"
+    return DEFAULT_PRIORITY
+
+def normalize_ticket(ticket):
+    """Fills in missing fields on legacy tickets (backward compatibility)."""
+    ticket.setdefault("nr", None)  # running number (v0.5.1); None on legacy rows
+    ticket.setdefault("prioritaet", DEFAULT_PRIORITY)
+    ticket.setdefault("bearbeiter", UNASSIGNED)
+    ticket.setdefault("status", DEFAULT_STATUS)
+    ticket.setdefault("ansprechpartner", "")  # v0.10.0
+    ticket.setdefault("loesung", "")  # v1.0.0
+    # Detail fields (v0.1.4) - backward compatible defaults for older tickets
+    ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
+    ticket.setdefault("schritte", [])
+    ticket.setdefault("kommentare", [])
+    for _c in ticket["kommentare"]:
+        if isinstance(_c, dict):
+            _c.setdefault("extern", False)   # v1.4.1: intern/extern
+    ticket.setdefault("bilder", [])
+    ticket.setdefault("geloest_am", None)
+    ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
+    ticket.setdefault("deadline_notified", False)  # Dedup fuer die Ueberfaellig-Erinnerung
+    ticket.setdefault("mitbearbeiter", [])         # zusaetzliche Bearbeiter (Primaer: bearbeiter)
+    if "typ" not in ticket:
+        ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
+    return ticket
+
+def ticket_summary(ticket):
+    """Short description of a ticket for the log."""
+    nr = ticket.get("nr")
+    prefix = f"#{nr} " if isinstance(nr, int) else ""
+    return f"{prefix}„{ticket.get('fehler', '?')}“ von {ticket.get('nutzer', '?')}"
+
+def extract_keywords(text):
+    folded = _fold(text)
+    # Leading word boundary: avoids matches mid-word ("bug" in "Debugger"),
+    # but allows German compounds ("fehler" -> "Fehlermeldung").
+    # Folded on both sides so umlaut typos ("laeuft") still match.
+    found = [kw for kw in KEYWORDS
+             if re.search(r'\b' + re.escape(_fold(kw)), folded)]
+    # Remove generic matches that are contained in a more specific match
+    # (e.g. drop "kannst du" if "kannst du für mich" also matches)
+    result = [kw for kw in found
+              if not any(kw != other and kw in other for other in found)]
+    return result
+
+
+def add_ticket(user, message, error=None, ticket_type=None, source="manual",
+               assignee=UNASSIGNED, images=None, ansprechpartner="",
+               reporter_upn=None):
+    keywords = extract_keywords(message)
+    # Type: manual entry takes precedence, otherwise classify automatically
+    type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
+    # Subject: manual entry takes precedence, otherwise the first sentence of
+    # the message (readable) with a type-specific fallback for empty messages
+    if error:
+        subject = error
+    else:
+        subject = first_sentence(message) or (
+            "Allgemeine Aufgabe" if type_value == "Aufgabe" else "Unbekannter Fehler")
+    ticket = {
+        "id": uuid.uuid4().hex,
+        "datum": datetime.now().isoformat(),
+        "nutzer": user,
+        # Account of the reporter (self-service only): ownership in "Meine
+        # Tickets" is decided by this, not by the display name.
+        "nutzer_upn": (reporter_upn or "").casefold() or None,
+        "ansprechpartner": ansprechpartner,
+        "typ": type_value,
+        "fehler": subject,
+        "nachricht": message,
+        "keywords": keywords,
+        "prioritaet": classify_priority(message, type_value),
+        "bearbeiter": assignee if assignee in auth.ASSIGNEES else UNASSIGNED,
+        "status": DEFAULT_STATUS,
+        "loesung": "",
+        "ruecksprache": {"done": False, "zeit": None, "autor": None, "notiz": ""},
+        "schritte": [],
+        "kommentare": [],
+        "bilder": [],
+        "source": source
+    }
+    attachments = []
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket["nr"] = db.next_ticket_nr()  # running number, allocated under lock
+        for img in (images or []):
+            att = dict(img)
+            att.update({"id": uuid.uuid4().hex, "ticket_id": ticket["id"],
+                        "kommentar_id": None,
+                        "zeit": datetime.now().isoformat()})
+            attachments.append(att)
+            ticket["bilder"].append(att["id"])
+        tickets.append(ticket)
+        db.save_tickets(tickets, insert_attachments=attachments)
+    suffix = f" ({len(attachments)} Bild(er))" if attachments else ""
+    audit("Ticket erstellt", ticket_summary(ticket) + suffix, ticket["id"])
+    notify.notify_teams(ticket)
+    return ticket
+
+
+def _parse_ticket_input(data, *, allow_typ):
+    """Shared validation for the two ticket-creation endpoints (manual + self-
+    service). Returns (fields, None) on success or (None, (response, status)) on
+    error, so the length limits / assignee check / error strings live in one
+    place."""
+    if not isinstance(data, dict):
+        return None, (jsonify({"error": "Ungültiger JSON-Body"}), 400)
+    user = (data.get('user') or '').strip()
+    message = (data.get('message') or '').strip()
+    error = (data.get('fehler') or '').strip()
+    assignee = (data.get('bearbeiter') or '').strip()
+    ansprechpartner = (data.get('ansprechpartner') or '').strip()
+    if not user or not message:
+        return None, (jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400)
+    if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
+            or len(error) > MAX_USER_LEN or len(ansprechpartner) > MAX_USER_LEN):
+        return None, (jsonify({"error": "Eingabe zu lang"}), 400)
+    if assignee and assignee not in auth.ASSIGNEES:
+        return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
+    fields = {"user": user, "message": message, "error": error,
+              "assignee": assignee, "ansprechpartner": ansprechpartner}
+    if allow_typ:
+        ticket_type = (data.get('typ') or '').strip()
+        if ticket_type and ticket_type not in TYPES:
+            return None, (jsonify({"error": "Ungültige Art"}), 400)
+        fields["ticket_type"] = ticket_type
+    return fields, None
+
+# ---------------------------------------------------------------------------
+# Ticket detail fields (v0.1.4): communication flag, step checklist, comments.
+# The frontend sends the FULL value of each field; the server reconciles it
+# against the stored ticket and assigns timestamps authoritatively (clients
+# have no trustworthy clock). Rows without text are dropped. IDs supplied by
+# the client are kept (so timestamps on unchanged rows survive the round-trip);
+# missing/invalid IDs get a fresh server id.
+# ---------------------------------------------------------------------------
+
+_SAFE_ID_RE = re.compile(r'\A[A-Za-z0-9_-]{1,%d}\Z' % SUBFIELD_ID_MAX)
+
+def _clean_subfield_id(value):
+    """Accepts only opaque, safe ids (alphanumeric / _ / -). Anything else -
+    e.g. an id carrying characters that could break out of a JS string in an
+    inline event handler - is replaced by a fresh server id. Client UUIDs and
+    uuid4().hex both match; this closes a stored-XSS vector at the data layer."""
+    if isinstance(value, str) and _SAFE_ID_RE.match(value):
+        return value
+    return uuid.uuid4().hex
+
+def reconcile_steps(old_steps, incoming):
+    """erledigt_zeit is set when a step becomes done and preserved while it
+    stays done; cleared when unchecked. Steps without text are dropped."""
+    prev_by_id = {s.get("id"): s for s in old_steps if isinstance(s, dict)}
+    result = []
+    for item in incoming:
+        if not isinstance(item, dict):
+            continue
+        text = (item.get("text") or "").strip()
+        if not text:
+            continue
+        sid = _clean_subfield_id(item.get("id"))
+        prev = prev_by_id.get(sid)
+        done = bool(item.get("done"))
+        step = {"id": sid, "text": text[:MAX_STEP_LEN], "done": done}
+        if done:
+            step["erledigt_zeit"] = (
+                prev.get("erledigt_zeit") if prev and prev.get("done") else None
+            ) or datetime.now().isoformat()
+        else:
+            step["erledigt_zeit"] = None
+        result.append(step)
+    return result
+
+def reconcile_comments(old_comments, incoming, valid_attachment_ids):
+    """Append-only (v1.4.1): existing comments are immutable (text, images,
+    timestamp, author, extern kept from storage) and cannot be removed; only
+    unknown ids are appended. New comments capture author + extern flag.
+    Comments without text AND images are dropped only when new."""
+    actor = current_user() or "unbekannt"
+    result = []
+    seen = set()
+    # 1) keep every stored comment verbatim, in stored order
+    for prev in old_comments:
+        if isinstance(prev, dict) and prev.get("id"):
+            kept = dict(prev)
+            kept.setdefault("extern", False)
+            result.append(kept)
+            seen.add(prev["id"])
+    # 2) append genuinely new comments from the incoming array
+    for item in incoming:
+        if not isinstance(item, dict):
+            continue
+        cid = _clean_subfield_id(item.get("id"))
+        if cid in seen:
+            continue  # existing -> immutable, ignore incoming changes
+        text = (item.get("text") or "").strip()[:MAX_COMMENT_LEN]
+        bilder = [b for b in (item.get("bilder") or [])
+                  if isinstance(b, str) and b in valid_attachment_ids]
+        if not text and not bilder:
+            continue
+        result.append({"id": cid, "text": text, "bilder": bilder,
+                       "zeit": datetime.now().isoformat(), "autor": actor,
+                       "extern": bool(item.get("extern"))})
+        seen.add(cid)
+    return result
+
+def reconcile_ruecksprache(old, incoming):
+    """Communication flag with auto timestamp + small note. zeit/autor are set
+    when the flag goes True and preserved while it stays True; cleared on False."""
+    old = old if isinstance(old, dict) else {}
+    done = bool(incoming.get("done"))
+    notiz = (incoming.get("notiz") or "").strip()[:MAX_NOTE_LEN]
+    result = {"done": done, "notiz": notiz}
+    if done:
+        result["zeit"] = old.get("zeit") or datetime.now().isoformat()
+        result["autor"] = old.get("autor") or current_user() or "unbekannt"
+    else:
+        result["zeit"] = None
+        result["autor"] = None
+    return result
+
+def validate_detail_fields(data):
+    """Pre-lock structural validation for the v0.1.4 detail fields.
+    Returns an error message or None."""
+    if 'schritte' in data:
+        steps = data['schritte']
+        if not isinstance(steps, list):
+            return "Feld 'schritte' muss eine Liste sein."
+        if len(steps) > MAX_STEPS:
+            return f"Zu viele Schritte (max. {MAX_STEPS})."
+        for s in steps:
+            if not isinstance(s, dict) or not isinstance(s.get("text", ""), str):
+                return "Ungültiger Schritt."
+            if len(s.get("text", "").strip()) > MAX_STEP_LEN:
+                return f"Schritt zu lang (max. {MAX_STEP_LEN} Zeichen)."
+    if 'kommentare' in data:
+        comments = data['kommentare']
+        if not isinstance(comments, list):
+            return "Feld 'kommentare' muss eine Liste sein."
+        if len(comments) > MAX_COMMENTS:
+            return f"Zu viele Kommentare (max. {MAX_COMMENTS})."
+        for c in comments:
+            if not isinstance(c, dict) or not isinstance(c.get("text", ""), str):
+                return "Ungültiger Kommentar."
+            if len(c.get("text", "").strip()) > MAX_COMMENT_LEN:
+                return f"Kommentar zu lang (max. {MAX_COMMENT_LEN} Zeichen)."
+            bilder = c.get("bilder", [])
+            if not isinstance(bilder, list) or len(bilder) > MAX_IMAGES_PER_COMMENT:
+                return f"Zu viele Bilder je Kommentar (max. {MAX_IMAGES_PER_COMMENT})."
+            if any(not isinstance(b, str) for b in bilder):
+                return "Ungültige Bild-Referenz."
+    if 'ruecksprache' in data:
+        rs = data['ruecksprache']
+        if not isinstance(rs, dict):
+            return "Feld 'ruecksprache' muss ein Objekt sein."
+        if not isinstance(rs.get("notiz", ""), str) or len(rs.get("notiz", "").strip()) > MAX_NOTE_LEN:
+            return f"Notiz zu lang (max. {MAX_NOTE_LEN} Zeichen)."
+    if 'loesung' in data:
+        if not isinstance(data['loesung'], str):
+            return "Feld 'loesung' muss Text sein."
+        if len(data['loesung'].strip()) > MAX_LOESUNG_LEN:
+            return f"Lösung zu lang (max. {MAX_LOESUNG_LEN} Zeichen)."
+    return None
+
+def _sniff_image(data):
+    """MIME type by magic bytes for the allowed image formats, else None."""
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    if data[:3] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+def _read_image_upload(file_storage):
+    """Validates one uploaded image. Returns (att, None) with att containing
+    filename/mime/size/data, or (None, error_message)."""
+    data = file_storage.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        return None, f"Bild zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
+    mime = _sniff_image(data)
+    if mime is None:
+        return None, "Nur Bilder (PNG, JPEG, WebP, GIF) sind erlaubt."
+    filename = secure_filename(file_storage.filename or "") or "bild"
+    return {"filename": filename[:200], "mime": mime,
+            "size": len(data), "data": data}, None
+
+@app.route('/dashboard')
+@team_required
+def dashboard():
+    return render_template('dashboard.html', page='main',
+                           current_user=assignee_name(),
+                           is_admin=user_is_admin())
+
+
+@app.route('/mitarbeiter')
+@login_required
+def mitarbeiter():
+    """Self-service ticket form for every signed-in tenant user - Easy Auth has
+    already authenticated them, so there is no password. The reporter name is
+    fixed to the identity."""
+    return render_template('mitarbeiter_ticket.html', melder=reporter_name())
+
+@app.route('/api/mitarbeiter/tickets', methods=['POST'])
+@login_required
+def api_mitarbeiter_create_ticket():
+    """Self-service ticket creation - creation only, open to every signed-in
+    tenant user. The reporter name ('nutzer') is set authoritatively from the
+    identity; a client-supplied 'user' is ignored. Accepts JSON or multipart/
+    form-data with up to MAX_IMAGES_PER_REPORT screenshots."""
+    images = []
+    if request.content_type and request.content_type.startswith('multipart/'):
+        payload = request.form.to_dict()
+        files = [f for f in request.files.getlist('bilder') if f and f.filename]
+        if len(files) > MAX_IMAGES_PER_REPORT:
+            return jsonify({"error": f"Zu viele Bilder "
+                                     f"(max. {MAX_IMAGES_PER_REPORT})."}), 400
+        for f in files:
+            img, img_err = _read_image_upload(f)
+            if img_err:
+                return jsonify({"error": img_err}), 400
+            images.append(img)
+    else:
+        payload = request.get_json(silent=True)
+
+    # Reporter name comes from the identity, not the client (authoritative).
+    # Reporters do not assign anyone - that is up to the team in the dashboard.
+    if isinstance(payload, dict):
+        payload['user'] = reporter_name()
+        payload.pop('bearbeiter', None)
+
+    # Type is detected automatically - reporters do not choose a type (allow_typ=False).
+    fields, err = _parse_ticket_input(payload, allow_typ=False)
+    if err:
+        return err
+    ticket = add_ticket(fields["user"], fields["message"],
+                        error=fields["error"] or None, source="mitarbeiter",
+                        images=images,
+                        ansprechpartner=fields["ansprechpartner"],
+                        reporter_upn=principal_name())
+    return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
+
+
+@app.route('/archiv')
+@team_required
+def archiv():
+    return render_template('dashboard.html', page='archiv',
+                           current_user=assignee_name(),
+                           is_admin=user_is_admin())
+
+
+def is_wissen_entry(ticket):
+    """The selection rule: resolved ('Erledigt') and carrying a solution."""
+    return (ticket.get('status') == "Erledigt"
+            and bool((ticket.get('loesung') or '').strip()))
+
+
+def solution_missing(ticket):
+    """The obligation behind the selection rule: a resolved ticket without a
+    solution. Checked wherever status or solution of a ticket change."""
+    return ticket.get('status') == "Erledigt" and not is_wissen_entry(ticket)
+
+
+SOLUTION_REQUIRED = "Für den Status Erledigt ist ein Lösungstext erforderlich."
+
+
+def _image_response(att):
+    """Serves a stored image inline, or 404 if there is none. nosniff: the
+    stored MIME type comes from our own magic-byte check at upload."""
+    if att is None:
+        return jsonify({"error": "Bild nicht gefunden"}), 404
+    resp = app.response_class(att["data"], mimetype=att["mime"])
+    resp.headers["Content-Disposition"] = f'inline; filename="{att["filename"]}"'
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "private, max-age=3600"
+    return resp
+
+# ---------------------------------------------------------------------------
+# Reporter self-service (v1.4.1): a signed-in user sees their own tickets as a
+# projection (only reporter-visible fields, only external/own comments) and can
+# add external comments. No team_required - matched by account (_reporter_owns).
+# ---------------------------------------------------------------------------
+
+def _reporter_owns(ticket):
+    """True if the ticket was reported by the currently signed-in user.
+    Matched by account ('nutzer_upn', stored at self-service creation) -
+    display names are neither unique nor stable. Tickets without a stored UPN
+    (older ones, or entered by the team on someone's behalf) fall back to the
+    display name stored as 'nutzer'."""
+    upn = ticket.get('nutzer_upn')
+    if upn:
+        return upn == (principal_name() or '').casefold()
+    return (ticket.get('nutzer') or '') == reporter_name()
+
+
+# Fields a reporter may see. Everything else (prio, deadline, ruecksprache,
+# schritte, keywords, source, geloest_am, ...) stays internal.
+_REPORTER_FIELDS = ("id", "nr", "fehler", "nachricht", "status", "loesung",
+                    "bearbeiter", "mitbearbeiter", "datum", "bilder")
+
+
+def _project_ticket_for_reporter(ticket):
+    """Server-side projection: only reporter-visible fields, only external or
+    own comments, comment authors rendered as display names."""
+    me = current_user()
+    out = {k: ticket.get(k) for k in _REPORTER_FIELDS}
+    if ticket.get('status') != "Erledigt":
+        out["loesung"] = ""  # drafts and internal notes stay internal
+    komm = []
+    for c in (ticket.get('kommentare') or []):
+        if not isinstance(c, dict):
+            continue
+        if c.get('extern') or c.get('autor') == me:
+            komm.append({"id": c.get('id'), "text": c.get('text') or '',
+                         "bilder": c.get('bilder') or [],
+                         "zeit": c.get('zeit'),
+                         "autor": display_name(c.get('autor') or ''),
+                         "extern": bool(c.get('extern')),
+                         "mine": c.get('autor') == me})
+    out["kommentare"] = komm
+    return out
+
+
+@app.route('/meine')
+@login_required
+def meine_tickets():
+    return render_template('meine_tickets.html')
+
+
+@app.route('/api/meine/tickets')
+@login_required
+def api_meine_tickets():
+    """Reporter self-service: the signed-in user's own tickets as a projection."""
+    with _data_lock:
+        tickets = db.get_tickets()
+    mine = []
+    for t in tickets:
+        normalize_ticket(t)
+        if _reporter_owns(t):
+            mine.append(_project_ticket_for_reporter(t))
+    mine.sort(key=lambda h: h.get('datum') or '', reverse=True)
+    return jsonify(mine)
+
+
+@app.route('/api/meine/tickets/<ticket_id>/kommentar', methods=['POST'])
+@login_required
+def api_meine_add_comment(ticket_id):
+    """Reporter appends one external comment to their own ticket (text only)."""
+    data = request.get_json(silent=True) or {}
+    text = (data.get('text') or '').strip()
+    if not text:
+        return jsonify({"error": "Kommentar darf nicht leer sein."}), 400
+    if len(text) > MAX_COMMENT_LEN:
+        return jsonify({"error": f"Kommentar zu lang (max. {MAX_COMMENT_LEN})."}), 400
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        if ticket is None or not _reporter_owns(ticket):
+            return jsonify({"error": "Ticket nicht gefunden"}), 404
+        normalize_ticket(ticket)
+        if len(ticket['kommentare']) >= MAX_COMMENTS:
+            return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
+        ticket['kommentare'].append({
+            "id": uuid.uuid4().hex, "text": text, "bilder": [],
+            "zeit": datetime.now().isoformat(),
+            "autor": current_user() or "unbekannt", "extern": True,
+            "melder": True})
+        db.save_tickets(tickets)
+    audit("Melder-Kommentar", ticket_summary(ticket), ticket['id'])
+    notify.notify_teams_comment(ticket, text)
+    notify.notify_email(ticket, "melder_kommentar")
+    return jsonify({"ok": True}), 201
+
+
+def _reporter_waiting(ticket):
+    """True while the latest reporter-visible comment was written by the
+    reporter - nobody has answered yet. Derived, never stored."""
+    visible = [c for c in (ticket.get('kommentare') or [])
+               if isinstance(c, dict) and c.get('extern')]
+    return bool(visible) and bool(visible[-1].get('melder'))
+
+
+@app.route('/api/tickets')
+@team_required
+def get_tickets():
+    allowed = bucket_status(request.args.get('bucket', 'offen'))
+    with _data_lock:  # do not read against a concurrent save_tickets() operation
+        tickets = db.get_tickets()
+
+    grouped = {}
+    for ticket in tickets:
+        normalize_ticket(ticket)
+        if ticket['status'] not in allowed:
+            continue
+        ticket['melder_wartet'] = _reporter_waiting(ticket)
+        date = ticket['datum'].split('T')[0]
+        if date not in grouped:
+            grouped[date] = []
+        grouped[date].append(ticket)
+
+    return jsonify(grouped)
+
+@app.route('/api/tickets/summary')
+@team_required
+def get_summary():
+    allowed = bucket_status(request.args.get('bucket', 'offen'))
+    with _data_lock:  # do not read against a concurrent save_tickets() operation
+        tickets = [t for t in db.get_tickets() if normalize_ticket(t)['status'] in allowed]
+
+    summary = {
+        "total": len(tickets),
+        "by_typ": {t: 0 for t in TYPES},
+        "by_prioritaet": {p: 0 for p in PRIORITIES},
+        "by_status": {},
+        "by_error": {},
+        "by_user": {},
+        "by_bearbeiter": {},
+        "by_date": {}
+    }
+
+    for ticket in tickets:
+        ticket_type = ticket['typ']
+        prioritaet = ticket['prioritaet']
+        status = ticket['status']
+        error = ticket['fehler']
+        user = ticket['nutzer']
+        assignee = ticket['bearbeiter']
+        date = ticket['datum'].split('T')[0]
+
+        summary['by_typ'][ticket_type] = summary['by_typ'].get(ticket_type, 0) + 1
+        summary['by_prioritaet'][prioritaet] = summary['by_prioritaet'].get(prioritaet, 0) + 1
+        summary['by_status'][status] = summary['by_status'].get(status, 0) + 1
+        summary['by_error'][error] = summary['by_error'].get(error, 0) + 1
+        summary['by_user'][user] = summary['by_user'].get(user, 0) + 1
+        summary['by_bearbeiter'][assignee] = summary['by_bearbeiter'].get(assignee, 0) + 1
+        for co in (ticket.get('mitbearbeiter') or []):
+            summary['by_bearbeiter'][co] = summary['by_bearbeiter'].get(co, 0) + 1
+        summary['by_date'][date] = summary['by_date'].get(date, 0) + 1
+
+    return jsonify(summary)
+
+@app.route('/api/tickets', methods=['POST'])
+@team_required
+def create_ticket():
+    fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=True)
+    if err:
+        return err
+    ticket = add_ticket(fields["user"], fields["message"],
+                        error=fields["error"] or None,
+                        ticket_type=fields["ticket_type"] or None,
+                        assignee=fields["assignee"],
+                        ansprechpartner=fields["ansprechpartner"])
+    return jsonify(ticket), 201
+
+def _valid_date(value):
+    """True if value is a valid ISO date (YYYY-MM-DD)."""
+    try:
+        datetime.strptime(value, "%Y-%m-%d")
+        return True
+    except ValueError:
+        return False
+
+
+@app.route('/api/tickets/<ticket_id>', methods=['PATCH'])
+@team_required
+def update_ticket(ticket_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Ungültiger JSON-Body"}), 400
+
+    # Validate inputs first (without lock) before we lock the file.
+    if 'typ' in data and data['typ'] not in TYPES:
+        return jsonify({"error": "Ungültige Art"}), 400
+    if 'status' in data and data['status'] not in STATUS:
+        return jsonify({"error": "Ungültiger Status"}), 400
+    if 'prioritaet' in data and data['prioritaet'] not in PRIORITIES:
+        return jsonify({"error": "Ungültige Priorität"}), 400
+    if ('bearbeiter' in data
+            and data['bearbeiter'] not in auth.ASSIGNEES
+            and data['bearbeiter'] != UNASSIGNED):
+        return jsonify({"error": "Unbekannter Bearbeiter"}), 400
+
+    # Betreff/Nachricht nachtraeglich editierbar: gleiche Grenzen wie bei der
+    # Erstellung. Betreff (fehler) optional, Nachricht darf nicht leer sein.
+    if 'fehler' in data:
+        if not isinstance(data['fehler'], str):
+            return jsonify({"error": "Betreff muss Text sein."}), 400
+        if not data['fehler'].strip():
+            return jsonify({"error": "Betreff darf nicht leer sein."}), 400
+        if len(data['fehler'].strip()) > MAX_USER_LEN:
+            return jsonify({"error": "Betreff zu lang."}), 400
+    if 'nachricht' in data:
+        if not isinstance(data['nachricht'], str):
+            return jsonify({"error": "Nachricht muss Text sein."}), 400
+        if not data['nachricht'].strip():
+            return jsonify({"error": "Nachricht darf nicht leer sein."}), 400
+        if len(data['nachricht'].strip()) > MAX_MESSAGE_LEN:
+            return jsonify({"error": "Nachricht zu lang."}), 400
+    if 'deadline' in data:
+        if not isinstance(data['deadline'], str):
+            return jsonify({"error": "Deadline muss Text sein."}), 400
+        dl = data['deadline'].strip()
+        if dl and not _valid_date(dl):
+            return jsonify({"error": "Deadline muss ein gültiges Datum sein (JJJJ-MM-TT)."}), 400
+    if 'mitbearbeiter' in data:
+        mb = data['mitbearbeiter']
+        if not isinstance(mb, list) or any(not isinstance(x, str) for x in mb):
+            return jsonify({"error": "Mitbearbeiter muss eine Liste von Namen sein."}), 400
+        for x in mb:
+            if x.strip() and x.strip() not in auth.ASSIGNEES:
+                return jsonify({"error": "Unbekannter Mitbearbeiter."}), 400
+
+    detail_err = validate_detail_fields(data)
+    if detail_err:
+        return jsonify({"error": detail_err}), 400
+
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        if ticket is None:
+            return jsonify({"error": "Ticket nicht gefunden"}), 404
+
+        normalize_ticket(ticket)
+        changes = []
+        replied = False  # a new reporter-visible comment was added
+        old_status = ticket.get('status')
+        old_bearbeiter = ticket.get('bearbeiter') or ''
+        old_mit = list(ticket.get('mitbearbeiter') or [])
+        for field in ('typ', 'status', 'prioritaet', 'bearbeiter'):
+            if field in data and ticket.get(field) != data[field]:
+                old = ticket.get(field) or "–"
+                new = data[field] or "–"
+                changes.append(f"{field}: {old} → {new}")
+                ticket[field] = data[field]
+
+        # Switching to "In Arbeit" claims the ticket for the acting supporter
+        # unless someone is already assigned (an explicit bearbeiter in the
+        # same request was applied above and wins). Only names from the
+        # assignee list qualify - the dev-mode actor "lokal" or an unlisted
+        # team member never auto-assigns.
+        if (ticket['status'] == "In Arbeit" and old_status != "In Arbeit"
+                and not ticket.get('bearbeiter')):
+            actor = _upn_titlecase(current_user() or '')
+            if actor in auth.ASSIGNEES:
+                ticket['bearbeiter'] = actor
+                changes.append(f"bearbeiter: – → {actor} (automatisch)")
+
+        # geloest_am: server-side stamp for the 90-day archive sweep. Set when
+        # the ticket enters an archive status, cleared when it is reopened.
+        if 'status' in data:
+            if data['status'] in ARCHIVE_STATUS:
+                if not ticket.get('geloest_am'):
+                    ticket['geloest_am'] = datetime.now().isoformat()
+            else:
+                ticket['geloest_am'] = None
+
+        # Detail fields (v0.1.4): reconcile full value, timestamps server-side
+        if 'ruecksprache' in data:
+            new_rs = reconcile_ruecksprache(ticket.get('ruecksprache'), data['ruecksprache'])
+            if new_rs != ticket.get('ruecksprache'):
+                was_done = bool((ticket.get('ruecksprache') or {}).get('done'))
+                ticket['ruecksprache'] = new_rs
+                if new_rs['done'] != was_done:
+                    changes.append("Rücksprache " + ("markiert" if new_rs['done'] else "zurückgesetzt"))
+                else:
+                    changes.append("Rücksprache-Notiz aktualisiert")
+        if 'schritte' in data:
+            new_steps = reconcile_steps(ticket.get('schritte') or [], data['schritte'])
+            if new_steps != (ticket.get('schritte') or []):
+                done_n = sum(1 for s in new_steps if s.get('done'))
+                ticket['schritte'] = new_steps
+                changes.append(f"Schritte aktualisiert ({done_n}/{len(new_steps)} erledigt)")
+        if 'kommentare' in data:
+            valid_ids = {a["id"] for a in db.get_attachments_meta(ticket_id)}
+            old_comments = ticket.get('kommentare') or []
+            new_comments = reconcile_comments(old_comments, data['kommentare'],
+                                              valid_ids)
+            if new_comments != old_comments:
+                old_ids = {c.get("id") for c in old_comments
+                           if isinstance(c, dict)}
+                ticket['kommentare'] = new_comments
+                replied = any(c["extern"] for c in new_comments
+                              if c["id"] not in old_ids)
+                changes.append(f"Kommentare aktualisiert ({len(new_comments)})")
+
+        if 'loesung' in data:
+            new_loesung = (data['loesung'] or '').strip()[:MAX_LOESUNG_LEN]
+            if new_loesung != (ticket.get('loesung') or ''):
+                ticket['loesung'] = new_loesung
+                changes.append("Lösung aktualisiert")
+
+        if 'fehler' in data:
+            new_fehler = data['fehler'].strip()
+            if new_fehler != (ticket.get('fehler') or ''):
+                ticket['fehler'] = new_fehler
+                changes.append("Betreff geändert")
+        if 'nachricht' in data:
+            new_nachricht = data['nachricht'].strip()
+            if new_nachricht != (ticket.get('nachricht') or ''):
+                ticket['nachricht'] = new_nachricht
+                changes.append("Nachricht geändert")
+        if 'deadline' in data:
+            new_deadline = data['deadline'].strip()
+            if new_deadline != (ticket.get('deadline') or ''):
+                ticket['deadline'] = new_deadline
+                ticket['deadline_notified'] = False  # neue Deadline -> ggf. erneut erinnern
+                changes.append("Deadline gesetzt" if new_deadline else "Deadline entfernt")
+        if 'mitbearbeiter' in data:
+            primary = ticket.get('bearbeiter') or ''
+            cleaned = []
+            for name in data['mitbearbeiter']:
+                name = name.strip()
+                if name and name in auth.ASSIGNEES and name != primary and name not in cleaned:
+                    cleaned.append(name)
+            if cleaned != (ticket.get('mitbearbeiter') or []):
+                ticket['mitbearbeiter'] = cleaned
+                changes.append("Mitbearbeiter aktualisiert")
+
+        # Knowledge base (v1.0.0): a resolved ticket carries a solution text.
+        # Checked against the RESULTING state whenever the request touches
+        # status or loesung - so the solution of a resolved ticket cannot be
+        # blanked afterwards (e.g. by a stale dialog sending loesung=""), while
+        # unrelated edits of legacy resolved tickets without one stay possible.
+        if ('status' in data or 'loesung' in data) and solution_missing(ticket):
+            return jsonify({"error": SOLUTION_REQUIRED}), 400
+
+        # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb
+        # des Locks): neue Zuweisung (Primaer geaendert oder Mitbearbeiter dazu)
+        # bzw. Wechsel auf "Erledigt".
+        assigned = ((bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter)
+                    or bool(set(ticket.get('mitbearbeiter') or []) - set(old_mit)))
+        resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
+
+        db.save_tickets(tickets)
+
+    if changes:
+        audit("Ticket geändert",
+              f"{ticket_summary(ticket)}: {', '.join(changes)}", ticket_id)
+    if resolved:
+        notify.notify_email(ticket, "erledigt")
+    if assigned:
+        notify.notify_email(ticket, "zuweisung")
+    if replied:
+        notify.notify_email(ticket, "antwort")
+    return jsonify(ticket)
+
+@app.route('/api/tickets/<ticket_id>/bilder', methods=['POST'])
+@team_required
+def api_upload_ticket_image(ticket_id):
+    """Uploads one image for a ticket, optionally bound to a comment box
+    (kommentar_id = client-side comment id). The comment references the
+    returned id in its 'bilder' list on the next save."""
+    file_storage = request.files.get('bild')
+    if file_storage is None:
+        return jsonify({"error": "Kein Bild übermittelt."}), 400
+    kommentar_id = (request.form.get('kommentar_id') or '').strip() or None
+    if kommentar_id is not None and not _SAFE_ID_RE.match(kommentar_id):
+        return jsonify({"error": "Ungültige Kommentar-Referenz."}), 400
+
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+    if ticket is None:
+        return jsonify({"error": "Ticket nicht gefunden"}), 404
+
+    att, err = _read_image_upload(file_storage)
+    if err:
+        return jsonify({"error": err}), 400
+    limit = MAX_IMAGES_PER_COMMENT if kommentar_id else MAX_IMAGES_PER_REPORT
+    if db.count_attachments(ticket_id, kommentar_id) >= limit:
+        return jsonify({"error": f"Zu viele Bilder (max. {limit})."}), 400
+
+    att.update({"id": uuid.uuid4().hex, "ticket_id": str(ticket_id),
+                "kommentar_id": kommentar_id,
+                "zeit": datetime.now().isoformat()})
+    db.insert_attachment(att)
+    audit("Bild hochgeladen",
+          f"{ticket_summary(ticket)}: {att['filename']} ({att['size']} Bytes)",
+          ticket_id)
+    return jsonify({"id": att["id"], "filename": att["filename"]}), 201
+
+
+@app.route('/api/bilder/<att_id>')
+@team_required
+def api_get_image(att_id):
+    """Serves an attachment inline. Team only - reporters can upload but not
+    browse attachments (no probing of foreign ids)."""
+    return _image_response(db.get_attachment(att_id))
+
+
+def _reporter_visible_att_ids():
+    """All attachment ids the signed-in reporter may fetch: ticket-level
+    screenshots plus images on external/own comments of their own tickets."""
+    me = current_user()
+    ids = set()
+    with _data_lock:
+        tickets = db.get_tickets()
+    for t in tickets:
+        if not _reporter_owns(t):
+            continue
+        ids.update(t.get('bilder') or [])
+        for c in (t.get('kommentare') or []):
+            if isinstance(c, dict) and (c.get('extern') or c.get('autor') == me):
+                ids.update(c.get('bilder') or [])
+    return ids
+
+
+@app.route('/api/meine/bilder/<att_id>')
+@login_required
+def api_meine_image(att_id):
+    """Reporter-scoped image: served only if the id is among the reporter's
+    visible references (own ticket screenshots / external+own comment images)."""
+    if att_id not in _reporter_visible_att_ids():
+        return jsonify({"error": "Bild nicht gefunden"}), 404
+    return _image_response(db.get_attachment(att_id))
+
+
+@app.route('/api/tickets/<ticket_id>', methods=['DELETE'])
+@team_required
+def delete_ticket(ticket_id):
+    with _data_lock:
+        tickets = db.get_tickets()
+        deleted = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        if deleted is None:
+            return jsonify({"error": "Ticket nicht gefunden"}), 404
+        # Only archived tickets (Erledigt/Nicht lösbar) may be deleted. Guards
+        # open tickets even against direct API calls - the UI only hides the
+        # button in the archive view. See CHANGELOG 0.1.3 "Sicherheit".
+        if deleted.get('status') not in ARCHIVE_STATUS:
+            return jsonify({"error": "Nur archivierte Tickets können gelöscht "
+                                     "werden (Erledigt/Nicht lösbar)."}), 409
+        tickets.remove(deleted)
+        db.save_tickets(tickets, delete_attachments_of=[deleted['id']])
+    audit("Ticket gelöscht", ticket_summary(deleted), ticket_id)
+    return '', 204

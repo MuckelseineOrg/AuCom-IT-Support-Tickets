@@ -4,6 +4,7 @@ reine Grusszeile wird uebersprungen."""
 import pytest
 
 import dev
+import tickets
 
 LANG = "Der Etikettendrucker im Lager druckt seit heute Morgen nur noch leere Etiketten"
 
@@ -33,7 +34,7 @@ LANG = "Der Etikettendrucker im Lager druckt seit heute Morgen nur noch leere Et
     ("", ""),
 ])
 def test_betreff_ist_die_erste_zeile(message, subject):
-    assert dev.first_sentence(message) == subject
+    assert tickets.first_sentence(message) == subject
 
 
 def test_leerer_betreff_wird_abgelehnt(client):

@@ -1,5 +1,6 @@
 """Tests fuer die Melder-Selfservice-Ansicht (/api/meine/*)."""
 import dev
+import tickets as tickets_mod
 import notify
 import auth
 import core
@@ -11,12 +12,12 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
 def _own(client, message="Mein Anliegen"):
     """Ticket, das im Dev-Modus dem 'Melder' (reporter_name()=='lokal') gehoert."""
     with core.app.test_request_context():
-        return dev.add_ticket("lokal", message)
+        return tickets_mod.add_ticket("lokal", message)
 
 
 def _foreign():
     with core.app.test_request_context():
-        return dev.add_ticket("Fremd", "Fremdes Ticket")
+        return tickets_mod.add_ticket("Fremd", "Fremdes Ticket")
 
 
 def _set(ticket_id, **fields):
@@ -143,7 +144,7 @@ def test_melder_kommentar_leer_400(client):
 def test_melder_kommentar_zu_lang_400(client):
     t = _own(client)
     r = client.post(f"/api/meine/tickets/{t['id']}/kommentar",
-                    json={"text": "x" * (dev.MAX_COMMENT_LEN + 1)})
+                    json={"text": "x" * (tickets_mod.MAX_COMMENT_LEN + 1)})
     assert r.status_code == 400
 
 
@@ -208,7 +209,7 @@ def test_eigenes_ticket_bleibt_sichtbar_wenn_der_anzeigename_wechselt(client, pr
 def test_altbestand_ohne_upn_gehoert_weiter_dem_anzeigenamen(client, prod_mode):
     prod_mode()
     with core.app.test_request_context():
-        t = dev.add_ticket("Max Mustermann", "Altes Ticket ohne UPN")
+        t = tickets_mod.add_ticket("Max Mustermann", "Altes Ticket ohne UPN")
     assert t["id"] in _mine(client, _hdr("max.mustermann@aucom.com", "Max Mustermann"))
 
 

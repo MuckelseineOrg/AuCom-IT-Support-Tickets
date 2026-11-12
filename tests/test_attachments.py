@@ -3,6 +3,7 @@ from datetime import datetime
 
 import db
 import dev  # noqa: F401
+import tickets
 import core
 
 
@@ -51,5 +52,5 @@ def test_ticket_und_bilder_entstehen_gemeinsam_oder_gar_nicht():
     kaputt = {"filename": "x.png", "mime": "image/png", "size": 1, "data": None}
     with core.app.test_request_context():
         with pytest.raises(Exception):
-            dev.add_ticket("Tester", "Atomar-Test", images=[kaputt])
+            tickets.add_ticket("Tester", "Atomar-Test", images=[kaputt])
     assert len(db.get_tickets()) == before

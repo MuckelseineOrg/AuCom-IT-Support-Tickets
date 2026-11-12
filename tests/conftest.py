@@ -30,16 +30,17 @@ import core
 @pytest.fixture()
 def prod_mode(monkeypatch):
     """Schaltet fuer einen Test den Produktionsmodus ein:
-    prod_mode(admins=[...], team=[...], heads=[...]). Einzige Stelle, die
-    weiss, wo die Schalter liegen. derive_assignees=True leitet die
-    Bearbeiter-Liste wie beim App-Start aus den Rollenlisten ab."""
-    def enable(admins=(), team=(), heads=(), derive_assignees=False):
-        admins, team, heads = (frozenset(u.casefold() for u in group)
-                               for group in (admins, team, heads))
+    prod_mode(admins=[...], team=[...], heads=[...], hr=[...]). Einzige
+    Stelle, die weiss, wo die Schalter liegen. derive_assignees=True leitet
+    die Bearbeiter-Liste wie beim App-Start aus den Rollenlisten ab."""
+    def enable(admins=(), team=(), heads=(), hr=(), derive_assignees=False):
+        admins, team, heads, hr = (frozenset(u.casefold() for u in group)
+                                   for group in (admins, team, heads, hr))
         monkeypatch.setattr(core, "REQUIRE_LOGIN", True)
         monkeypatch.setattr(auth, "ADMIN_USERS", admins)
         monkeypatch.setattr(auth, "TEAM_USERS", team)
         monkeypatch.setattr(auth, "DEPARTMENT_HEAD_USERS", heads)
+        monkeypatch.setattr(auth, "HR_USERS", hr)
         if derive_assignees:
             names, upn_map = auth._derive_assignees(admins | team,
                                                    auth._ASSIGNEE_FALLBACK)

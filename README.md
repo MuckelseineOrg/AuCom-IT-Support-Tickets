@@ -55,8 +55,10 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   admin-editierbarer Formular-Editor. Auf der Startseite als eigener Button.
 - **Archiv** für erledigte / nicht lösbare Tickets (Löschen nur hier möglich).
 - **Rollen** über App-Settings (UPN-Listen aus Entra): `ADMIN_USERS`
-  (Verwaltung: Backup), `TEAM_USERS` (Dashboard/Archiv/Protokoll) und
-  `DEPARTMENT_HEAD_USERS` (Abteilungsleiter — dürfen Onboarding einreichen).
+  (Verwaltung: Backup), `TEAM_USERS` (Dashboard/Archiv/Protokoll),
+  `DEPARTMENT_HEAD_USERS` (Abteilungsleiter — dürfen Onboarding einreichen)
+  und `HR_USERS` (Personalabteilung, Offboarding-Fälle und -Vorlage). Ein
+  Konto kann in mehreren Listen stehen, die Rechte addieren sich.
 - **Audit-Protokoll** aller Aktionen (Akteur = Entra-UPN).
 
 ## Lokal starten (Entwicklung)
@@ -89,7 +91,7 @@ Kurzfassung:
 
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
 (Vorlage: `config.example.ini`): `REQUIRE_LOGIN`, `ADMIN_USERS`,
-`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `DATA_DIR`, `TZ`, optional
+`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `HR_USERS`, `DATA_DIR`, `TZ`, optional
 `TEAMS_WEBHOOK_URL`, `ASSIGNEE_UPNS`, `EMAIL_WEBHOOK_URL` und
 `SUPPORT_TEAM_EMAIL`. Auf App Service bricht der Start ab, wenn `DATA_DIR`
 fehlt oder `REQUIRE_LOGIN` nicht an ist.

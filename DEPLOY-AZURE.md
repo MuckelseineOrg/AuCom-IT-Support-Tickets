@@ -105,7 +105,9 @@ Der Ablauf ist als Test hinterlegt
 2. **Rollen:** `ADMIN_USERS` = Verwaltung (Backup) + Dashboard;
    `TEAM_USERS` = Dashboard/Archiv/Protokoll; `DEPARTMENT_HEAD_USERS`
    (Abteilungsleiter) = dürfen Onboarding-Formulare einreichen (Team/Admin
-   ohnehin). Änderungen wirken nach dem Neustart der App (App-Settings-Änderung
+   ohnehin); `HR_USERS` (Personalabteilung) = Offboarding-Fälle und
+   Offboarding-Vorlage. Ein Konto kann in mehreren Listen stehen, die Rechte
+   addieren sich. Änderungen wirken nach dem Neustart der App (App-Settings-Änderung
    startet die App automatisch neu).
 3. **Alle übrigen Tenant-Konten** sehen nur die Startseite und können dort
    direkt über ihre Identität Tickets erstellen — kein Passwort.

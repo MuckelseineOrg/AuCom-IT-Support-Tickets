@@ -78,10 +78,10 @@
         <header>
             <h1>Offboarding</h1>
             <p>Checklisten für austretende Mitarbeiter.</p>
-            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+            {% if show_dashboard %}<a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>{% else %}<a href="/" class="btn-nav">← Zur Startseite</a>{% endif %}
             <a href="/offboarding/neu" class="btn-nav">+ Neues Offboarding</a>
             <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">Langzeitarchiv</a>
-            {% if is_admin %}<a href="/offboarding/vorlage" class="btn-nav">Vorlage bearbeiten</a>{% endif %}
+            {% if can_edit_vorlage %}<a href="/offboarding/vorlage" class="btn-nav">Vorlage bearbeiten</a>{% endif %}
         </header>
         <div class="filters" id="filters"></div>
         <div id="list"><div class="empty">Lade…</div></div>

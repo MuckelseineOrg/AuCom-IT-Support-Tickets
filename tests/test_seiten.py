@@ -9,10 +9,10 @@ import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 ROLES = {"anon": None, "melder": "melder@aucom.com",
-         "leitung": "leitung@aucom.com", "team": "team@aucom.com",
-         "admin": "admin@aucom.com"}
+         "leitung": "leitung@aucom.com", "personal": "personal@aucom.com",
+         "team": "team@aucom.com", "admin": "admin@aucom.com"}
 
-_ALLE = {"anon", "melder", "leitung", "team", "admin"}
+_ALLE = {"anon", "melder", "leitung", "personal", "team", "admin"}
 _ANGEMELDET = _ALLE - {"anon"}
 _TEAM = {"team", "admin"}
 
@@ -28,11 +28,11 @@ PAGES = {
     "/wissen": _TEAM,
     "/protokoll": _TEAM,
     "/onboarding": _TEAM,
-    "/offboarding": _TEAM,
-    "/offboarding/neu": _TEAM,
+    "/offboarding": {"personal"} | _TEAM,
+    "/offboarding/neu": {"personal"} | _TEAM,
     "/benutzer": {"admin"},
     "/onboarding/formular": {"admin"},
-    "/offboarding/vorlage": {"admin"},
+    "/offboarding/vorlage": {"personal", "admin"},
 }
 
 
@@ -47,7 +47,7 @@ def test_seite_rendert_im_dev_modus(client, path):
 @pytest.mark.parametrize("path", PAGES)
 def test_seite_im_prod_modus_je_rolle(client, prod_mode, path, role):
     prod_mode(admins=[ROLES["admin"]], team=[ROLES["team"]],
-              heads=[ROLES["leitung"]])
+              heads=[ROLES["leitung"]], hr=[ROLES["personal"]])
     upn = ROLES[role]
     resp = client.get(path, headers={PRINCIPAL: upn} if upn else {})
     if role in PAGES[path]:

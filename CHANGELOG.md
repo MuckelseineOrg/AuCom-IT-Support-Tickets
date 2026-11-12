@@ -48,6 +48,12 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   korrigieren und ein Ticket wieder öffnen. Einträge im Langzeitarchiv kann
   ein Admin korrigieren und samt Bildern löschen (`PATCH` und `DELETE
   /api/archiv/tickets/<id>`), beides steht im Protokoll.
+- Neue Rolle **Personalabteilung** (App-Setting `HR_USERS`, UPN-Liste). Sie
+  darf Offboarding-Fälle anlegen, ansehen und bearbeiten, das
+  Offboarding-Archiv einsehen und die Aufgaben-Vorlage ändern. Auf der
+  Startseite erscheint dafür die Kachel „Offboarding". Rollen addieren sich.
+  Ein Konto kann in mehreren Listen stehen, zum Beispiel Personalabteilung
+  und Abteilungsleiter.
 
 ### Geändert
 - Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,

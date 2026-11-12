@@ -160,6 +160,72 @@ def test_vorlage_put_requires_admin(client, prod_mode):
     assert r.status_code == 200
 
 
+# --- Rolle Personalabteilung (HR_USERS): Faelle und Vorlage ---
+
+P = "X-MS-CLIENT-PRINCIPAL-NAME"
+HR = {P: "personal@aucom.com"}
+
+
+@pytest.fixture()
+def prod(prod_mode):
+    prod_mode(admins=["admin@aucom.com"], team=["team@aucom.com"],
+              heads=["leitung@aucom.com", "beides@aucom.com"],
+              hr=["personal@aucom.com", "beides@aucom.com"])
+
+
+def test_personalabteilung_verwaltet_faelle_und_vorlage(client, prod):
+    r = client.post("/api/offboarding", json={"name": "Max Muster"}, headers=HR)
+    assert r.status_code == 201, r.get_data(as_text=True)
+    case = f"/api/offboarding/{r.get_json()['id']}"
+    assert client.get("/api/offboarding", headers=HR).status_code == 200
+    assert client.get("/api/offboarding/archiv", headers=HR).status_code == 200
+    assert client.patch(case, json={"notiz": "x"}, headers=HR).status_code == 200
+    assert client.get("/api/offboarding/vorlage", headers=HR).status_code == 200
+    assert client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},
+                      headers=HR).status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/api/tickets", "/api/onboarding", "/api/audit",
+                                  "/api/backup", "/api/onboarding/form"])
+def test_personalabteilung_bleibt_auf_offboarding_beschraenkt(client, prod, path):
+    assert client.get(path, headers=HR).status_code == 403
+
+
+@pytest.mark.parametrize("upn", ["melder@aucom.com", "leitung@aucom.com"])
+def test_offboarding_bleibt_fuer_andere_rollen_gesperrt(client, prod, upn):
+    assert client.get("/api/offboarding", headers={P: upn}).status_code == 403
+    assert client.put("/api/offboarding/vorlage", json={"tasks": MINI_VORLAGE},
+                      headers={P: upn}).status_code == 403
+
+
+def test_offboarding_ohne_identitaet_ergibt_401(client, prod):
+    assert client.get("/api/offboarding").status_code == 401
+
+
+def test_rollen_addieren_sich(client, prod):
+    """One account in HR_USERS and DEPARTMENT_HEAD_USERS gets both."""
+    both = {P: "beides@aucom.com"}
+    assert client.get("/api/offboarding", headers=both).status_code == 200
+    assert client.get("/onboarding/neu", headers=both).status_code == 200
+    assert client.get("/api/tickets", headers=both).status_code == 403
+
+
+def test_startseite_zeigt_offboarding_nur_der_personalabteilung(client, prod):
+    assert 'href="/offboarding"' in client.get("/", headers=HR).get_data(as_text=True)
+    for upn in ("melder@aucom.com", "leitung@aucom.com", "team@aucom.com"):
+        html = client.get("/", headers={P: upn}).get_data(as_text=True)
+        assert 'href="/offboarding"' not in html
+
+
+def test_offboarding_seite_passt_navigation_an_die_rolle_an(client, prod):
+    hr = client.get("/offboarding", headers=HR).get_data(as_text=True)
+    assert 'href="/dashboard"' not in hr
+    assert 'href="/offboarding/vorlage"' in hr
+    team = client.get("/offboarding", headers={P: "team@aucom.com"}).get_data(as_text=True)
+    assert 'href="/dashboard"' in team
+    assert 'href="/offboarding/vorlage"' not in team
+
+
 # --- Phase 4: Retention / Archiv ---
 
 def test_onboarding_geloest_am_set_and_cleared(client):

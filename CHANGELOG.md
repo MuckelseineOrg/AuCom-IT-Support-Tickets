@@ -27,6 +27,29 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Teams-Push-Benachrichtigung (GitHub Actions) läuft nur noch bei Push/Merge
   auf die Kern-Branches `main`, `Ready-to-publish` und `roadmap`;
   Arbeits-/Feature-Branches bleiben stumm.
+- Wissensdatenbank: Die Lösung eines erledigten Tickets lässt sich nicht mehr
+  leeren. Ein länger offener Ticket-Dialog überschreibt keine Eingaben von
+  Kollegen mehr, weil er nur noch geänderte Felder sendet.
+- Ticket-Dialog: Abgelehnte Speicherversuche erscheinen als Meldung. Beim
+  Schließen wird ungespeicherter Text gespeichert, vor dem Verwerfen eines
+  ungesendeten Kommentars fragt der Dialog nach.
+- „Meine Tickets" ordnet Tickets über das Konto (UPN) zu statt über den
+  Anzeigenamen. Der Melder sieht die Lösung erst bei Status „Erledigt".
+- Langzeitarchiv: Ein abgebrochener Sweep verliert keine nachträglichen
+  Änderungen mehr und wird nach 15 Minuten wiederholt. Deadline-Erinnerungen
+  laufen im Hintergrund und werden nach einem Fehlversand am Folgetag
+  wiederholt.
+- Ticket und Bilder werden gemeinsam gespeichert und gelöscht.
+- Auf App Service bricht der Start ab, wenn `REQUIRE_LOGIN` nicht an ist oder
+  `DATA_DIR` fehlt. **Vor dem Deploy prüfen, dass beide App-Settings gesetzt
+  sind.**
+- Falsche JSON-Typen im Offboarding ergeben 400 statt 500. Das Onboarding
+  lehnt doppelte Werte in der Mehrfachauswahl ab.
+
+### Entfernt
+- Bearbeiter-Auswahl im Meldeformular. Zuweisen kann nur noch das Team.
+- App-Settings `SECRET_KEY`, `SESSION_HOURS` und `SESSION_COOKIE_SECURE`. Die
+  App setzt kein eigenes Cookie.
 
 ## [1.4.0] – 2026-07-21
 

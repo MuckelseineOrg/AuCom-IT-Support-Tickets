@@ -185,6 +185,9 @@ Jede Phase ist ein eigener Branch mit eigenem Pull Request. Fehler bekommen zuer
 | Session-Konfiguration aus Code, `provision.ps1` und Doku entfernen | I4 | Die App startet ohne `SECRET_KEY` |
 | Erinnerung erst nach erfolgreichem Senden markieren, Webhooks im Hintergrund senden | D6 | Test mit scheiterndem Webhook, am Folgetag neuer Versuch |
 | Lösung für Melder nur bei „Erledigt" ausgeben, falsche JSON-Typen mit 400 beantworten | W11, D9 | Je ein Test |
+| Bearbeiter-Auswahl aus dem Meldeformular nehmen | I6 | Ein mitgesendeter Bearbeiter wird ignoriert, das Formular hat kein Auswahlfeld |
+
+Vor dem Merge dieser Phase nach `main` muss feststehen, dass in Produktion `REQUIRE_LOGIN=true` und `DATA_DIR` gesetzt sind. Sonst startet die App nach dem Deploy nicht.
 
 ### Phase 3, Wissensdatenbank als eigenes Lesemodell mit Pflegepfad (zwei bis drei Tage)
 
@@ -253,8 +256,8 @@ Kein Verhalten ändert sich. Jedes Modul zieht in einem eigenen Commit um. `dev.
 5. `DATABASE_URL` wird gestrichen.
 6. Phase 0 und 1 starten sofort.
 7. Versionsnummern steigen künftig deutlich langsamer, überwiegend in der Patch-Stelle. Alte Tags werden nicht nachgezogen.
-
-Noch offen ist, ob der Melder einen Bearbeiter wählen darf (I6) und ob er die Lösung erst bei „Erledigt" sieht (W11). Beides wird vor Phase 2 gebraucht.
+8. Der Melder sieht die Lösung erst bei „Erledigt" (W11).
+9. Die Bearbeiter-Auswahl im Meldeformular entfällt, zuweisen kann nur das Team (I6).
 
 ## Was ich nicht vorschlage
 

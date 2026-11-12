@@ -50,10 +50,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   /api/archiv/tickets/<id>`), beides steht im Protokoll.
 - Neue Rolle **Personalabteilung** (App-Setting `HR_USERS`, UPN-Liste). Sie
   darf Offboarding-Fälle anlegen, ansehen und bearbeiten, das
-  Offboarding-Archiv einsehen und die Aufgaben-Vorlage ändern. Auf der
-  Startseite erscheint dafür die Kachel „Offboarding". Rollen addieren sich.
-  Ein Konto kann in mehreren Listen stehen, zum Beispiel Personalabteilung
-  und Abteilungsleiter.
+  Offboarding-Archiv einsehen und die Aufgaben-Vorlage ändern. Rollen
+  addieren sich. Ein Konto kann in mehreren Listen stehen, zum Beispiel
+  Personalabteilung und Abteilungsleiter.
+- Startseite mit dem Button „Offboarding" für Personalabteilung, Team und
+  Admin.
 
 ### Geändert
 - Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,
@@ -122,6 +123,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
   Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
   abgelehnt.
+- Den Button „Onboarding" auf der Startseite sehen nur noch Abteilungsleiter
+  und Admins. Das Team erreicht Onboarding weiter über das Dashboard, an den
+  Rechten ändert sich nichts.
 
 ### Entfernt
 - `TODO.md` und `HANDOVER.md` aus den Code-Branches. Beide liegen nur noch

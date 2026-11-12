@@ -208,13 +208,17 @@ def test_rollen_addieren_sich(client, prod):
     assert client.get("/api/offboarding", headers=both).status_code == 200
     assert client.get("/onboarding/neu", headers=both).status_code == 200
     assert client.get("/api/tickets", headers=both).status_code == 403
+    html = client.get("/", headers=both).get_data(as_text=True)
+    assert 'href="/onboarding/neu"' in html and 'href="/offboarding"' in html
 
 
-def test_startseite_zeigt_offboarding_nur_der_personalabteilung(client, prod):
-    assert 'href="/offboarding"' in client.get("/", headers=HR).get_data(as_text=True)
-    for upn in ("melder@aucom.com", "leitung@aucom.com", "team@aucom.com"):
-        html = client.get("/", headers={P: upn}).get_data(as_text=True)
-        assert 'href="/offboarding"' not in html
+@pytest.mark.parametrize("upn, sichtbar", [
+    ("personal@aucom.com", True), ("beides@aucom.com", True),
+    ("team@aucom.com", True), ("admin@aucom.com", True),
+    ("leitung@aucom.com", False), ("melder@aucom.com", False)])
+def test_startseite_zeigt_offboarding_den_berechtigten(client, prod, upn, sichtbar):
+    html = client.get("/", headers={P: upn}).get_data(as_text=True)
+    assert ('href="/offboarding"' in html) == sichtbar
 
 
 def test_offboarding_seite_passt_navigation_an_die_rolle_an(client, prod):

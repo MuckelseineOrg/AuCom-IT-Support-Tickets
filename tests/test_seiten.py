@@ -57,6 +57,24 @@ def test_seite_im_prod_modus_je_rolle(client, prod_mode, path, role):
         assert resp.status_code == 302
 
 
+# Button der Startseite -> Rollen, die ihn sehen.
+BUTTONS = {
+    'href="/onboarding': {"leitung", "admin"},
+    'href="/offboarding"': {"personal", "team", "admin"},
+    'href="/dashboard"': _TEAM,
+}
+
+
+@pytest.mark.parametrize("role", ROLES)
+def test_buttons_der_startseite_je_rolle(client, prod_mode, role):
+    prod_mode(admins=[ROLES["admin"]], team=[ROLES["team"]],
+              heads=[ROLES["leitung"]], hr=[ROLES["personal"]])
+    upn = ROLES[role]
+    html = client.get("/", headers={PRINCIPAL: upn} if upn else {}).get_data(as_text=True)
+    for link, rollen in BUTTONS.items():
+        assert (link in html) == (role in rollen), link
+
+
 def test_jede_seitenroute_steht_in_pages():
     """Neue Seiten duerfen nicht ungetestet bleiben: jede GET-Route ohne
     /api/-Praefix und ohne Parameter muss in PAGES stehen (ausser dem alten

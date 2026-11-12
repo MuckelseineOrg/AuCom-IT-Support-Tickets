@@ -45,7 +45,6 @@
         .msg.err { background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708; }
         .msg.ok { background: #eaf5ea; border: 1px solid #5a9e5a; color: #2f6b2f; }
         .cond-box { margin-top: 10px; padding: 10px; background: var(--aucom-light); border-radius: 4px; }
-        .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px; opacity: 0.6; margin-top: 24px; }
     </style>
 </head>
 <body>
@@ -65,7 +64,6 @@
         </div>
     </div>
 
-    <footer class="app-version">Version {{ app_version }}</footer>
     <script src="/static/js/common.js"></script>
     <script>
         const TYPES = {{ feldtypen|tojson }};

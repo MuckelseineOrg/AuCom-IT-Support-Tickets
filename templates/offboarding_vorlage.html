@@ -41,7 +41,6 @@
         .msg { border-radius: 4px; padding: 10px 12px; font-size: 13px; margin: 12px 0; display: none; }
         .msg.err { background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708; }
         .msg.ok { background: #eaf5ea; border: 1px solid #5a9e5a; color: #2f6b2f; }
-        .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px; opacity: 0.6; margin-top: 24px; }
     </style>
 </head>
 <body>
@@ -58,7 +57,6 @@
             <button class="btn" onclick="save()">Speichern</button>
         </div>
     </div>
-    <footer class="app-version">Version {{ app_version }}</footer>
     <script src="/static/js/common.js"></script>
     <script>
         const BUCKETS = {{ buckets|tojson }};

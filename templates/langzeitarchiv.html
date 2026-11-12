@@ -61,8 +61,6 @@
         .close-btn { float: right; background: none; border: none; font-size: 22px;
                      color: var(--aucom-grey); cursor: pointer; }
         .step { font-size: 14px; margin-bottom: 4px; }
-        .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px;
-                       opacity: 0.6; margin-top: 24px; }
     </style>
 </head>
 <body>
@@ -81,7 +79,6 @@
         <div class="dialog" id="dialog"></div>
     </div>
 
-    <footer class="app-version">Version {{ app_version }}</footer>
     <script src="/static/js/common.js"></script>
     <script>
         const IS_ADMIN = {{ is_admin|tojson }};

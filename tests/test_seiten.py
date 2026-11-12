@@ -65,3 +65,10 @@ def test_jede_seitenroute_steht_in_pages():
               if "GET" in r.methods and not r.rule.startswith(("/api/", "/static"))
               and "<" not in r.rule}
     assert routes - {"/gast"} == set(PAGES)
+
+
+@pytest.mark.parametrize("path", PAGES)
+def test_version_steht_nur_auf_der_startseite(client, path):
+    import version
+    html = client.get(path).get_data(as_text=True)
+    assert (f"Version {version.__version__}" in html) == (path == "/")

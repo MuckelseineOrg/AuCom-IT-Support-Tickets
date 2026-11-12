@@ -93,13 +93,6 @@
         .msg.ok  { background: #eef5ee; border: 1px solid #5a9a5a; color: #2e6b2e; }
         .msg.err { background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708; }
 
-        .app-version {
-            text-align: center;
-            color: var(--aucom-grey);
-            font-size: 11px;
-            opacity: 0.6;
-            margin: 24px 0 12px;
-        }
     </style>
 </head>
 <body>
@@ -129,7 +122,6 @@
         </div>
     </div>
 
-    <footer class="app-version">Version {{ app_version }}</footer>
 
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>

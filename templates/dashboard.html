@@ -605,6 +605,11 @@
         .modal-body { padding: 20px; }
 
         .modal-section { margin-bottom: 22px; }
+        .vorschlag { background: var(--aucom-light); border-left: 3px solid var(--aucom-orange);
+                     border-radius: 4px; padding: 6px 10px; margin-bottom: 6px; font-size: 14px; }
+        .vorschlag summary { cursor: pointer; font-weight: 600; }
+        .vorschlag .loesung { white-space: pre-wrap; margin: 8px 0; }
+        .vorschlag a { font-size: 12px; color: var(--aucom-grey); }
         .modal-section:last-child { margin-bottom: 0; }
         .modal-section > h3 {
             font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
@@ -1705,6 +1710,7 @@
                             oninput="modalState.nachricht = this.value" onchange="saveModal()">${escapeHtml(modalState.nachricht || '')}</textarea>`}
                     ${renderThumbs(t.bilder || [], null)}
                 </div>
+                <div class="modal-section" id="sec-vorschlaege" hidden></div>
                 <div class="modal-section" id="sec-deadline"></div>
                 <div class="modal-section" id="sec-mitbearbeiter"></div>
                 <div class="modal-section" id="sec-loesung"></div>
@@ -1717,6 +1723,33 @@
             fillRuecksprache();
             fillSteps();
             fillComments();
+            fillVorschlaege();
+        }
+
+        // Ähnliche gelöste Tickets aus der Wissensdatenbank, bis zu drei. Wird
+        // einmal je geöffnetem Dialog geladen. Ohne Treffer bleibt der
+        // Abschnitt unsichtbar.
+        async function fillVorschlaege() {
+            const id = modalState.id;
+            if (!modalState.vorschlaege) {
+                try {
+                    const r = await apiFetch(`${API_BASE}/tickets/${id}/vorschlaege`);
+                    const list = r.ok ? await r.json() : [];
+                    if (!modalState || modalState.id !== id) return;  // Dialog inzwischen zu
+                    modalState.vorschlaege = Array.isArray(list) ? list : [];
+                } catch (e) {
+                    return;
+                }
+            }
+            const el = document.getElementById('sec-vorschlaege');
+            if (!el) return;
+            el.hidden = !modalState.vorschlaege.length;
+            el.innerHTML = '<h3>Ähnliche gelöste Tickets</h3>' + modalState.vorschlaege.map(v => `
+                <details class="vorschlag">
+                    <summary>${Number.isInteger(v.nr) ? '#' + v.nr + ' · ' : ''}${escapeHtml(v.fehler || '')}</summary>
+                    <div class="loesung">${escapeHtml(v.loesung || '')}</div>
+                    ${Number.isInteger(v.nr) ? `<a href="/wissen?q=%23${v.nr}" target="_blank" rel="noopener">In der Wissensdatenbank öffnen</a>` : ''}
+                </details>`).join('');
         }
 
         function fillLoesung() {

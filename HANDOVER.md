@@ -6,7 +6,7 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-11-12 · Arbeits-Branch `technische-ueberarbeitung` (gepusht,
-`tests.yml` grün, noch kein Pull Request) · zuletzt: Moritz (mit Claude)
+Entwurfs-PR #18 nach `main`, `tests.yml` grün) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
@@ -19,8 +19,8 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 43 Commits über `main` und ist seit dem
-  12.11. auf GitHub. 462 Tests, alle grün, auch im ersten Lauf von `tests.yml`
+- `technische-ueberarbeitung` liegt 44 Commits über `main` und ist seit dem
+  12.11. auf GitHub. 466 Tests, alle grün, auch im ersten Lauf von `tests.yml`
   (Python 3.12, Ubuntu). Die Versionsnummer steht nur noch unten auf der
   Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
@@ -110,15 +110,17 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
     - `provision.ps1` setzt `TZ=Europe/Berlin`.
     - Das Protokoll filtert auf dem Server über alle Einträge
       (`/api/audit?benutzer=&aktion=&q=`).
-    - Offen: Doku-Angleichung (löscht die Kopien von `TODO.md` und
-      `HANDOVER.md` aus den Code-Branches, braucht Moritz' Freigabe) und der
-      Prüfaufruf nach dem Deploy samt Heben der Abhängigkeiten.
+    - Doku-Angleichung: `TODO.md` und `HANDOVER.md` sind aus dem Code-Branch
+      entfernt und liegen nur noch hier auf `roadmap`. Der Changelog bleibt
+      beim Code. Ein Test prüft die Links in den Markdown-Dateien.
+    - Offen: der Prüfaufruf nach dem Deploy samt Heben der Abhängigkeiten.
 - Lokale Testversion: `python -m flask --app dev run --reload`, dann
   http://127.0.0.1:5000. Der Server lädt bei Code-Änderungen selbst neu.
 
 **Achtung vor dem Merge nach `main`:** In Produktion müssen die App-Settings
 `REQUIRE_LOGIN=true` und `DATA_DIR=/home/data` gesetzt sein. Fehlt eines oder
-ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
+ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr. Moritz
+hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Entscheidungen vom 12.11.2026 (Moritz)
 
@@ -153,8 +155,8 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
    „Ähnliche gelöste Tickets" muss erscheinen).
 2. **Jonathan, bitte im Azure-Portal nachsehen** und die Antworten hier
    eintragen:
-   - Sind `REQUIRE_LOGIN=true` und `DATA_DIR=/home/data` gesetzt und korrekt
-     geschrieben? Das ist Voraussetzung für den Merge (siehe oben).
+   - `REQUIRE_LOGIN` und `DATA_DIR` sind geprüft (Moritz, 12.11.), hier ist
+     nichts mehr zu tun.
    - Ist das App-Setting `TZ` gesetzt? Ohne `TZ=Europe/Berlin` zeigt die App
      alle Uhrzeiten eine bis zwei Stunden zu früh. `provision.ps1` setzt es
      jetzt, bei der bestehenden App bitte im Portal nachtragen.
@@ -172,9 +174,9 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
      im Feld `anlass`, und darf er an beliebige Konten im Tenant senden? Bei
      `antwort` ist der Melder der Empfänger. Einzelheiten stehen in
      `DEPLOY-AZURE.md` auf dem Arbeits-Branch.
-3. **Pull Request nach `main`**, sobald Moritz ihn freigibt. Vorher müssen
-   der Klicktest (Punkt 1) und Jonathans Bestätigung von `REQUIRE_LOGIN` und
-   `DATA_DIR` (Punkt 2) vorliegen.
+3. **Pull Request #18** (Entwurf) von `technische-ueberarbeitung` nach `main`
+   ist angelegt, die Tests sind grün. Vor dem Merge fehlt der Klicktest
+   (Punkt 1). Der Merge deployt in die Produktion und braucht Moritz' Okay.
 4. **Phase 5 abschließen:** Basis-Template mit gemeinsamen CSS- und
    JS-Helfern und ein gemeinsamer Dialog. Beides ändert das Aussehen jeder
    Seite und braucht einen Blick im Browser, deshalb erst nach dem Klicktest.
@@ -201,8 +203,8 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
 - Auf dem Arbeits-Branch darf nach grünem `pytest` ohne Rückfrage lokal
   committet werden. Push, Pull Request und alles Richtung `main` brauchen
   weiter eine Freigabe.
-- Der Changelog gehört laut Entscheidung 4 in die Code-Branches. Bis zur
-  Doku-Angleichung wird die Kopie auf `roadmap` mitgepflegt.
+- Der Changelog gehört laut Entscheidung 4 in die Code-Branches. Die Kopie
+  auf `roadmap` wird weiter mitgepflegt.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
 - Geheimnisse (Webhook-URLs, Adressen) nie einchecken — nur als App-Setting in
   Portal/GitHub.

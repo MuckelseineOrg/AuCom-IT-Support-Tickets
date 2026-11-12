@@ -241,6 +241,8 @@ Stand 12.11.2026: Alle fünf Schritte sind im Arbeits-Branch umgesetzt, 448 Test
 | Onboarding speichert die Feldliste je Einreichung | F5 | Eine alte Einreichung zeigt nach einer Formularänderung alle Antworten |
 | Grenzwerte und Listen kommen vom Server | F7 | Suche nach `maxlength="2000"` in den Templates ist leer |
 
+Stand 12.11.2026: Die Schritte ohne Eingriff ins Aussehen sind im Arbeits-Branch umgesetzt (F2, F3, F4, F5, F7, dazu aus F6 die verspätete Antwort), 455 Tests grün. Offen sind das Basis-Template mit gemeinsamen CSS- und JS-Helfern und der gemeinsame Dialog. Beide ändern jede Seite sichtbar und brauchen einen Blick im Browser. Die Erkennung der abgelaufenen Anmeldung (F2) ist nur im Nachbau geprüft, in Produktion noch nicht beobachtet. Aus F5 ist nur die Feldliste je Einreichung umgesetzt. Die Übersicht liest Name, Startdatum und Abteilung weiter über feste Feld-IDs, und bedingte Felder brauchen weiter eine Einfachauswahl als Auslöser.
+
 ### Phase 6, Betrieb (ein Tag, auch parallel möglich)
 
 | Schritt | Befund | Prüfung |

@@ -27,8 +27,7 @@ Auf einem Rechner mit Azure CLI (`az login`, AuCom-Tenant):
 Das Skript ist idempotent und legt an bzw. konfiguriert:
 Resource Group `rg-aucom-it-tickets`, Linux-Plan **B1** (Always On),
 Web App `aucom-it-tickets` (Python 3.12, Startup `startup.sh`, HTTPS Only,
-FTP aus), App Settings (`SECRET_KEY` nur beim ersten Lauf erzeugt,
-`REQUIRE_LOGIN=true`, `SESSION_COOKIE_SECURE=true`, `DATA_DIR=/home/data`,
+FTP aus), App Settings (`REQUIRE_LOGIN=true`, `DATA_DIR=/home/data`,
 `SCM_DO_BUILD_DURING_DEPLOYMENT=true`, `ADMIN_USERS`/`TEAM_USERS` wenn
 angegeben), Entra-App-Registrierung "AuCom IT-Support-Tickets" (Single Tenant)
 und Easy Auth mit "Require authentication". Andere Namen: Parameter des Skripts.

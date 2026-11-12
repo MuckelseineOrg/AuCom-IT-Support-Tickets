@@ -80,10 +80,11 @@ Kurzfassung:
 ## Konfiguration
 
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
-(Vorlage: `config.example.ini`): `SECRET_KEY`, `REQUIRE_LOGIN`, `ADMIN_USERS`,
-`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `SESSION_HOURS`, `DATA_DIR`,
-`SESSION_COOKIE_SECURE`, optional `DATABASE_URL`, `TEAMS_WEBHOOK_URL`,
-`ASSIGNEE_UPNS`, `EMAIL_WEBHOOK_URL` und `SUPPORT_TEAM_EMAIL`.
+(Vorlage: `config.example.ini`): `REQUIRE_LOGIN`, `ADMIN_USERS`,
+`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `DATA_DIR`, optional `DATABASE_URL`,
+`TEAMS_WEBHOOK_URL`, `ASSIGNEE_UPNS`, `EMAIL_WEBHOOK_URL` und
+`SUPPORT_TEAM_EMAIL`. Auf App Service bricht der Start ab, wenn `DATA_DIR`
+fehlt oder `REQUIRE_LOGIN` nicht an ist.
 
 ## Voraussetzungen
 

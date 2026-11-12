@@ -9,7 +9,6 @@ import io
 import json
 import os
 import re
-import secrets
 import tempfile
 import threading
 import urllib.request
@@ -30,6 +29,16 @@ BASE_DIR = Path(__file__).parent
 # (e.g. Azure App Service app settings) take precedence
 load_dotenv(BASE_DIR / "config.ini")
 
+# Fail-safe on Azure App Service (WEBSITE_SITE_NAME is set by the platform):
+# refuse to start with a missing or mistyped setting instead of silently
+# running without role checks or writing data to a non-persistent folder.
+ON_APP_SERVICE = bool(os.environ.get("WEBSITE_SITE_NAME"))
+if ON_APP_SERVICE and not os.environ.get("DATA_DIR"):
+    raise RuntimeError(
+        "DATA_DIR fehlt. Auf App Service muss das App-Setting gesetzt sein "
+        "(z.B. DATA_DIR=/home/data), sonst liegen die Daten im "
+        "Programmverzeichnis und gehen beim naechsten Deploy verloren.")
+
 # Create tables (idempotent).
 db.init_db()
 
@@ -40,13 +49,16 @@ def env_bool(name, default=False):
     return val.strip().lower() in ("1", "true", "yes", "on", "ja")
 
 # Production mode: trust the Easy Auth identity header and enforce the role
-# lists (see "Identity & roles" below). Fail-safe default: ON when running on
-# Azure App Service (WEBSITE_SITE_NAME is set by the platform), OFF for local
-# development - so a lost app setting can never fall back to "everyone is
-# admin" in production.
-REQUIRE_LOGIN = env_bool("REQUIRE_LOGIN",
-                         bool(os.environ.get("WEBSITE_SITE_NAME")))
-SESSION_HOURS = int(os.environ.get("SESSION_HOURS", "12"))
+# lists (see "Identity & roles" below). Fail-safe: ON by default when running
+# on Azure App Service, OFF for local development. On App Service it cannot
+# be switched off at all - a lost OR mistyped app setting must never fall
+# back to "everyone is admin" in production.
+REQUIRE_LOGIN = env_bool("REQUIRE_LOGIN", ON_APP_SERVICE)
+if ON_APP_SERVICE and not REQUIRE_LOGIN:
+    raise RuntimeError(
+        "REQUIRE_LOGIN ist auf App Service aus oder falsch geschrieben "
+        f"(Wert: {os.environ.get('REQUIRE_LOGIN')!r}). Ohne REQUIRE_LOGIN=true "
+        "haette jedes angemeldete Konto Adminrechte.")
 
 # Teams notification for new tickets: URL of a Teams workflow ("When a Teams
 # webhook request is received"). Empty = feature off. The URL is a secret -
@@ -57,27 +69,9 @@ SUPPORT_TEAM_EMAIL = (os.environ.get("SUPPORT_TEAM_EMAIL") or "").strip()  # Tea
 
 app = Flask(__name__)
 
-# SECRET_KEY signs the session cookies. Mandatory in server mode (otherwise
-# sessions would be invalid resp. predictable after each restart), in
-# dev mode a random throwaway key is sufficient.
-_secret = os.environ.get("SECRET_KEY")
-if not _secret:
-    if REQUIRE_LOGIN:
-        raise RuntimeError(
-            "SECRET_KEY fehlt. In config.ini setzen, z.B. erzeugen mit:\n"
-            "  python -c \"import secrets; print(secrets.token_hex(32))\"")
-    _secret = secrets.token_hex(32)
-
+# The app keeps no session of its own (sign-in is Easy Auth's business), so
+# there is no SECRET_KEY and no cookie configuration.
 app.config.update(
-    SECRET_KEY=_secret,
-    SESSION_COOKIE_HTTPONLY=True,        # no access via JavaScript
-    SESSION_COOKIE_SAMESITE="Lax",       # blocks cross-site POSTs (CSRF)
-    # The app serves plain HTTP; TLS is terminated by Azure App Service. Set
-    # SESSION_COOKIE_SECURE=true in the Azure app settings (and enable
-    # "HTTPS Only") - ProxyFix below makes request.is_secure reflect the real
-    # https scheme so the Secure cookie is actually sent.
-    SESSION_COOKIE_SECURE=env_bool("SESSION_COOKIE_SECURE", False),
-    PERMANENT_SESSION_LIFETIME=timedelta(hours=SESSION_HOURS),
     # Generous enough for a report with up to 5 images of 5 MB each plus
     # multipart overhead; JSON endpoints stay protected by field-level limits.
     MAX_CONTENT_LENGTH=27 * 1024 * 1024,
@@ -85,8 +79,8 @@ app.config.update(
 
 # Behind Azure App Service / a reverse proxy that terminates TLS: trust the
 # X-Forwarded-* headers so request.scheme/host/is_secure reflect the original
-# client request. Without this, secure session cookies and the CSRF Origin
-# check (which compares against request.host) break behind the proxy.
+# client request. Without this the CSRF Origin check (which compares against
+# request.host) breaks behind the proxy.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 
@@ -95,10 +89,10 @@ _CSRF_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
 
 @app.before_request
 def _csrf_origin_guard():
-    """Defense-in-depth CSRF check on top of SameSite=Lax: for state-changing
-    requests an Origin/Referer header (browsers always send it on a cross-origin
-    POST) must match the request host. Requests without either header (curl,
-    API scripts, very old browsers) are allowed - they are not a CSRF vector."""
+    """CSRF check: for state-changing requests an Origin/Referer header
+    (browsers always send it on a cross-origin POST) must match the request
+    host. Requests without either header (curl, API scripts, very old
+    browsers) are allowed - they are not a CSRF vector."""
     if request.method in _CSRF_SAFE_METHODS:
         return None
     source = request.headers.get("Origin") or request.headers.get("Referer")
@@ -2637,7 +2631,7 @@ if __name__ == '__main__':
     if not REQUIRE_LOGIN:
         print("Hinweis: Dev-Modus ohne Anmeldung (nur lokal erreichbar)."
               " Im Betrieb läuft die App als WSGI-App (dev:app) hinter Azure"
-              " Easy Auth; REQUIRE_LOGIN=true, SECRET_KEY und die Rollenlisten"
+              " Easy Auth; REQUIRE_LOGIN=true, DATA_DIR und die Rollenlisten"
               " ADMIN_USERS/TEAM_USERS dort als App-Settings.")
     # Local dev only on 127.0.0.1 (Flask dev server). In production Azure App
     # Service serves the WSGI app 'dev:app' via its own gunicorn.

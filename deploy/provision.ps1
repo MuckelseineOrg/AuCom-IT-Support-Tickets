@@ -68,24 +68,8 @@ Invoke-Az webapp update --name $AppName --resource-group $ResourceGroup `
     --set httpsOnly=true --output none
 
 Write-Host "== 5/7 App Settings"
-$settingsJson = Invoke-Az webapp config appsettings list --name $AppName `
-    --resource-group $ResourceGroup --output json
-$settings = ($settingsJson | Out-String) | ConvertFrom-Json
-$hasSecret = $false
-foreach ($s in $settings) { if ($s.name -eq "SECRET_KEY") { $hasSecret = $true } }
-if (-not $hasSecret) {
-    # SECRET_KEY nur beim ERSTEN Lauf erzeugen - sonst wuerden alle laufenden
-    # App-Sessions ungueltig.
-    $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
-    $bytes = New-Object byte[] 32
-    $rng.GetBytes($bytes)
-    $hex = ""
-    foreach ($b in $bytes) { $hex += $b.ToString("x2") }
-    Invoke-Az webapp config appsettings set --name $AppName `
-        --resource-group $ResourceGroup --settings "SECRET_KEY=$hex" --output none
-}
 Invoke-Az webapp config appsettings set --name $AppName --resource-group $ResourceGroup `
-    --settings REQUIRE_LOGIN=true SESSION_COOKIE_SECURE=true DATA_DIR=/home/data `
+    --settings REQUIRE_LOGIN=true DATA_DIR=/home/data `
     SCM_DO_BUILD_DURING_DEPLOYMENT=true --output none
 # Rollen: Identitaet kommt von Easy Auth; ADMIN_USERS/TEAM_USERS bestimmen, wer
 # Dashboard bzw. Verwaltung/Backup sieht. Ohne diese Settings hat NIEMAND

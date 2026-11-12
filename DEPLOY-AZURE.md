@@ -138,6 +138,10 @@ durchreichen).
 
 ### E-Mail-Benachrichtigung (optional)
 
+Die vollständige Anleitung mit Beispiel-Payloads, Schema, Test und Fehlersuche
+steht in [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
+Hier die Kurzfassung.
+
 Zusätzlich zur Teams-Karte kann die App bei **Zuweisung** und beim **Erledigen**
 eine E-Mail auslösen. Der Versand läuft über einen **Power-Automate-Flow** (kein
 Graph/SMTP-Credential in der App):

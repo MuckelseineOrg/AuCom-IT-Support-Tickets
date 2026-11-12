@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 import db
 import dev
+import jobs
 import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
@@ -33,13 +34,13 @@ def _swept(client, fehler, loesung):
                           "kommentar_id": None, "filename": "s.png",
                           "mime": "image/png", "size": 3,
                           "zeit": datetime.now().isoformat(), "data": b"abc"})
-    alt = (datetime.now() - timedelta(days=dev.SWEEP_AFTER_DAYS + 1)).isoformat()
+    alt = (datetime.now() - timedelta(days=jobs.SWEEP_AFTER_DAYS + 1)).isoformat()
     with core._data_lock:
         tickets = db.get_tickets()
         next(x for x in tickets if x["id"] == t["id"]).update(
             geloest_am=alt, bilder=[att_id])
         db.save_tickets(tickets)
-    dev.run_sweep()
+    jobs.run_sweep()
     return t, att_id
 
 

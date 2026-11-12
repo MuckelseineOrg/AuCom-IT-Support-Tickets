@@ -2,6 +2,7 @@
 Setzen/Validieren via PATCH und die einmalige Teams-Erinnerung ueber den
 Tagesjob (Dedup via deadline_notified)."""
 import dev
+import jobs
 import notify
 
 
@@ -50,11 +51,11 @@ def test_overdue_notifies_once(client, monkeypatch):
     t = _create(client)  # vor dem Teams-Mock: Erstellungs-Karte soll nicht zaehlen
     sent = _fake_teams(monkeypatch)
     _set_deadline(client, t["id"], "2000-01-01")  # in der Vergangenheit
-    due = dev.notify_overdue()
+    due = jobs.notify_overdue()
     assert len(due) == 1
     assert len(sent) == 1
     # zweiter Lauf: kein erneuter Versand (Dedup)
-    assert dev.notify_overdue() == []
+    assert jobs.notify_overdue() == []
     assert len(sent) == 1
 
 
@@ -62,7 +63,7 @@ def test_future_deadline_not_notified(client, monkeypatch):
     t = _create(client)  # vor dem Teams-Mock: Erstellungs-Karte soll nicht zaehlen
     sent = _fake_teams(monkeypatch)
     _set_deadline(client, t["id"], "2099-01-01")
-    assert dev.notify_overdue() == []
+    assert jobs.notify_overdue() == []
     assert sent == []
 
 
@@ -72,7 +73,7 @@ def test_resolved_ticket_not_notified(client, monkeypatch):
     _set_deadline(client, t["id"], "2000-01-01")
     client.patch(f"/api/tickets/{t['id']}",
                  json={"status": "Erledigt", "loesung": "fertig"})
-    assert dev.notify_overdue() == []
+    assert jobs.notify_overdue() == []
     assert sent == []
 
 
@@ -80,10 +81,10 @@ def test_changing_deadline_reenables_notification(client, monkeypatch):
     t = _create(client)  # vor dem Teams-Mock: Erstellungs-Karte soll nicht zaehlen
     sent = _fake_teams(monkeypatch)
     _set_deadline(client, t["id"], "2000-01-01")
-    dev.notify_overdue()
+    jobs.notify_overdue()
     assert len(sent) == 1
     _set_deadline(client, t["id"], "2000-02-02")  # neue (andere) Deadline
-    dev.notify_overdue()
+    jobs.notify_overdue()
     assert len(sent) == 2
 
 
@@ -93,8 +94,8 @@ def test_fehlgeschlagene_erinnerung_wird_wiederholt(client, monkeypatch):
     monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
     monkeypatch.setattr(notify, "_post_teams", lambda url, payload: False)
     _set_deadline(client, t["id"], "2000-01-01")
-    assert dev.notify_overdue() == []          # Versand gescheitert
+    assert jobs.notify_overdue() == []          # Versand gescheitert
 
     sent = _fake_teams(monkeypatch)            # Versand klappt wieder
-    assert any(d["id"] == t["id"] for d in dev.notify_overdue())
+    assert any(d["id"] == t["id"] for d in jobs.notify_overdue())
     assert sent

@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 
 import db
 import dev
+import jobs
 import tickets as tickets_mod
 import core
 
@@ -70,7 +71,7 @@ def test_sweep_moves_only_old_resolved_tickets(client):
                  json={"status": "Erledigt", "loesung": "erledigt"})
     open_t = _make_ticket()
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     with core._data_lock:
         live_ids = {t["id"] for t in db.get_tickets()}
@@ -88,7 +89,7 @@ def test_sweep_takes_attachments_along(client):
                           "zeit": datetime.now().isoformat(), "data": b"xyz"})
     _resolve_days_ago(client, t, 91)
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     assert db.get_attachment("sweep-att") is None  # aus Live-DB entfernt
     assert db.get_archive_attachment("sweep-att")["data"] == b"xyz"
@@ -106,7 +107,7 @@ def test_sweep_removes_orphan_attachments(client):
                           "mime": "image/png", "size": 3,
                           "zeit": datetime.now().isoformat(), "data": b"f"})
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     assert db.get_attachment("orphan") is None      # alt + unreferenziert
     assert db.get_attachment("frisch") is not None  # Karenzzeit
@@ -130,7 +131,7 @@ def test_sweep_removes_old_uploads_without_comment(client):
         next(x for x in tickets if x["id"] == t["id"])["bilder"] = ["meldung"]
         db.save_tickets(tickets)
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     assert db.get_attachment("lose") is None         # nichts verweist darauf
     assert db.get_attachment("meldung") is not None  # Screenshot der Meldung
@@ -138,8 +139,8 @@ def test_sweep_removes_old_uploads_without_comment(client):
 
 def test_daily_sweep_runs_once_per_day(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(dev, "run_sweep", lambda: calls.append(1))
-    monkeypatch.setattr(dev, "_last_sweep_date", None)
+    monkeypatch.setattr(jobs, "run_sweep", lambda: calls.append(1))
+    monkeypatch.setattr(jobs, "_last_sweep_date", None)
     db.set_kv("last_sweep", "2000-01-01")
 
     client.get("/")
@@ -177,7 +178,7 @@ def test_archive_api_and_image(client):
                           "mime": "image/png", "size": 3,
                           "zeit": datetime.now().isoformat(), "data": b"la"})
     _resolve_days_ago(client, t, 91)
-    dev.run_sweep()
+    jobs.run_sweep()
 
     grouped = client.get("/api/archiv/tickets").get_json()
     all_ids = [x["id"] for lst in grouped.values() for x in lst]
@@ -199,7 +200,7 @@ def _aged_solved(client, loesung):
     t = _make_ticket()
     client.patch(f"/api/tickets/{t['id']}",
                  json={"status": "Erledigt", "loesung": loesung})
-    alt = (datetime.now() - timedelta(days=dev.SWEEP_AFTER_DAYS + 1)).isoformat()
+    alt = (datetime.now() - timedelta(days=jobs.SWEEP_AFTER_DAYS + 1)).isoformat()
     with core._data_lock:
         tickets = db.get_tickets()
         next(x for x in tickets if x["id"] == t["id"])["geloest_am"] = alt
@@ -228,7 +229,7 @@ def test_sweep_fehler_laesst_ticket_und_bilder_live(client, monkeypatch):
         raise RuntimeError("database is locked")
     monkeypatch.setattr(db, "save_tickets", kaputt)
     try:
-        dev.run_sweep()
+        jobs.run_sweep()
     except RuntimeError:
         pass
     monkeypatch.undo()
@@ -243,9 +244,9 @@ def test_daily_sweep_fehler_wird_protokolliert_und_wiederholt(client, monkeypatc
     def kaputt():
         calls.append(1)
         raise RuntimeError("database is locked")
-    monkeypatch.setattr(dev, "run_sweep", kaputt)
-    monkeypatch.setattr(dev, "_last_sweep_date", None)
-    monkeypatch.setattr(dev, "_sweep_retry_at", None)
+    monkeypatch.setattr(jobs, "run_sweep", kaputt)
+    monkeypatch.setattr(jobs, "_last_sweep_date", None)
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)
     db.set_kv("last_sweep", "2000-01-01")
 
     assert client.get("/").status_code == 200        # Request scheitert nicht
@@ -255,7 +256,7 @@ def test_daily_sweep_fehler_wird_protokolliert_und_wiederholt(client, monkeypatc
 
     client.get("/")                                  # Pause statt Dauerfeuer
     assert len(calls) == 1
-    monkeypatch.setattr(dev, "_sweep_retry_at", None)  # Pause vorbei
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)  # Pause vorbei
     client.get("/")
     assert len(calls) == 2
 
@@ -270,10 +271,10 @@ def test_erinnerung_laeuft_im_hintergrund(client, monkeypatch):
         seen["base_url"] = base_url
         done.set()
         return []
-    monkeypatch.setattr(dev, "notify_overdue", fake)
-    monkeypatch.setattr(dev, "run_sweep", lambda: None)
-    monkeypatch.setattr(dev, "_last_sweep_date", None)
-    monkeypatch.setattr(dev, "_sweep_retry_at", None)
+    monkeypatch.setattr(jobs, "notify_overdue", fake)
+    monkeypatch.setattr(jobs, "run_sweep", lambda: None)
+    monkeypatch.setattr(jobs, "_last_sweep_date", None)
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)
     db.set_kv("last_sweep", "2000-01-01")
 
     client.get("/")

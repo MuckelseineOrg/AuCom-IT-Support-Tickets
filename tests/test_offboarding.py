@@ -6,6 +6,7 @@ import pytest
 
 import db
 import dev
+import jobs
 import core
 
 
@@ -192,7 +193,7 @@ def test_sweep_moves_old_resolved_offboarding(client):
     _resolve_offboarding_days_ago(old_id, 91)
     fresh_id = _new_case(client).get_json()["id"]  # bleibt Offen
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     live_ids = {o["id"] for o in db.get_offboardings()}
     assert old_id not in live_ids
@@ -215,7 +216,7 @@ def test_dashboard_has_offboarding_tile_not_type_counters(client):
 def test_archive_api_lists_swept_offboarding(client):
     old_id = _new_case(client).get_json()["id"]
     _resolve_offboarding_days_ago(old_id, 91)
-    dev.run_sweep()
+    jobs.run_sweep()
     r = client.get("/api/offboarding/archiv")
     assert r.status_code == 200
     assert any(o["id"] == old_id for o in r.get_json())

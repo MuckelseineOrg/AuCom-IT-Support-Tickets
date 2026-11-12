@@ -1,0 +1,181 @@
+"""The daily job: sweep into the long-term archive, cleanup of orphaned
+images, reminders for overdue deadlines.
+"""
+from flask import request
+from datetime import datetime, timedelta
+import threading
+
+import db
+import notify
+from core import app, _data_lock
+from auth import audit
+from notify import _base_url, _overdue_teams_payload
+from tickets import ARCHIVE_STATUS, normalize_ticket
+
+
+# ---------------------------------------------------------------------------
+# Long-term archive sweep: once per day (on the first request), resolved
+# tickets older than SWEEP_AFTER_DAYS move - with their attachments - into
+# archive.db. No external cron needed (single instance / single worker).
+# ---------------------------------------------------------------------------
+
+SWEEP_AFTER_DAYS = 90
+ORPHAN_ATTACHMENT_HOURS = 24  # grace period for uploads never saved to a comment
+
+SWEEP_RETRY_MINUTES = 15       # pause before a failed sweep is tried again
+
+_sweep_lock = threading.Lock()
+_last_sweep_date = None  # process-local cache to spare a kv read per request
+_sweep_retry_at = None   # after a failed run: earliest next attempt
+
+
+def _cleanup_orphan_attachments(tickets):
+    """Deletes attachments nothing points to any more: their ticket is gone,
+    or the upload was never saved to a comment (older than the grace period)."""
+    by_id = {str(t["id"]): t for t in tickets}
+    referenced = set()
+    for t in tickets:
+        referenced.update(t.get("bilder") or [])
+        for c in (t.get("kommentare") or []):
+            if isinstance(c, dict):
+                referenced.update(c.get("bilder") or [])
+    grace = (datetime.now() - timedelta(hours=ORPHAN_ATTACHMENT_HOURS)).isoformat()
+    doomed = []
+    for att in db.get_attachments_index():
+        if att["id"] in referenced:
+            continue
+        ticket = by_id.get(att["ticket_id"])
+        if ticket is None:
+            doomed.append(att["id"])
+        elif att["zeit"] < grace:
+            doomed.append(att["id"])
+    db.delete_attachments(doomed)
+    return len(doomed)
+
+
+def _sweep_records(get_live, save_live, copy_fn, label):
+    """Move resolved onboarding/offboarding records older than SWEEP_AFTER_DAYS
+    into the archive (no attachments). Copy-then-delete, like tickets."""
+    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    with _data_lock:
+        items = get_live()
+        keep, move = [], []
+        for it in items:
+            if (it.get('status') == "Erledigt" and it.get('geloest_am')
+                    and it['geloest_am'] < cutoff):
+                move.append(it)
+            else:
+                keep.append(it)
+        if move:
+            copy_fn(move)
+            save_live(keep)
+    if move:
+        audit("Langzeitarchiv", f"{len(move)} {label} ausgelagert", actor="System")
+
+
+def run_sweep():
+    """Moves resolved tickets older than SWEEP_AFTER_DAYS into the long-term
+    archive and cleans up orphaned attachments."""
+    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    with _data_lock:
+        tickets = db.get_tickets()
+        keep, move = [], []
+        for t in tickets:
+            normalize_ticket(t)
+            if (t['status'] in ARCHIVE_STATUS and t.get('geloest_am')
+                    and t['geloest_am'] < cutoff):
+                move.append(t)
+            else:
+                keep.append(t)
+        if move:
+            db.copy_to_archive(move)  # copy first - a crash here just retries
+            db.save_tickets(keep, delete_attachments_of=[t['id'] for t in move])
+        _cleanup_orphan_attachments(keep)
+    if move:
+        nrs = ", ".join(f"#{t['nr']}" for t in move if isinstance(t.get('nr'), int))
+        audit("Langzeitarchiv",
+              f"{len(move)} Ticket(s) ausgelagert" + (f" ({nrs})" if nrs else ""),
+              actor="System")
+    _sweep_records(db.get_onboardings, db.save_onboardings,
+                   db.copy_onboardings_to_archive, "Onboarding(s)")
+    _sweep_records(db.get_offboardings, db.save_offboardings,
+                   db.copy_offboardings_to_archive, "Offboarding(s)")
+
+
+def _overdue_job(base_url):
+    """Thread target of the daily reminder run - never raises."""
+    try:
+        notify_overdue(base_url)
+    except Exception:
+        app.logger.exception("Deadline-Erinnerung fehlgeschlagen")
+
+
+@app.before_request
+def _daily_sweep():
+    global _last_sweep_date, _sweep_retry_at
+    now = datetime.now()
+    today = now.date().isoformat()
+
+    def nothing_to_do():
+        return _last_sweep_date == today or (_sweep_retry_at and now < _sweep_retry_at)
+
+    if nothing_to_do():
+        return None
+    with _sweep_lock:
+        if nothing_to_do():
+            return None
+        if db.get_kv("last_sweep") != today:
+            try:
+                run_sweep()
+            except Exception:
+                # Not stamped as done: the sweep is tried again after a pause
+                # instead of being skipped until tomorrow.
+                app.logger.exception("Langzeitarchiv-Sweep fehlgeschlagen")
+                audit("Langzeitarchiv", "Sweep fehlgeschlagen, neuer Versuch in "
+                      f"{SWEEP_RETRY_MINUTES} Minuten", actor="System")
+                _sweep_retry_at = now + timedelta(minutes=SWEEP_RETRY_MINUTES)
+                return None
+            # Reminders go out in the background: webhook latency must not
+            # delay the first request of the day.
+            threading.Thread(target=_overdue_job, args=(request.url_root,),
+                             daemon=True).start()
+            db.set_kv("last_sweep", today)
+        _sweep_retry_at = None
+        _last_sweep_date = today
+    return None
+
+
+def notify_overdue(base_url=None):
+    """Daily job: sends ONE Teams reminder per open ticket whose deadline has
+    passed. A ticket is flagged (deadline_notified) only AFTER its reminder
+    went through, so a failed delivery is retried on the next run. No-op
+    without a webhook URL. Returns the tickets that were newly flagged."""
+    if not notify.TEAMS_WEBHOOK_URL:
+        return []
+    today = datetime.now().date().isoformat()
+    if base_url is None:
+        base_url = _base_url()
+    with _data_lock:
+        tickets = db.get_tickets()
+    due = [t for t in map(normalize_ticket, tickets)
+           if (t.get('status') not in ARCHIVE_STATUS
+               and (t.get('deadline') or '')
+               and t['deadline'] < today
+               and not t.get('deadline_notified'))]
+    sent = [t for t in due
+            if notify._post_teams(notify.TEAMS_WEBHOOK_URL, _overdue_teams_payload(t, base_url))]
+    if sent:
+        # Flag by id + deadline: a deadline changed in the meantime keeps its
+        # own, still pending reminder.
+        delivered = {t['id']: t['deadline'] for t in sent}
+        with _data_lock:
+            tickets = db.get_tickets()
+            for t in tickets:
+                if delivered.get(t.get('id')) == t.get('deadline'):
+                    t['deadline_notified'] = True
+            db.save_tickets(tickets)
+        nrs = ", ".join(f"#{t['nr']}" for t in sent if isinstance(t.get('nr'), int))
+        audit("Deadline überschritten",
+              f"{len(sent)} überfällige(s) Ticket(s)" + (f" ({nrs})" if nrs else ""),
+              actor="System")
+    return sent

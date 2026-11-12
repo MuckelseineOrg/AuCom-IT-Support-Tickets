@@ -10,6 +10,7 @@ import pytest
 
 import db
 import dev
+import jobs
 import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
@@ -117,10 +118,10 @@ def test_eintrag_ueberlebt_den_sweep_samt_bild(client):
                           "kommentar_id": None, "filename": "s.png",
                           "mime": "image/png", "size": 3,
                           "zeit": datetime.now().isoformat(), "data": b"abc"})
-    alt = (datetime.now() - timedelta(days=dev.SWEEP_AFTER_DAYS + 1)).isoformat()
+    alt = (datetime.now() - timedelta(days=jobs.SWEEP_AFTER_DAYS + 1)).isoformat()
     _set(t["id"], geloest_am=alt, bilder=["vertrag-att"])
 
-    dev.run_sweep()
+    jobs.run_sweep()
 
     hit = next(h for h in _hits(client, "sweeptest") if h["id"] == t["id"])
     assert hit["archiviert"] is True

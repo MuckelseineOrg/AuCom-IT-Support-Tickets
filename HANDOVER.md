@@ -6,8 +6,9 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-11-12 · `main` enthält die technische Überarbeitung
-(PR #18 gemergt und deployt) · die neue Rolle Personalabteilung liegt lokal
-auf dem Arbeits-Branch · zuletzt: Moritz (mit Claude)
+(PR #18 gemergt und deployt) · die neue Rolle Personalabteilung liegt auf
+`Ready-to-publish` und wartet auf den Merge nach `main` · zuletzt: Moritz
+(mit Claude)
 
 ## Aktueller Stand
 
@@ -25,13 +26,15 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
   bleiben erhalten. Der Deploy-Workflow lief erfolgreich durch. Ob die App in
   der Produktion gestartet ist, muss noch jemand durch Öffnen der Seite
   bestätigen, von außen ist das wegen der Anmeldung nicht zu sehen.
-- `Ready-to-publish` ist seit dem 12.11. auf dem Stand von `main`
-  (Merge-Commit `f11a595`, Inhalt identisch zu `main`). Der Branch sammelt ab
-  jetzt geprüfte Änderungen, siehe Entscheidung 9.
-- Auf `technische-ueberarbeitung` liegen vier Commits vor `main`, alle nur
-  lokal und nicht gepusht. Zwei betreffen die Anleitung zur
-  E-Mail-Benachrichtigung, `9c7c090` bringt die Rolle Personalabteilung und
-  `8560e1e` die Buttons der Startseite je Rolle. 504 Tests, alle grün.
+- `Ready-to-publish` sammelt seit dem 12.11. geprüfte Änderungen, siehe
+  Entscheidung 9. Der Branch wurde zuerst auf den Stand von `main` gebracht
+  (Merge-Commit `f11a595`) und enthält seit dem Merge-Commit `c2169cc` auch
+  den Arbeits-Branch. Er liegt damit vier inhaltliche Commits vor `main`.
+  Nach `main` geht davon erst etwas, wenn Moritz es ansagt.
+- `technische-ueberarbeitung` ist gepusht und liegt vier Commits vor `main`.
+  Zwei betreffen die Anleitung zur E-Mail-Benachrichtigung, `9c7c090` bringt
+  die Rolle Personalabteilung und `8560e1e` die Buttons der Startseite je
+  Rolle. 504 Tests, alle grün, auch in `tests.yml` auf GitHub.
   - Konten im App-Setting `HR_USERS` dürfen Offboarding-Fälle anlegen,
     ansehen und bearbeiten, das Offboarding-Archiv einsehen und die
     Aufgaben-Vorlage ändern. Dashboard, Tickets, Onboarding-Übersicht,
@@ -264,9 +267,9 @@ hat am 12.11. bestätigt, dass beide stimmen.
      verfügbar ist.
    - Nach dem Einrichten bitte hier eintragen: eingerichtet am,
      Absender-Postfach, Verteiler ja oder nein.
-9. **Rolle Personalabteilung ausrollen.** Der Commit liegt lokal auf
-   `technische-ueberarbeitung`. Moritz prüft und gibt frei, danach gehen Push
-   und Merge nach `Ready-to-publish` und später gesammelt nach `main`. Sobald
+9. **Rolle Personalabteilung ausrollen.** Die Rolle und die Buttons der
+   Startseite liegen seit dem 12.11. auf `Ready-to-publish`. Der Merge nach
+   `main` folgt gesammelt, wenn Moritz ihn ansagt. Sobald
    die Rolle in `main` ist, legt Jonathan im Azure-Portal das App-Setting
    `HR_USERS` an. Es ist eine UPN-Liste, getrennt durch Komma oder Semikolon.
    Ohne das Setting hat niemand die Rolle, an den übrigen Rechten ändert sich

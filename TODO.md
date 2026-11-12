@@ -57,16 +57,17 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
   - Danach den Stand im [HANDOVER.md](HANDOVER.md) eintragen.
 
-- [ ] **Rolle Personalabteilung (`HR_USERS`)** *(2026-11-12, lokal auf dem
-  Arbeits-Branch)*
+- [ ] **Rolle Personalabteilung (`HR_USERS`)** *(2026-11-12, auf
+  `Ready-to-publish`)*
   - Zugriff auf Offboarding-Fälle samt Archiv und auf die
     Offboarding-Vorlage. Rollen addieren sich, ein Konto kann in mehreren
     Listen stehen.
   - Startseite: Button „Offboarding" für Personalabteilung, Team und Admin,
     Button „Onboarding" nur noch für Abteilungsleiter und Admin.
-  - [x] Umsetzung mit Tests, lokal committet (504 Tests grün).
-  - [ ] Nach Prüfung und Freigabe nach `Ready-to-publish`, später nach
-    `main`.
+  - [x] Umsetzung mit Tests (504 Tests grün).
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-12, Merge-Commit `c2169cc`).
+  - [ ] Gesammelt von `Ready-to-publish` nach `main`, wenn Moritz es ansagt.
   - [ ] App-Setting `HR_USERS` im Azure-Portal anlegen (Jonathan).
 
 - [x] **Dialog Melder und IT mit Kennzeichen und Benachrichtigungen**

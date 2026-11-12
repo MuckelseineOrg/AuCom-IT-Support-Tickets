@@ -1,5 +1,6 @@
 """Tests fuer die Melder-Selfservice-Ansicht (/api/meine/*)."""
 import dev
+import auth
 import core
 import db
 
@@ -148,7 +149,7 @@ def test_melder_kommentar_zu_lang_400(client):
 # --- Teams-Benachrichtigung ---
 
 def test_comment_payload_mentions_assignee(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@x"})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@x"})
     ticket = {"nr": 7, "bearbeiter": "Moritz", "mitbearbeiter": [],
               "fehler": "B", "nutzer": "lokal"}
     payload = dev._comment_teams_payload(ticket, "neue Info", None)
@@ -223,7 +224,7 @@ def test_melder_sieht_loesung_erst_bei_erledigt(client):
 # --- Melder weist keinen Bearbeiter zu (I6) ---
 
 def test_melder_kann_keinen_bearbeiter_setzen(client):
-    tid = _report(client, None, bearbeiter=dev.ASSIGNEES[0])
+    tid = _report(client, None, bearbeiter=auth.ASSIGNEES[0])
     ticket = next(t for t in db.get_tickets() if t["id"] == tid)
     assert ticket["bearbeiter"] == ""
 

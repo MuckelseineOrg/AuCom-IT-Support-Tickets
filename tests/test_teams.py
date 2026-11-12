@@ -2,6 +2,7 @@
 import threading
 
 import dev
+import auth
 
 
 def test_payload_contains_ticket_facts_and_truncates():
@@ -35,12 +36,12 @@ def test_payload_shows_ansprechpartner_only_when_set():
 
 
 def test_parse_assignee_upns_parses_pairs():
-    m = dev._parse_assignee_upns("Alex=a@x.com; Moritz = moritz@x.com;bad;=nope")
+    m = auth._parse_assignee_upns("Alex=a@x.com; Moritz = moritz@x.com;bad;=nope")
     assert m == {"alex": "a@x.com", "moritz": "moritz@x.com"}
 
 
 def test_payload_mentions_mapped_assignee(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {"moritz": "moritz.fleuter@aucom.com"})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPNS", {"moritz": "moritz.fleuter@aucom.com"})
     card = dev._teams_payload(
         {"nr": 7, "nachricht": "x", "bearbeiter": "Moritz"},
         None)["attachments"][0]["content"]
@@ -51,7 +52,7 @@ def test_payload_mentions_mapped_assignee(monkeypatch):
 
 
 def test_payload_no_mention_without_mapping(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPNS", {})
     card = dev._teams_payload(
         {"nr": 8, "nachricht": "x", "bearbeiter": "Moritz"},
         None)["attachments"][0]["content"]
@@ -59,7 +60,7 @@ def test_payload_no_mention_without_mapping(monkeypatch):
 
 
 def test_payload_no_mention_without_assignee(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {"moritz": "m@aucom.com"})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPNS", {"moritz": "m@aucom.com"})
     card = dev._teams_payload(
         {"nr": 9, "nachricht": "x"}, None)["attachments"][0]["content"]
     assert "msteams" not in card

@@ -2,6 +2,7 @@
 Liste 'mitbearbeiter'. Nur bekannte Assignees, kein Duplikat, Primaer nicht
 doppelt; Summary/Teams-@Mention beziehen die Mitbearbeiter mit ein."""
 import dev
+import auth
 
 
 def _create(client, **kw):
@@ -58,7 +59,7 @@ def test_summary_counts_mitbearbeiter(client):
 
 
 def test_teams_payload_mentions_mitbearbeiter(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME",
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME",
                         {"moritz": "moritz@x", "alex": "alex@x"})
     ticket = {"nr": 1, "bearbeiter": "Moritz", "mitbearbeiter": ["Alex"],
               "nachricht": "Test", "fehler": "B", "nutzer": "U", "typ": "Fehler"}

@@ -13,6 +13,7 @@ import json
 import pytest
 
 import dev
+import auth
 import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
@@ -110,7 +111,7 @@ def test_audit_actor_is_principal(client, prod):
 
 
 def test_parse_userlist_accepts_commas_semicolons_and_case():
-    parsed = dev._parse_userlist(" A@x.com, b@X.com ;c@x.com;;")
+    parsed = auth._parse_userlist(" A@x.com, b@X.com ;c@x.com;;")
     assert parsed == frozenset({"a@x.com", "b@x.com", "c@x.com"})
 
 
@@ -155,12 +156,12 @@ def test_display_name_from_claims(client, prod):
     with core.app.test_request_context(headers={
             PRINCIPAL: ADMIN,
             PRINCIPAL_CLAIMS: _principal_header("Moritz Fleuter", ADMIN)}):
-        assert dev.principal_display_name() == "Moritz Fleuter"
+        assert auth.principal_display_name() == "Moritz Fleuter"
 
 
 def test_display_name_falls_back_to_upn(client, prod):
     with core.app.test_request_context(headers={PRINCIPAL: ADMIN}):
-        assert dev.principal_display_name() == ADMIN
+        assert auth.principal_display_name() == ADMIN
 
 
 def test_any_identity_can_create_ticket_without_password(client, prod):

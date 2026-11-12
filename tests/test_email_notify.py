@@ -3,6 +3,7 @@
 Der Versand selbst (Thread/HTTP) wird nicht ausgeloest; getestet werden Empfaenger-
 und Payload-Aufbau sowie die Trigger-Logik im PATCH-Endpoint."""
 import dev
+import auth
 import core
 
 
@@ -15,7 +16,7 @@ def _create(client, **kw):
 
 
 def test_recipients_assignees_and_team(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME",
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME",
                         {"moritz": "moritz@aucom.com", "alex": "alex@aucom.com"})
     monkeypatch.setattr(dev, "SUPPORT_TEAM_EMAIL", "support@aucom.com")
     ticket = {"bearbeiter": "Moritz", "mitbearbeiter": ["Alex"]}
@@ -24,7 +25,7 @@ def test_recipients_assignees_and_team(monkeypatch):
 
 
 def test_recipients_without_team(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
     monkeypatch.setattr(dev, "SUPPORT_TEAM_EMAIL", "")
     ticket = {"bearbeiter": "Moritz", "mitbearbeiter": []}
     assert dev._email_recipients(ticket) == ["moritz@aucom.com"]
@@ -92,7 +93,7 @@ def _capture_mails(monkeypatch):
 
 def test_antwort_mail_geht_an_das_konto_des_melders(monkeypatch):
     sent = _capture_mails(monkeypatch)
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
     ticket = {"nr": 7, "fehler": "Drucker", "nutzer": "Eva Beispiel",
               "nutzer_upn": "eva.beispiel@aucom.com", "status": "In Arbeit",
               "bearbeiter": "Moritz", "mitbearbeiter": []}
@@ -114,7 +115,7 @@ def test_antwort_mail_entfaellt_ohne_konto_des_melders(monkeypatch):
 
 def test_melder_kommentar_mail_geht_an_die_bearbeiter(monkeypatch):
     sent = _capture_mails(monkeypatch)
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
     monkeypatch.setattr(dev, "SUPPORT_TEAM_EMAIL", "")
     ticket = {"nr": 7, "fehler": "Drucker", "nutzer": "Eva Beispiel",
               "nutzer_upn": "eva.beispiel@aucom.com", "bearbeiter": "Moritz"}

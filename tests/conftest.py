@@ -23,6 +23,7 @@ os.environ.pop("ADMIN_USERS", None)
 os.environ.pop("TEAM_USERS", None)
 
 import dev  # noqa: E402  # Import erst NACH dem Setzen von DATA_DIR
+import auth
 import core
 
 
@@ -36,14 +37,14 @@ def prod_mode(monkeypatch):
         admins, team, heads = (frozenset(u.casefold() for u in group)
                                for group in (admins, team, heads))
         monkeypatch.setattr(core, "REQUIRE_LOGIN", True)
-        monkeypatch.setattr(dev, "ADMIN_USERS", admins)
-        monkeypatch.setattr(dev, "TEAM_USERS", team)
-        monkeypatch.setattr(dev, "DEPARTMENT_HEAD_USERS", heads)
+        monkeypatch.setattr(auth, "ADMIN_USERS", admins)
+        monkeypatch.setattr(auth, "TEAM_USERS", team)
+        monkeypatch.setattr(auth, "DEPARTMENT_HEAD_USERS", heads)
         if derive_assignees:
-            names, upn_map = dev._derive_assignees(admins | team,
-                                                   dev._ASSIGNEE_FALLBACK)
-            monkeypatch.setattr(dev, "ASSIGNEES", names)
-            monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", upn_map)
+            names, upn_map = auth._derive_assignees(admins | team,
+                                                   auth._ASSIGNEE_FALLBACK)
+            monkeypatch.setattr(auth, "ASSIGNEES", names)
+            monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", upn_map)
     return enable
 
 

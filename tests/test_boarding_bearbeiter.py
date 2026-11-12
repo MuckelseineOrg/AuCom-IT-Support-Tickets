@@ -5,6 +5,7 @@ Tickets; der Versand selbst wird nicht ausgeloest)."""
 import pytest
 
 import dev
+import auth
 
 
 @pytest.fixture(autouse=True)
@@ -143,7 +144,7 @@ def test_notify_payload_email(monkeypatch):
     sent = []
     monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "")
     monkeypatch.setattr(dev, "EMAIL_WEBHOOK_URL", "http://example.test/hook")
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
     monkeypatch.setattr(dev, "SUPPORT_TEAM_EMAIL", "")
 
     class _T:

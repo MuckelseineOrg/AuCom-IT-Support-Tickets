@@ -152,6 +152,10 @@ def add_onboarding(answers):
         "status": ONBOARDING_STATUS[0],
         "geloest_am": None,
         "antworten": _clean_onboarding_answers(form, answers),
+        # The fields as they were when this was submitted. The form can be
+        # edited later; the submission stays readable with its own labels.
+        "felder": [{"id": f["id"], "label": f["label"], "typ": f["typ"]}
+                   for f in form],
     }
     with _data_lock:
         items = db.get_onboardings()

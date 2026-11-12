@@ -207,3 +207,20 @@ def test_mehrfachauswahl_lehnt_doppelte_werte_ab(client):
 def test_feld_id_mit_zeilenumbruch_wird_abgelehnt():
     feld = {"id": "abc\n", "label": "X", "typ": "text", "pflicht": False}
     assert boarding.validate_form_definition([feld]) is not None
+
+
+# --- Feldliste je Einreichung (F5) ---
+
+def test_einreichung_speichert_ihre_felder(client):
+    """Nach einer Formularaenderung bleibt eine alte Einreichung vollstaendig
+    lesbar: sie bringt Bezeichnung und Typ ihrer Felder selbst mit."""
+    eingereicht = _post(client, _valid_answers(job_titel="Schweisser")).get_json()
+    client.put("/api/onboarding/form", json={"felder": MINI_FORM})  # job_titel ist weg
+
+    eintrag = next(o for o in client.get("/api/onboarding").get_json()
+                   if o["id"] == eingereicht["id"])
+    assert eintrag["antworten"]["job_titel"] == "Schweisser"
+    felder = {f["id"]: f for f in eintrag["felder"]}
+    assert felder["job_titel"]["label"]
+    assert felder["startdatum"]["typ"] == "datum"
+    assert set(eintrag["antworten"]) <= set(felder)

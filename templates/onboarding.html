@@ -155,7 +155,14 @@
             if (!o) return;
             document.getElementById('modalTitle').textContent =
                 `#${o.nr} ${ans(o, 'vorname')} ${ans(o, 'nachname')}`.trim();
-            const body = FORM.map(f => {
+            // Felder der Einreichung selbst, bei älteren Einträgen das heutige
+            // Formular. Antworten ohne bekanntes Feld erscheinen unter ihrer ID,
+            // damit nach einer Formularänderung nichts verschwindet.
+            const fields = o.felder || FORM;
+            const known = new Set(fields.map(f => f.id));
+            const rest = Object.keys(o.antworten || {}).filter(k => !known.has(k))
+                .map(k => ({ id: k, label: k, typ: 'text' }));
+            const body = [...fields, ...rest].map(f => {
                 const v = ans(o, f.id);
                 if (v === '' || v == null) return '';
                 const val = f.typ === 'datum' ? fmtDate(v) : v;

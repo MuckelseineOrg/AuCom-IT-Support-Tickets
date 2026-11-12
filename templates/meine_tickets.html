@@ -119,7 +119,7 @@
                 ${t.loesung?`<h3>Lösung</h3><div class="loesung">${escapeHtml(t.loesung)}</div>`:''}
                 <h3>Verlauf</h3>${comments}
                 <h3>Kommentar hinzufügen</h3>
-                <textarea class="cbox" id="newComment" maxlength="2000"
+                <textarea class="cbox" id="newComment" maxlength="{{ limits.kommentar }}"
                           placeholder="Rückmeldung an die IT… (Enter sendet, Shift+Enter = neue Zeile)"
                           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendComment('${escapeHtml(t.id)}');}"></textarea>
                 <button class="send" onclick="sendComment('${escapeHtml(t.id)}')">Senden</button>`;

@@ -16,14 +16,33 @@ import auth
 # The modules below are imported for their routes and request hooks. Keep the
 # order: core registers the CSRF guard before jobs adds the daily job.
 import notify  # noqa: F401
-import tickets  # noqa: F401
+import tickets
 import jobs  # noqa: F401
-import boarding  # noqa: F401
+import boarding
 import wissen  # noqa: F401
 from core import app
 from auth import (admin_required, assignee_name, audit, _audit_lock,
                   team_required, user_can_onboard, user_in_team, user_is_admin)
-from tickets import PRIORITIES, STATUS, TYPES
+
+
+@app.context_processor
+def _inject_limits():
+    """Input limits for every template. The forms take maxlength and the
+    image checks from here, so changing a constant is enough."""
+    return {"limits": {
+        "betreff": tickets.MAX_USER_LEN,
+        "nachricht": tickets.MAX_MESSAGE_LEN,
+        "loesung": tickets.MAX_LOESUNG_LEN,
+        "schritt": tickets.MAX_STEP_LEN,
+        "kommentar": tickets.MAX_COMMENT_LEN,
+        "notiz": tickets.MAX_NOTE_LEN,
+        "bild_mb": tickets.MAX_IMAGE_BYTES // (1024 * 1024),
+        "bilder_kommentar": tickets.MAX_IMAGES_PER_COMMENT,
+        "bilder_meldung": tickets.MAX_IMAGES_PER_REPORT,
+        "onboarding_feld": boarding.MAX_ONBOARDING_FIELD_LEN,
+        "offboarding_name": boarding.MAX_OFFBOARDING_NAME,
+        "offboarding_text": boarding.MAX_OFFBOARDING_TEXT,
+    }}
 
 
 @app.route('/benutzer')
@@ -112,10 +131,10 @@ def api_backup():
 @team_required
 def get_config():
     return jsonify({
-        "typen": TYPES,
-        "prioritaeten": PRIORITIES,
+        "typen": tickets.TYPES,
+        "prioritaeten": tickets.PRIORITIES,
         "bearbeiter": auth.ASSIGNEES,
-        "status": STATUS,
+        "status": tickets.STATUS,
     })
 
 if __name__ == '__main__':

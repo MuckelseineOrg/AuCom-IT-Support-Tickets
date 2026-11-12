@@ -188,20 +188,20 @@
                 <label for="ansprechpartner">Ansprechpartner (optional)</label>
                 <input type="text" id="ansprechpartner"
                        placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung / Telefon"
-                       maxlength="200">
+                       maxlength="{{ limits.betreff }}">
             </div>
             <div class="form-group">
                 <label for="fehler">Betreff (optional)</label>
                 <input type="text" id="fehler" placeholder="z.B. Drucker offline"
-                       maxlength="200" autofocus>
+                       maxlength="{{ limits.betreff }}" autofocus>
             </div>
             <div class="form-group">
                 <label for="message">Ihr Anliegen</label>
                 <textarea id="message" placeholder="z.B. Der Drucker im 1. OG reagiert nicht mehr…"
-                          maxlength="2000"></textarea>
+                          maxlength="{{ limits.nachricht }}"></textarea>
             </div>
             <div class="form-group">
-                <label>Screenshots (optional, max. 5 Bilder à 5 MB)</label>
+                <label>Screenshots (optional, max. {{ limits.bilder_meldung }} Bilder à {{ limits.bild_mb }} MB)</label>
                 <button type="button" class="btn-secondary" style="width:100%;"
                         onclick="document.getElementById('bilder').click()">
                     📎 Bild auswählen – oder Screenshot mit Strg+V einfügen
@@ -249,8 +249,8 @@
         function addFiles(list) {
             for (const file of list) {
                 if (!file.type.startsWith('image/')) continue;
-                if (pendingImages.length >= 5) { showError('Maximal 5 Bilder.'); return; }
-                if (file.size > 5 * 1024 * 1024) { showError('Bild zu groß (max. 5 MB).'); return; }
+                if (pendingImages.length >= {{ limits.bilder_meldung }}) { showError('Maximal {{ limits.bilder_meldung }} Bilder.'); return; }
+                if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { showError('Bild zu groß (max. {{ limits.bild_mb }} MB).'); return; }
                 pendingImages.push(file);
             }
             renderImageList();

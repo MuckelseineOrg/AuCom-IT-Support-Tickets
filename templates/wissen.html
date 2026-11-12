@@ -161,7 +161,7 @@
             current = t;
             const canEdit = !t.archiviert || IS_ADMIN;
             const loesung = edit ? `
-                <textarea class="loesung-edit" id="loesungEdit" maxlength="2000">${escapeHtml(t.loesung || '')}</textarea>
+                <textarea class="loesung-edit" id="loesungEdit" maxlength="{{ limits.loesung }}">${escapeHtml(t.loesung || '')}</textarea>
                 <div class="actions">
                     <button onclick="saveLoesung()">Speichern</button>
                     <button onclick="openDetail(current)">Abbrechen</button>

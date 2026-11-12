@@ -1700,7 +1700,7 @@
                     ${t.status ? `<span class="ticket-status status-${STATUS_CLASS[t.status] || ''}">${STATUS_ICON[t.status] || ''} ${escapeHtml(t.status)}</span>` : ''}
                     ${READONLY
                         ? `<h2>${escapeHtml(t.fehler || '')}</h2>`
-                        : `<input class="modal-title-edit" maxlength="200" placeholder="Betreff"
+                        : `<input class="modal-title-edit" maxlength="{{ limits.betreff }}" placeholder="Betreff"
                             value="${escapeHtml(modalState.fehler || '')}"
                             oninput="modalState.fehler = this.value" onchange="saveModal()">`}
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
@@ -1714,7 +1714,7 @@
                     ${READONLY
                         ? `<div class="modal-message">${escapeHtml(t.nachricht || '')}</div>`
                         : `<textarea class="note-input" style="min-height:90px;resize:vertical;"
-                            maxlength="2000" placeholder="Beschreibung des Anliegens"
+                            maxlength="{{ limits.nachricht }}" placeholder="Beschreibung des Anliegens"
                             oninput="modalState.nachricht = this.value" onchange="saveModal()">${escapeHtml(modalState.nachricht || '')}</textarea>`}
                     ${renderThumbs(t.bilder || [], null)}
                 </div>
@@ -1775,7 +1775,7 @@
                 <h3>Lösung${pflicht}</h3>
                 ${warn}
                 <textarea class="note-input${warnCls}" style="min-height:70px;resize:vertical;"
-                    maxlength="2000" placeholder="Wie wurde das Problem gelöst?" ${dis}
+                    maxlength="{{ limits.loesung }}" placeholder="Wie wurde das Problem gelöst?" ${dis}
                     oninput="modalState.loesung = this.value; clearLoesungWarnung()" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>
                 ${doneBtn}`;
         }
@@ -1841,7 +1841,7 @@
                     <span>Bereits mit dem Nutzer gesprochen / kommuniziert</span>
                     ${stamp}
                 </label>
-                <input class="note-input" style="margin-top:8px;" type="text" maxlength="500"
+                <input class="note-input" style="margin-top:8px;" type="text" maxlength="{{ limits.notiz }}"
                        placeholder="Notiz (wann/wie kommuniziert)" value="${escapeHtml(rs.notiz)}" ${dis}
                        oninput="modalState.ruecksprache.notiz = this.value" onchange="saveModal()">`;
         }
@@ -1865,7 +1865,7 @@
                 const del = READONLY ? '' : `<button class="row-del" title="Schritt entfernen" onclick="deleteStep('${idE}')">×</button>`;
                 return `<div class="step-row${s.done ? ' done' : ''}">
                     <input type="checkbox" ${s.done ? 'checked' : ''} ${dis} onchange="toggleStep('${idE}', this.checked)">
-                    <input class="step-text" type="text" maxlength="500" placeholder="Schritt beschreiben…"
+                    <input class="step-text" type="text" maxlength="{{ limits.schritt }}" placeholder="Schritt beschreiben…"
                            value="${escapeHtml(s.text)}" ${dis}
                            oninput="setStepText('${idE}', this.value)" onchange="saveModal()">
                     ${stamp}${del}
@@ -1953,7 +1953,7 @@
                                  onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar</label>`;
                 const send = `<button class="c-send" onclick="sendComment('${idE}')">Senden</button>`;
                 return `<div class="comment-box">
-                    <textarea class="comment-text" maxlength="2000" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
+                    <textarea class="comment-text" maxlength="{{ limits.kommentar }}" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
                               oninput="setCommentText('${idE}', this.value)"
                               onkeydown="commentKey(event, '${idE}')"
                               onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
@@ -1968,8 +1968,8 @@
         async function uploadCommentImage(commentId, file) {
             const c = modalState && modalState.kommentare.find(x => x.id === commentId);
             if (!c || !file) return;
-            if ((c.bilder || []).length >= 3) { alert('Maximal 3 Bilder je Kommentar.'); return; }
-            if (file.size > 5 * 1024 * 1024) { alert('Bild zu groß (max. 5 MB).'); return; }
+            if ((c.bilder || []).length >= {{ limits.bilder_kommentar }}) { alert('Maximal {{ limits.bilder_kommentar }} Bilder je Kommentar.'); return; }
+            if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { alert('Bild zu groß (max. {{ limits.bild_mb }} MB).'); return; }
             const fd = new FormData();
             fd.append('bild', file, file.name || 'screenshot.png');
             fd.append('kommentar_id', commentId);

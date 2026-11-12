@@ -23,7 +23,8 @@ import wissen  # noqa: F401
 from core import app
 from tickets import _fold
 from auth import (admin_required, assignee_name, audit, _audit_lock,
-                  team_required, user_can_onboard, user_in_team, user_is_admin)
+                  team_required, user_in_team, user_is_admin,
+                  user_is_department_head, user_is_hr)
 
 
 @app.context_processor
@@ -56,12 +57,16 @@ def benutzer():
 @app.route('/')
 def landing():
     """Start page behind Easy Auth: ticket entry for everyone in the tenant;
-    the onboarding tile for Abteilungsleiter/Team/Admin, the dashboard tile only
-    for the support team. Team/Admin gehen zur Onboarding-Übersicht, reine
-    Abteilungsleiter zum Einreichungsformular."""
+    the onboarding tile for Abteilungsleiter/Admin, the offboarding tile for
+    Personalabteilung/Team/Admin, the dashboard tile only for the support
+    team. The tiles are shortcuts, not permissions: the team still reaches
+    onboarding through the dashboard. Team/Admin gehen zur
+    Onboarding-Übersicht, reine Abteilungsleiter zum Einreichungsformular."""
     return render_template('landing.html',
                            show_dashboard=user_in_team(),
-                           show_onboarding=user_can_onboard(),
+                           show_onboarding=(user_is_admin()
+                                            or user_is_department_head()),
+                           show_offboarding=user_is_hr() or user_in_team(),
                            onboarding_href=(url_for('onboarding_overview')
                                             if user_in_team()
                                             else url_for('onboarding_neu')))

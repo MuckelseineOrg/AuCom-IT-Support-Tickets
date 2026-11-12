@@ -49,6 +49,8 @@ ADMIN_USERS = _parse_userlist(os.environ.get("ADMIN_USERS"))
 TEAM_USERS = _parse_userlist(os.environ.get("TEAM_USERS"))
 # Abteilungsleiter: duerfen Onboarding-Formulare einreichen (sonst nur Team/Admin).
 DEPARTMENT_HEAD_USERS = _parse_userlist(os.environ.get("DEPARTMENT_HEAD_USERS"))
+# Personalabteilung (HR): offboarding cases and the offboarding template.
+HR_USERS = _parse_userlist(os.environ.get("HR_USERS"))
 
 
 def _parse_assignee_upns(value):
@@ -165,6 +167,11 @@ def user_is_department_head():
     return _has_role(DEPARTMENT_HEAD_USERS)
 
 
+def user_is_hr():
+    """Personalabteilung (HR_USERS): offboarding cases and template."""
+    return _has_role(HR_USERS)
+
+
 def user_can_onboard():
     """Onboarding einreichen dürfen Abteilungsleiter, Team und Admin."""
     return user_in_team() or user_is_department_head()
@@ -238,6 +245,18 @@ def admin_required(view):
             return redirect(url_for('dashboard'))
         return view(*args, **kwargs)
     return wrapped
+
+def hr_or(decorator):
+    """Opens a view to the Personalabteilung (HR_USERS) as well: HR passes,
+    everyone else goes through the given decorator (team_required or
+    admin_required). Roles add up - an account may be in several lists."""
+    def decorate(view):
+        guarded = decorator(view)
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            return (view if user_is_hr() else guarded)(*args, **kwargs)
+        return wrapped
+    return decorate
 
 # ---------------------------------------------------------------------------
 # Action log (audit log)

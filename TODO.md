@@ -7,6 +7,34 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
+- [ ] **Technische Überarbeitung** *(läuft seit 2026-11-12)*
+  - Audit von `main` (v1.4.1) mit 55 Befunden. Befunde, Belege und Plan:
+    `docs/superpowers/plans/2026-11-12-technische-ueberarbeitung.md` auf Branch
+    `technische-ueberarbeitung`. Entscheidungen dazu stehen im
+    [HANDOVER.md](HANDOVER.md).
+  - [ ] **Phase 0, Aufräumen:** `new-featuers-3` nach `main` (PR #17 als
+    Entwurf offen, Klicktest fehlt); Test-Workflow für Pull Requests (liegt im
+    Arbeits-Branch); alte Branches sind gelöscht; Portal-Fragen an Jonathan
+    (Zeitzone, Backup, abgelaufene Sitzung).
+  - [x] **Phase 1, Sicherheitsnetz:** 135 neue Tests (Seiten je Rolle,
+    Vertrag der Wissensdatenbank, Dialog-Logik), Prod-Fixture zentral.
+    *(im Arbeits-Branch, noch nicht gemergt)*
+  - [ ] **Phase 2, Fehler, die Wissen oder Daten kosten:** Lösung nach
+    „Erledigt" leerbar, veralteter Dialog überschreibt Kollegen, Besitz per
+    Anzeigename in „Meine Tickets", Sweep-Reihenfolge, Startprüfungen.
+  - [ ] **Phase 3, Wissensdatenbank:** Stichwortsuche über einzelne Wörter
+    mit Rangfolge, Vorschläge „ähnliche gelöste Tickets" im Ticket-Dialog,
+    Lösung nachträglich korrigieren, Archiveinträge für Admins änder- und
+    löschbar.
+  - [ ] **Phase 4, Backend entflechten:** `dev.py` in Module, `db.py`
+    zeilenweise speichern, `DATABASE_URL` und toter Code raus.
+  - [ ] **Phase 5, Frontend zusammenführen:** Basis-Template, gemeinsame
+    CSS- und JS-Helfer, ein Dialog.
+  - [ ] **Phase 6, Betrieb:** tägliches Backup beider Datenbanken, Zeitzone,
+    Doku angleichen, Changelog zurück in die Code-Branches.
+  - Danach folgt die inhaltliche Runde (Begriffe, Statusfarben, Qualität der
+    Lösungen).
+
 - [x] **Hashtags entfernen** — auf Tickets etc. *(v0.9.4: Anzeige entfernt)*
   - Nur die **Anzeige** entfernen: `#`-Pills im Dashboard und im Detail-Modal
     raus (`templates/dashboard.html`).

@@ -5,110 +5,89 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-07-27 · Branch `new-featuers-3` (v1.4.1, gepusht, **noch
-nicht** gemergt) · zuletzt: Moritz
+**Stand:** 2026-11-12 · Arbeits-Branch `technische-ueberarbeitung` (lokal,
+**noch nicht** gepusht) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
-- **Branch `new-featuers-3`** (basiert auf `main` nach PR #16, v1.4.1;
-  Version bleibt vorerst 1.4.1, Änderungen im CHANGELOG unter
-  [Unreleased]) — vier TODO-Punkte umgesetzt:
-  - **On-/Offboarding: Bearbeiter zuweisen** — je Vorgang ein Bearbeiter
-    (Dropdown in beiden Team-Übersichten), automatische **Info-Notiz**
-    (`zuweisung_info`) im Vorgang, **Teams-Karte + E-Mail** bei Zuweisung
-    (gleiche Webhooks/Payload-Form wie Tickets). Entscheidungen: Info-Notiz
-    statt eigenem Ticket; ein Bearbeiter (keine Mitbearbeiter).
-  - **Dekorative Emojis/Icons entfernt** (Überschriften, Nav-Buttons, Chips,
-    beschriftete Labels); funktionale Icons bleiben.
-  - **notify-push.yml** feuert nur noch bei Push/Merge auf `main`,
-    `Ready-to-publish`, `roadmap`.
-  - TODO.md abgeglichen: „Normale Nutzer" + „Kommentar-Sperre" waren auf
-    diesem Stand bereits umgesetzt (v1.4.1) und sind jetzt abgehakt.
-- `main` = **v1.4.1** (deployt, Stand PR #16 „Ready to publish"): enthält
-  Offboarding-Modul, Wissensdatenbank-Ausbau, Feature „Normale Nutzer"
-  (Meine Tickets + interne/externe Kommentare inkl. Kommentar-Sperre) und das
-  Impeccable-Design-Release (PR #15).
-- **Branch `offboarding-imp`** (inzwischen in `main` aufgegangen): **v1.3.0** — neues
-  **Offboarding-Modul** als App-interner Ersatz für den SharePoint-„Offboarding
-  Planner IT". Routen `/offboarding` (Team-Übersicht), `/offboarding/neu`
-  (neuer Fall) und `/offboarding/vorlage` (admin-editierbare Aufgaben-Vorlage).
-  Checkliste je austretender Person mit Notiz pro Aufgabe, Gesamt-Status aus
-  dem Fortschritt abgeleitet. Zusätzlich:
-  Langzeitarchiv (90 Tage) jetzt auch für On- und Offboarding, Dashboard-
-  Kacheln „Onboarding"/„Offboarding" ersetzen die bisherigen Fehler-/Aufgaben-
-  Zähler. **Keine neuen App-Settings nötig** — nur Team/Admin, nutzt die
-  bestehenden Rollenlisten (`TEAM_USERS`/`ADMIN_USERS`). Bei Bedarf lässt sich
-  die Aufgaben-Vorlage im Admin-Editor unter `/offboarding/vorlage` anpassen.
-  Details: [CHANGELOG.md](CHANGELOG.md),
-  [docs/superpowers/specs/2026-07-17-offboarding-design.md](docs/superpowers/specs/2026-07-17-offboarding-design.md).
-- **v1.4.0** (auf demselben Branch, ebenfalls noch nicht gemergt): drei TODO-
-  Punkte umgesetzt — Wissensdatenbank-Suche zusätzlich über **Melder** und
-  **Bearbeiter**; Wissenstreffer per Klick als **Detail-Dialog** (volle
-  Ticketdaten aus `/api/wissen`); Archiv-Ansicht `/archiv` zeigt nur noch
-  **„Nicht lösbar"** (umbenannt), Erledigte laufen über die Wissensdatenbank.
-  Sweep und Lösch-Button unverändert.
+Seit dem 12.11.2026 läuft die technische Überarbeitung. Ein Audit von `main`
+(v1.4.1) hat 55 Befunde ergeben, darunter doppelter Code, Logiklücken und
+Schwachstellen im Betrieb. Befunde mit Belegen und der Plan in sieben Phasen
+stehen in `docs/superpowers/plans/2026-11-12-technische-ueberarbeitung.md` auf
+dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 
-Wesentliche Features dieses Release (Details siehe [CHANGELOG.md](CHANGELOG.md)):
+- `main` = **v1.4.1**, unverändert, in Produktion.
+- `new-featuers-3` → `main`: **Pull Request #17** ist als Entwurf offen
+  (On-/Offboarding-Bearbeiter, Emoji-Bereinigung, Workflow-Filter).
+  Automatisch geprüft sind 211 Tests, das Rendern aller 15 Seiten und die
+  Syntax aller Inline-Skripte. Es fehlt der Klicktest im Browser. Der Merge
+  löst das Produktions-Deploy aus.
+- `technische-ueberarbeitung` setzt auf `new-featuers-3` auf und hat vier
+  Commits, bisher nur lokal:
+  - `.github/workflows/tests.yml` führt `pytest` bei jedem Pull Request und
+    bei jedem Push auf einen Arbeits-Branch aus.
+  - Die Tests schalten den Prod-Modus nur noch über die Fixture `prod_mode`
+    in `tests/conftest.py`.
+  - 135 neue Tests, zusammen 346, alle grün. `test_seiten.py` rendert jede
+    Seite je Rolle, `test_wissen_vertrag.py` hält das Verhalten der
+    Wissensdatenbank fest, `test_detail_felder.py` deckt die Dialog-Logik ab.
+    Die Abdeckung von `dev.py` liegt bei 92,2 %.
+  - Plan-Dokument und Changelog-Einträge unter [Unreleased].
+- Gelöscht wurden `offboarding-imp` (lokal, zuletzt `d968e39`) und
+  `origin/impeccable-design` (zuletzt `0fbfe47`). Beide enthielten gegenüber
+  `main` nur den Doku-Verweis-Commit.
 
-- „Erledigt"-Hinweis bei fehlender Lösung + „Erledigt"-Button im Detail-Dialog.
-- Betreff und Nachricht im Detail-Dialog nachträglich editierbar (Team).
-- **Deadline** (Fälligkeitsdatum, nur Team) mit **einmaliger Teams-Erinnerung**
-  über den täglichen Job (`notify_overdue` in `_daily_sweep`).
-- **Mehrere Bearbeiter** je Ticket (Primär `bearbeiter` + `mitbearbeiter`);
-  Zuweisung per Dropdown (Default „Nicht zugewiesen") + entfernbare Chips;
-  Teams-@Mention und Filter „nach Bearbeiter" berücksichtigen alle.
-- **E-Mail-Benachrichtigung** bei Zuweisung/Erledigt (Power-Automate-Webhook).
-- **Onboarding-Modul** (`/onboarding`, löst das MS-Forms ab): Einreichen durch
-  **Abteilungsleiter/Team/Admin** (neue Rolle `DEPARTMENT_HEAD_USERS`),
-  Team-Übersicht mit Status, admin-editierbare Feldliste; auf der Startseite
-  eigener „Onboarding"-Button (Abteilungsleiter → Einreichen, Team/Admin →
-  Übersicht). Spec:
-  [docs/superpowers/specs/2026-07-16-onboarding-design.md](docs/superpowers/specs/2026-07-16-onboarding-design.md).
+## Entscheidungen vom 12.11.2026 (Moritz)
 
-**Nacharbeiten nach dem Release** (auf `main`, **gleiche Version 1.2.0**,
-gepusht/deployt): `b986313` Mitbearbeiter-Dropdown statt Mehrfachauswahl;
-`f342d82` Rolle Abteilungsleiter + Onboarding-Button auf der Startseite,
-Einreichen auf Abteilungsleiter/Team/Admin beschränkt.
-
-**Betrieb (Stand Jonathan, 14.07.):** Die **Teams-Ticket-Benachrichtigung ist
-aktiv** — `TEAMS_WEBHOOK_URL` ist auf `aucom-it-tickets` gesetzt (Power-Automate-
-Flow im Kanal „Tickets"). Die neue Deadline-Erinnerung nutzt **denselben**
-Webhook, feuert also ohne weiteres Setup mit.
+1. Die Wissensdatenbank wird als Funktion ausgebaut. Einzelne Stichwörter
+   sollen alle passenden Einträge finden, und die App soll inhaltlich passende
+   Einträge vorschlagen. Artikel als Dateien im Repo kommen nicht.
+2. `new-featuers-3` geht zuerst nach `main`.
+3. Admins dürfen Archiveinträge korrigieren und löschen. Eine
+   Aufbewahrungsfrist ist nicht nötig.
+4. Der Changelog kommt zurück in die Code-Branches.
+5. `DATABASE_URL` wird gestrichen, die App bleibt bei SQLite.
+6. Versionsnummern steigen künftig deutlich langsamer, überwiegend in der
+   Patch-Stelle. Alte Tags werden nicht nachgezogen.
 
 ## Als Nächstes
 
-1. **`new-featuers-3` manuell testen → PR nach Freigabe.** Enthält
-   On-/Offboarding-Bearbeiter, Emoji-Bereinigung, Workflow-Filter
-   (alles unter [Unreleased], Versions-Bump erst zum Release).
-   Kein zusätzliches Setup nötig — nutzt die bestehenden Webhooks
-   (`TEAMS_WEBHOOK_URL`, `EMAIL_WEBHOOK_URL`).
-2. **Verbleibende TODOs** sind zurückgestellt/„später": Itemea-Mails →
-   Tickets, MCP-Server, Resourcenmanagement-Liste (siehe [TODO.md](TODO.md)).
-3. **Neue App-Settings setzen** (Setup, kein Code) — sonst sind die Funktionen aus:
-   - `DEPARTMENT_HEAD_USERS` (Abteilungsleiter, UPN-Liste aus Entra) → dürfen
-     Onboarding einreichen und sehen den „Onboarding"-Button auf der Startseite
-     (Team/Admin ohnehin). Ohne Eintrag kann außer Team/Admin niemand einreichen.
-   - `EMAIL_WEBHOOK_URL` (+ `SUPPORT_TEAM_EMAIL`) → E-Mail-Benachrichtigung;
-     dahinter ein Power-Automate-Flow, der die Mail versendet (Empfänger +
-     Ticketdaten kommen als JSON). Details: [DEPLOY-AZURE.md](DEPLOY-AZURE.md).
-   - `ASSIGNEE_UPNS` → @Mention des Bearbeiters in der Teams-Karte (prüfen, ob
-     der Ping am Flow ankommt).
-   - `TEAMS_DEV_WEBHOOK_URL` (GitHub-Repo-Secret) → Push-Benachrichtigungen.
-4. **`TEAM_USERS` prüfen**: fehlte zuletzt (nur `ADMIN_USERS` gesetzt) — ohne
-   Eintrag hat das Team keinen Dashboard-Zugriff (laut DEPLOY-AZURE
-   z. B. `alex.neemann@aucom.com`).
-5. **Release-Tags nachziehen**: getaggt sind `v0.8.0`, `v1.1.0`, `v1.2.0` und
-   `v1.3.0` (plus alle bis `v0.5.0`); es fehlen noch `v0.5.1`, `v0.6.0`,
-   `v0.7.0`, `v0.9.0`–`v0.11.0` und `v1.0.0` auf ihren Release-Commits.
-6. **Später** (erst bei Bedarf): Itemea-Mails → Tickets (HTTP-Endpoint für per
-   Power Automate weitergeleitete Mails); **vollwertigen MCP-Server** fürs
-   Ticketsystem prüfen; **Resourcenmanagement-Liste** (Hardware-Bestand) als
-   letzter Punkt.
+1. **Moritz:** Pull Request #17 im Browser durchklicken (Checkliste steht im
+   PR), auf „Ready for review" stellen und mergen.
+2. **Jonathan, bitte im Azure-Portal nachsehen** und die Antworten hier
+   eintragen:
+   - Ist das App-Setting `TZ` gesetzt? Ohne `TZ=Europe/Berlin` zeigt die App
+     alle Uhrzeiten eine bis zwei Stunden zu früh.
+   - Gibt es im B1-Plan Plattform-Backups, und wann wurde zuletzt ein Backup
+     von `app.db` und `archive.db` gezogen? Alle Wissenseinträge älter als
+     90 Tage liegen in `archive.db`.
+   - Was passiert in einem Dashboard-Tab, wenn die Easy-Auth-Sitzung abläuft?
+     Vermutung aus dem Code ist, dass die Liste still stehen bleibt.
+   - Sind `REQUIRE_LOGIN=true` und `DATA_DIR=/home/data` korrekt geschrieben?
+     Ein Tippfehler bei `REQUIRE_LOGIN` schaltet den Rollenschutz ab.
+3. **Zwei offene Fragen an Moritz** vor Phase 2: Darf der Melder im
+   Meldeformular einen Bearbeiter wählen? Soll der Melder die Lösung erst bei
+   „Erledigt" sehen?
+4. **Arbeits-Branch pushen** (noch nicht freigegeben). Erst dann läuft
+   `tests.yml` zum ersten Mal.
+5. **Phase 2** nach Plan: Fehler, die Wissen oder Daten kosten. Jeder Fehler
+   bekommt zuerst einen Test, der ihn zeigt.
+6. Nach dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` auf
+   `main`. Sie werden mit der Doku-Angleichung (Phase 6) entfernt, samt
+   Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.
+7. Aus der Sitzung vom 27.07. übernommen, Stand unbekannt: App-Settings
+   `DEPARTMENT_HEAD_USERS`, `EMAIL_WEBHOOK_URL` mit `SUPPORT_TEAM_EMAIL`,
+   `ASSIGNEE_UPNS` und das Repo-Secret `TEAMS_DEV_WEBHOOK_URL` setzen.
+   Prüfen, ob `TEAM_USERS` gesetzt ist, sonst hat das Team keinen
+   Dashboard-Zugriff.
 
 ## Hinweise
 
-- **TODO/HANDOVER/CHANGELOG** werden zentral auf Branch `roadmap` gepflegt
-  (immer die neueste Version); alle anderen Branches verweisen nur darauf.
+- `TODO.md` und `HANDOVER.md` werden auf Branch `roadmap` gepflegt und nach
+  jeder Sitzung aktualisiert. Für `TODO.md`, `HANDOVER.md` und `CHANGELOG.md`
+  auf `roadmap` gilt eine Dauerfreigabe für Commit und Push.
+- Der Changelog gehört laut Entscheidung 4 in die Code-Branches. Bis zur
+  Doku-Angleichung wird die Kopie auf `roadmap` mitgepflegt.
 - **Nicht** eigenständig nach `main` mergen/pushen; Push/PR erst nach Rücksprache.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
 - Geheimnisse (Webhook-URLs, Adressen) nie einchecken — nur als App-Setting in

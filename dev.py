@@ -500,6 +500,13 @@ def _upn_titlecase(upn):
     return ' '.join(p.capitalize() for p in parts) if parts else upn
 
 
+def assignee_name():
+    """The signed-in user under the name the assignee list knows
+    ('Moritz Fleuter'). Every page hands this name to its scripts, so the
+    ticket pop-up can assign the ticket to the user from any page."""
+    return _upn_titlecase(current_user() or '')
+
+
 def _derive_assignees(role_upns, fallback):
     """Assignee display names + a {casefolded name: UPN} map from the role UPN
     set. Names are the heuristic full names of the UPNs, sorted. When the role
@@ -1314,8 +1321,7 @@ def _read_image_upload(file_storage):
 def benutzer():
     """Administration page: backup. Accounts/roles are managed in Entra resp.
     via the ADMIN_USERS/TEAM_USERS app settings, not in the app."""
-    return render_template('benutzer.html',
-                           current_user=display_name(current_user()))
+    return render_template('benutzer.html', current_user=assignee_name())
 
 @app.route('/')
 def landing():
@@ -1334,7 +1340,7 @@ def landing():
 @team_required
 def dashboard():
     return render_template('dashboard.html', page='main',
-                           current_user=_upn_titlecase(current_user() or ''),
+                           current_user=assignee_name(),
                            is_admin=user_is_admin())
 
 # ---------------------------------------------------------------------------
@@ -2024,24 +2030,20 @@ def api_offboarding_vorlage_put():
 @team_required
 def archiv():
     return render_template('dashboard.html', page='archiv',
-                           current_user=_upn_titlecase(current_user() or ''),
+                           current_user=assignee_name(),
                            is_admin=user_is_admin())
 
 @app.route('/langzeitarchiv')
 @team_required
 def langzeitarchiv():
-    return render_template('langzeitarchiv.html',
-                           current_user=display_name(current_user()),
-                           is_admin=user_is_admin())
+    return render_template('langzeitarchiv.html', is_admin=user_is_admin())
 
 
 @app.route('/wissen')
 @team_required
 def wissen():
     """Knowledge base page: search over resolved tickets and their solutions."""
-    return render_template('wissen.html',
-                           current_user=display_name(current_user()),
-                           is_admin=user_is_admin())
+    return render_template('wissen.html', is_admin=user_is_admin())
 
 
 # ---------------------------------------------------------------------------
@@ -2260,7 +2262,7 @@ def api_archive_image(att_id):
 @team_required
 def protokoll():
     return render_template('protokoll.html',
-                           current_user=display_name(current_user()),
+                           current_user=assignee_name(),
                            is_admin=user_is_admin())
 
 @app.route('/api/audit')

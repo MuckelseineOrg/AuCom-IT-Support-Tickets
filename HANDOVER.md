@@ -28,17 +28,21 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `Ready-to-publish` ist seit dem 12.11. auf dem Stand von `main`
   (Merge-Commit `f11a595`, Inhalt identisch zu `main`). Der Branch sammelt ab
   jetzt geprüfte Änderungen, siehe Entscheidung 9.
-- Auf `technische-ueberarbeitung` liegen drei Commits vor `main`, alle nur
+- Auf `technische-ueberarbeitung` liegen vier Commits vor `main`, alle nur
   lokal und nicht gepusht. Zwei betreffen die Anleitung zur
-  E-Mail-Benachrichtigung, der dritte (`9c7c090`) bringt die Rolle
-  Personalabteilung. 493 Tests, alle grün.
+  E-Mail-Benachrichtigung, `9c7c090` bringt die Rolle Personalabteilung und
+  `8560e1e` die Buttons der Startseite je Rolle. 504 Tests, alle grün.
   - Konten im App-Setting `HR_USERS` dürfen Offboarding-Fälle anlegen,
     ansehen und bearbeiten, das Offboarding-Archiv einsehen und die
     Aufgaben-Vorlage ändern. Dashboard, Tickets, Onboarding-Übersicht,
     Protokoll und Backup bleiben für sie gesperrt.
-  - Auf der Startseite sehen sie die Kachel „Offboarding". Die
-    Offboarding-Übersicht führt sie zurück zur Startseite, weil sie das
+  - Die Offboarding-Übersicht führt sie zurück zur Startseite, weil sie das
     Dashboard nicht öffnen können.
+  - Buttons der Startseite: „Offboarding" sehen Personalabteilung, Team und
+    Admin. „Onboarding" sehen nur noch Abteilungsleiter und Admin, das Team
+    geht dafür über das Dashboard. „Dashboard" bleibt bei Team und Admin. Die
+    Buttons sind Abkürzungen, an den Rechten ändert sich nichts. Die Matrix
+    steht als Test in `tests/test_seiten.py` (`BUTTONS`).
   - Rollen addieren sich. Ein Konto kann in mehreren Listen stehen, zum
     Beispiel in `HR_USERS` und `DEPARTMENT_HEAD_USERS`.
   - Im Code sind das `HR_USERS`, `user_is_hr()` und der Decorator

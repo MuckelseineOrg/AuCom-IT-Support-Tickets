@@ -60,9 +60,11 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 - [ ] **Rolle Personalabteilung (`HR_USERS`)** *(2026-11-12, lokal auf dem
   Arbeits-Branch)*
   - Zugriff auf Offboarding-Fälle samt Archiv und auf die
-    Offboarding-Vorlage, dazu die Kachel „Offboarding" auf der Startseite.
-    Rollen addieren sich, ein Konto kann in mehreren Listen stehen.
-  - [x] Umsetzung mit Tests, lokal committet (493 Tests grün).
+    Offboarding-Vorlage. Rollen addieren sich, ein Konto kann in mehreren
+    Listen stehen.
+  - Startseite: Button „Offboarding" für Personalabteilung, Team und Admin,
+    Button „Onboarding" nur noch für Abteilungsleiter und Admin.
+  - [x] Umsetzung mit Tests, lokal committet (504 Tests grün).
   - [ ] Nach Prüfung und Freigabe nach `Ready-to-publish`, später nach
     `main`.
   - [ ] App-Setting `HR_USERS` im Azure-Portal anlegen (Jonathan).

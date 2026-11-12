@@ -218,3 +218,21 @@ def test_archive_api_lists_swept_offboarding(client):
     r = client.get("/api/offboarding/archiv")
     assert r.status_code == 200
     assert any(o["id"] == old_id for o in r.get_json())
+
+
+# --- Falsche JSON-Typen ergeben 400 statt 500 (D9) ---
+
+import pytest
+
+
+@pytest.mark.parametrize("body", [{"name": 5}, {"name": ["x"]},
+                                  {"name": "Max", "austrittsdatum": 5},
+                                  {"name": "Max", "notiz": 5}])
+def test_offboarding_anlegen_mit_falschem_typ_ergibt_400(client, body):
+    assert client.post("/api/offboarding", json=body).status_code == 400
+
+
+@pytest.mark.parametrize("body", [{"name": 5}, {"austrittsdatum": 5}, {"notiz": 5}])
+def test_offboarding_aendern_mit_falschem_typ_ergibt_400(client, body):
+    oid = client.post("/api/offboarding", json={"name": "Typ Test"}).get_json()["id"]
+    assert client.patch(f"/api/offboarding/{oid}", json=body).status_code == 400

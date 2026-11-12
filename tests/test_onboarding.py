@@ -191,3 +191,18 @@ def test_regular_user_may_not_submit(client, prod):
     r = client.post("/api/onboarding", json={"antworten": _valid_answers()},
                     headers={PRINCIPAL: REG_UPN})
     assert r.status_code == 403
+
+
+# --- Eingaben begrenzen (D9) ---
+
+def test_mehrfachauswahl_lehnt_doppelte_werte_ab(client):
+    form = dev.get_onboarding_form()
+    feld = next(f for f in form if f["typ"] == "mehrfachauswahl")
+    antworten = {feld["id"]: [feld["optionen"][0]] * 3}
+    fehler = dev.validate_onboarding_answers([feld], antworten)
+    assert fehler and "Auswahl" in fehler
+
+
+def test_feld_id_mit_zeilenumbruch_wird_abgelehnt():
+    feld = {"id": "abc\n", "label": "X", "typ": "text", "pflicht": False}
+    assert dev.validate_form_definition([feld]) is not None

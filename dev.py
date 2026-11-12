@@ -1474,6 +1474,8 @@ def validate_onboarding_answers(form, answers):
                 return f"Feld „{field['label']}“ ist erforderlich."
             if any(v not in field["optionen"] for v in values):
                 return f"Ungültige Auswahl bei „{field['label']}“."
+            if len(set(values)) != len(values):
+                return f"Doppelte Auswahl bei „{field['label']}“."
             if any(len(str(v)) > MAX_ONBOARDING_FIELD_LEN for v in values):
                 return f"Feld „{field['label']}“ zu lang."
         else:
@@ -1629,7 +1631,7 @@ def api_onboarding_update(onboarding_id):
     return jsonify(entry)
 
 
-_FORM_FIELD_ID_RE = re.compile(r'^[a-z][a-z0-9_]*$')
+_FORM_FIELD_ID_RE = re.compile(r'\A[a-z][a-z0-9_]*\Z')
 
 
 def validate_form_definition(fields):
@@ -1822,6 +1824,13 @@ def add_offboarding(name, austrittsdatum, notiz):
     return entry
 
 
+def _offboarding_text_ok(data):
+    """name/austrittsdatum/notiz must be text (or absent/null); any other JSON
+    type would crash on .strip()."""
+    return all(isinstance(data.get(k), (str, type(None)))
+               for k in ("name", "austrittsdatum", "notiz"))
+
+
 def _valid_offboarding_case(name, austrittsdatum):
     """Returns an error string or None for the case header fields."""
     if not name or not name.strip():
@@ -1857,6 +1866,8 @@ def api_offboarding_create():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Ungültiger JSON-Body"}), 400
+    if not _offboarding_text_ok(data):
+        return jsonify({"error": "Name, Austrittsdatum und Notiz müssen Text sein."}), 400
     name = (data.get("name") or "").strip()
     austrittsdatum = (data.get("austrittsdatum") or "").strip()
     notiz = (data.get("notiz") or "").strip()[:MAX_OFFBOARDING_TEXT]
@@ -1891,6 +1902,8 @@ def api_offboarding_update(offboarding_id):
     if ('bearbeiter' in data and data['bearbeiter'] not in ASSIGNEES
             and data['bearbeiter'] != UNASSIGNED):
         return jsonify({"error": "Unbekannter Bearbeiter"}), 400
+    if not _offboarding_text_ok(data):
+        return jsonify({"error": "Name, Austrittsdatum und Notiz müssen Text sein."}), 400
     with _data_lock:
         items = db.get_offboardings()
         entry = next((o for o in items if str(o['id']) == offboarding_id), None)

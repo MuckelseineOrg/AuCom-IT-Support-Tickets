@@ -19,8 +19,8 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 33 Commits über `main`, bisher nur lokal.
-  448 Tests, alle grün. Die Versionsnummer steht nur noch unten auf der
+- `technische-ueberarbeitung` liegt 39 Commits über `main`, bisher nur lokal.
+  455 Tests, alle grün. Die Versionsnummer steht nur noch unten auf der
   Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
     und Pushes auf Arbeits-Branches aus. Die Tests schalten den Prod-Modus nur
@@ -86,6 +86,21 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
       gepatcht (`core.REQUIRE_LOGIN`, `auth.ASSIGNEES`, `notify.notify_email`,
       `jobs.run_sweep`). `monkeypatch.setattr(dev, ...)` wirkt nicht mehr.
       Die Tabelle steht in `CLAUDE.md` auf dem Arbeits-Branch.
+  - **Phase 5, Frontend (nur die Logik-Punkte):**
+    - Ein Ladefehler erscheint als „Laden fehlgeschlagen" statt als leere
+      Liste (`loadJson` in `common.js`). „Ticket hinzufügen" zeigt die
+      Ablehnung des Servers und fängt den Doppelklick ab.
+    - `apiFetch` erkennt eine abgelaufene Anmeldung auch als Umleitung zum
+      Login und lädt die Seite neu, höchstens einmal je Minute. Melde- und
+      Onboarding-Formular behalten dabei die Eingaben. **Nur im Nachbau
+      geprüft, in Produktion noch nicht beobachtet.**
+    - Grenzwerte (Zeichenlängen, Bildanzahl, Bildgröße) kommen über den
+      Kontext-Prozessor `_inject_limits` in `dev.py` in alle Templates.
+    - Offboarding speichert je Aufgabe nur geänderte Felder (`null` heißt
+      unverändert), zeichnet unbekannte Bereiche und zeigt die Notiz.
+    - Eine Onboarding-Einreichung speichert ihre Felder (`felder`).
+    - Offen sind das Basis-Template und der gemeinsame Dialog. Beide ändern
+      jede Seite sichtbar.
 - Lokale Testversion: `python -m flask --app dev run --reload`, dann
   http://127.0.0.1:5000. Der Server lädt bei Code-Änderungen selbst neu.
 
@@ -135,17 +150,18 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
      90 Tage liegen in `archive.db`.
    - Was passiert in einem Dashboard-Tab, wenn die Easy-Auth-Sitzung abläuft?
      Vermutung aus dem Code ist, dass die Liste still stehen bleibt.
+   - Lädt ein Dashboard-Tab nach abgelaufener Sitzung jetzt von selbst neu?
+     Die Erkennung ist neu und nur im Nachbau geprüft.
    - Kennt der E-Mail-Flow die neuen Werte `melder_kommentar` und `antwort`
      im Feld `anlass`, und darf er an beliebige Konten im Tenant senden? Bei
      `antwort` ist der Melder der Empfänger. Einzelheiten stehen in
      `DEPLOY-AZURE.md` auf dem Arbeits-Branch.
 3. **Arbeits-Branch pushen**, sobald Moritz es freigibt. Erst dann läuft
    `tests.yml` zum ersten Mal. Danach Pull Request nach `main`.
-4. **Phase 5** nach Plan: Frontend zusammenführen. Das Basis-Template und
-   der gemeinsame Dialog ändern das Aussehen jeder Seite und brauchen einen
-   Blick im Browser. Die Logik-Punkte (Fehler beim Laden anzeigen, Schutz vor
-   Doppelklick, Offboarding speichert nur Änderungen) lassen sich vorab
-   erledigen.
+4. **Phase 5 abschließen:** Basis-Template mit gemeinsamen CSS- und
+   JS-Helfern und ein gemeinsamer Dialog. Beides ändert das Aussehen jeder
+   Seite und braucht einen Blick im Browser, deshalb erst nach dem Klicktest.
+   Danach **Phase 6** (Betrieb).
 5. Seit dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` mit
    Stand 27.07. auf `main`. Sie werden mit der Doku-Angleichung (Phase 6)
    entfernt, samt Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.

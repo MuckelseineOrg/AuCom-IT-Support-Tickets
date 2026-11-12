@@ -85,6 +85,23 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - `dev.py` ist in Module geteilt (`core`, `auth`, `notify`, `tickets`, `jobs`,
   `boarding`, `wissen`). `dev:app` bleibt der Einstieg, am Verhalten ändert
   sich nichts.
+- Ein Ladefehler erscheint als „Laden fehlgeschlagen" statt als leere Liste
+  (Wissensdatenbank, Langzeitarchiv, Meine Tickets, Onboarding, Offboarding).
+- „Ticket hinzufügen" im Dashboard zeigt die Ablehnung des Servers und legt
+  bei Doppelklick nur ein Ticket an. Ein Melder-Kommentar geht bei gehaltener
+  Enter-Taste nur einmal raus. Ein gelöschter Schritt kommt nicht mehr durch
+  eine verspätete Antwort zurück.
+- Eine abgelaufene Anmeldung wird auch erkannt, wenn Easy Auth zum Login
+  umleitet. Die Seite lädt dann neu, statt still den alten Stand zu zeigen.
+  Melde- und Onboarding-Formular behalten dabei die Eingaben. **In Produktion
+  noch nicht beobachtet.**
+- Zeichenlängen, Bildanzahl und Bildgröße kommen vom Server. In den Seiten
+  stehen keine festen Zahlen mehr.
+- Offboarding speichert je Aufgabe nur die geänderten Felder. Zwei Bearbeiter
+  am selben Fall überschreiben sich nichts mehr. Aufgaben aus unbekannten
+  Bereichen werden gezeichnet, die Notiz zum Fall steht im Dialog.
+- Eine Onboarding-Einreichung speichert ihre Felder mit und bleibt nach einer
+  Formularänderung vollständig lesbar.
 - Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
   Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
   abgelehnt.

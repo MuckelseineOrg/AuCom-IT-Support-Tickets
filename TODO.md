@@ -37,8 +37,11 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     `DATABASE_URL` gestrichen, gemeinsame Helfer (Login, Rollen, Bild-Antwort,
     Teams-Karte, Name je Seite), toter Code entfernt, `dev.py` in sieben
     Module geteilt. *(im Arbeits-Branch, noch nicht gemergt)*
-  - [ ] **Phase 5, Frontend zusammenführen:** Basis-Template, gemeinsame
-    CSS- und JS-Helfer, ein Dialog.
+  - [ ] **Phase 5, Frontend zusammenführen:** erledigt sind die Logik-Punkte
+    (Ladefehler sichtbar, Schutz vor Doppelklick, abgelaufene Anmeldung
+    erkennen, Grenzwerte vom Server, Offboarding speichert nur Änderungen,
+    Onboarding speichert die Feldliste). Offen sind Basis-Template, gemeinsame
+    CSS- und JS-Helfer und ein Dialog. *(im Arbeits-Branch)*
   - [ ] **Phase 6, Betrieb:** tägliches Backup beider Datenbanken, Zeitzone,
     Doku angleichen, Changelog zurück in die Code-Branches.
   - Danach folgt die inhaltliche Runde (Begriffe, Statusfarben, Qualität der

@@ -971,13 +971,13 @@
             try {
                 const response = await apiFetch(`${API_BASE}/config`);
                 config = await response.json();
-                // "Art"-Dropdown im Eingabeformular füllen
+                // Dropdowns im Eingabeformular füllen. Auf der Seite „Nicht
+                // lösbar" gibt es das Formular nicht.
                 const sel = document.getElementById('testTyp');
-                sel.innerHTML = '<option value="">Automatisch erkennen</option>' +
+                if (sel) sel.innerHTML = '<option value="">Automatisch erkennen</option>' +
                     config.typen.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
-                // "Bearbeiter"-Dropdown im Eingabeformular füllen
                 const selB = document.getElementById('testBearbeiter');
-                selB.innerHTML = '<option value="">Nicht zugewiesen</option>' +
+                if (selB) selB.innerHTML = '<option value="">Nicht zugewiesen</option>' +
                     (config.bearbeiter || []).map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
             } catch (error) {
                 console.error('Error loading config:', error);

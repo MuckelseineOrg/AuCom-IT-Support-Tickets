@@ -39,6 +39,7 @@
         .status-inbearbeitung { background: var(--white); color: var(--aucom-orange); border-color: var(--aucom-orange); }
         .status-erledigt { background: var(--aucom-grey); color: var(--white); border-color: var(--aucom-grey); }
         .progress { color: var(--aucom-grey); font-size: 12px; }
+        .row select { font-family: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid #cfcac3; border-radius: 4px; }
         .empty { color: var(--aucom-grey); text-align: center; padding: 40px 0; }
         .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px; opacity: 0.6; margin-top: 24px; }
         .modal-overlay { position: fixed; inset: 0; background: rgba(40,36,32,0.5);
@@ -76,12 +77,12 @@
 <body>
     <div class="container">
         <header>
-            <h1>👋 Offboarding</h1>
+            <h1>Offboarding</h1>
             <p>Checklisten für austretende Mitarbeiter.</p>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
             <a href="/offboarding/neu" class="btn-nav">+ Neues Offboarding</a>
-            <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">🗄️ Langzeitarchiv</a>
-            {% if is_admin %}<a href="/offboarding/vorlage" class="btn-nav">⚙️ Vorlage bearbeiten</a>{% endif %}
+            <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">Langzeitarchiv</a>
+            {% if is_admin %}<a href="/offboarding/vorlage" class="btn-nav">Vorlage bearbeiten</a>{% endif %}
         </header>
         <div class="filters" id="filters"></div>
         <div id="list"><div class="empty">Lade…</div></div>
@@ -102,6 +103,7 @@
     <script>
         const STATUS = {{ status_list|tojson }};
         const BUCKETS = {{ buckets|tojson }};
+        const BEARBEITER = {{ bearbeiter|tojson }};
         let items = [];
         let filter = 'Alle';
         let current = null;  // offen im Modal
@@ -136,8 +138,16 @@
             const shown = items.filter(o => filter === 'Alle' || o.status === filter);
             if (!shown.length) { el.innerHTML = '<div class="empty">Keine Fälle.</div>'; return; }
             shown.sort((a, b) => (b.nr || 0) - (a.nr || 0));
-            el.innerHTML = shown.map(o => `
-                <div class="row" onclick="openModal('${o.id}')">
+            el.innerHTML = shown.map(o => {
+                const bearbSel = `<option value=""${!o.bearbeiter ? ' selected' : ''}>Nicht zugewiesen</option>` +
+                    BEARBEITER.map(b =>
+                        `<option value="${escapeHtml(b)}"${b === o.bearbeiter ? ' selected' : ''}>${escapeHtml(b)}</option>`).join('');
+                const bearbRow = showArchive
+                    ? (o.bearbeiter ? `<div class="meta">Bearbeiter: ${escapeHtml(o.bearbeiter)}</div>` : '')
+                    : `<div class="meta" style="margin-top:6px;" onclick="event.stopPropagation()">
+                        Bearbeiter: <select onchange="changeBearbeiter('${o.id}', this.value)">${bearbSel}</select>
+                    </div>`;
+                return `<div class="row" onclick="openModal('${o.id}')">
                     <div class="head">
                         <span class="nr">#${o.nr}</span>
                         <span class="name">${escapeHtml(o.name || '(ohne Namen)')}</span>
@@ -145,7 +155,9 @@
                         <span class="progress">${progress(o)} erledigt</span>
                     </div>
                     <div class="meta">Austritt: ${escapeHtml(fmtDate(o.austrittsdatum))} · angelegt von ${escapeHtml(o.erstellt_von || '')}</div>
-                </div>`).join('');
+                    ${bearbRow}
+                </div>`;
+            }).join('');
         }
 
         // Sammelt den aktuellen Task-Zustand aus dem Modal.
@@ -176,7 +188,8 @@
             current = o;
             document.getElementById('modalTitle').textContent = `#${o.nr} ${o.name}`;
             const groups = [...BUCKETS, ''];  // definierte Buckets, leere zuletzt
-            let html = '';
+            let html = o.zuweisung_info
+                ? `<div class="savehint" style="margin-bottom:12px;">${escapeHtml(o.zuweisung_info)}</div>` : '';
             groups.forEach(b => {
                 const tasksInBucket = o.tasks
                     .map((t, i) => ({ t, i }))
@@ -194,6 +207,17 @@
             document.getElementById('modal').classList.add('open');
         }
         function closeModal() { document.getElementById('modal').classList.remove('open'); current = null; }
+
+        async function changeBearbeiter(id, bearbeiter) {
+            try {
+                const resp = await apiFetch(`/api/offboarding/${id}`, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bearbeiter })
+                });
+                if (resp.ok) { await loadList(); }
+                else { alert('Zuweisung fehlgeschlagen.'); }
+            } catch (e) { alert('Netzwerkfehler.'); }
+        }
 
         async function saveCase() {
             const hint = document.getElementById('savehint');
@@ -217,7 +241,7 @@
             ev.preventDefault();
             showArchive = !showArchive;
             document.getElementById('archiveToggle').textContent =
-                showArchive ? '↩ Aktuelle Fälle' : '🗄️ Langzeitarchiv';
+                showArchive ? '↩ Aktuelle Fälle' : 'Langzeitarchiv';
             loadList();
         }
 

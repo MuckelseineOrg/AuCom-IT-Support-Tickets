@@ -313,11 +313,14 @@
                 pendingImages.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
                 const response = await fetch('/api/mitarbeiter/tickets', {
                     method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                    redirect: 'manual',  // Login-Umleitung nicht verfolgen
                     body: fd
                 });
-                if (response.status === 401) {
-                    // Anmeldung abgelaufen -> Seite neu laden (Easy Auth meldet neu an)
-                    window.location.href = '/mitarbeiter';
+                if (response.status === 401 || response.type === 'opaqueredirect') {
+                    // Anmeldung abgelaufen. Nicht neu laden, sonst ist der Text weg.
+                    showError('Ihre Anmeldung ist abgelaufen. Bitte die Startseite in einem neuen Tab öffnen, anmelden und hier erneut senden. Ihre Eingaben bleiben erhalten.');
+                    btn.disabled = false;
                     return;
                 }
                 const data = await response.json().catch(() => ({}));

@@ -1,7 +1,8 @@
 """Tests fuer mehrere Bearbeiter je Ticket: Primaer 'bearbeiter' bleibt, neue
 Liste 'mitbearbeiter'. Nur bekannte Assignees, kein Duplikat, Primaer nicht
 doppelt; Summary/Teams-@Mention beziehen die Mitbearbeiter mit ein."""
-import dev
+import notify
+import auth
 
 
 def _create(client, **kw):
@@ -58,11 +59,11 @@ def test_summary_counts_mitbearbeiter(client):
 
 
 def test_teams_payload_mentions_mitbearbeiter(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME",
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME",
                         {"moritz": "moritz@x", "alex": "alex@x"})
     ticket = {"nr": 1, "bearbeiter": "Moritz", "mitbearbeiter": ["Alex"],
               "nachricht": "Test", "fehler": "B", "nutzer": "U", "typ": "Fehler"}
-    payload = dev._teams_payload(ticket, None)
+    payload = notify._teams_payload(ticket, None)
     entities = payload["attachments"][0]["content"].get("msteams", {}).get("entities", [])
     names = {e["mentioned"]["name"] for e in entities}
     assert names == {"Moritz", "Alex"}

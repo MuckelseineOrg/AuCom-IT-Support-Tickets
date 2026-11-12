@@ -32,7 +32,14 @@ es nur auf App Service (`REQUIRE_LOGIN` dort automatisch aktiv).
 
 | Datei/Ordner | Zweck |
 |---|---|
-| [dev.py](dev.py) | Die gesamte App: Routen, Auth/Rollen, Ticket-Logik, Audit |
+| [dev.py](dev.py) | Einstieg (`dev:app`): importiert die Module, dazu Startseite, Verwaltung, Protokoll, Backup |
+| [core.py](core.py) | Start, Konfigurationsprüfungen, Flask-App, CSRF-Schutz, Datenlock |
+| [auth.py](auth.py) | Identität, Rollen, Zugriffs-Decorators, Audit-Protokoll |
+| [notify.py](notify.py) | Teams-Karten und E-Mails über Webhooks |
+| [tickets.py](tickets.py) | Ticket-Logik und -API, Bilder, Meldeformular, „Meine Tickets" |
+| [jobs.py](jobs.py) | Tagesjob: Sweep ins Langzeitarchiv, Aufräumen, Deadline-Erinnerung |
+| [boarding.py](boarding.py) | Onboarding und Offboarding |
+| [wissen.py](wissen.py) | Langzeitarchiv und Wissensdatenbank |
 | [db.py](db.py) | Persistenz (SQLAlchemy Core): Tickets, Audit, kv-Store |
 | [config.py](config.py) | Nur Auflösung des Datenverzeichnisses (`DATA_DIR`) |
 | [version.py](version.py) | Einzige Quelle der Versionsnummer |
@@ -40,6 +47,13 @@ es nur auf App Service (`REQUIRE_LOGIN` dort automatisch aktiv).
 | [tests/](tests/) | pytest; `conftest.py` stellt App-Fixtures (u. a. Prod-Modus) |
 | [deploy/provision.ps1](deploy/provision.ps1) | Azure-Provisionierung (az CLI) |
 | [.github/workflows/deploy-azure.yml](.github/workflows/deploy-azure.yml) | CI/CD: Tests + Deploy bei Push auf `main` |
+
+Die Module bauen in dieser Reihenfolge aufeinander auf: `core`, `auth`,
+`notify`, `tickets`, `jobs`, `boarding`, `wissen`. Ein Modul importiert nur
+frühere. Einstellungen und Funktionen, die Tests ersetzen (`REQUIRE_LOGIN`,
+Rollenlisten, `ASSIGNEES`, Webhook-URLs, `notify_email`, `run_sweep`), werden
+aus anderen Modulen als `modul.NAME` angesprochen und im Test am besitzenden
+Modul gepatcht, zum Beispiel `monkeypatch.setattr(notify, "notify_email", ...)`.
 
 Rollenmodell: `ADMIN_USERS` (Verwaltung: Backup) und
 `TEAM_USERS` (Dashboard/Archiv/Protokoll) als UPN-Listen in App-Settings;
@@ -86,11 +100,14 @@ Grundsätze für jede Arbeit an diesem Code (gelten für alle Beiträge).
 
 ## Arbeitsregeln
 
-- **[TODO.md](TODO.md) beachten** — dort stehen offene Aufgaben und Ideen. Vor
-  der Arbeit reinschauen; Umgesetztes direkt abhaken.
-- **[HANDOVER.md](HANDOVER.md) pflegen** — am Ende jeder Arbeitssitzung das
-  Handover aktualisieren (aktueller Stand + nächste Schritte), in place und
-  egal wer gearbeitet hat, damit die/der andere nahtlos weitermachen kann.
+- **`TODO.md` beachten** — dort stehen offene Aufgaben und Ideen. Vor der
+  Arbeit reinschauen; Umgesetztes direkt abhaken.
+- **`HANDOVER.md` pflegen** — am Ende jeder Arbeitssitzung das Handover
+  aktualisieren (aktueller Stand + nächste Schritte), in place und egal wer
+  gearbeitet hat, damit die/der andere nahtlos weitermachen kann.
+- **Beide Dateien liegen nur auf dem Branch `roadmap`**, siehe
+  [DOCS-AUF-ROADMAP.md](DOCS-AUF-ROADMAP.md). Der Changelog liegt in den
+  Code-Branches.
 - **`main` deployt automatisch in die Produktion** (GitHub Actions bei jedem
   Push). Änderungen laufen immer über Feature-Branch + Pull Request.
 - **Nie eigenständig nach `main` mergen oder pushen** — vorher immer

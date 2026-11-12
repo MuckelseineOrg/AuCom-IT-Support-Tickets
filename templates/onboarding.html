@@ -42,7 +42,6 @@
         .status-erledigt { background: var(--aucom-grey); color: var(--white); border-color: var(--aucom-grey); }
         .row select { font-family: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid #cfcac3; border-radius: 4px; }
         .empty { color: var(--aucom-grey); text-align: center; padding: 40px 0; }
-        .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px; opacity: 0.6; margin-top: 24px; }
         .modal-overlay { position: fixed; inset: 0; background: rgba(40,36,32,0.5);
                          display: none; align-items: flex-start; justify-content: center;
                          padding: 40px 16px; z-index: 1000; overflow-y: auto; }
@@ -62,12 +61,12 @@
 <body>
     <div class="container">
         <header>
-            <h1>🧑‍💼 Onboarding</h1>
+            <h1>Onboarding</h1>
             <p>Eingereichte IT-Onboarding-Formulare neuer Mitarbeiter.</p>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
             <a href="/onboarding/neu" class="btn-nav">+ Neues Onboarding</a>
-            <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">🗄️ Langzeitarchiv</a>
-            {% if is_admin %}<a href="/onboarding/formular" class="btn-nav">⚙️ Formular bearbeiten</a>{% endif %}
+            <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">Langzeitarchiv</a>
+            {% if is_admin %}<a href="/onboarding/formular" class="btn-nav">Formular bearbeiten</a>{% endif %}
         </header>
         <div class="filters" id="filters"></div>
         <div id="list"><div class="empty">Lade…</div></div>
@@ -83,11 +82,11 @@
         </div>
     </div>
 
-    <footer class="app-version">Version {{ app_version }}</footer>
     <script src="/static/js/common.js"></script>
     <script>
         const FORM = {{ form|tojson }};
         const STATUS = {{ status_list|tojson }};
+        const BEARBEITER = {{ bearbeiter|tojson }};
         const LABELS = {}; FORM.forEach(f => LABELS[f.id] = f.label);
         let items = [];
         let filter = 'Alle';
@@ -129,8 +128,14 @@
                 const name = `${ans(o, 'vorname')} ${ans(o, 'nachname')}`.trim() || '(ohne Namen)';
                 const statusSel = STATUS.map(s =>
                     `<option value="${escapeHtml(s)}"${s === o.status ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
-                const statusRow = showArchive ? '' : `<div style="margin-top:6px;" onclick="event.stopPropagation()">
+                const bearbSel = `<option value=""${!o.bearbeiter ? ' selected' : ''}>Nicht zugewiesen</option>` +
+                    BEARBEITER.map(b =>
+                        `<option value="${escapeHtml(b)}"${b === o.bearbeiter ? ' selected' : ''}>${escapeHtml(b)}</option>`).join('');
+                const statusRow = showArchive
+                    ? (o.bearbeiter ? `<div class="meta">Bearbeiter: ${escapeHtml(o.bearbeiter)}</div>` : '')
+                    : `<div style="margin-top:6px;" onclick="event.stopPropagation()">
                         Status: <select onchange="changeStatus('${o.id}', this.value)">${statusSel}</select>
+                        Bearbeiter: <select onchange="changeBearbeiter('${o.id}', this.value)">${bearbSel}</select>
                     </div>`;
                 return `<div class="row" onclick="openModal('${o.id}', event)">
                     <div class="head">
@@ -150,14 +155,22 @@
             if (!o) return;
             document.getElementById('modalTitle').textContent =
                 `#${o.nr} ${ans(o, 'vorname')} ${ans(o, 'nachname')}`.trim();
-            const body = FORM.map(f => {
+            // Felder der Einreichung selbst, bei älteren Einträgen das heutige
+            // Formular. Antworten ohne bekanntes Feld erscheinen unter ihrer ID,
+            // damit nach einer Formularänderung nichts verschwindet.
+            const fields = o.felder || FORM;
+            const known = new Set(fields.map(f => f.id));
+            const rest = Object.keys(o.antworten || {}).filter(k => !known.has(k))
+                .map(k => ({ id: k, label: k, typ: 'text' }));
+            const body = [...fields, ...rest].map(f => {
                 const v = ans(o, f.id);
                 if (v === '' || v == null) return '';
                 const val = f.typ === 'datum' ? fmtDate(v) : v;
                 return `<div class="answer"><div class="lbl">${escapeHtml(f.label)}</div><div class="val">${escapeHtml(val)}</div></div>`;
             }).join('');
+            const zuweisung = `<div class="answer"><div class="lbl">Bearbeiter</div><div class="val">${escapeHtml(o.bearbeiter || 'Nicht zugewiesen')}${o.zuweisung_info ? '\n' + escapeHtml(o.zuweisung_info) : ''}</div></div>`;
             document.getElementById('modalBody').innerHTML =
-                `<div class="answer"><div class="lbl">Status</div><div class="val">${escapeHtml(o.status)}</div></div>` + body;
+                `<div class="answer"><div class="lbl">Status</div><div class="val">${escapeHtml(o.status)}</div></div>` + zuweisung + body;
             document.getElementById('modal').classList.add('open');
         }
         function closeModal() { document.getElementById('modal').classList.remove('open'); }
@@ -173,21 +186,31 @@
             } catch (e) { alert('Netzwerkfehler.'); }
         }
 
+        async function changeBearbeiter(id, bearbeiter) {
+            try {
+                const resp = await apiFetch(`/api/onboarding/${id}`, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bearbeiter })
+                });
+                if (resp.ok) { await loadList(); }
+                else { alert('Zuweisung fehlgeschlagen.'); }
+            } catch (e) { alert('Netzwerkfehler.'); }
+        }
+
         let showArchive = false;
         function toggleArchive(ev) {
             ev.preventDefault();
             showArchive = !showArchive;
             document.getElementById('archiveToggle').textContent =
-                showArchive ? '↩ Aktuelle' : '🗄️ Langzeitarchiv';
+                showArchive ? '↩ Aktuelle' : 'Langzeitarchiv';
             loadList();
         }
 
         async function loadList() {
             const url = showArchive ? '/api/onboarding/archiv' : '/api/onboarding';
-            try {
-                const resp = await apiFetch(url);
-                items = resp.ok ? await resp.json() : [];
-            } catch (e) { items = []; }
+            const data = await loadJson(url, 'list');
+            if (data === null) return;
+            items = data;
             renderFilters();
             renderList();
         }

@@ -1,14 +1,15 @@
 """Tests fuer die Teams-Benachrichtigung bei neuen Tickets."""
 import threading
 
-import dev
+import notify
+import auth
 
 
 def test_payload_contains_ticket_facts_and_truncates():
     ticket = {"nr": 42, "typ": "Fehler", "fehler": "Drucker offline",
               "nutzer": "Max", "bearbeiter": "Moritz",
               "nachricht": "x" * 500}
-    payload = dev._teams_payload(ticket, "http://localhost/")
+    payload = notify._teams_payload(ticket, "http://localhost/")
 
     card = payload["attachments"][0]["content"]
     text = str(card)
@@ -20,28 +21,28 @@ def test_payload_contains_ticket_facts_and_truncates():
 
 
 def test_payload_without_base_url_has_no_action():
-    card = dev._teams_payload({"nr": 1, "nachricht": "kurz"}, None)
+    card = notify._teams_payload({"nr": 1, "nachricht": "kurz"}, None)
     assert "actions" not in card["attachments"][0]["content"]
 
 
 def test_payload_shows_ansprechpartner_only_when_set():
-    with_contact = dev._teams_payload(
+    with_contact = notify._teams_payload(
         {"nr": 1, "nachricht": "x", "ansprechpartner": "Anna, -123"}, None)
     assert "Ansprechpartner" in str(with_contact)
     assert "Anna, -123" in str(with_contact)
 
-    without = dev._teams_payload({"nr": 2, "nachricht": "x"}, None)
+    without = notify._teams_payload({"nr": 2, "nachricht": "x"}, None)
     assert "Ansprechpartner" not in str(without)
 
 
 def test_parse_assignee_upns_parses_pairs():
-    m = dev._parse_assignee_upns("Alex=a@x.com; Moritz = moritz@x.com;bad;=nope")
+    m = auth._parse_assignee_upns("Alex=a@x.com; Moritz = moritz@x.com;bad;=nope")
     assert m == {"alex": "a@x.com", "moritz": "moritz@x.com"}
 
 
 def test_payload_mentions_mapped_assignee(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {"moritz": "moritz.fleuter@aucom.com"})
-    card = dev._teams_payload(
+    monkeypatch.setattr(auth, "ASSIGNEE_UPNS", {"moritz": "moritz.fleuter@aucom.com"})
+    card = notify._teams_payload(
         {"nr": 7, "nachricht": "x", "bearbeiter": "Moritz"},
         None)["attachments"][0]["content"]
     entity = card["msteams"]["entities"][0]
@@ -51,24 +52,24 @@ def test_payload_mentions_mapped_assignee(monkeypatch):
 
 
 def test_payload_no_mention_without_mapping(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {})
-    card = dev._teams_payload(
+    monkeypatch.setattr(auth, "ASSIGNEE_UPNS", {})
+    card = notify._teams_payload(
         {"nr": 8, "nachricht": "x", "bearbeiter": "Moritz"},
         None)["attachments"][0]["content"]
     assert "msteams" not in card
 
 
 def test_payload_no_mention_without_assignee(monkeypatch):
-    monkeypatch.setattr(dev, "ASSIGNEE_UPNS", {"moritz": "m@aucom.com"})
-    card = dev._teams_payload(
+    monkeypatch.setattr(auth, "ASSIGNEE_UPNS", {"moritz": "m@aucom.com"})
+    card = notify._teams_payload(
         {"nr": 9, "nachricht": "x"}, None)["attachments"][0]["content"]
     assert "msteams" not in card
 
 
 def test_no_send_without_configured_url(client, monkeypatch):
     sent = []
-    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "")
-    monkeypatch.setattr(dev, "_post_teams", lambda u, p: sent.append(p))
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "")
+    monkeypatch.setattr(notify, "_post_teams", lambda u, p: sent.append(p))
 
     client.post("/api/tickets", json={"user": "Max", "message": "Testfall"})
 
@@ -83,8 +84,8 @@ def test_new_ticket_triggers_teams_post(client, monkeypatch):
         sent.append((url, payload))
         done.set()
 
-    monkeypatch.setattr(dev, "TEAMS_WEBHOOK_URL", "https://flow.example/hook")
-    monkeypatch.setattr(dev, "_post_teams", fake_post)
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "https://flow.example/hook")
+    monkeypatch.setattr(notify, "_post_teams", fake_post)
 
     resp = client.post("/api/tickets",
                        json={"user": "Max", "message": "Teams-Testticket"})
@@ -102,4 +103,5 @@ def test_post_teams_swallows_errors(monkeypatch):
         raise OSError("kein Netz")
 
     monkeypatch.setattr(urllib.request, "urlopen", boom)
-    dev._post_teams("https://flow.example/hook", {"type": "message"})  # darf nicht werfen
+    # darf nicht werfen, meldet aber den Fehlschlag
+    assert notify._post_teams("https://flow.example/hook", {"type": "message"}) is False

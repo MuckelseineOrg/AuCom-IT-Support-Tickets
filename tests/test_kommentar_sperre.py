@@ -1,12 +1,13 @@
 """Tests fuer das intern/extern-Feld und die append-only Kommentar-Sperre."""
-import dev
+import tickets as tickets_mod
+import core
 import db
 
 
 def _ticket_with_comment(text="alt", extern=False):
-    with dev.app.test_request_context():
-        t = dev.add_ticket("Max", "Nachricht")
-    with dev._data_lock:
+    with core.app.test_request_context():
+        t = tickets_mod.add_ticket("Max", "Nachricht")
+    with core._data_lock:
         tickets = db.get_tickets()
         me = next(x for x in tickets if x["id"] == t["id"])
         me["kommentare"] = [{"id": "c1", "text": text, "bilder": [],
@@ -18,7 +19,7 @@ def _ticket_with_comment(text="alt", extern=False):
 
 def test_normalize_setzt_extern_false_auf_bestand():
     t = {"kommentare": [{"id": "c1", "text": "x", "zeit": "z", "autor": "a"}]}
-    dev.normalize_ticket(t)
+    tickets_mod.normalize_ticket(t)
     assert t["kommentare"][0]["extern"] is False
 
 

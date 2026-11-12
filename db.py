@@ -1,23 +1,19 @@
 """SQLite-backed persistence (SQLAlchemy Core) for tickets and audit.
 
-Replaces the previous JSON-file store. Each entity is kept as a row with a JSON
-``data`` column, so the application keeps working with the same plain dicts/lists
-it always used – but with transactional, atomic commits instead of whole-file
-rewrites that could corrupt on a crash.
+Each entity is kept as a row with a JSON ``data`` column, so the application
+works with plain dicts/lists - with transactional, atomic commits.
 
-Storage target via DATABASE_URL (e.g. an Azure SQL / PostgreSQL URL); if unset,
-a SQLite file ``app.db`` inside the data directory is used
+The store is always the SQLite file ``app.db`` inside the data directory
 (``sqlite:///<DATA_DIR>/app.db``). On Azure App Service set DATA_DIR=/home/data
-(persistent) – or DATABASE_URL for a managed database.
+(persistent).
 
 IMPORTANT for SQLite on Azure App Service: keep ONE instance / ONE worker. The
 file lives on the Azure Files (SMB) mount where cross-process/instance locking is
-unreliable; a single writer is safe. For real scale-out set DATABASE_URL to a
-managed database instead.
+unreliable; a single writer is safe.
 """
 import json
-import os
 import sqlite3
+import threading
 import uuid
 
 from sqlalchemy import (Column, Integer, LargeBinary, MetaData, String, Table,
@@ -75,12 +71,12 @@ ONBOARDING_SEQ_KEY = "onboarding_seq"
 OFFBOARDING_SEQ_KEY = "offboarding_seq"
 
 _engine = None
+# Makes read-modify-write on the kv table one step (running numbers, set_kv).
+# Enough for one process / one worker - see the module docstring.
+_kv_lock = threading.Lock()
 
 
 def _database_url():
-    url = os.environ.get("DATABASE_URL")
-    if url:
-        return url
     db_path = config.resolve_data_dir() / "app.db"
     # as_posix() yields forward slashes on every OS; with the leading slash of an
     # absolute POSIX path this becomes the required sqlite:////abs/path form, and
@@ -89,19 +85,17 @@ def _database_url():
 
 
 def engine():
-    """Lazily created engine (so tests/callers can set DATA_DIR/DATABASE_URL
-    before first use)."""
+    """Lazily created engine (so tests/callers can set DATA_DIR before first
+    use)."""
     global _engine
     if _engine is None:
-        url = _database_url()
-        kwargs = {"future": True}
-        if url.startswith("sqlite"):
-            # check_same_thread=False: the Flask app serves requests on several
-            # threads; writes are still serialized by the app-level locks.
-            # timeout: SQLite busy-timeout (wait instead of "database is locked").
-            kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
-            config.resolve_data_dir().mkdir(parents=True, exist_ok=True)
-        _engine = create_engine(url, **kwargs)
+        config.resolve_data_dir().mkdir(parents=True, exist_ok=True)
+        # check_same_thread=False: the Flask app serves requests on several
+        # threads; writes are still serialized by the app-level locks.
+        # timeout: SQLite busy-timeout (wait instead of "database is locked").
+        _engine = create_engine(
+            _database_url(), future=True,
+            connect_args={"check_same_thread": False, "timeout": 30})
     return _engine
 
 
@@ -119,49 +113,84 @@ def init_db():
 
 
 # ---------------------------------------------------------------------------
-# Running ticket number (monotonic, never reused – survives deletions)
+# Generic store: one table of JSON rows per entity, one running number each.
+# Tickets, onboarding and offboarding below only name their table and key.
 # ---------------------------------------------------------------------------
 
-def next_ticket_nr():
-    """Allocate and persist the next running ticket number atomically.
-    Monotonic across the process; numbers are never reused, even after a ticket
-    is deleted."""
-    with engine().begin() as conn:
-        row = conn.execute(
-            select(kv_t.c.data).where(kv_t.c.key == TICKET_SEQ_KEY)).first()
+def _next_nr(key):
+    """Allocate and persist the next running number stored under `key`.
+    Monotonic and never reused, even after a row is deleted. _kv_lock makes
+    reading and writing one step."""
+    with _kv_lock, engine().begin() as conn:
+        row = conn.execute(select(kv_t.c.data).where(kv_t.c.key == key)).first()
         nxt = (int(json.loads(row[0])) if row else 0) + 1
         if row:
-            conn.execute(update(kv_t).where(kv_t.c.key == TICKET_SEQ_KEY)
+            conn.execute(update(kv_t).where(kv_t.c.key == key)
                          .values(data=_dumps(nxt)))
         else:
-            conn.execute(insert(kv_t).values(key=TICKET_SEQ_KEY, data=_dumps(nxt)))
+            conn.execute(insert(kv_t).values(key=key, data=_dumps(nxt)))
         return nxt
+
+
+def _load(table, eng=None):
+    """All rows of `table` as a list of dicts, in insertion order."""
+    with (eng or engine()).connect() as conn:
+        rows = conn.execute(select(table.c.data).order_by(text("rowid"))).all()
+    return [json.loads(r[0]) for r in rows]
+
+
+def _store(conn, table, items):
+    """Bring `table` in line with `items` inside the caller's transaction and
+    write only what differs: a changed row is updated in place (it keeps its
+    position), a new one is appended, a missing one is deleted. Ensures every
+    item has an id."""
+    # ponytail: compares against a fresh read of the whole table. Cheap next
+    # to rewriting every row; hand in the changed rows if it ever shows up.
+    wanted = {}
+    for item in items:
+        if not item.get("id"):
+            item["id"] = uuid.uuid4().hex
+        wanted[str(item["id"])] = _dumps(item)
+    stored = {r[0]: r[1] for r in
+              conn.execute(select(table.c.id, table.c.data)).all()}
+    for row_id in stored.keys() - wanted.keys():
+        conn.execute(delete(table).where(table.c.id == row_id))
+    for row_id, data in wanted.items():
+        if row_id not in stored:
+            conn.execute(insert(table).values(id=row_id, data=data))
+        elif stored[row_id] != data:
+            conn.execute(update(table).where(table.c.id == row_id)
+                         .values(data=data))
 
 
 # ---------------------------------------------------------------------------
 # Tickets
 # ---------------------------------------------------------------------------
 
+def next_ticket_nr():
+    """Next running ticket number (see _next_nr)."""
+    return _next_nr(TICKET_SEQ_KEY)
+
+
 def get_tickets():
     """All tickets as a list of dicts, in insertion order."""
-    with engine().connect() as conn:
-        rows = conn.execute(
-            select(tickets_t.c.data).order_by(text("rowid"))).all()
-    return [json.loads(r[0]) for r in rows]
+    return _load(tickets_t)
 
 
-def save_tickets(tickets):
-    """Persist the full ticket list atomically (replace-all in one transaction).
-    Ensures every ticket has an id."""
-    payload = []
-    for t in tickets:
-        if not t.get("id"):
-            t["id"] = uuid.uuid4().hex
-        payload.append({"id": str(t["id"]), "data": _dumps(t)})
+def save_tickets(tickets, insert_attachments=(), delete_attachments_of=()):
+    """Persist the ticket list atomically, writing only the rows that changed
+    (see _store). Attachment rows to add (insert_attachments) and ticket ids
+    whose attachments go away (delete_attachments_of) are written in the SAME
+    transaction, so a ticket never exists without its images or the other way
+    round."""
+    gone = [str(i) for i in delete_attachments_of]
     with engine().begin() as conn:
-        conn.execute(delete(tickets_t))
-        if payload:
-            conn.execute(insert(tickets_t), payload)
+        _store(conn, tickets_t, tickets)
+        for att in insert_attachments:
+            conn.execute(insert(attachments_t).values(**att))
+        if gone:
+            conn.execute(delete(attachments_t)
+                         .where(attachments_t.c.ticket_id.in_(gone)))
 
 
 # ---------------------------------------------------------------------------
@@ -169,38 +198,19 @@ def save_tickets(tickets):
 # ---------------------------------------------------------------------------
 
 def next_onboarding_nr():
-    """Allocate and persist the next running onboarding number (monotonic)."""
-    with engine().begin() as conn:
-        row = conn.execute(
-            select(kv_t.c.data).where(kv_t.c.key == ONBOARDING_SEQ_KEY)).first()
-        nxt = (int(json.loads(row[0])) if row else 0) + 1
-        if row:
-            conn.execute(update(kv_t).where(kv_t.c.key == ONBOARDING_SEQ_KEY)
-                         .values(data=_dumps(nxt)))
-        else:
-            conn.execute(insert(kv_t).values(key=ONBOARDING_SEQ_KEY, data=_dumps(nxt)))
-        return nxt
+    """Next running onboarding number (see _next_nr)."""
+    return _next_nr(ONBOARDING_SEQ_KEY)
 
 
 def get_onboardings():
     """All onboarding submissions as a list of dicts, in insertion order."""
-    with engine().connect() as conn:
-        rows = conn.execute(
-            select(onboarding_t.c.data).order_by(text("rowid"))).all()
-    return [json.loads(r[0]) for r in rows]
+    return _load(onboarding_t)
 
 
 def save_onboardings(items):
-    """Persist the full onboarding list atomically (replace-all)."""
-    payload = []
-    for o in items:
-        if not o.get("id"):
-            o["id"] = uuid.uuid4().hex
-        payload.append({"id": str(o["id"]), "data": _dumps(o)})
+    """Persist the onboarding list atomically (see _store)."""
     with engine().begin() as conn:
-        conn.execute(delete(onboarding_t))
-        if payload:
-            conn.execute(insert(onboarding_t), payload)
+        _store(conn, onboarding_t, items)
 
 
 # ---------------------------------------------------------------------------
@@ -208,38 +218,19 @@ def save_onboardings(items):
 # ---------------------------------------------------------------------------
 
 def next_offboarding_nr():
-    """Allocate and persist the next running offboarding number (monotonic)."""
-    with engine().begin() as conn:
-        row = conn.execute(
-            select(kv_t.c.data).where(kv_t.c.key == OFFBOARDING_SEQ_KEY)).first()
-        nxt = (int(json.loads(row[0])) if row else 0) + 1
-        if row:
-            conn.execute(update(kv_t).where(kv_t.c.key == OFFBOARDING_SEQ_KEY)
-                         .values(data=_dumps(nxt)))
-        else:
-            conn.execute(insert(kv_t).values(key=OFFBOARDING_SEQ_KEY, data=_dumps(nxt)))
-        return nxt
+    """Next running offboarding number (see _next_nr)."""
+    return _next_nr(OFFBOARDING_SEQ_KEY)
 
 
 def get_offboardings():
     """All offboarding cases as a list of dicts, in insertion order."""
-    with engine().connect() as conn:
-        rows = conn.execute(
-            select(offboarding_t.c.data).order_by(text("rowid"))).all()
-    return [json.loads(r[0]) for r in rows]
+    return _load(offboarding_t)
 
 
 def save_offboardings(items):
-    """Persist the full offboarding list atomically (replace-all)."""
-    payload = []
-    for o in items:
-        if not o.get("id"):
-            o["id"] = uuid.uuid4().hex
-        payload.append({"id": str(o["id"]), "data": _dumps(o)})
+    """Persist the offboarding list atomically (see _store)."""
     with engine().begin() as conn:
-        conn.execute(delete(offboarding_t))
-        if payload:
-            conn.execute(insert(offboarding_t), payload)
+        _store(conn, offboarding_t, items)
 
 
 # ---------------------------------------------------------------------------
@@ -290,25 +281,6 @@ def delete_attachments(ids):
         return
     with engine().begin() as conn:
         conn.execute(delete(attachments_t).where(attachments_t.c.id.in_(ids)))
-
-
-def delete_attachments_by_comment(ticket_id, comment_ids):
-    comment_ids = list(comment_ids)
-    if not comment_ids:
-        return
-    with engine().begin() as conn:
-        conn.execute(delete(attachments_t)
-                     .where(attachments_t.c.ticket_id == str(ticket_id))
-                     .where(attachments_t.c.kommentar_id.in_(comment_ids)))
-
-
-def delete_attachments_for_tickets(ticket_ids):
-    ticket_ids = [str(t) for t in ticket_ids]
-    if not ticket_ids:
-        return
-    with engine().begin() as conn:
-        conn.execute(delete(attachments_t)
-                     .where(attachments_t.c.ticket_id.in_(ticket_ids)))
 
 
 def get_attachments_index():
@@ -362,7 +334,7 @@ def get_kv(key):
 def set_kv(key, value):
     """Insert or update `key` in the kv table."""
     blob = _dumps(value)
-    with engine().begin() as conn:
+    with _kv_lock, engine().begin() as conn:
         exists = conn.execute(
             select(kv_t.c.key).where(kv_t.c.key == key)).first()
         if exists:
@@ -378,15 +350,10 @@ def set_kv(key, value):
 def backup_sqlite_to(target):
     """Schreibt einen konsistenten Snapshot der SQLite-Datenbank nach `target`
     (SQLite-Online-Backup-API statt Datei-Kopie - keine Torn Reads, auch wenn
-    parallel geschrieben wird). Wirft RuntimeError, wenn die App nicht auf
-    SQLite laeuft (DATABASE_URL zeigt auf eine verwaltete DB; Backups macht
-    dort der Datenbankdienst selbst)."""
-    eng = engine()
-    if eng.url.get_backend_name() != "sqlite":
-        raise RuntimeError("Backup-Download gibt es nur bei SQLite-Datenhaltung")
+    parallel geschrieben wird)."""
     dest = sqlite3.connect(str(target))
     try:
-        raw = eng.raw_connection()
+        raw = engine().raw_connection()
         try:
             # .driver_connection = das rohe sqlite3.Connection hinter dem Pool
             raw.driver_connection.backup(dest)
@@ -397,8 +364,8 @@ def backup_sqlite_to(target):
 
 
 # ---------------------------------------------------------------------------
-# Long-term archive: second SQLite file in DATA_DIR. Deliberately always
-# SQLite (even with DATABASE_URL set) - see the langzeitarchiv design spec.
+# Long-term archive: second SQLite file in DATA_DIR - see the langzeitarchiv
+# design spec.
 # ---------------------------------------------------------------------------
 
 archive_metadata = MetaData()
@@ -427,9 +394,12 @@ def archive_engine():
 
 
 def copy_to_archive(tickets):
-    """Copy tickets and their attachments into archive.db. Idempotent (rows
-    that already exist are skipped); does NOT delete anything from the live
-    DB - the caller removes live rows only after this returns."""
+    """Copy tickets and their attachments into archive.db. Idempotent: an
+    existing ticket row is REPLACED (after an interrupted sweep the ticket may
+    have been edited live - the archive must hold the version that is about to
+    leave the live DB), existing attachments are skipped. Does NOT delete
+    anything from the live DB - the caller removes live rows only after this
+    returns."""
     ids = [str(t["id"]) for t in tickets]
     if not ids:
         return 0
@@ -438,12 +408,10 @@ def copy_to_archive(tickets):
             select(attachments_t).where(attachments_t.c.ticket_id.in_(ids))
         ).mappings().all()
     with archive_engine().begin() as conn:
-        have = set(conn.execute(select(archive_tickets_t.c.id)
-                                .where(archive_tickets_t.c.id.in_(ids))).scalars())
-        payload = [{"id": str(t["id"]), "data": _dumps(t)}
-                   for t in tickets if str(t["id"]) not in have]
-        if payload:
-            conn.execute(insert(archive_tickets_t), payload)
+        conn.execute(delete(archive_tickets_t)
+                     .where(archive_tickets_t.c.id.in_(ids)))
+        conn.execute(insert(archive_tickets_t),
+                     [{"id": str(t["id"]), "data": _dumps(t)} for t in tickets])
         att_ids = [r["id"] for r in att_rows]
         have_att = set()
         if att_ids:
@@ -457,10 +425,38 @@ def copy_to_archive(tickets):
 
 
 def get_archive_tickets():
-    with archive_engine().connect() as conn:
-        rows = conn.execute(
-            select(archive_tickets_t.c.data).order_by(text("rowid"))).all()
-    return [json.loads(r[0]) for r in rows]
+    return _load(archive_tickets_t, archive_engine())
+
+
+def update_archive_ticket(ticket_id, changes):
+    """Merge `changes` into one archived ticket. Returns the updated ticket,
+    None if the id is unknown."""
+    with archive_engine().begin() as conn:
+        row = conn.execute(select(archive_tickets_t.c.data)
+                           .where(archive_tickets_t.c.id == ticket_id)).first()
+        if row is None:
+            return None
+        ticket = json.loads(row[0])
+        ticket.update(changes)
+        conn.execute(update(archive_tickets_t)
+                     .where(archive_tickets_t.c.id == ticket_id)
+                     .values(data=_dumps(ticket)))
+    return ticket
+
+
+def delete_archive_ticket(ticket_id):
+    """Remove one archived ticket together with its attachments. Returns the
+    removed ticket, None if the id is unknown."""
+    with archive_engine().begin() as conn:
+        row = conn.execute(select(archive_tickets_t.c.data)
+                           .where(archive_tickets_t.c.id == ticket_id)).first()
+        if row is None:
+            return None
+        conn.execute(delete(archive_attachments_t)
+                     .where(archive_attachments_t.c.ticket_id == ticket_id))
+        conn.execute(delete(archive_tickets_t)
+                     .where(archive_tickets_t.c.id == ticket_id))
+    return json.loads(row[0])
 
 
 def get_archive_attachment(att_id):
@@ -512,15 +508,9 @@ def copy_offboardings_to_archive(items):
     return _copy_records_to_archive(archive_offboarding_t, items)
 
 
-def _get_archive_records(table):
-    with archive_engine().connect() as conn:
-        rows = conn.execute(select(table.c.data).order_by(text("rowid"))).all()
-    return [json.loads(r[0]) for r in rows]
-
-
 def get_archive_onboardings():
-    return _get_archive_records(archive_onboarding_t)
+    return _load(archive_onboarding_t, archive_engine())
 
 
 def get_archive_offboardings():
-    return _get_archive_records(archive_offboarding_t)
+    return _load(archive_offboarding_t, archive_engine())

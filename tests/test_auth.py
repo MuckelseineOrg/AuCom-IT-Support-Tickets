@@ -12,7 +12,8 @@ import json
 
 import pytest
 
-import dev
+import auth
+import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 PRINCIPAL_CLAIMS = "X-MS-CLIENT-PRINCIPAL"
@@ -39,11 +40,9 @@ def _all_tickets(client):
 
 
 @pytest.fixture()
-def prod(monkeypatch):
+def prod(prod_mode):
     """Produktionsmodus: Easy-Auth-Header wird vertraut, Rollen aus Listen."""
-    monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
-    monkeypatch.setattr(dev, "ADMIN_USERS", frozenset({ADMIN}))
-    monkeypatch.setattr(dev, "TEAM_USERS", frozenset({TEAM}))
+    prod_mode(admins=[ADMIN], team=[TEAM])
 
 
 # ---------------------------------------------------------------------------
@@ -111,7 +110,7 @@ def test_audit_actor_is_principal(client, prod):
 
 
 def test_parse_userlist_accepts_commas_semicolons_and_case():
-    parsed = dev._parse_userlist(" A@x.com, b@X.com ;c@x.com;;")
+    parsed = auth._parse_userlist(" A@x.com, b@X.com ;c@x.com;;")
     assert parsed == frozenset({"a@x.com", "b@x.com", "c@x.com"})
 
 
@@ -153,15 +152,15 @@ def test_landing_has_no_password_prompt(client):
 # ---------------------------------------------------------------------------
 
 def test_display_name_from_claims(client, prod):
-    with dev.app.test_request_context(headers={
+    with core.app.test_request_context(headers={
             PRINCIPAL: ADMIN,
             PRINCIPAL_CLAIMS: _principal_header("Moritz Fleuter", ADMIN)}):
-        assert dev.principal_display_name() == "Moritz Fleuter"
+        assert auth.principal_display_name() == "Moritz Fleuter"
 
 
 def test_display_name_falls_back_to_upn(client, prod):
-    with dev.app.test_request_context(headers={PRINCIPAL: ADMIN}):
-        assert dev.principal_display_name() == ADMIN
+    with core.app.test_request_context(headers={PRINCIPAL: ADMIN}):
+        assert auth.principal_display_name() == ADMIN
 
 
 def test_any_identity_can_create_ticket_without_password(client, prod):

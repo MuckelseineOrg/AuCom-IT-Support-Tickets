@@ -3,21 +3,21 @@
 Regelbasiert: Fehler mit Schwere-Stichwort -> "Hoch", sonst "Mittel";
 Aufgaben immer "Mittel". Nur bei Erstellung; manuelle Uebersteuerung bleibt.
 """
-import dev
+import tickets
 
 
 # --- classify_priority (Einheit) ---
 
 def test_fehler_mit_schwerewort_wird_hoch():
-    assert dev.classify_priority("Totaler Ausfall im Rechenzentrum", "Fehler") == "Hoch"
+    assert tickets.classify_priority("Totaler Ausfall im Rechenzentrum", "Fehler") == "Hoch"
 
 
 def test_fehler_ohne_schwerewort_bleibt_mittel():
-    assert dev.classify_priority("Bildschirm flackert manchmal", "Fehler") == "Mittel"
+    assert tickets.classify_priority("Bildschirm flackert manchmal", "Fehler") == "Mittel"
 
 
 def test_aufgabe_bleibt_mittel_trotz_schwerewort():
-    assert dev.classify_priority("Bitte dringend neuen Zugang einrichten", "Aufgabe") == "Mittel"
+    assert tickets.classify_priority("Bitte dringend neuen Zugang einrichten", "Aufgabe") == "Mittel"
 
 
 # --- Anlage (Integration, Dev-Modus = volle Rechte) ---

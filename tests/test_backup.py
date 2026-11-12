@@ -4,10 +4,11 @@ import sqlite3
 
 import db
 import dev
+import core
 
 
 def test_backup_sqlite_to_creates_consistent_snapshot(tmp_path):
-    with dev.app.test_request_context():
+    with core.app.test_request_context():
         ticket = dev.add_ticket("Tester", "Backup-Testticket")
     target = tmp_path / "snap.db"
 
@@ -23,7 +24,7 @@ def test_backup_sqlite_to_creates_consistent_snapshot(tmp_path):
 
 
 def test_api_backup_downloads_sqlite_snapshot(client):
-    with dev.app.test_request_context():
+    with core.app.test_request_context():
         dev.add_ticket("Tester", "API-Backup-Ticket")
 
     resp = client.get("/api/backup")

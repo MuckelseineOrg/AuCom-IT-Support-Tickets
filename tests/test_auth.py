@@ -13,6 +13,7 @@ import json
 import pytest
 
 import dev
+import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 PRINCIPAL_CLAIMS = "X-MS-CLIENT-PRINCIPAL"
@@ -151,14 +152,14 @@ def test_landing_has_no_password_prompt(client):
 # ---------------------------------------------------------------------------
 
 def test_display_name_from_claims(client, prod):
-    with dev.app.test_request_context(headers={
+    with core.app.test_request_context(headers={
             PRINCIPAL: ADMIN,
             PRINCIPAL_CLAIMS: _principal_header("Moritz Fleuter", ADMIN)}):
         assert dev.principal_display_name() == "Moritz Fleuter"
 
 
 def test_display_name_falls_back_to_upn(client, prod):
-    with dev.app.test_request_context(headers={PRINCIPAL: ADMIN}):
+    with core.app.test_request_context(headers={PRINCIPAL: ADMIN}):
         assert dev.principal_display_name() == ADMIN
 
 

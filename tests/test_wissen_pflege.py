@@ -8,6 +8,7 @@ from datetime import datetime, timedelta
 
 import db
 import dev
+import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 ADMIN = "admin@aucom.com"
@@ -33,7 +34,7 @@ def _swept(client, fehler, loesung):
                           "mime": "image/png", "size": 3,
                           "zeit": datetime.now().isoformat(), "data": b"abc"})
     alt = (datetime.now() - timedelta(days=dev.SWEEP_AFTER_DAYS + 1)).isoformat()
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         next(x for x in tickets if x["id"] == t["id"]).update(
             geloest_am=alt, bilder=[att_id])

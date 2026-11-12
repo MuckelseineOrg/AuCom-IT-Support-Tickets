@@ -10,6 +10,7 @@ import pytest
 
 import db
 import dev
+import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 TEAM = "team@aucom.com"
@@ -28,7 +29,7 @@ def _solved(client, message, loesung, **extra):
 
 
 def _set(ticket_id, **fields):
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         next(x for x in tickets if x["id"] == ticket_id).update(fields)
         db.save_tickets(tickets)

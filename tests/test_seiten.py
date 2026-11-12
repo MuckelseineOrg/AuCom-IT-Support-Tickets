@@ -5,6 +5,7 @@ in Produktion auffallen, und haelt die Rollenmatrix der Seiten fest. Ein
 neues Template gehoert hier in PAGES.
 """
 import pytest
+import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 ROLES = {"anon": None, "melder": "melder@aucom.com",
@@ -61,7 +62,7 @@ def test_jede_seitenroute_steht_in_pages():
     /api/-Praefix und ohne Parameter muss in PAGES stehen (ausser dem alten
     Redirect /gast)."""
     import dev
-    routes = {r.rule for r in dev.app.url_map.iter_rules()
+    routes = {r.rule for r in core.app.url_map.iter_rules()
               if "GET" in r.methods and not r.rule.startswith(("/api/", "/static"))
               and "<" not in r.rule}
     assert routes - {"/gast"} == set(PAGES)

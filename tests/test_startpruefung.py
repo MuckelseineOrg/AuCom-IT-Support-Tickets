@@ -25,7 +25,7 @@ def _import_dev(**env):
     full = {k: v for k, v in os.environ.items() if k not in _SETTINGS}
     full.update(env)
     return subprocess.run(
-        [sys.executable, "-c", "import dev; print('REQUIRE_LOGIN', dev.REQUIRE_LOGIN)"],
+        [sys.executable, "-c", "import dev, core; print('REQUIRE_LOGIN', core.REQUIRE_LOGIN)"],
         cwd=REPO, env=full, capture_output=True, text=True)
 
 

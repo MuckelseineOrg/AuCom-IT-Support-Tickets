@@ -1,8 +1,7 @@
-from flask import (Flask, render_template, jsonify, request,
-                   redirect, url_for, send_file)
+from flask import (jsonify, redirect, render_template, request, send_file,
+                   url_for)
 from datetime import datetime, timedelta
 from functools import wraps
-from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 import base64
 import io
@@ -14,51 +13,10 @@ import threading
 import urllib.request
 import uuid
 from pathlib import Path
-from urllib.parse import urlsplit
-from dotenv import load_dotenv
 
 import db
-
-try:
-    from version import __version__ as APP_VERSION
-except Exception:  # version.py missing -> non-fatal fallback
-    APP_VERSION = "0.0.0"
-
-BASE_DIR = Path(__file__).parent
-# Load config.ini (if present) - already-set environment variables
-# (e.g. Azure App Service app settings) take precedence
-load_dotenv(BASE_DIR / "config.ini")
-
-# Fail-safe on Azure App Service (WEBSITE_SITE_NAME is set by the platform):
-# refuse to start with a missing or mistyped setting instead of silently
-# running without role checks or writing data to a non-persistent folder.
-ON_APP_SERVICE = bool(os.environ.get("WEBSITE_SITE_NAME"))
-if ON_APP_SERVICE and not os.environ.get("DATA_DIR"):
-    raise RuntimeError(
-        "DATA_DIR fehlt. Auf App Service muss das App-Setting gesetzt sein "
-        "(z.B. DATA_DIR=/home/data), sonst liegen die Daten im "
-        "Programmverzeichnis und gehen beim naechsten Deploy verloren.")
-
-# Create tables (idempotent).
-db.init_db()
-
-def env_bool(name, default=False):
-    val = os.environ.get(name)
-    if val is None:
-        return default
-    return val.strip().lower() in ("1", "true", "yes", "on", "ja")
-
-# Production mode: trust the Easy Auth identity header and enforce the role
-# lists (see "Identity & roles" below). Fail-safe: ON by default when running
-# on Azure App Service, OFF for local development. On App Service it cannot
-# be switched off at all - a lost OR mistyped app setting must never fall
-# back to "everyone is admin" in production.
-REQUIRE_LOGIN = env_bool("REQUIRE_LOGIN", ON_APP_SERVICE)
-if ON_APP_SERVICE and not REQUIRE_LOGIN:
-    raise RuntimeError(
-        "REQUIRE_LOGIN ist auf App Service aus oder falsch geschrieben "
-        f"(Wert: {os.environ.get('REQUIRE_LOGIN')!r}). Ohne REQUIRE_LOGIN=true "
-        "haette jedes angemeldete Konto Adminrechte.")
+import core
+from core import app, _data_lock
 
 # Teams notification for new tickets: URL of a Teams workflow ("When a Teams
 # webhook request is received"). Empty = feature off. The URL is a secret -
@@ -66,53 +24,6 @@ if ON_APP_SERVICE and not REQUIRE_LOGIN:
 TEAMS_WEBHOOK_URL = (os.environ.get("TEAMS_WEBHOOK_URL") or "").strip()
 EMAIL_WEBHOOK_URL = (os.environ.get("EMAIL_WEBHOOK_URL") or "").strip()  # Power-Automate-Flow
 SUPPORT_TEAM_EMAIL = (os.environ.get("SUPPORT_TEAM_EMAIL") or "").strip()  # Team-Verteiler
-
-app = Flask(__name__)
-
-# The app keeps no session of its own (sign-in is Easy Auth's business), so
-# there is no SECRET_KEY and no cookie configuration.
-app.config.update(
-    # Generous enough for a report with up to 5 images of 5 MB each plus
-    # multipart overhead; JSON endpoints stay protected by field-level limits.
-    MAX_CONTENT_LENGTH=27 * 1024 * 1024,
-)
-
-# Behind Azure App Service / a reverse proxy that terminates TLS: trust the
-# X-Forwarded-* headers so request.scheme/host/is_secure reflect the original
-# client request. Without this the CSRF Origin check (which compares against
-# request.host) breaks behind the proxy.
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
-
-
-_CSRF_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
-
-
-@app.before_request
-def _csrf_origin_guard():
-    """CSRF check: for state-changing requests an Origin/Referer header
-    (browsers always send it on a cross-origin POST) must match the request
-    host. Requests without either header (curl, API scripts, very old
-    browsers) are allowed - they are not a CSRF vector."""
-    if request.method in _CSRF_SAFE_METHODS:
-        return None
-    source = request.headers.get("Origin") or request.headers.get("Referer")
-    if source and urlsplit(source).netloc != request.host:
-        return jsonify({"error": "Ungültige Herkunft (CSRF-Schutz)."}), 403
-    return None
-
-
-@app.context_processor
-def _inject_version():
-    """App version for every template, plus the Easy-Auth logout URL (the app
-    has no own login session to end; sign-out happens at the platform).
-    None in dev mode - there is no /.auth endpoint locally."""
-    return {"app_version": APP_VERSION,
-            "auth_logout_url": "/.auth/logout" if REQUIRE_LOGIN else None}
-
-# Serializes read-modify-write cycles on the ticket list. Requests are served
-# on multiple threads; without a lock two concurrent PATCH/POST/DELETE could
-# overwrite each other (lost update).
-_data_lock = threading.Lock()
 
 MAX_MESSAGE_LEN = 2000
 MAX_USER_LEN = 200
@@ -491,7 +402,7 @@ ASSIGNEES, ASSIGNEE_UPN_BY_NAME = _derive_assignees(TEAM_USERS | ADMIN_USERS,
 
 def principal_name():
     """UPN of the Entra-signed-in user, or None (dev mode / header missing)."""
-    if not REQUIRE_LOGIN:
+    if not core.REQUIRE_LOGIN:
         return None
     return (request.headers.get(PRINCIPAL_HEADER) or "").strip() or None
 
@@ -506,7 +417,7 @@ _NAME_CLAIM_TYPES = (
 def principal_display_name():
     """Full display name of the signed-in user ('Moritz Fleuter'), read from the
     X-MS-CLIENT-PRINCIPAL claims. Falls back to the UPN, then None (dev mode)."""
-    if not REQUIRE_LOGIN:
+    if not core.REQUIRE_LOGIN:
         return None
     raw = request.headers.get(PRINCIPAL_CLAIMS_HEADER)
     if raw:
@@ -532,7 +443,7 @@ def reporter_name():
 def _has_role(*role_lists):
     """True if the signed-in user is in one of the role lists. In dev mode
     (REQUIRE_LOGIN off, only reachable locally) full permission applies."""
-    if not REQUIRE_LOGIN:
+    if not core.REQUIRE_LOGIN:
         return True
     name = principal_name()
     return name is not None and any(name.casefold() in users
@@ -572,14 +483,14 @@ def current_user():
     name = principal_name()
     if name:
         return name
-    return 'lokal' if not REQUIRE_LOGIN else None
+    return 'lokal' if not core.REQUIRE_LOGIN else None
 
 def _auth_response():
     """None if access is allowed - otherwise the rejecting response. Behind
     Easy Auth every request carries an identity; a missing header means the
     app is NOT behind Easy Auth (misconfiguration) and is rejected fail-closed.
     Tenant users outside the team lists may only report tickets."""
-    if not REQUIRE_LOGIN:
+    if not core.REQUIRE_LOGIN:
         return None
     if principal_name() is None:
         if request.path.startswith('/api/'):
@@ -597,7 +508,7 @@ def login_required(view):
     401. In dev mode there is no identity and everyone passes."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if REQUIRE_LOGIN and principal_name() is None:
+        if core.REQUIRE_LOGIN and principal_name() is None:
             if request.path.startswith('/api/'):
                 return jsonify({"error": "Nicht angemeldet"}), 401
             return redirect(url_for('landing'))
@@ -2690,7 +2601,7 @@ def delete_ticket(ticket_id):
     return '', 204
 
 if __name__ == '__main__':
-    if not REQUIRE_LOGIN:
+    if not core.REQUIRE_LOGIN:
         print("Hinweis: Dev-Modus ohne Anmeldung (nur lokal erreichbar)."
               " Im Betrieb läuft die App als WSGI-App (dev:app) hinter Azure"
               " Easy Auth; REQUIRE_LOGIN=true, DATA_DIR und die Rollenlisten"

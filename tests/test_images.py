@@ -4,6 +4,7 @@ import io
 
 import db
 import dev
+import core
 
 # 1x1 transparentes PNG (gueltige Magic Bytes + Struktur)
 PNG = base64.b64decode(
@@ -12,7 +13,7 @@ PNG = base64.b64decode(
 
 
 def _make_ticket():
-    with dev.app.test_request_context():
+    with core.app.test_request_context():
         return dev.add_ticket("Tester", "Bild-Testticket")
 
 
@@ -82,7 +83,7 @@ def test_mitarbeiter_multipart_with_images(client):
     assert resp.status_code == 201
     ticket_id = resp.get_json()["id"]
 
-    with dev._data_lock:
+    with core._data_lock:
         ticket = next(t for t in db.get_tickets() if t["id"] == ticket_id)
     assert len(ticket["bilder"]) == 2
     img = client.get(f"/api/bilder/{ticket['bilder'][0]}")

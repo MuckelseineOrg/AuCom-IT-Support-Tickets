@@ -5,6 +5,7 @@ eigenen Kunstwoertern (Quarzdrucker, Rubinscanner, ...).
 """
 import db
 import dev
+import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 
@@ -28,7 +29,7 @@ def _open(client, message):
 
 
 def _set(ticket_id, **fields):
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         next(x for x in tickets if x["id"] == ticket_id).update(fields)
         db.save_tickets(tickets)
@@ -108,9 +109,9 @@ def test_archiv_wird_nicht_unter_dem_datenlock_gelesen(client, monkeypatch):
     real, held = db.get_archive_tickets, []
 
     def spy():
-        free = dev._data_lock.acquire(blocking=False)
+        free = core._data_lock.acquire(blocking=False)
         if free:
-            dev._data_lock.release()
+            core._data_lock.release()
         held.append(not free)
         return real()
 

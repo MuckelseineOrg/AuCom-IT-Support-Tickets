@@ -3,6 +3,7 @@
 Der Versand selbst (Thread/HTTP) wird nicht ausgeloest; getestet werden Empfaenger-
 und Payload-Aufbau sowie die Trigger-Logik im PATCH-Endpoint."""
 import dev
+import core
 
 
 def _create(client, **kw):
@@ -95,7 +96,7 @@ def test_antwort_mail_geht_an_das_konto_des_melders(monkeypatch):
     ticket = {"nr": 7, "fehler": "Drucker", "nutzer": "Eva Beispiel",
               "nutzer_upn": "eva.beispiel@aucom.com", "status": "In Arbeit",
               "bearbeiter": "Moritz", "mitbearbeiter": []}
-    with dev.app.test_request_context(base_url="http://support.test"):
+    with core.app.test_request_context(base_url="http://support.test"):
         dev.notify_email(ticket, "antwort")
     assert len(sent) == 1
     assert sent[0]["empfaenger"] == ["eva.beispiel@aucom.com"]
@@ -117,7 +118,7 @@ def test_melder_kommentar_mail_geht_an_die_bearbeiter(monkeypatch):
     monkeypatch.setattr(dev, "SUPPORT_TEAM_EMAIL", "")
     ticket = {"nr": 7, "fehler": "Drucker", "nutzer": "Eva Beispiel",
               "nutzer_upn": "eva.beispiel@aucom.com", "bearbeiter": "Moritz"}
-    with dev.app.test_request_context(base_url="http://support.test"):
+    with core.app.test_request_context(base_url="http://support.test"):
         dev.notify_email(ticket, "melder_kommentar")
     assert sent[0]["empfaenger"] == ["moritz@aucom.com"]
     assert "Melder" in sent[0]["betreff"]

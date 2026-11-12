@@ -3,10 +3,11 @@ from datetime import datetime, timedelta
 
 import db
 import dev
+import core
 
 
 def _make_ticket():
-    with dev.app.test_request_context():
+    with core.app.test_request_context():
         return dev.add_ticket("Tester", "Archiv-Testticket")
 
 
@@ -53,7 +54,7 @@ def _resolve_days_ago(client, ticket, days):
     client.patch(f"/api/tickets/{ticket['id']}",
                  json={"status": "Erledigt", "loesung": "erledigt"})
     old = (datetime.now() - timedelta(days=days)).isoformat()
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         me = next(x for x in tickets if x["id"] == ticket["id"])
         me["geloest_am"] = old
@@ -70,7 +71,7 @@ def test_sweep_moves_only_old_resolved_tickets(client):
 
     dev.run_sweep()
 
-    with dev._data_lock:
+    with core._data_lock:
         live_ids = {t["id"] for t in db.get_tickets()}
     assert old_t["id"] not in live_ids
     assert fresh_t["id"] in live_ids
@@ -123,7 +124,7 @@ def test_sweep_removes_old_uploads_without_comment(client):
                           "kommentar_id": None, "filename": "m.png",
                           "mime": "image/png", "size": 3, "zeit": old,
                           "data": b"m"})
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         next(x for x in tickets if x["id"] == t["id"])["bilder"] = ["meldung"]
         db.save_tickets(tickets)
@@ -198,7 +199,7 @@ def _aged_solved(client, loesung):
     client.patch(f"/api/tickets/{t['id']}",
                  json={"status": "Erledigt", "loesung": loesung})
     alt = (datetime.now() - timedelta(days=dev.SWEEP_AFTER_DAYS + 1)).isoformat()
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         next(x for x in tickets if x["id"] == t["id"])["geloest_am"] = alt
         db.save_tickets(tickets)

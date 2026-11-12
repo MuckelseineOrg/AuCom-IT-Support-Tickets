@@ -1,12 +1,13 @@
 """Tests fuer das intern/extern-Feld und die append-only Kommentar-Sperre."""
 import dev
+import core
 import db
 
 
 def _ticket_with_comment(text="alt", extern=False):
-    with dev.app.test_request_context():
+    with core.app.test_request_context():
         t = dev.add_ticket("Max", "Nachricht")
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         me = next(x for x in tickets if x["id"] == t["id"])
         me["kommentare"] = [{"id": "c1", "text": text, "bilder": [],

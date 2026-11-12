@@ -23,6 +23,7 @@ os.environ.pop("ADMIN_USERS", None)
 os.environ.pop("TEAM_USERS", None)
 
 import dev  # noqa: E402  # Import erst NACH dem Setzen von DATA_DIR
+import core
 
 
 @pytest.fixture()
@@ -34,7 +35,7 @@ def prod_mode(monkeypatch):
     def enable(admins=(), team=(), heads=(), derive_assignees=False):
         admins, team, heads = (frozenset(u.casefold() for u in group)
                                for group in (admins, team, heads))
-        monkeypatch.setattr(dev, "REQUIRE_LOGIN", True)
+        monkeypatch.setattr(core, "REQUIRE_LOGIN", True)
         monkeypatch.setattr(dev, "ADMIN_USERS", admins)
         monkeypatch.setattr(dev, "TEAM_USERS", team)
         monkeypatch.setattr(dev, "DEPARTMENT_HEAD_USERS", heads)
@@ -48,6 +49,6 @@ def prod_mode(monkeypatch):
 
 @pytest.fixture()
 def client():
-    dev.app.config["TESTING"] = True
-    with dev.app.test_client() as c:
+    core.app.config["TESTING"] = True
+    with core.app.test_client() as c:
         yield c

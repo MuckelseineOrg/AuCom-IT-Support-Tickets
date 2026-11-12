@@ -6,6 +6,7 @@ import pytest
 
 import db
 import dev
+import core
 
 
 # --- Phase 1: Persistenz ---
@@ -176,7 +177,7 @@ def test_onboarding_geloest_am_set_and_cleared(client):
 
 def _resolve_offboarding_days_ago(case_id, days):
     old = (datetime.now() - timedelta(days=days)).isoformat()
-    with dev._data_lock:
+    with core._data_lock:
         items = db.get_offboardings()
         me = next(o for o in items if o["id"] == case_id)
         for t in me["tasks"]:

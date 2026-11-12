@@ -6,6 +6,7 @@ from sqlalchemy import event
 
 import db
 import dev
+import core
 
 
 def _create(client, message):
@@ -53,7 +54,7 @@ def test_neues_ticket_schreibt_genau_eine_zeile(client):
 
 
 def test_speichern_ohne_aenderung_schreibt_nichts():
-    with dev._data_lock:
+    with core._data_lock:
         tickets = db.get_tickets()
         with _Statements() as seen:
             db.save_tickets(tickets)
@@ -71,7 +72,7 @@ def test_reihenfolge_bleibt_nach_einer_aenderung(client):
 def test_fehlende_zeile_wird_geloescht_die_anderen_bleiben(client):
     weg = _create(client, "Ablagetest weg")
     bleibt = _create(client, "Ablagetest bleibt")
-    with dev._data_lock:
+    with core._data_lock:
         tickets = [t for t in db.get_tickets() if t["id"] != weg["id"]]
         with _Statements() as seen:
             db.save_tickets(tickets)

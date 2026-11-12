@@ -1,5 +1,4 @@
 """Tests fuer das intern/extern-Feld und die append-only Kommentar-Sperre."""
-import dev
 import tickets as tickets_mod
 import core
 import db

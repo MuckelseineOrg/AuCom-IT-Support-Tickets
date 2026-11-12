@@ -1,5 +1,4 @@
 """Tests fuer die Melder-Selfservice-Ansicht (/api/meine/*)."""
-import dev
 import tickets as tickets_mod
 import notify
 import auth

@@ -4,7 +4,6 @@ Die Datenbank wird von allen Tests geteilt, darum arbeitet jeder Test mit
 eigenen Kunstwoertern (Quarzdrucker, Rubinscanner, ...).
 """
 import db
-import dev
 import core
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"

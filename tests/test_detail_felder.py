@@ -6,7 +6,6 @@ erstes angefasst.
 """
 import pytest
 
-import dev
 import tickets
 
 

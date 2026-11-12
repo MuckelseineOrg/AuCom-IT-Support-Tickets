@@ -1,6 +1,5 @@
 """Assignees derived from the role UPN lists (TEAM_USERS + ADMIN_USERS)
 instead of a hardcoded name list."""
-import dev
 import auth
 
 

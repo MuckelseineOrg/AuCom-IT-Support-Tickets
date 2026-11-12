@@ -2,7 +2,6 @@
 (zugewiesene Bearbeiter + Team-Verteiler) und die Ausloeser (Zuweisung, Erledigt).
 Der Versand selbst (Thread/HTTP) wird nicht ausgeloest; getestet werden Empfaenger-
 und Payload-Aufbau sowie die Trigger-Logik im PATCH-Endpoint."""
-import dev
 import notify
 import auth
 import core

@@ -1,7 +1,6 @@
 """Tests fuer die Teams-Benachrichtigung bei neuen Tickets."""
 import threading
 
-import dev
 import notify
 import auth
 

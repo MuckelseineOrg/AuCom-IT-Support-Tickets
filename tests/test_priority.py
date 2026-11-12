@@ -3,7 +3,6 @@
 Regelbasiert: Fehler mit Schwere-Stichwort -> "Hoch", sonst "Mittel";
 Aufgaben immer "Mittel". Nur bei Erstellung; manuelle Uebersteuerung bleibt.
 """
-import dev
 import tickets
 
 

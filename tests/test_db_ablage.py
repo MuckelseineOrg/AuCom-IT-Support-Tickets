@@ -5,7 +5,6 @@ import threading
 from sqlalchemy import event
 
 import db
-import dev
 import core
 
 

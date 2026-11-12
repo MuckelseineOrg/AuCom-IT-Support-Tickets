@@ -12,7 +12,6 @@ import json
 
 import pytest
 
-import dev
 import auth
 import core
 

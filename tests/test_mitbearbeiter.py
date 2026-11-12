@@ -1,7 +1,6 @@
 """Tests fuer mehrere Bearbeiter je Ticket: Primaer 'bearbeiter' bleibt, neue
 Liste 'mitbearbeiter'. Nur bekannte Assignees, kein Duplikat, Primaer nicht
 doppelt; Summary/Teams-@Mention beziehen die Mitbearbeiter mit ein."""
-import dev
 import notify
 import auth
 

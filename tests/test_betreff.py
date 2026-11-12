@@ -3,7 +3,6 @@ Wissenseintrags: erste Zeile der Nachricht, auf 60 Zeichen gekuerzt, eine
 reine Grusszeile wird uebersprungen."""
 import pytest
 
-import dev
 import tickets
 
 LANG = "Der Etikettendrucker im Lager druckt seit heute Morgen nur noch leere Etiketten"

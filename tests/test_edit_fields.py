@@ -2,7 +2,6 @@
 (nachricht) ueber PATCH /api/tickets/<id>. Constraints spiegeln die
 Erstellung: Betreff optional (<= MAX_USER_LEN), Nachricht Pflicht
 (nicht leer, <= MAX_MESSAGE_LEN)."""
-import dev
 import tickets
 
 

@@ -445,6 +445,10 @@ def dashboard():
                            is_admin=user_is_admin())
 
 
+# ---------------------------------------------------------------------------
+# Self-service ticket form (every signed-in tenant user; no password)
+# ---------------------------------------------------------------------------
+
 @app.route('/mitarbeiter')
 @login_required
 def mitarbeiter():

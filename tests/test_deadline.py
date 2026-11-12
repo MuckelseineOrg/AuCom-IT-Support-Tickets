@@ -1,7 +1,6 @@
 """Tests fuer das optionale Deadline-Feld (Faelligkeitsdatum, nur Team):
 Setzen/Validieren via PATCH und die einmalige Teams-Erinnerung ueber den
 Tagesjob (Dedup via deadline_notified)."""
-import dev
 import jobs
 import notify
 

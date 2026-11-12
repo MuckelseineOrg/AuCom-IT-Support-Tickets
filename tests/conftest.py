@@ -22,7 +22,7 @@ os.environ.pop("WEBSITE_SITE_NAME", None)
 os.environ.pop("ADMIN_USERS", None)
 os.environ.pop("TEAM_USERS", None)
 
-import dev  # noqa: E402  # Import erst NACH dem Setzen von DATA_DIR
+import dev  # noqa: E402,F401  # laedt die App samt allen Routen, erst NACH dem Setzen von DATA_DIR
 import auth
 import core
 

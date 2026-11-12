@@ -69,7 +69,7 @@ Invoke-Az webapp update --name $AppName --resource-group $ResourceGroup `
 
 Write-Host "== 5/7 App Settings"
 Invoke-Az webapp config appsettings set --name $AppName --resource-group $ResourceGroup `
-    --settings REQUIRE_LOGIN=true DATA_DIR=/home/data `
+    --settings REQUIRE_LOGIN=true DATA_DIR=/home/data TZ=Europe/Berlin `
     SCM_DO_BUILD_DURING_DEPLOYMENT=true --output none
 # Rollen: Identitaet kommt von Easy Auth; ADMIN_USERS/TEAM_USERS bestimmen, wer
 # Dashboard bzw. Verwaltung/Backup sieht. Ohne diese Settings hat NIEMAND

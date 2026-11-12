@@ -89,7 +89,7 @@ Kurzfassung:
 
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
 (Vorlage: `config.example.ini`): `REQUIRE_LOGIN`, `ADMIN_USERS`,
-`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `DATA_DIR`, optional
+`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `DATA_DIR`, `TZ`, optional
 `TEAMS_WEBHOOK_URL`, `ASSIGNEE_UPNS`, `EMAIL_WEBHOOK_URL` und
 `SUPPORT_TEAM_EMAIL`. Auf App Service bricht der Start ab, wenn `DATA_DIR`
 fehlt oder `REQUIRE_LOGIN` nicht an ist.

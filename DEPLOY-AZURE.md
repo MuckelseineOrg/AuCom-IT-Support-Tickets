@@ -26,12 +26,19 @@ Das Skript ist idempotent und legt an bzw. konfiguriert:
 Resource Group `rg-aucom-it-tickets`, Linux-Plan **B1** (Always On),
 Web App `aucom-it-tickets` (Python 3.12, Startup `startup.sh`, HTTPS Only,
 FTP aus), App Settings (`REQUIRE_LOGIN=true`, `DATA_DIR=/home/data`,
-`SCM_DO_BUILD_DURING_DEPLOYMENT=true`, `ADMIN_USERS`/`TEAM_USERS` wenn
+`TZ=Europe/Berlin`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`,
+`ADMIN_USERS`/`TEAM_USERS` wenn
 angegeben), Entra-App-Registrierung "AuCom IT-Support-Tickets" (Single Tenant)
 und Easy Auth mit "Require authentication". Andere Namen: Parameter des Skripts.
 
 **Hinweis:** Der Easy-Auth-Client-Secret ist 2 Jahre gültig. Vor Ablauf das
 Skript erneut ausführen — es rotiert das Secret und setzt es sofort neu.
+
+**Zeitzone:** Die App vergibt alle Zeitstempel in der Ortszeit des Servers.
+App Service Linux läuft ohne `TZ` in UTC, der Browser liest die Werte aber
+als Ortszeit. Ohne `TZ=Europe/Berlin` stehen alle Uhrzeiten eine bis zwei
+Stunden zu früh. Bei einer bestehenden App das Setting im Portal nachtragen.
+Zeitstempel, die vorher entstanden sind, bleiben in UTC stehen.
 
 ## 2. Deploy per GitHub Actions
 

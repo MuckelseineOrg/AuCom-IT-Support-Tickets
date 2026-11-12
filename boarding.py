@@ -531,6 +531,8 @@ def api_offboarding_archive():
 def api_offboarding_update(offboarding_id):
     """Update case header and/or task details. titel/bucket/arbeitsschritte stay
     fixed (from the snapshot); only erledigt/notiz are taken from the client.
+    'tasks' has one entry per task: null (or a key left out) means unchanged,
+    so two people working on the same case do not overwrite each other.
     Status + geloest_am are recomputed server-side."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -559,10 +561,13 @@ def api_offboarding_update(offboarding_id):
             incoming = data['tasks']
             if not isinstance(incoming, list) or len(incoming) != len(entry['tasks']):
                 return jsonify({"error": "Task-Liste passt nicht zum Fall."}), 400
-            for i, task in enumerate(entry['tasks']):
-                up = incoming[i] if isinstance(incoming[i], dict) else {}
-                task['erledigt'] = bool(up.get('erledigt'))
-                task['notiz'] = (str(up.get('notiz') or "")).strip()[:MAX_OFFBOARDING_TEXT]
+            for task, up in zip(entry['tasks'], incoming):
+                if not isinstance(up, dict):
+                    continue
+                if 'erledigt' in up:
+                    task['erledigt'] = bool(up['erledigt'])
+                if 'notiz' in up:
+                    task['notiz'] = (str(up['notiz'] or "")).strip()[:MAX_OFFBOARDING_TEXT]
         assigned = False
         if 'bearbeiter' in data:
             assigned = _apply_boarding_assignment(entry, data['bearbeiter'], [])

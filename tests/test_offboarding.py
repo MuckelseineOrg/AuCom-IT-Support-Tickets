@@ -239,3 +239,43 @@ def test_offboarding_anlegen_mit_falschem_typ_ergibt_400(client, body):
 def test_offboarding_aendern_mit_falschem_typ_ergibt_400(client, body):
     oid = client.post("/api/offboarding", json={"name": "Typ Test"}).get_json()["id"]
     assert client.patch(f"/api/offboarding/{oid}", json=body).status_code == 400
+
+
+# --- Nur geaenderte Aufgaben speichern (F4) ---
+
+def _tasks(case_id):
+    return next(o for o in dev.db.get_offboardings() if o["id"] == case_id)["tasks"]
+
+
+def test_unveraenderte_aufgaben_bleiben_unberuehrt(client):
+    body = _new_case(client).get_json()
+    vorher = _tasks(body["id"])
+    assert any(t["notiz"] for t in vorher)          # Vorlage bringt Notizen mit
+    aenderung = [None] * len(vorher)
+    aenderung[0] = {"erledigt": True}
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": aenderung})
+    assert r.status_code == 200
+    nachher = _tasks(body["id"])
+    assert nachher[0]["erledigt"] is True
+    assert nachher[0]["notiz"] == vorher[0]["notiz"]  # nicht mitgesendet, bleibt
+    assert nachher[1:] == vorher[1:]
+
+
+def test_zwei_bearbeiter_ueberschreiben_sich_nicht(client):
+    """A hakt Aufgabe 0 ab, B (mit aelterem Stand) schreibt eine Notiz an
+    Aufgabe 1. Beide Aenderungen muessen stehen bleiben."""
+    body = _new_case(client).get_json()
+    n = len(_tasks(body["id"]))
+    von_a = [{"erledigt": True}] + [None] * (n - 1)
+    von_b = [None, {"notiz": "Postfach umgewandelt"}] + [None] * (n - 2)
+    assert client.patch(f"/api/offboarding/{body['id']}", json={"tasks": von_a}).status_code == 200
+    assert client.patch(f"/api/offboarding/{body['id']}", json={"tasks": von_b}).status_code == 200
+    tasks = _tasks(body["id"])
+    assert tasks[0]["erledigt"] is True
+    assert tasks[1]["notiz"] == "Postfach umgewandelt"
+
+
+def test_aufgabenliste_falscher_laenge_bleibt_abgelehnt(client):
+    body = _new_case(client).get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": [None]})
+    assert r.status_code == 400

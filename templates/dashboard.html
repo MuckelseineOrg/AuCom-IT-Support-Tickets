@@ -637,7 +637,8 @@
 
         /* Deadline auf Karten: dezent, ueberfaellig auffaellig hervorgehoben */
         .ticket-deadline { font-size: 12px; color: var(--aucom-grey); margin-top: 4px; }
-        .ticket-deadline.overdue {
+        .ticket-melder { font-size: 12px; }
+        .ticket-deadline.overdue, .ticket-melder {
             display: inline-block; margin-top: 6px;
             background: var(--aucom-orange); color: var(--white);
             padding: 2px 8px; border-radius: 4px; font-weight: 600;
@@ -986,10 +987,25 @@
             }
         }
 
+        // Meldet Tickets, bei denen seit dem letzten Abruf eine Rückmeldung des
+        // Melders eingegangen ist. Der Bestand beim ersten Laden meldet sich
+        // nicht, dafür trägt die Karte das Kennzeichen.
+        let waitingSeen = null;
+        function announceReporterReplies(grouped) {
+            const waiting = Object.values(grouped).flat().filter(t => t.melder_wartet);
+            const fresh = waitingSeen ? waiting.filter(t => !waitingSeen.has(t.id)) : [];
+            waitingSeen = new Set(waiting.map(t => t.id));
+            if (fresh.length) {
+                showToast('Neue Rückmeldung vom Melder: ' + fresh.map(t =>
+                    Number.isInteger(t.nr) ? '#' + t.nr : (t.fehler || 'Ticket')).join(', '));
+            }
+        }
+
         async function loadTickets() {
             try {
                 const response = await apiFetch(`${API_BASE}/tickets?bucket=${BUCKET}`);
                 const grouped = await response.json();
+                announceReporterReplies(grouped);
                 lastGrouped = grouped;
                 renderTickets(grouped);
                 syncOpenModal();
@@ -1218,6 +1234,7 @@
                                 <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
                                 ${deadlineBadge(ticket)}
+                                ${ticket.melder_wartet ? '<div class="ticket-melder">Melder wartet auf Antwort</div>' : ''}
                             </div>
                             <div class="ticket-actions">${renderActions(ticket)}</div>
                         </div>
@@ -1618,7 +1635,7 @@
                 kommentare: (ticket.kommentare || []).map(c => ({
                     id: c.id, text: c.text || '', zeit: c.zeit || null,
                     autor: c.autor || null, bilder: (c.bilder || []).slice(),
-                    extern: !!c.extern }))
+                    extern: !!c.extern, melder: !!c.melder }))
             };
             renderModal();
             lastFocused = document.activeElement;
@@ -1877,7 +1894,8 @@
             }
             const boxes = modalState.kommentare.map(c => {
                 const idE = escapeHtml(c.id);
-                const badge = c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
+                const badge = c.melder ? '<span class="cbadge">Vom Melder</span>'
+                            : c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
                                        : '<span class="cbadge int">🔒 intern</span>';
                 if (c.zeit) {  // gespeichert -> unveraenderlich (kein Edit/Loeschen)
                     const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
@@ -2117,7 +2135,7 @@
                 if (!haveCom.has(c.id)) {
                     modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null,
                                                  autor: c.autor || null, bilder: (c.bilder || []).slice(),
-                                                 extern: !!c.extern });
+                                                 extern: !!c.extern, melder: !!c.melder });
                     comAdded = true;
                 }
             });

@@ -233,10 +233,11 @@
         <div id="successView" class="success hidden">
             <div class="check">✓</div>
             <h1>Vielen Dank!</h1>
-            <p>Ihr Ticket wurde übermittelt. Die IT meldet sich bei Ihnen.</p>
+            <p>Ihr Ticket wurde übermittelt. Unter „Meine Tickets" sehen Sie den Stand und können nachfragen.</p>
             <p id="ticketNrLine" class="ticket-nr-line hidden"></p>
             <div class="actions">
-                <button class="btn" onclick="resetForm()">Weiteres Ticket erstellen</button>
+                <a class="btn" href="/meine">Meine Tickets ansehen</a>
+                <button class="btn-secondary" onclick="resetForm()">Weiteres Ticket erstellen</button>
                 <a class="btn-secondary" href="/">Zur Startseite</a>
             </div>
         </div>

@@ -70,3 +70,55 @@ def test_unrelated_change_no_email(client, monkeypatch):
     t = _create(client)
     client.patch(f"/api/tickets/{t['id']}", json={"prioritaet": "Hoch"})
     assert calls == []
+
+
+# --- Antwort der IT geht an den Melder (Konto des Melders, Link auf /meine) ---
+
+def _capture_mails(monkeypatch):
+    sent = []
+    monkeypatch.setattr(dev, "EMAIL_WEBHOOK_URL", "http://example.test/hook")
+
+    class _T:
+        def __init__(self, target=None, args=(), daemon=None):
+            self._args = args
+
+        def start(self):
+            sent.append(self._args[1])
+
+    monkeypatch.setattr(dev.threading, "Thread", _T)
+    return sent
+
+
+def test_antwort_mail_geht_an_das_konto_des_melders(monkeypatch):
+    sent = _capture_mails(monkeypatch)
+    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
+    ticket = {"nr": 7, "fehler": "Drucker", "nutzer": "Eva Beispiel",
+              "nutzer_upn": "eva.beispiel@aucom.com", "status": "In Arbeit",
+              "bearbeiter": "Moritz", "mitbearbeiter": []}
+    with dev.app.test_request_context(base_url="http://support.test"):
+        dev.notify_email(ticket, "antwort")
+    assert len(sent) == 1
+    assert sent[0]["empfaenger"] == ["eva.beispiel@aucom.com"]
+    assert sent[0]["anlass"] == "antwort"
+    assert "Antwort" in sent[0]["betreff"] and "#7" in sent[0]["betreff"]
+    assert sent[0]["ticket"]["link"] == "http://support.test/meine"
+
+
+def test_antwort_mail_entfaellt_ohne_konto_des_melders(monkeypatch):
+    sent = _capture_mails(monkeypatch)
+    monkeypatch.setattr(dev, "SUPPORT_TEAM_EMAIL", "support@aucom.com")
+    dev.notify_email({"nr": 7, "fehler": "Drucker", "nutzer": "Max"}, "antwort")
+    assert sent == []
+
+
+def test_melder_kommentar_mail_geht_an_die_bearbeiter(monkeypatch):
+    sent = _capture_mails(monkeypatch)
+    monkeypatch.setattr(dev, "ASSIGNEE_UPN_BY_NAME", {"moritz": "moritz@aucom.com"})
+    monkeypatch.setattr(dev, "SUPPORT_TEAM_EMAIL", "")
+    ticket = {"nr": 7, "fehler": "Drucker", "nutzer": "Eva Beispiel",
+              "nutzer_upn": "eva.beispiel@aucom.com", "bearbeiter": "Moritz"}
+    with dev.app.test_request_context(base_url="http://support.test"):
+        dev.notify_email(ticket, "melder_kommentar")
+    assert sent[0]["empfaenger"] == ["moritz@aucom.com"]
+    assert "Melder" in sent[0]["betreff"]
+    assert sent[0]["ticket"]["link"] == "http://support.test/dashboard"

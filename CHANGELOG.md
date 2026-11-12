@@ -18,6 +18,19 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   wird je Rolle gerendert, dazu Vertragstests der Wissensdatenbank und Tests der
   Dialog-Logik. Befunde und Plan stehen in
   `docs/superpowers/plans/2026-11-12-technische-ueberarbeitung.md`.
+- Schreibt der Melder unter „Meine Tickets" einen Kommentar, zeigt die
+  Ticketkarte im Dashboard „Melder wartet auf Antwort", bis die IT für den
+  Melder sichtbar antwortet. Ein offenes Dashboard blendet die neue
+  Rückmeldung zusätzlich kurz ein. Im Ticket-Dialog tragen Kommentare des
+  Melders das Kennzeichen „Vom Melder".
+- E-Mail über den Power-Automate-Webhook in beide Richtungen. Bei einem
+  Kommentar des Melders geht eine Mail an die Bearbeiter (`anlass`
+  `melder_kommentar`). Antwortet die IT sichtbar, geht eine Mail an das Konto
+  des Melders (`anlass` `antwort`, Link auf „Meine Tickets"). **Der Flow muss
+  beide Anlässe kennen und an Melder senden dürfen.**
+- „Meine Tickets" zeigt in der Liste, wenn die letzte Nachricht von der IT
+  stammt, und lädt alle 30 Sekunden nach. Die Bestätigung nach dem Melden
+  verweist auf „Meine Tickets".
 
 ### Geändert
 - Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,

@@ -944,7 +944,10 @@ def _email_recipients(ticket):
 def _email_payload(ticket, anlass, empfaenger, base_url):
     nr = ticket.get('nr')
     titel = {"zuweisung": "Ticket zugewiesen",
-             "erledigt": "Ticket erledigt"}.get(anlass, "Ticket-Update")
+             "erledigt": "Ticket erledigt",
+             "melder_kommentar": "Neue Rückmeldung vom Melder",
+             "antwort": "Neue Antwort der IT"}.get(anlass, "Ticket-Update")
+    page = "/meine" if anlass == "antwort" else "/dashboard"
     nr_str = f" #{nr}" if isinstance(nr, int) else ""
     return {
         "empfaenger": empfaenger,
@@ -957,17 +960,22 @@ def _email_payload(ticket, anlass, empfaenger, base_url):
             "status": ticket.get('status', ''),
             "bearbeiter": ticket.get('bearbeiter', ''),
             "mitbearbeiter": ticket.get('mitbearbeiter', []),
-            "link": (base_url.rstrip('/') + "/dashboard") if base_url else "",
+            "link": (base_url.rstrip('/') + page) if base_url else "",
         },
     }
 
 
 def notify_email(ticket, anlass):
     """Fire-and-forget E-Mail ueber den Power-Automate-Webhook (EMAIL_WEBHOOK_URL).
-    No-op ohne URL oder ohne Empfaenger. anlass: 'zuweisung' | 'erledigt'."""
+    No-op ohne URL oder ohne Empfaenger. anlass: 'zuweisung' | 'erledigt' |
+    'melder_kommentar' go to the assignees; 'antwort' goes to the reporter's
+    account (tickets without a stored UPN get no mail)."""
     if not EMAIL_WEBHOOK_URL:
         return
-    empfaenger = _email_recipients(ticket)
+    if anlass == "antwort":
+        empfaenger = [ticket['nutzer_upn']] if ticket.get('nutzer_upn') else []
+    else:
+        empfaenger = _email_recipients(ticket)
     if not empfaenger:
         return
     try:
@@ -2260,11 +2268,21 @@ def api_meine_add_comment(ticket_id):
         ticket['kommentare'].append({
             "id": uuid.uuid4().hex, "text": text, "bilder": [],
             "zeit": datetime.now().isoformat(),
-            "autor": current_user() or "unbekannt", "extern": True})
+            "autor": current_user() or "unbekannt", "extern": True,
+            "melder": True})
         db.save_tickets(tickets)
     audit("Melder-Kommentar", ticket_summary(ticket), ticket['id'])
     notify_teams_comment(ticket, text)
+    notify_email(ticket, "melder_kommentar")
     return jsonify({"ok": True}), 201
+
+
+def _reporter_waiting(ticket):
+    """True while the latest reporter-visible comment was written by the
+    reporter - nobody has answered yet. Derived, never stored."""
+    visible = [c for c in (ticket.get('kommentare') or [])
+               if isinstance(c, dict) and c.get('extern')]
+    return bool(visible) and bool(visible[-1].get('melder'))
 
 
 @app.route('/api/tickets')
@@ -2279,6 +2297,7 @@ def get_tickets():
         normalize_ticket(ticket)
         if ticket['status'] not in allowed:
             continue
+        ticket['melder_wartet'] = _reporter_waiting(ticket)
         date = ticket['datum'].split('T')[0]
         if date not in grouped:
             grouped[date] = []
@@ -2406,6 +2425,7 @@ def update_ticket(ticket_id):
 
         normalize_ticket(ticket)
         changes = []
+        replied = False  # a new reporter-visible comment was added
         old_status = ticket.get('status')
         old_bearbeiter = ticket.get('bearbeiter') or ''
         old_mit = list(ticket.get('mitbearbeiter') or [])
@@ -2467,6 +2487,8 @@ def update_ticket(ticket_id):
                 dropped_refs = old_refs - {b for c in new_comments
                                            for b in c["bilder"]}
                 ticket['kommentare'] = new_comments
+                replied = any(c["extern"] for c in new_comments
+                              if c["id"] not in old_ids)
                 changes.append(f"Kommentare aktualisiert ({len(new_comments)})")
                 # Cascade: a deleted comment takes its images along, a removed
                 # image reference deletes the stored blob.
@@ -2533,6 +2555,8 @@ def update_ticket(ticket_id):
         notify_email(ticket, "erledigt")
     if assigned:
         notify_email(ticket, "zuweisung")
+    if replied:
+        notify_email(ticket, "antwort")
     return jsonify(ticket)
 
 @app.route('/api/tickets/<ticket_id>/bilder', methods=['POST'])

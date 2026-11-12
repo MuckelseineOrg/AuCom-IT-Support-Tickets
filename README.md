@@ -35,6 +35,11 @@ PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
 - **E-Mail-Benachrichtigung** bei Zuweisung und Erledigt über einen
   Power-Automate-Webhook (`EMAIL_WEBHOOK_URL`, optional); Empfänger sind die
   zugewiesenen Bearbeiter und der Team-Verteiler (`SUPPORT_TEAM_EMAIL`).
+- **Meine Tickets** (`/meine`): Der Melder sieht Stand, Bearbeiter und Verlauf
+  seiner Tickets und kann nachfragen. Sein Kommentar erzeugt eine Teams-Karte,
+  eine Mail an die Bearbeiter und das Kennzeichen „Melder wartet auf Antwort"
+  auf der Ticketkarte. Antwortet die IT für den Melder sichtbar, bekommt der
+  Melder eine Mail mit Link auf „Meine Tickets".
 - **Fälligkeitsdatum (Deadline)** je Ticket (nur Team): im Detail-Dialog
   setzbar, auf den Karten sichtbar, überfällige hervorgehoben; einmalige
   Teams-Erinnerung über den täglichen Job.

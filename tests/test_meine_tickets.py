@@ -229,3 +229,60 @@ def test_melder_kann_keinen_bearbeiter_setzen(client):
 
 def test_meldeformular_hat_keine_bearbeiter_auswahl(client):
     assert b'id="bearbeiter"' not in client.get("/mitarbeiter").data
+
+
+# --- Dialog Melder <-> IT: Kennzeichen im Dashboard und Benachrichtigungen ---
+
+def _board(client):
+    return {t["id"]: t for day in client.get("/api/tickets").get_json().values()
+            for t in day}
+
+
+def _team_comment(client, ticket_id, cid, extern):
+    r = client.patch(f"/api/tickets/{ticket_id}", json={
+        "kommentare": [{"id": cid, "text": "Antwort", "extern": extern}]})
+    assert r.status_code == 200
+
+
+def _ask(client, ticket_id):
+    r = client.post(f"/api/meine/tickets/{ticket_id}/kommentar",
+                    json={"text": "Gibt es Neuigkeiten?"})
+    assert r.status_code == 201
+
+
+def test_melder_kommentar_markiert_ticket_als_wartend(client):
+    t = _own(client)
+    assert _board(client)[t["id"]]["melder_wartet"] is False
+    _ask(client, t["id"])
+    assert _board(client)[t["id"]]["melder_wartet"] is True
+
+
+def test_nur_eine_sichtbare_antwort_beendet_das_warten(client):
+    t = _own(client)
+    _ask(client, t["id"])
+    _team_comment(client, t["id"], "intern-1", extern=False)
+    assert _board(client)[t["id"]]["melder_wartet"] is True
+    _team_comment(client, t["id"], "extern-1", extern=True)
+    assert _board(client)[t["id"]]["melder_wartet"] is False
+
+
+def test_melder_kommentar_benachrichtigt_bearbeiter_per_mail(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(dev, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    t = _own(client)
+    _ask(client, t["id"])
+    assert calls == ["melder_kommentar"]
+
+
+def test_sichtbare_antwort_benachrichtigt_melder_per_mail(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(dev, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    t = _own(client)
+    _team_comment(client, t["id"], "intern-1", extern=False)
+    assert calls == []
+    _team_comment(client, t["id"], "extern-1", extern=True)
+    assert calls == ["antwort"]
+
+
+def test_bestaetigung_verweist_auf_meine_tickets(client):
+    assert b'href="/meine"' in client.get("/mitarbeiter").data

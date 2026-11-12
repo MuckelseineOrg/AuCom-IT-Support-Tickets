@@ -4,7 +4,4 @@ SQLAlchemy==2.0.36
 # Reine WSGI-App (dev:app). Azure App Service (Linux/Python) bringt seinen
 # eigenen WSGI-Runner (gunicorn) mit; lokal genügt der Flask-Dev-Server.
 #
-# Datenhaltung: SQLite (Standard, kein Treiber nötig). Für eine andere DB
-# DATABASE_URL setzen und den passenden Treiber ergänzen, z.B.:
-#   PostgreSQL:  psycopg[binary]   (DATABASE_URL=postgresql+psycopg://...)
-#   Azure SQL:   pyodbc            (DATABASE_URL=mssql+pyodbc://...)
+# Datenhaltung: SQLite (kein Treiber nötig).

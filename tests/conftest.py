@@ -16,7 +16,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="tickets-test-")
 os.environ.pop("REQUIRE_LOGIN", None)
-os.environ.pop("DATABASE_URL", None)
 # Kein App-Service-Kontext im Test: WEBSITE_SITE_NAME wuerde REQUIRE_LOGIN
 # per Fail-Safe-Default aktivieren; Rollenlisten sauber leer halten.
 os.environ.pop("WEBSITE_SITE_NAME", None)

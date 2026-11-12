@@ -73,11 +73,16 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   `X-Total-Count`. Das Archiv wird außerhalb des Datenlocks gelesen, eine
   Suche hält kein Speichern mehr auf.
 - Das Langzeitarchiv durchsucht und zeigt die Lösung.
+- Speichern schreibt nur noch die Zeilen, die sich geändert haben, statt die
+  ganze Tabelle neu. Die Nummernvergabe für Tickets, Onboarding und
+  Offboarding vergibt auch bei parallelen Aufrufen keine doppelten Nummern.
 - Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
   Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
   abgelehnt.
 
 ### Entfernt
+- `DATABASE_URL`. Die App läuft nur mit SQLite, PostgreSQL und Azure SQL
+  haben nie funktioniert (alle Lesefunktionen sortieren nach `rowid`).
 - Bearbeiter-Auswahl im Meldeformular. Zuweisen kann nur noch das Team.
 - App-Settings `SECRET_KEY`, `SESSION_HOURS` und `SESSION_COOKIE_SECURE`. Die
   App setzt kein eigenes Cookie.

@@ -2298,8 +2298,6 @@ def api_backup():
                 db.backup_sqlite_to(tmp)
         except FileNotFoundError as exc:
             return jsonify({"error": str(exc)}), 404
-        except RuntimeError as exc:
-            return jsonify({"error": str(exc)}), 400
         payload = io.BytesIO(tmp.read_bytes())
     finally:
         try:

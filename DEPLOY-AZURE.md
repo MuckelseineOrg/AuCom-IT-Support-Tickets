@@ -9,10 +9,8 @@ Identität kommt aus dem Easy-Auth-Header, Rollen aus den App-Settings
 `/mitarbeiter` direkt über ihre Identität.
 
 > ⚠️ **Wichtigste Einschränkung:** SQLite auf dem `/home`-Share ist nur mit
-> **EINER Instanz und EINEM Worker** sicher. Vor jedem Scale-out `DATABASE_URL`
-> auf eine verwaltete DB stellen (PostgreSQL Flexible Server / Azure SQL) und
-> den passenden Treiber in `requirements.txt` ergänzen — `db.py` ist darauf
-> vorbereitet.
+> **EINER Instanz und EINEM Worker** sicher. Die App läuft nur mit SQLite. Ein
+> Scale-out braucht vorher einen Umbau der Datenhaltung in `db.py`.
 
 ## 1. Provisionieren (einmalig)
 

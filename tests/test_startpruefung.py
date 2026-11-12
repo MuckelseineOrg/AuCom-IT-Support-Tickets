@@ -18,7 +18,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 _SETTINGS = ("REQUIRE_LOGIN", "DATA_DIR", "WEBSITE_SITE_NAME", "SECRET_KEY",
-             "SESSION_HOURS", "DATABASE_URL", "ADMIN_USERS", "TEAM_USERS")
+             "SESSION_HOURS", "ADMIN_USERS", "TEAM_USERS")
 
 
 def _import_dev(**env):

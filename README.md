@@ -3,8 +3,7 @@
 Schlankes Ticket-Dashboard für den internen IT-Support. Reine **WSGI-Anwendung**
 (Flask). Anmeldung übernimmt **Azure Entra ID (Easy Auth)** — nur Konten aus dem
 AuCom-Tenant erreichen die App; einen eigenen Passwort-Login gibt es nicht.
-Datenhaltung in **SQLite** (SQLAlchemy); für Scale-out per `DATABASE_URL` auf
-PostgreSQL/Azure SQL umstellbar. Betrieb als **Azure App Service**
+Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
 (Python/Linux): App Service terminiert HTTPS am Edge und serviert die WSGI-App
 `dev:app` über seinen eigenen gunicorn.
 
@@ -84,14 +83,13 @@ Kurzfassung:
   deployt bei jedem Push auf `main`; einmalig das Publish-Profil als Secret
   hinterlegen.
 - **Daten:** SQLite unter `DATA_DIR=/home/data` (persistent). Nur
-  **1 Instanz / 1 Worker** — vor Scale-out auf `DATABASE_URL` mit verwalteter
-  DB umstellen. **Backup:** Verwaltung → „Datensicherung".
+  **1 Instanz / 1 Worker**. **Backup:** Verwaltung → „Datensicherung".
 
 ## Konfiguration
 
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
 (Vorlage: `config.example.ini`): `REQUIRE_LOGIN`, `ADMIN_USERS`,
-`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `DATA_DIR`, optional `DATABASE_URL`,
+`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `DATA_DIR`, optional
 `TEAMS_WEBHOOK_URL`, `ASSIGNEE_UPNS`, `EMAIL_WEBHOOK_URL` und
 `SUPPORT_TEAM_EMAIL`. Auf App Service bricht der Start ab, wenn `DATA_DIR`
 fehlt oder `REQUIRE_LOGIN` nicht an ist.

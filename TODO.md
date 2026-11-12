@@ -42,8 +42,12 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     erkennen, Grenzwerte vom Server, Offboarding speichert nur Änderungen,
     Onboarding speichert die Feldliste). Offen sind Basis-Template, gemeinsame
     CSS- und JS-Helfer und ein Dialog. *(im Arbeits-Branch)*
-  - [ ] **Phase 6, Betrieb:** tägliches Backup beider Datenbanken, Zeitzone,
-    Doku angleichen, Changelog zurück in die Code-Branches.
+  - [ ] **Phase 6, Betrieb:** erledigt sind das tägliche Backup beider
+    Datenbanken, die Zeitzone in `provision.ps1` und der Protokoll-Filter auf
+    dem Server. Offen sind die Doku-Angleichung (braucht eine Freigabe zum
+    Löschen der alten Kopien von `TODO.md` und `HANDOVER.md`) und der
+    Prüfaufruf nach dem Deploy samt Heben der Abhängigkeiten.
+    *(im Arbeits-Branch)*
   - Danach folgt die inhaltliche Runde (Begriffe, Statusfarben, Qualität der
     Lösungen).
 

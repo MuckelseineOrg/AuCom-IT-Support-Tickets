@@ -19,8 +19,8 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
 - `main` = **v1.4.1** plus der Stand von `new-featuers-3` (On-/Offboarding-
   Bearbeiter, Emoji-Bereinigung, Workflow-Filter). Pull Request #17 wurde am
   12.11. gemergt, das Deploy lief erfolgreich durch.
-- `technische-ueberarbeitung` liegt 39 Commits über `main`, bisher nur lokal.
-  455 Tests, alle grün. Die Versionsnummer steht nur noch unten auf der
+- `technische-ueberarbeitung` liegt 43 Commits über `main`, bisher nur lokal.
+  462 Tests, alle grün. Die Versionsnummer steht nur noch unten auf der
   Startseite.
   - **Phase 1, Sicherheitsnetz:** `tests.yml` führt `pytest` bei Pull Requests
     und Pushes auf Arbeits-Branches aus. Die Tests schalten den Prod-Modus nur
@@ -101,6 +101,17 @@ dem Arbeits-Branch. Inhaltliche Arbeit kommt erst danach.
     - Eine Onboarding-Einreichung speichert ihre Felder (`felder`).
     - Offen sind das Basis-Template und der gemeinsame Dialog. Beide ändern
       jede Seite sichtbar.
+  - **Phase 6, Betrieb (drei von fünf Schritten):**
+    - Der Tagesjob sichert `app.db` und `archive.db` nach `DATA_DIR/backups`
+      und behält sieben Tage. Ein Fehlschlag steht im Protokoll unter
+      „Sicherung". Die Wiederherstellung steht in `DEPLOY-AZURE.md` und läuft
+      als Test durch.
+    - `provision.ps1` setzt `TZ=Europe/Berlin`.
+    - Das Protokoll filtert auf dem Server über alle Einträge
+      (`/api/audit?benutzer=&aktion=&q=`).
+    - Offen: Doku-Angleichung (löscht die Kopien von `TODO.md` und
+      `HANDOVER.md` aus den Code-Branches, braucht Moritz' Freigabe) und der
+      Prüfaufruf nach dem Deploy samt Heben der Abhängigkeiten.
 - Lokale Testversion: `python -m flask --app dev run --reload`, dann
   http://127.0.0.1:5000. Der Server lädt bei Code-Änderungen selbst neu.
 
@@ -144,7 +155,11 @@ ist es falsch geschrieben, startet die App nach dem Deploy nicht mehr.
    - Sind `REQUIRE_LOGIN=true` und `DATA_DIR=/home/data` gesetzt und korrekt
      geschrieben? Das ist Voraussetzung für den Merge (siehe oben).
    - Ist das App-Setting `TZ` gesetzt? Ohne `TZ=Europe/Berlin` zeigt die App
-     alle Uhrzeiten eine bis zwei Stunden zu früh.
+     alle Uhrzeiten eine bis zwei Stunden zu früh. `provision.ps1` setzt es
+     jetzt, bei der bestehenden App bitte im Portal nachtragen.
+   - Für einen Prüfaufruf nach dem Deploy braucht die App einen Pfad, den
+     Easy Auth ohne Anmeldung durchlässt. Ohne ihn sieht der Workflow nur die
+     Umleitung zum Login. Ist so ein Pfad gewollt?
    - Gibt es im B1-Plan Plattform-Backups, und wann wurde zuletzt ein Backup
      von `app.db` und `archive.db` gezogen? Alle Wissenseinträge älter als
      90 Tage liegen in `archive.db`.

@@ -38,6 +38,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   neuere Lösung. Füllwörter wie „der" oder „nicht" zählen nicht.
 - Der Ticket-Dialog zeigt bis zu drei ähnliche gelöste Tickets samt Lösung,
   berechnet aus Betreff und Nachricht (`GET /api/tickets/<id>/vorschlaege`).
+- Tägliche Sicherung von `app.db` und `archive.db` nach `DATA_DIR/backups`,
+  aufbewahrt werden sieben Tage. Die Wiederherstellung beider Dateien steht
+  in `DEPLOY-AZURE.md`.
 - Pflege der Wissensdatenbank. Im Dialog von `/wissen` lässt sich die Lösung
   korrigieren und ein Ticket wieder öffnen. Einträge im Langzeitarchiv kann
   ein Admin korrigieren und samt Bildern löschen (`PATCH` und `DELETE
@@ -102,6 +105,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Bereichen werden gezeichnet, die Notiz zum Fall steht im Dialog.
 - Eine Onboarding-Einreichung speichert ihre Felder mit und bleibt nach einer
   Formularänderung vollständig lesbar.
+- Das Protokoll filtert auf dem Server über alle gespeicherten Einträge.
+  Bisher sah die Seite nur die neuesten 500.
+- `provision.ps1` setzt `TZ=Europe/Berlin`. **Bei der bestehenden App das
+  Setting im Portal nachtragen**, sonst stehen die Uhrzeiten weiter eine bis
+  zwei Stunden zu früh.
 - Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
   Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
   abgelehnt.

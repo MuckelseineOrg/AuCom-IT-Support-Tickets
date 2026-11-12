@@ -74,8 +74,7 @@
         }
 
         .form-group input,
-        .form-group textarea,
-        .form-group select {
+        .form-group textarea {
             width: 100%;
             padding: 10px;
             border: 1px solid #cfcac3;
@@ -88,8 +87,7 @@
         .form-group textarea { min-height: 120px; resize: vertical; }
 
         .form-group input:focus,
-        .form-group textarea:focus,
-        .form-group select:focus {
+        .form-group textarea:focus {
             outline: none;
             border-color: var(--aucom-orange);
         }
@@ -208,13 +206,6 @@
                        maxlength="200" autofocus>
             </div>
             <div class="form-group">
-                <label for="bearbeiter">Bearbeiter (optional)</label>
-                <select id="bearbeiter">
-                    <option value="">Nicht zugewiesen</option>
-                    {% for b in bearbeiter %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
-                </select>
-            </div>
-            <div class="form-group">
                 <label for="message">Ihr Anliegen</label>
                 <textarea id="message" placeholder="z.B. Der Drucker im 1. OG reagiert nicht mehr…"
                           maxlength="2000"></textarea>
@@ -315,7 +306,6 @@
             const ansprechpartner = document.getElementById('ansprechpartner').value.trim();
             const fehler = document.getElementById('fehler').value.trim();
             const message = document.getElementById('message').value.trim();
-            const bearbeiter = document.getElementById('bearbeiter').value;
 
             if (!message) {
                 showError('Bitte Ihr Anliegen ausfüllen.');
@@ -329,7 +319,6 @@
                 fd.append('message', message);
                 fd.append('fehler', fehler);
                 fd.append('ansprechpartner', ansprechpartner);
-                fd.append('bearbeiter', bearbeiter);
                 pendingImages.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
                 const response = await fetch('/api/mitarbeiter/tickets', {
                     method: 'POST',
@@ -365,7 +354,6 @@
             document.getElementById('ansprechpartner').value = '';
             document.getElementById('fehler').value = '';
             document.getElementById('message').value = '';
-            document.getElementById('bearbeiter').value = '';
             pendingImages = [];
             renderImageList();
             hideError();

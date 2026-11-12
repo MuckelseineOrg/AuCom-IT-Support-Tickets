@@ -153,3 +153,79 @@ def test_comment_payload_mentions_assignee(monkeypatch):
     payload = dev._comment_teams_payload(ticket, "neue Info", None)
     entities = payload["attachments"][0]["content"].get("msteams", {}).get("entities", [])
     assert {e["mentioned"]["name"] for e in entities} == {"Moritz"}
+
+
+# --- Besitz ueber das Konto (UPN), nicht ueber den Anzeigenamen (I1) ---
+
+P = "X-MS-CLIENT-PRINCIPAL-NAME"
+
+
+def _hdr(upn, name=None):
+    import base64
+    import json
+    h = {P: upn}
+    if name:
+        claims = {"claims": [{"typ": "name", "val": name}]}
+        h["X-MS-CLIENT-PRINCIPAL"] = base64.b64encode(
+            json.dumps(claims).encode()).decode()
+    return h
+
+
+def _report(client, headers, **extra):
+    r = client.post("/api/mitarbeiter/tickets", headers=headers,
+                    json={"message": "Mein Anliegen", **extra})
+    assert r.status_code == 201
+    return r.get_json()["id"]
+
+
+def _mine(client, headers=None):
+    return {t["id"]: t for t in
+            client.get("/api/meine/tickets", headers=headers or {}).get_json()}
+
+
+def test_namensvetter_sieht_fremdes_ticket_nicht(client, prod_mode):
+    prod_mode()
+    a = _hdr("max.mustermann@aucom.com", "Max Mustermann")
+    b = _hdr("max.mustermann2@aucom.com", "Max Mustermann")
+    tid = _report(client, a)
+    assert tid in _mine(client, a)
+    assert tid not in _mine(client, b)
+    r = client.post(f"/api/meine/tickets/{tid}/kommentar",
+                    json={"text": "fremd"}, headers=b)
+    assert r.status_code == 404
+
+
+def test_eigenes_ticket_bleibt_sichtbar_wenn_der_anzeigename_wechselt(client, prod_mode):
+    prod_mode()
+    tid = _report(client, _hdr("eva.beispiel@aucom.com"))  # ohne Claims-Header
+    spaeter = _hdr("Eva.Beispiel@aucom.com", "Eva Beispiel-Neu")
+    assert tid in _mine(client, spaeter)
+
+
+def test_altbestand_ohne_upn_gehoert_weiter_dem_anzeigenamen(client, prod_mode):
+    prod_mode()
+    with dev.app.test_request_context():
+        t = dev.add_ticket("Max Mustermann", "Altes Ticket ohne UPN")
+    assert t["id"] in _mine(client, _hdr("max.mustermann@aucom.com", "Max Mustermann"))
+
+
+# --- Loesung fuer den Melder erst bei "Erledigt" (W11) ---
+
+def test_melder_sieht_loesung_erst_bei_erledigt(client):
+    t = _own(client)
+    _set(t["id"], loesung="Entwurf: evtl. Geraet tauschen")
+    assert _mine(client)[t["id"]]["loesung"] == ""
+    _set(t["id"], status="Erledigt")
+    assert _mine(client)[t["id"]]["loesung"] == "Entwurf: evtl. Geraet tauschen"
+
+
+# --- Melder weist keinen Bearbeiter zu (I6) ---
+
+def test_melder_kann_keinen_bearbeiter_setzen(client):
+    tid = _report(client, None, bearbeiter=dev.ASSIGNEES[0])
+    ticket = next(t for t in db.get_tickets() if t["id"] == tid)
+    assert ticket["bearbeiter"] == ""
+
+
+def test_meldeformular_hat_keine_bearbeiter_auswahl(client):
+    assert b'id="bearbeiter"' not in client.get("/mitarbeiter").data

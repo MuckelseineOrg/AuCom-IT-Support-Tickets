@@ -1054,7 +1054,8 @@ def notify_boarding_assigned(art, entry, person, link_path):
 
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
-               assignee=UNASSIGNED, images=None, ansprechpartner=""):
+               assignee=UNASSIGNED, images=None, ansprechpartner="",
+               reporter_upn=None):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -1069,6 +1070,9 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         "id": uuid.uuid4().hex,
         "datum": datetime.now().isoformat(),
         "nutzer": user,
+        # Account of the reporter (self-service only): ownership in "Meine
+        # Tickets" is decided by this, not by the display name.
+        "nutzer_upn": (reporter_upn or "").casefold() or None,
         "ansprechpartner": ansprechpartner,
         "typ": type_value,
         "fehler": subject,
@@ -1338,8 +1342,7 @@ def mitarbeiter():
     fixed to the identity."""
     if REQUIRE_LOGIN and principal_name() is None:
         return redirect(url_for('landing'))
-    return render_template('mitarbeiter_ticket.html',
-                           melder=reporter_name(), bearbeiter=ASSIGNEES)
+    return render_template('mitarbeiter_ticket.html', melder=reporter_name())
 
 @app.route('/api/mitarbeiter/tickets', methods=['POST'])
 def api_mitarbeiter_create_ticket():
@@ -1366,8 +1369,10 @@ def api_mitarbeiter_create_ticket():
         payload = request.get_json(silent=True)
 
     # Reporter name comes from the identity, not the client (authoritative).
+    # Reporters do not assign anyone - that is up to the team in the dashboard.
     if isinstance(payload, dict):
         payload['user'] = reporter_name()
+        payload.pop('bearbeiter', None)
 
     # Type is detected automatically - reporters do not choose a type (allow_typ=False).
     fields, err = _parse_ticket_input(payload, allow_typ=False)
@@ -1375,8 +1380,9 @@ def api_mitarbeiter_create_ticket():
         return err
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None, source="mitarbeiter",
-                        assignee=fields["assignee"], images=images,
-                        ansprechpartner=fields["ansprechpartner"])
+                        images=images,
+                        ansprechpartner=fields["ansprechpartner"],
+                        reporter_upn=principal_name())
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 # ---------------------------------------------------------------------------
@@ -2159,12 +2165,18 @@ def get_config():
 # ---------------------------------------------------------------------------
 # Reporter self-service (v1.4.1): a signed-in user sees their own tickets as a
 # projection (only reporter-visible fields, only external/own comments) and can
-# add external comments. No team_required - matched by display name ('nutzer').
+# add external comments. No team_required - matched by account (_reporter_owns).
 # ---------------------------------------------------------------------------
 
 def _reporter_owns(ticket):
-    """True if the ticket was reported by the currently signed-in user
-    (matched by display name, the value stored as 'nutzer')."""
+    """True if the ticket was reported by the currently signed-in user.
+    Matched by account ('nutzer_upn', stored at self-service creation) -
+    display names are neither unique nor stable. Tickets without a stored UPN
+    (older ones, or entered by the team on someone's behalf) fall back to the
+    display name stored as 'nutzer'."""
+    upn = ticket.get('nutzer_upn')
+    if upn:
+        return upn == (principal_name() or '').casefold()
     return (ticket.get('nutzer') or '') == reporter_name()
 
 
@@ -2179,6 +2191,8 @@ def _project_ticket_for_reporter(ticket):
     own comments, comment authors rendered as display names."""
     me = current_user()
     out = {k: ticket.get(k) for k in _REPORTER_FIELDS}
+    if ticket.get('status') != "Erledigt":
+        out["loesung"] = ""  # drafts and internal notes stay internal
     komm = []
     for c in (ticket.get('kommentare') or []):
         if not isinstance(c, dict):
@@ -2573,7 +2587,7 @@ def _reporter_visible_att_ids():
     with _data_lock:
         tickets = db.get_tickets()
     for t in tickets:
-        if (t.get('nutzer') or '') != reporter_name():
+        if not _reporter_owns(t):
             continue
         ids.update(t.get('bilder') or [])
         for c in (t.get('kommentare') or []):

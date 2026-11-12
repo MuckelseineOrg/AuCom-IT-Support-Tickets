@@ -64,6 +64,14 @@
         .close-btn { float: right; background: none; border: none; font-size: 22px;
                      color: var(--aucom-grey); cursor: pointer; }
         .step { font-size: 14px; margin-bottom: 4px; }
+        .dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .dialog .actions button { background: var(--white); color: var(--aucom-grey);
+                                  border: 1px solid #cfcac3; border-radius: 4px; padding: 6px 12px;
+                                  font-family: inherit; font-size: 13px; cursor: pointer; }
+        .dialog .actions button:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+        .dialog .loesung-edit { width: 100%; min-height: 120px; padding: 10px; box-sizing: border-box;
+                                border: 1px solid #cfcac3; border-radius: 4px;
+                                font-family: inherit; font-size: 14px; }
         .app-version { text-align: center; color: var(--aucom-grey); font-size: 11px;
                        opacity: 0.6; margin-top: 24px; }
     </style>
@@ -101,6 +109,10 @@
             return d.toLocaleDateString('de-DE') + ' ' +
                    d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
         }
+
+        const IS_ADMIN = {{ is_admin|tojson }};
+        let HITS = [];        // letzte Trefferliste
+        let current = null;   // Eintrag im geöffneten Dialog
 
         let timer = null;
         function onSearch() {
@@ -146,7 +158,23 @@
             ).join('') + `</div>`;
         }
 
-        function openDetail(t) {
+        // edit: Lösung als Eingabefeld statt als Text. Einträge im laufenden
+        // Bestand pflegt das Team, Einträge im Langzeitarchiv nur ein Admin.
+        function openDetail(t, edit) {
+            current = t;
+            const canEdit = !t.archiviert || IS_ADMIN;
+            const loesung = edit ? `
+                <textarea class="loesung-edit" id="loesungEdit" maxlength="2000">${escapeHtml(t.loesung || '')}</textarea>
+                <div class="actions">
+                    <button onclick="saveLoesung()">Speichern</button>
+                    <button onclick="openDetail(current)">Abbrechen</button>
+                </div>` : `
+                <div class="loesung">${escapeHtml(t.loesung || '')}</div>
+                <div class="actions">
+                    ${canEdit ? '<button onclick="openDetail(current, true)">Lösung bearbeiten</button>' : ''}
+                    ${t.archiviert ? '' : '<button onclick="reopenTicket()">Wieder öffnen</button>'}
+                    ${t.archiviert && IS_ADMIN ? '<button onclick="deleteEntry()">Eintrag löschen</button>' : ''}
+                </div>`;
             const bearb = [t.bearbeiter, ...(t.mitbearbeiter || [])]
                 .filter(Boolean).join(', ') || '—';
             const steps = (t.schritte || []).map(s =>
@@ -165,15 +193,61 @@
                 <h3>Nachricht</h3>
                 <div class="msg">${escapeHtml(t.nachricht || '')}</div>
                 ${thumbs(t.bilder, t.archiviert)}
-                <h3>Lösung</h3>
-                <div class="loesung">${escapeHtml(t.loesung || '')}</div>
+                <h3>Lösung${t.archiviert ? ' (Langzeitarchiv)' : ''}</h3>
+                ${loesung}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}
                 ${comments ? `<h3>Kommentare</h3>${comments}` : ''}`;
             document.getElementById('overlay').classList.add('open');
         }
 
         function closeDetail() {
+            const el = document.getElementById('loesungEdit');
+            if (el && current && el.value.trim() !== (current.loesung || '')
+                && !confirm('Änderung an der Lösung verwerfen?')) return;
             document.getElementById('overlay').classList.remove('open');
+            document.getElementById('dialog').textContent = '';
+            current = null;
+        }
+
+        // PATCH/DELETE auf den Eintrag im Dialog. Archiveinträge haben eigene
+        // Endpunkte. Liefert true bei Erfolg, sonst steht der Grund im Hinweis.
+        async function entryRequest(method, body) {
+            const base = current.archiviert ? '/api/archiv/tickets/' : '/api/tickets/';
+            try {
+                const r = await apiFetch(base + encodeURIComponent(current.id), {
+                    method, headers: { 'Content-Type': 'application/json' },
+                    body: body ? JSON.stringify(body) : undefined });
+                if (r.ok) return true;
+                const d = await r.json().catch(() => ({}));
+                alert(d.error || 'Aktion fehlgeschlagen.');
+            } catch (e) {
+                alert('Aktion fehlgeschlagen. ' + e.message);
+            }
+            return false;
+        }
+
+        async function saveLoesung() {
+            const id = current.id;
+            const text = document.getElementById('loesungEdit').value.trim();
+            if (!(await entryRequest('PATCH', { loesung: text }))) return;
+            current.loesung = text;
+            await load();
+            const t = HITS.find(x => x.id === id);
+            if (t) openDetail(t); else closeDetail();
+        }
+
+        async function reopenTicket() {
+            if (!confirm('Ticket wieder öffnen? Es steht dann wieder im Dashboard und erscheint hier erst nach erneutem Erledigen.')) return;
+            if (!(await entryRequest('PATCH', { status: 'Offen' }))) return;
+            closeDetail();
+            load();
+        }
+
+        async function deleteEntry() {
+            if (!confirm('Archiveintrag samt Bildern endgültig löschen? Das lässt sich nicht rückgängig machen.')) return;
+            if (!(await entryRequest('DELETE'))) return;
+            closeDetail();
+            load();
         }
 
         document.addEventListener('keydown', (e) => {
@@ -188,6 +262,7 @@
                 const r = await apiFetch('/api/wissen?q=' + encodeURIComponent(q));
                 const hits = r.ok ? await r.json() : [];
                 if (seq !== loadSeq) return;  // eine neuere Suche ist schon unterwegs
+                HITS = hits;
                 render(hits, Number(r.headers.get('X-Total-Count')) || hits.length);
             } catch (e) {
                 if (seq === loadSeq) render([], 0);

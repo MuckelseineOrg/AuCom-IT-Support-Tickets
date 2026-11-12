@@ -2188,6 +2188,42 @@ def api_archive_tickets():
     return jsonify(grouped)
 
 
+# The archive is written by the sweep only. These two are the maintenance
+# path for administrators: correct a wrong solution, or remove a ticket that
+# must not be kept (e.g. a password noted in it).
+
+@app.route('/api/archiv/tickets/<ticket_id>', methods=['PATCH'])
+@admin_required
+def api_archive_update(ticket_id):
+    """Corrects the solution text of an archived ticket."""
+    data = request.get_json(silent=True)
+    loesung = data.get('loesung') if isinstance(data, dict) else None
+    if not isinstance(loesung, str) or len(loesung.strip()) > MAX_LOESUNG_LEN:
+        return jsonify({"error": f"Lösung muss Text sein (max. {MAX_LOESUNG_LEN} Zeichen)."}), 400
+    loesung = loesung.strip()
+    old = next((t for t in db.get_archive_tickets()
+                if str(t.get('id')) == ticket_id), None)
+    if old is None:
+        return jsonify({"error": "Archiveintrag nicht gefunden"}), 404
+    if old.get('status') == "Erledigt" and not loesung:
+        return jsonify({"error": "Für den Status Erledigt ist ein Lösungstext erforderlich."}), 400
+    ticket = db.update_archive_ticket(ticket_id, {"loesung": loesung})
+    audit("Archiveintrag geändert",
+          f"{ticket_summary(ticket)}: Lösung aktualisiert", ticket_id)
+    return jsonify(ticket)
+
+
+@app.route('/api/archiv/tickets/<ticket_id>', methods=['DELETE'])
+@admin_required
+def api_archive_delete(ticket_id):
+    """Removes an archived ticket and its images for good."""
+    deleted = db.delete_archive_ticket(ticket_id)
+    if deleted is None:
+        return jsonify({"error": "Archiveintrag nicht gefunden"}), 404
+    audit("Archiveintrag gelöscht", ticket_summary(deleted), ticket_id)
+    return '', 204
+
+
 @app.route('/api/archiv/bilder/<att_id>')
 @team_required
 def api_archive_image(att_id):

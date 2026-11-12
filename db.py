@@ -473,6 +473,37 @@ def get_archive_tickets():
     return [json.loads(r[0]) for r in rows]
 
 
+def update_archive_ticket(ticket_id, changes):
+    """Merge `changes` into one archived ticket. Returns the updated ticket,
+    None if the id is unknown."""
+    with archive_engine().begin() as conn:
+        row = conn.execute(select(archive_tickets_t.c.data)
+                           .where(archive_tickets_t.c.id == ticket_id)).first()
+        if row is None:
+            return None
+        ticket = json.loads(row[0])
+        ticket.update(changes)
+        conn.execute(update(archive_tickets_t)
+                     .where(archive_tickets_t.c.id == ticket_id)
+                     .values(data=_dumps(ticket)))
+    return ticket
+
+
+def delete_archive_ticket(ticket_id):
+    """Remove one archived ticket together with its attachments. Returns the
+    removed ticket, None if the id is unknown."""
+    with archive_engine().begin() as conn:
+        row = conn.execute(select(archive_tickets_t.c.data)
+                           .where(archive_tickets_t.c.id == ticket_id)).first()
+        if row is None:
+            return None
+        conn.execute(delete(archive_attachments_t)
+                     .where(archive_attachments_t.c.ticket_id == ticket_id))
+        conn.execute(delete(archive_tickets_t)
+                     .where(archive_tickets_t.c.id == ticket_id))
+    return json.loads(row[0])
+
+
 def get_archive_attachment(att_id):
     with archive_engine().connect() as conn:
         row = conn.execute(select(archive_attachments_t)

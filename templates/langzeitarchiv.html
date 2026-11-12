@@ -72,7 +72,7 @@
             <p>Automatisch ausgelagerte Tickets (90 Tage nach Lösung) – nur lesend.</p>
             <a href="/archiv" class="btn-nav">← Zurück zu „Nicht lösbar"</a>
         </header>
-        <input class="search" id="search" placeholder="Suche nach Nr., Betreff, Melder, Text…"
+        <input class="search" id="search" placeholder="Suche nach Nr., Betreff, Melder, Text, Lösung…"
                oninput="renderList()">
         <div id="list"><div class="empty">Lade…</div></div>
     </div>
@@ -84,7 +84,9 @@
     <footer class="app-version">Version {{ app_version }}</footer>
     <script src="/static/js/common.js"></script>
     <script>
+        const IS_ADMIN = {{ is_admin|tojson }};
         let grouped = {};
+        let current = null;   // Ticket im geöffneten Dialog
 
         function escapeHtml(s) {
             return String(s == null ? '' : s)
@@ -103,7 +105,7 @@
 
         function matches(t, q) {
             if (!q) return true;
-            const hay = [t.nr, t.fehler, t.nutzer, t.nachricht, t.status]
+            const hay = [t.nr, t.fehler, t.nutzer, t.nachricht, t.loesung, t.status]
                 .map(x => String(x == null ? '' : x).toLowerCase()).join(' ');
             return hay.includes(q);
         }
@@ -150,6 +152,7 @@
         }
 
         function openDetail(t) {
+            current = t;
             const steps = (t.schritte || []).map(s =>
                 `<div class="step">${s.done ? '☑' : '☐'} ${escapeHtml(s.text || '')}</div>`).join('');
             const comments = (t.kommentare || []).map(c => `
@@ -165,9 +168,25 @@
                 <h3>Nachricht</h3>
                 <div class="msg">${escapeHtml(t.nachricht || '')}</div>
                 ${thumbs(t.bilder)}
+                ${t.loesung ? `<h3>Lösung</h3><div class="msg">${escapeHtml(t.loesung)}</div>` : ''}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}
-                ${comments ? `<h3>Kommentare</h3>${comments}` : ''}`;
+                ${comments ? `<h3>Kommentare</h3>${comments}` : ''}
+                ${IS_ADMIN ? '<h3>Verwaltung</h3><button class="btn-nav" style="margin-top:0;cursor:pointer;font-family:inherit;" onclick="deleteEntry()">Eintrag löschen</button>' : ''}`;
             document.getElementById('overlay').classList.add('open');
+        }
+
+        // Nur Admins: entfernt das Ticket samt Bildern endgültig aus dem Archiv.
+        async function deleteEntry() {
+            if (!confirm('Archiveintrag samt Bildern endgültig löschen? Das lässt sich nicht rückgängig machen.')) return;
+            try {
+                const r = await apiFetch('/api/archiv/tickets/' + encodeURIComponent(current.id), { method: 'DELETE' });
+                if (!r.ok) { alert('Löschen fehlgeschlagen.'); return; }
+            } catch (e) {
+                alert('Löschen fehlgeschlagen. ' + e.message);
+                return;
+            }
+            closeDetail();
+            load();
         }
 
         function closeDetail() {

@@ -693,9 +693,12 @@
                                  background: #fdf1e9; }
         .comment-ro-box.intern { border-left: 4px solid #cfcac3;
                                  background: #f5f4f2; }
+        .comment-ro-box.melder { border-left: 4px solid var(--aucom-grey);
+                                 background: #ebe8e4; }
         .comment-meta.top { margin-top: 0; margin-bottom: 4px; }
         .cbadge { background: var(--aucom-orange); color: var(--white);
                   border-radius: 3px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
+        .cbadge.mel { background: var(--aucom-grey); }
         .cbadge.int { background: #cfcac3; color: var(--aucom-grey); font-weight: 400; }
         .ext-toggle { font-size: 12px; color: var(--aucom-grey); cursor: pointer; }
         .c-send { background: var(--aucom-orange); color: var(--white); border: none;
@@ -1935,12 +1938,12 @@
             }
             const boxes = modalState.kommentare.map(c => {
                 const idE = escapeHtml(c.id);
-                const badge = c.melder ? '<span class="cbadge">Vom Melder</span>'
+                const badge = c.melder ? '<span class="cbadge mel">Vom Melder</span>'
                             : c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
                                        : '<span class="cbadge int">🔒 intern</span>';
                 if (c.zeit) {  // gespeichert -> unveraenderlich (kein Edit/Loeschen)
                     const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
-                    const cls = c.extern ? 'comment-ro-box extern' : 'comment-ro-box intern';
+                    const cls = 'comment-ro-box ' + (c.melder ? 'melder' : c.extern ? 'extern' : 'intern');
                     return `<div class="comment-box ${cls}">
                         <div class="comment-meta top"><span>${badge}</span><span>${stamp}</span></div>
                         <div class="comment-ro">${escapeHtml(c.text)}</div>

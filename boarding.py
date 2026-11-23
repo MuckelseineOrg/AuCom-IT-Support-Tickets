@@ -10,9 +10,9 @@ import db
 import auth
 import notify
 from core import app, _data_lock
-from auth import (admin_required, audit, current_user, login_required,
+from auth import (admin_required, audit, current_user, hr_or, login_required,
                   reporter_name, team_required, _upn_titlecase,
-                  user_can_onboard, user_is_admin)
+                  user_can_onboard, user_in_team, user_is_admin, user_is_hr)
 from tickets import UNASSIGNED, _valid_date
 
 
@@ -483,25 +483,26 @@ def _valid_offboarding_case(name, austrittsdatum):
 
 
 @app.route('/offboarding')
-@team_required
+@hr_or(team_required)
 def offboarding_overview():
-    """Team overview of offboarding cases."""
+    """Overview of offboarding cases (Personalabteilung/Team/Admin)."""
     return render_template('offboarding.html',
                            status_list=OFFBOARDING_STATUS,
                            buckets=OFFBOARDING_BUCKETS,
-                           is_admin=user_is_admin(),
+                           show_dashboard=user_in_team(),
+                           can_edit_vorlage=user_is_admin() or user_is_hr(),
                            bearbeiter=auth.ASSIGNEES)
 
 
 @app.route('/offboarding/neu')
-@team_required
+@hr_or(team_required)
 def offboarding_neu():
-    """Form to create a new offboarding case (Team/Admin)."""
+    """Form to create a new offboarding case (Personalabteilung/Team/Admin)."""
     return render_template('offboarding_neu.html')
 
 
 @app.route('/api/offboarding', methods=['POST'])
-@team_required
+@hr_or(team_required)
 def api_offboarding_create():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -519,19 +520,19 @@ def api_offboarding_create():
 
 
 @app.route('/api/offboarding', methods=['GET'])
-@team_required
+@hr_or(team_required)
 def api_offboarding_list():
     return jsonify(db.get_offboardings())
 
 
 @app.route('/api/offboarding/archiv', methods=['GET'])
-@team_required
+@hr_or(team_required)
 def api_offboarding_archive():
     return jsonify(db.get_archive_offboardings())
 
 
 @app.route('/api/offboarding/<offboarding_id>', methods=['PATCH'])
-@team_required
+@hr_or(team_required)
 def api_offboarding_update(offboarding_id):
     """Update case header and/or task details. titel/bucket/arbeitsschritte stay
     fixed (from the snapshot); only erledigt/notiz are taken from the client.
@@ -619,22 +620,22 @@ def _normalize_offboarding_vorlage(tasks):
 
 
 @app.route('/offboarding/vorlage')
-@admin_required
+@hr_or(admin_required)
 def offboarding_vorlage_editor():
-    """Admin editor for the offboarding task template."""
+    """Editor for the offboarding task template (Personalabteilung/Admin)."""
     return render_template('offboarding_vorlage.html',
                            vorlage=get_offboarding_vorlage(),
                            buckets=OFFBOARDING_BUCKETS)
 
 
 @app.route('/api/offboarding/vorlage', methods=['GET'])
-@admin_required
+@hr_or(admin_required)
 def api_offboarding_vorlage_get():
     return jsonify(get_offboarding_vorlage())
 
 
 @app.route('/api/offboarding/vorlage', methods=['PUT'])
-@admin_required
+@hr_or(admin_required)
 def api_offboarding_vorlage_put():
     data = request.get_json(silent=True)
     tasks = data.get("tasks") if isinstance(data, dict) else None

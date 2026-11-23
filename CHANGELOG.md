@@ -6,6 +6,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.5.0] – 2026-11-23
+
+Technische Überarbeitung, Rolle Personalabteilung mit Offboarding-Button auf
+der Startseite, Rückkanal zwischen Melder und IT.
+
 ### Hinzugefügt
 - On-/Offboarding: je Vorgang kann ein **Bearbeiter** zugewiesen werden
   (Dropdown in der Team-Übersicht). Beim Zuweisen entsteht automatisch eine
@@ -41,10 +46,20 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Tägliche Sicherung von `app.db` und `archive.db` nach `DATA_DIR/backups`,
   aufbewahrt werden sieben Tage. Die Wiederherstellung beider Dateien steht
   in `DEPLOY-AZURE.md`.
+- Anleitung zum Einrichten der E-Mail-Benachrichtigung
+  (`docs/email-benachrichtigung-einrichten.md`): Vertrag zwischen App und
+  Flow, Schritte, Test, Fehlersuche und ein Auftrag für eine Claude-Instanz.
 - Pflege der Wissensdatenbank. Im Dialog von `/wissen` lässt sich die Lösung
   korrigieren und ein Ticket wieder öffnen. Einträge im Langzeitarchiv kann
   ein Admin korrigieren und samt Bildern löschen (`PATCH` und `DELETE
   /api/archiv/tickets/<id>`), beides steht im Protokoll.
+- Neue Rolle **Personalabteilung** (App-Setting `HR_USERS`, UPN-Liste). Sie
+  darf Offboarding-Fälle anlegen, ansehen und bearbeiten, das
+  Offboarding-Archiv einsehen und die Aufgaben-Vorlage ändern. Rollen
+  addieren sich. Ein Konto kann in mehreren Listen stehen, zum Beispiel
+  Personalabteilung und Abteilungsleiter.
+- Startseite mit dem Button „Offboarding" für Personalabteilung, Team und
+  Admin.
 
 ### Geändert
 - Nüchterneres, professionelleres UI: dekorative Emojis/Icons aus Überschriften,
@@ -113,6 +128,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Der automatische Betreff ist die erste Zeile der Nachricht, gekürzt auf 60
   Zeichen. Eine reine Grußzeile wird übersprungen. Ein leerer Betreff wird
   abgelehnt.
+- Den Button „Onboarding" auf der Startseite sehen nur noch Abteilungsleiter
+  und Admins. Das Team erreicht Onboarding weiter über das Dashboard, an den
+  Rechten ändert sich nichts.
+- Kommentarfarben nach Herkunft, gleich auf allen Seiten (Dashboard, Meine
+  Tickets, Langzeitarchiv, Wissensdatenbank): Melder dunkelgrau, für den
+  Melder sichtbare Antworten von Team und Admin orange, interne Kommentare
+  hellgrau.
 
 ### Entfernt
 - `TODO.md` und `HANDOVER.md` aus den Code-Branches. Beide liegen nur noch

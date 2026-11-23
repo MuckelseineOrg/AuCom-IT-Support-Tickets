@@ -57,6 +57,8 @@
                            padding: 10px 12px; font-size: 14px; white-space: pre-wrap; }
         .dialog .comment { border-left: 3px solid #cfcac3; padding: 6px 10px;
                            margin-bottom: 8px; font-size: 14px; white-space: pre-wrap; }
+        .dialog .comment.extern { border-left-color: var(--aucom-orange); background: #fdf1e9; }
+        .dialog .comment.melder { border-left-color: var(--aucom-grey); background: #ebe8e4; }
         .dialog .comment .meta { margin-top: 4px; }
         .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
         .att-thumbs img { width: 72px; height: 72px; object-fit: cover;
@@ -177,7 +179,7 @@
             const steps = (t.schritte || []).map(s =>
                 `<div class="step">${s.done ? '☑' : '☐'} ${escapeHtml(s.text || '')}</div>`).join('');
             const comments = (t.kommentare || []).map(c => `
-                <div class="comment">${escapeHtml(c.text || '')}${thumbs(c.bilder, t.archiviert)}
+                <div class="comment ${c.melder ? 'melder' : c.extern ? 'extern' : ''}">${escapeHtml(c.text || '')}${thumbs(c.bilder, t.archiviert)}
                     <div class="meta">${escapeHtml(c.autor || '')}${c.zeit ? ' · ' + escapeHtml(fmtStamp(c.zeit)) : ''}</div>
                 </div>`).join('');
             document.getElementById('dialog').innerHTML = `

@@ -15,9 +15,13 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     (`notify_boarding_assigned` in `notify.py`, aufgerufen in `boarding.py`).
     Beim Anlegen geht nichts raus. Neue Tickets schicken schon eine Karte in
     den IT-Kanal (`notify_teams`, `TEAMS_WEBHOOK_URL`).
+  - Versandweg: Die Teams-Nachrichten der App laufen über einen Workflow mit
+    dem Trigger „Beim Empfang einer Teams-Webhookanforderung", eingerichtet
+    unter Moritz' Benutzer (kein HTTP-Trigger). Änderungen am Flow macht
+    deshalb Moritz.
   - Offen zu klären: Karte in denselben IT-Kanal mit @Mention aller Konten aus
-    `TEAM_USERS`, oder persönliche Nachricht an jedes Mitglied (bräuchte einen
-    eigenen Flow)? Wer zählt zum „IT-Team" (`TEAM_USERS`, dazu
+    `TEAM_USERS` (geht mit dem bestehenden Flow), oder persönliche Nachricht
+    an jedes Mitglied (Flow müsste je Empfänger in einen Chat posten)? Wer zählt zum „IT-Team" (`TEAM_USERS`, dazu
     `ADMIN_USERS`)? Auch beim Offboarding, das die Personalabteilung anlegt?
   - [ ] Entscheidung Moritz zu den offenen Punkten.
   - [ ] Umsetzung in `notify.py`/`boarding.py` mit Tests.

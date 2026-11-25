@@ -32,9 +32,9 @@
         <div id="list"><div class="empty">Lade…</div></div>
     </div>
 
-    <div class="overlay" id="overlay" onclick="if (event.target === this) closeDetail()">
+    <dialog class="overlay" id="overlay">
         <div class="dialog" id="dialog"></div>
-    </div>
+    </dialog>
 
     <script>
 
@@ -125,14 +125,14 @@
                 ${loesung}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}
                 ${comments ? `<h3>Kommentare</h3>${comments}` : ''}`;
-            document.getElementById('overlay').classList.add('open');
+            openDialog('overlay');
         }
 
         function closeDetail() {
             const el = document.getElementById('loesungEdit');
             if (el && current && el.value.trim() !== (current.loesung || '')
                 && !confirm('Änderung an der Lösung verwerfen?')) return;
-            document.getElementById('overlay').classList.remove('open');
+            closeDialog('overlay');
             document.getElementById('dialog').textContent = '';
             current = null;
         }
@@ -178,9 +178,7 @@
             load();
         }
 
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closeDetail();
-        });
+        initDialog('overlay', closeDetail);
 
         let loadSeq = 0;
         async function load() {

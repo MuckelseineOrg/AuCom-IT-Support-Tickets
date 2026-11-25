@@ -28,4 +28,12 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* Native <dialog> as full-screen overlay (see openDialog in common.js): the
+   page CSS positions, pads and dims it, this resets the browser defaults. */
+dialog.overlay, dialog.modal-overlay { width: auto; height: auto; max-width: none;
+    max-height: none; margin: 0; border: 0; color: inherit; }
+dialog.overlay[open], dialog.modal-overlay[open] { display: flex; }
+dialog::backdrop { background: transparent; }
+dialog:focus { outline: none; }
+
 .btn:hover { opacity: 0.9; }

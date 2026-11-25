@@ -23,7 +23,7 @@
         <div id="list"><div class="empty">Lade…</div></div>
     </div>
 
-    <div class="modal-overlay" id="modal">
+    <dialog class="modal-overlay" id="modal">
         <div class="modal">
             <div class="modal-head">
                 <h2 id="modalTitle"></h2>
@@ -31,7 +31,7 @@
             </div>
             <div class="modal-body" id="modalBody"></div>
         </div>
-    </div>
+    </dialog>
 
     <script>
         const FORM = {{ form|tojson }};
@@ -111,9 +111,10 @@
             const zuweisung = `<div class="answer"><div class="lbl">Bearbeiter</div><div class="val">${escapeHtml(o.bearbeiter || 'Nicht zugewiesen')}${o.zuweisung_info ? '\n' + escapeHtml(o.zuweisung_info) : ''}</div></div>`;
             document.getElementById('modalBody').innerHTML =
                 `<div class="answer"><div class="lbl">Status</div><div class="val">${escapeHtml(o.status)}</div></div>` + zuweisung + body;
-            document.getElementById('modal').classList.add('open');
+            openDialog('modal');
         }
-        function closeModal() { document.getElementById('modal').classList.remove('open'); }
+        function closeModal() { closeDialog('modal'); }
+        initDialog('modal', closeModal);
 
         async function changeStatus(id, status) {
             try {

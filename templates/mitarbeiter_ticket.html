@@ -201,13 +201,13 @@
                           maxlength="{{ limits.nachricht }}"></textarea>
             </div>
             <div class="form-group">
-                <label>Screenshots (optional, max. {{ limits.bilder_meldung }} Bilder à {{ limits.bild_mb }} MB)</label>
+                <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB)</label>
                 <button type="button" class="btn-secondary" style="width:100%;"
                         onclick="document.getElementById('bilder').click()">
-                    📎 Bild auswählen – oder Screenshot mit Strg+V einfügen
+                    📎 Bild oder PDF auswählen – oder Screenshot mit Strg+V einfügen
                 </button>
                 <input type="file" id="bilder" multiple style="display:none;"
-                       accept="image/png,image/jpeg,image/webp,image/gif"
+                       accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
                        onchange="addFiles(this.files); this.value='';">
                 <div id="bildListe" class="att-thumbs"></div>
             </div>
@@ -248,9 +248,9 @@
 
         function addFiles(list) {
             for (const file of list) {
-                if (!file.type.startsWith('image/')) continue;
-                if (pendingImages.length >= {{ limits.bilder_meldung }}) { showError('Maximal {{ limits.bilder_meldung }} Bilder.'); return; }
-                if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { showError('Bild zu groß (max. {{ limits.bild_mb }} MB).'); return; }
+                if (!file.type.startsWith('image/') && file.type !== 'application/pdf') continue;
+                if (pendingImages.length >= {{ limits.bilder_meldung }}) { showError('Maximal {{ limits.bilder_meldung }} Dateien.'); return; }
+                if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { showError('Datei zu groß (max. {{ limits.bild_mb }} MB).'); return; }
                 pendingImages.push(file);
             }
             renderImageList();
@@ -268,12 +268,17 @@
                 const wrap = document.createElement('span');
                 wrap.className = 'att-thumb';
                 const img = document.createElement('img');
-                img.src = URL.createObjectURL(file);
-                img.onload = () => URL.revokeObjectURL(img.src);
+                if (file.type === 'application/pdf') {
+                    img.src = '/static/img/pdf.svg';
+                    img.title = file.name;
+                } else {
+                    img.src = URL.createObjectURL(file);
+                    img.onload = () => URL.revokeObjectURL(img.src);
+                }
                 const del = document.createElement('button');
                 del.type = 'button';
                 del.textContent = '×';
-                del.title = 'Bild entfernen';
+                del.title = 'Datei entfernen';
                 del.onclick = () => removePending(idx);
                 wrap.appendChild(img);
                 wrap.appendChild(del);

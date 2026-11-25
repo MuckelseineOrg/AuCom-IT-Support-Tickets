@@ -242,7 +242,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
             ticket["bilder"].append(att["id"])
         tickets.append(ticket)
         db.save_tickets(tickets, insert_attachments=attachments)
-    suffix = f" ({len(attachments)} Bild(er))" if attachments else ""
+    suffix = f" ({len(attachments)} Anhang/Anhänge)" if attachments else ""
     audit("Ticket erstellt", ticket_summary(ticket) + suffix, ticket["id"])
     notify.notify_teams(ticket)
     return ticket
@@ -424,14 +424,19 @@ def _sniff_image(data):
     return None
 
 
-def _read_image_upload(file_storage):
-    """Validates one uploaded image. Returns (att, None) with att containing
-    filename/mime/size/data, or (None, error_message)."""
+def _read_image_upload(file_storage, allow_pdf=False):
+    """Validates one uploaded image (or PDF if allow_pdf - report form only).
+    Returns (att, None) with att containing filename/mime/size/data, or
+    (None, error_message)."""
     data = file_storage.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
-        return None, f"Bild zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
+        return None, f"Datei zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
     mime = _sniff_image(data)
+    if mime is None and allow_pdf and data[:5] == b"%PDF-":
+        mime = "application/pdf"
     if mime is None:
+        if allow_pdf:
+            return None, "Nur Bilder (PNG, JPEG, WebP, GIF) und PDF sind erlaubt."
         return None, "Nur Bilder (PNG, JPEG, WebP, GIF) sind erlaubt."
     filename = secure_filename(file_storage.filename or "") or "bild"
     return {"filename": filename[:200], "mime": mime,
@@ -469,10 +474,10 @@ def api_mitarbeiter_create_ticket():
         payload = request.form.to_dict()
         files = [f for f in request.files.getlist('bilder') if f and f.filename]
         if len(files) > MAX_IMAGES_PER_REPORT:
-            return jsonify({"error": f"Zu viele Bilder "
+            return jsonify({"error": f"Zu viele Anhänge "
                                      f"(max. {MAX_IMAGES_PER_REPORT})."}), 400
         for f in files:
-            img, img_err = _read_image_upload(f)
+            img, img_err = _read_image_upload(f, allow_pdf=True)
             if img_err:
                 return jsonify({"error": img_err}), 400
             images.append(img)

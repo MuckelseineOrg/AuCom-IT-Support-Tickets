@@ -152,7 +152,7 @@
             if (!ids || !ids.length) return '';
             const base = archived ? '/api/archiv/bilder/' : '/api/bilder/';
             return `<div class="att-thumbs">` + ids.map(id =>
-                `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy"
+                `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
                       onclick="window.open('${base}${escapeHtml(id)}', '_blank')">`
             ).join('') + `</div>`;
         }

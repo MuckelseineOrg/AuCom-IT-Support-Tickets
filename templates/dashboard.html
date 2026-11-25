@@ -1922,7 +1922,7 @@
                          onclick="removeCommentImage('${escapeHtml(commentId)}','${escapeHtml(attId)}')">×</button>`;
             const items = ids.map(attId => `
                 <span class="att-thumb">
-                    <img src="/api/bilder/${escapeHtml(attId)}" alt="Anhang" loading="lazy"
+                    <img src="/api/bilder/${escapeHtml(attId)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
                          onclick="window.open('/api/bilder/${escapeHtml(attId)}', '_blank')">
                     ${del(attId)}
                 </span>`).join('');

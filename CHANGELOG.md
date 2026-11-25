@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Hinzugefügt
+- Meldeformular: Neben Screenshots lassen sich jetzt auch **PDF-Dateien**
+  anhängen (gleiche Grenzen: max. 5 Dateien à 5 MB, Prüfung per Magic Bytes).
+  In Dashboard, „Meine Tickets", Archiv und Wissensdatenbank erscheint ein
+  PDF als Symbol, ein Klick öffnet die Datei. Kommentar-Uploads bleiben auf
+  Bilder beschränkt.
+
 ## [1.5.0] – 2026-11-23
 
 Technische Überarbeitung, Rolle Personalabteilung mit Offboarding-Button auf

@@ -18,7 +18,8 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   über die **Entra-Identität** (kein Passwort); der Melder-Name ist fest, ein
   optionales Feld **„Ansprechpartner"** dient als Rückfrage-Kontakt.
 - **Screenshots** an Kommentaren und Meldungen (Einfügen per Strg+V oder
-  Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB).
+  Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB). Beim Melden sind zusätzlich
+  **PDF-Dateien** erlaubt.
 - **Langzeitarchiv** (`/langzeitarchiv`): Gelöste Tickets werden 90 Tage
   nach Lösung automatisch samt Bildern in eine separate `archive.db`
   ausgelagert und bleiben dort durchsuchbar. Admins können dort die Lösung

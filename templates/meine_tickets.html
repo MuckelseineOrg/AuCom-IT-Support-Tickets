@@ -81,7 +81,7 @@
         function fmtStamp(iso){ if(!iso) return ''; const d=new Date(iso);
             return isNaN(d)?'':d.toLocaleDateString('de-DE')+' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});}
         function thumbs(ids){ if(!ids||!ids.length) return '';
-            return '<div class="att-thumbs">'+ids.map(id=>`<img src="/api/meine/bilder/${escapeHtml(id)}" loading="lazy" onclick="window.open('/api/meine/bilder/${escapeHtml(id)}','_blank')">`).join('')+'</div>';}
+            return '<div class="att-thumbs">'+ids.map(id=>`<img src="/api/meine/bilder/${escapeHtml(id)}" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'" onclick="window.open('/api/meine/bilder/${escapeHtml(id)}','_blank')">`).join('')+'</div>';}
         function render(){
             const box=document.getElementById('list'); box.textContent='';
             if(!TICKETS.length){ box.innerHTML='<div class="empty">Noch keine eigenen Tickets.</div>'; return; }

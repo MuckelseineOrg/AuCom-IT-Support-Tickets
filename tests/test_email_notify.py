@@ -124,3 +124,48 @@ def test_melder_kommentar_mail_geht_an_die_bearbeiter(monkeypatch):
     assert sent[0]["empfaenger"] == ["moritz@aucom.com"]
     assert "Melder" in sent[0]["betreff"]
     assert sent[0]["ticket"]["link"] == "http://support.test/dashboard"
+
+
+# --- Melder wird bei Zuweisung und Erledigt per Mail informiert ---
+
+def test_erledigt_und_zuweisung_benachrichtigen_auch_den_melder(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    t = _create(client)
+    client.patch(f"/api/tickets/{t['id']}", json={"bearbeiter": "Moritz"})
+    assert "melder_zuweisung" in calls
+    client.patch(f"/api/tickets/{t['id']}",
+                 json={"status": "Erledigt", "loesung": "fertig"})
+    assert "melder_erledigt" in calls
+
+
+def test_mitbearbeiter_benachrichtigt_den_melder_nicht(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    t = _create(client)
+    client.patch(f"/api/tickets/{t['id']}", json={"mitbearbeiter": ["Alex"]})
+    assert "melder_zuweisung" not in calls
+
+
+def test_melder_erledigt_mail_geht_an_den_melder_mit_loesung(monkeypatch):
+    sent = _capture_mails(monkeypatch)
+    ticket = {"nr": 7, "fehler": "Drucker", "nutzer": "Eva Beispiel",
+              "nutzer_upn": "eva.beispiel@aucom.com", "status": "Erledigt",
+              "bearbeiter": "Moritz", "loesung": "Treiber neu installiert"}
+    with core.app.test_request_context(base_url="http://support.test"):
+        notify.notify_email(ticket, "melder_erledigt")
+    assert sent[0]["empfaenger"] == ["eva.beispiel@aucom.com"]
+    assert sent[0]["ticket"]["loesung"] == "Treiber neu installiert"
+    assert sent[0]["ticket"]["link"] == "http://support.test/meine"
+
+
+def test_melder_zuweisung_mail_ohne_loesung_und_ohne_konto_keine_mail(monkeypatch):
+    sent = _capture_mails(monkeypatch)
+    ticket = {"nr": 7, "fehler": "Drucker", "nutzer_upn": "eva@aucom.com",
+              "bearbeiter": "Moritz", "loesung": "Entwurf"}
+    with core.app.test_request_context(base_url="http://support.test"):
+        notify.notify_email(ticket, "melder_zuweisung")
+        notify.notify_email({"nr": 8, "fehler": "X"}, "melder_zuweisung")
+    assert len(sent) == 1
+    assert sent[0]["empfaenger"] == ["eva@aucom.com"]
+    assert "loesung" not in sent[0]["ticket"]

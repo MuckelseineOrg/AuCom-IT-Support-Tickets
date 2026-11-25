@@ -19,9 +19,12 @@ Stand: 12.11.2026, App-Version 1.4.1 mit der technischen Überarbeitung
 | `erledigt` | Ein Ticket wechselt auf „Erledigt" | wie oben | `[Support #7] Ticket erledigt: Drucker offline` |
 | `melder_kommentar` | Der Melder schreibt unter „Meine Tickets" einen Kommentar | wie oben | `[Support #7] Neue Rückmeldung vom Melder: Drucker offline` |
 | `antwort` | Die IT schreibt einen Kommentar mit Haken „für Melder sichtbar" | nur das Konto des Melders | `[Support #7] Neue Antwort der IT: Drucker offline` |
+| `melder_zuweisung` | Ein Ticket bekommt einen (neuen) Haupt-Bearbeiter | nur das Konto des Melders | `[Support #7] Ihr Ticket wird bearbeitet: Drucker offline` |
+| `melder_erledigt` | Ein Ticket wechselt auf „Erledigt" | nur das Konto des Melders | `[Support #7] Ihr Ticket ist erledigt: Drucker offline` |
 | `zuweisung` | Ein Onboarding oder Offboarding bekommt einen Bearbeiter | der Bearbeiter, dazu der Team-Verteiler | `[Onboarding #3] Zugewiesen: Max Muster` |
 
-Der Link in der Mail führt bei `antwort` auf „Meine Tickets", bei On- und
+Der Link in der Mail führt bei `antwort`, `melder_zuweisung` und
+`melder_erledigt` auf „Meine Tickets", bei On- und
 Offboarding auf deren Übersicht, sonst auf das Dashboard.
 
 Drei Dinge sind gut zu wissen:
@@ -58,7 +61,7 @@ Felder:
 |---|---|---|
 | `empfaenger` | Liste von Texten | E-Mail-Adressen, mindestens eine |
 | `betreff` | Text | fertiger Betreff der Mail |
-| `anlass` | Text | `zuweisung`, `erledigt`, `melder_kommentar` oder `antwort` |
+| `anlass` | Text | `zuweisung`, `erledigt`, `melder_kommentar`, `antwort`, `melder_zuweisung` oder `melder_erledigt` |
 | `ticket.nr` | Zahl oder `null` | laufende Nummer |
 | `ticket.betreff` | Text | Betreff des Tickets |
 | `ticket.melder` | Text | Anzeigename des Melders |
@@ -66,8 +69,10 @@ Felder:
 | `ticket.bearbeiter` | Text | Name des Bearbeiters, kann leer sein |
 | `ticket.mitbearbeiter` | Liste von Texten | weitere Bearbeiter, kann leer sein |
 | `ticket.link` | Text | Adresse der passenden Seite in der App |
+| `ticket.loesung` | Text | nur bei `melder_erledigt`: Lösungstext des Tickets |
 
-Kommentartext, Lösung und Bilder stehen nicht im Payload. Wer die Mail
+Kommentartext und Bilder stehen nicht im Payload, die Lösung nur bei
+`melder_erledigt`. Wer die Mail
 bekommt, liest den Inhalt in der App.
 
 Beispiel `zuweisung`:
@@ -215,10 +220,14 @@ Kurz halten, der Inhalt steht in der App.
   wartet auf Antwort. Öffnen: {ticket.link}"
 - `antwort`: „Die IT hat auf Ihr Ticket geantwortet. Antwort lesen und bei
   Bedarf zurückschreiben: {ticket.link}"
+- `melder_zuweisung`: „Ihr Ticket wird jetzt von {ticket.bearbeiter}
+  bearbeitet. Status und Rückmeldungen: {ticket.link}"
+- `melder_erledigt`: „Ihr Ticket ist erledigt. Lösung: {ticket.loesung}
+  Falls das Problem weiter besteht, schreiben Sie bitte unter: {ticket.link}"
 - alles andere: „Es gibt eine Änderung an diesem Vorgang: {ticket.link}"
 
-Die Mail an den Melder (`antwort`) geht an Kolleginnen und Kollegen außerhalb
-der IT. Sie soll deshalb ohne interne Begriffe auskommen und in der Sie-Form
+Die Mails an den Melder (`antwort`, `melder_zuweisung`, `melder_erledigt`)
+gehen an Kolleginnen und Kollegen außerhalb der IT. Sie sollen deshalb ohne interne Begriffe auskommen und in der Sie-Form
 stehen, wie die Seite „Meine Tickets".
 
 ## Fehlersuche

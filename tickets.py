@@ -885,7 +885,8 @@ def update_ticket(ticket_id):
         # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb
         # des Locks): neue Zuweisung (Primaer geaendert oder Mitbearbeiter dazu)
         # bzw. Wechsel auf "Erledigt".
-        assigned = ((bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter)
+        primary_assigned = bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter
+        assigned = (primary_assigned
                     or bool(set(ticket.get('mitbearbeiter') or []) - set(old_mit)))
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
 
@@ -896,8 +897,11 @@ def update_ticket(ticket_id):
               f"{ticket_summary(ticket)}: {', '.join(changes)}", ticket_id)
     if resolved:
         notify.notify_email(ticket, "erledigt")
+        notify.notify_email(ticket, "melder_erledigt")
     if assigned:
         notify.notify_email(ticket, "zuweisung")
+    if primary_assigned:
+        notify.notify_email(ticket, "melder_zuweisung")
     if replied:
         notify.notify_email(ticket, "antwort")
     return jsonify(ticket)

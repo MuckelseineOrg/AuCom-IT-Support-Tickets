@@ -157,10 +157,12 @@ Graph/SMTP-Credential in der App):
 Ohne `EMAIL_WEBHOOK_URL` ist die Funktion aus; der Teams-Webhook bleibt davon
 unberührt.
 
-Das Feld `anlass` hat vier Werte. `zuweisung`, `erledigt` und
+Das Feld `anlass` hat sechs Werte. `zuweisung`, `erledigt` und
 `melder_kommentar` (der Melder hat unter „Meine Tickets" geschrieben) gehen an
-die Bearbeiter. `antwort` (die IT hat für den Melder sichtbar kommentiert) geht
-an das Konto des Melders, `ticket.link` zeigt dann auf „Meine Tickets". Der
+die Bearbeiter. `antwort` (die IT hat für den Melder sichtbar kommentiert),
+`melder_zuweisung` (neuer Haupt-Bearbeiter) und `melder_erledigt` (Ticket
+erledigt, mit `ticket.loesung`) gehen an das Konto des Melders, `ticket.link`
+zeigt dann auf „Meine Tickets". Der
 Flow muss also an beliebige Konten im Tenant senden dürfen. Der Kommentartext
 steht nicht im Payload. Tickets ohne gespeichertes Melder-Konto (vom Team
 erfasst oder vor der Umstellung auf Konten gemeldet) lösen keine Mail an den

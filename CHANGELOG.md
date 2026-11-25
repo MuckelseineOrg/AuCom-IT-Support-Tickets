@@ -12,6 +12,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   In Dashboard, „Meine Tickets", Archiv und Wissensdatenbank erscheint ein
   PDF als Symbol, ein Klick öffnet die Datei. Kommentar-Uploads bleiben auf
   Bilder beschränkt.
+- E-Mail an den Melder, wenn sein Ticket einen Bearbeiter bekommt
+  (`anlass` `melder_zuweisung`) und wenn es erledigt ist (`anlass`
+  `melder_erledigt`, mit Lösungstext). Geht wie die Antwort der IT an das
+  Konto des Melders, Link auf „Meine Tickets". Der Power-Automate-Flow muss
+  die beiden neuen Werte kennen.
 
 ### Geändert
 - „Meine Tickets" ordnet Tickets nur noch über das angemeldete Konto (UPN)

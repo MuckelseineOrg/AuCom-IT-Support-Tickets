@@ -253,6 +253,22 @@ def notify_email(ticket, anlass):
               _email_payload(ticket, anlass, empfaenger, _base_url()))
 
 
+def notify_boarding_new(art, entry, person, link_path):
+    """Teams-Karte in den IT-Kanal bei neuem On-/Offboarding; getaggt wird das
+    ganze IT-Team (Bearbeiterliste aus TEAM_USERS + ADMIN_USERS, soweit die
+    UPN bekannt ist). Fire-and-forget, no-op ohne TEAMS_WEBHOOK_URL."""
+    if not TEAMS_WEBHOOK_URL:
+        return
+    nr = entry.get('nr')
+    _send(TEAMS_WEBHOOK_URL, _card_payload(
+        f"Neues {art} #{nr}" if isinstance(nr, int) else f"Neues {art}",
+        [{"title": "Person", "value": person},
+         {"title": "Von", "value": entry.get('eingereicht_von')
+                                   or entry.get('erstellt_von') or ''}],
+        {'mitbearbeiter': list(auth.ASSIGNEES)}, ": neuer Vorgang zum Übernehmen.",
+        link=_link(_base_url(), link_path), link_title="Öffnen"))
+
+
 def notify_boarding_assigned(art, entry, person, link_path):
     """Teams-Karte + E-Mail bei Zuweisung eines On-/Offboarding-Vorgangs
     (fire-and-forget wie bei Tickets). art: 'Onboarding' | 'Offboarding';

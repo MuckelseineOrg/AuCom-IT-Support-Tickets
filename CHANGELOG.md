@@ -17,6 +17,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   `melder_erledigt`, mit Lösungstext). Geht wie die Antwort der IT an das
   Konto des Melders, Link auf „Meine Tickets". Der Power-Automate-Flow muss
   die beiden neuen Werte kennen.
+- Teams-Karte bei neuem Onboarding und Offboarding im IT-Kanal (gleicher
+  Webhook wie bei Tickets). Getaggt werden alle Konten aus `TEAM_USERS` und
+  `ADMIN_USERS`.
 
 ### Geändert
 - „Meine Tickets" ordnet Tickets nur noch über das angemeldete Konto (UPN)

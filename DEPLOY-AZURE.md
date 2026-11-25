@@ -119,7 +119,9 @@ Es gibt zwei getrennte Teams-Meldungen in jeweils eigenen Kanälen.
 
 ### Ticket-Benachrichtigung
 
-Bei jedem neuen Ticket postet die App eine Karte in einen Teams-Kanal.
+Bei jedem neuen Ticket postet die App eine Karte in einen Teams-Kanal. Neue
+On- und Offboardings gehen in denselben Kanal und taggen alle Konten aus
+`TEAM_USERS` und `ADMIN_USERS`.
 Einmalige Einrichtung:
 
 1. In Teams zum Zielkanal → „…" → **Workflows** → Vorlage

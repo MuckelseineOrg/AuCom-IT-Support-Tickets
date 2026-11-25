@@ -7,6 +7,21 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
+- [ ] **Automatische Nachricht an den Ersteller eines Tickets** *(2026-11-25)*
+  - Wer ein Ticket meldet, soll automatisch per E-Mail oder Teams
+    benachrichtigt werden.
+  - Heute gibt es nur die E-Mail bei einer für den Melder sichtbaren Antwort
+    der IT (`anlass` `antwort` in `notify.py`, über `EMAIL_WEBHOOK_URL`).
+    Teams-Karten gehen nur an den Team-Kanal, nicht an den Melder.
+  - Offen zu klären: bei welchen Anlässen (Eingangsbestätigung beim Melden,
+    Statuswechsel, Erledigt mit Lösung), über welchen Kanal (E-Mail, Teams
+    oder wählbar) und ob der Melder das abschalten kann.
+  - [ ] Einstellungen festlegen (Anlässe, Kanal, App-Settings).
+  - [ ] Power-Automate-Flow anlegen oder erweitern, der die Nachricht an den
+    Melder schickt (Jonathan); E-Mail-Flow muss die neuen `anlass`-Werte
+    kennen.
+  - [ ] Umsetzung in `notify.py`/`tickets.py` mit Tests.
+
 - [ ] **Bug: „Meine Tickets" zeigt fremde Tickets** *(2026-11-25, gemeldet)*
   - Eine Mitarbeiterin hat Test-Tickets angelegt und sieht unter „Meine
     Tickets" neben ihren eigenen auch Tickets anderer Personen.

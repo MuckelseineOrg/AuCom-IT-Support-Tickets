@@ -24,6 +24,8 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   und Meldungen von vor v1.5.0 (ohne gespeichertes Konto) erscheinen dort
   nicht mehr. Fremde Tickets samt Lösung sind für Melder damit nicht mehr
   sichtbar.
+- Abhängigkeiten angehoben: Flask 3.1.3 (vorher 3.0.0), SQLAlchemy 2.1.9
+  (vorher 2.0.36), python-dotenv 1.2.4 (vorher 1.0.0).
 
 ## [1.5.0] – 2026-11-23
 

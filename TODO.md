@@ -93,8 +93,11 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - [ ] **Phase 6, Betrieb:** erledigt sind das tägliche Backup beider
     Datenbanken, die Zeitzone in `provision.ps1` und der Protokoll-Filter auf
     dem Server, dazu die Doku-Angleichung (`TODO.md` und `HANDOVER.md` nur
-    noch auf `roadmap`). Offen ist der Prüfaufruf nach dem Deploy samt Heben
-    der Abhängigkeiten. *(in `main` seit PR #18)*
+    noch auf `roadmap`). Die Abhängigkeiten sind am 25.11. angehoben (Flask
+    3.1.3, SQLAlchemy 2.1.9, python-dotenv 1.2.4, auf `work-in-progress`).
+    Offen ist der Prüfaufruf nach dem Deploy, er hängt an Jonathans
+    Entscheidung zum Prüfpfad ([AUFTRAG-JONATHAN.md](AUFTRAG-JONATHAN.md)).
+    *(in `main` seit PR #18)*
   - Danach folgt die inhaltliche Runde (Begriffe, Statusfarben, Qualität der
     Lösungen).
 
@@ -105,8 +108,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
   - Danach den Stand im [HANDOVER.md](HANDOVER.md) eintragen.
 
-- [ ] **Rolle Personalabteilung (`HR_USERS`)** *(2026-11-12, auf
-  `Ready-to-publish`)*
+- [ ] **Rolle Personalabteilung (`HR_USERS`)** *(2026-11-12, in `main` seit
+  v1.5.0, PR #19)*
   - Zugriff auf Offboarding-Fälle samt Archiv und auf die
     Offboarding-Vorlage. Rollen addieren sich, ein Konto kann in mehreren
     Listen stehen.
@@ -115,7 +118,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - [x] Umsetzung mit Tests (504 Tests grün).
   - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
     (2026-11-12, Merge-Commit `c2169cc`).
-  - [ ] Gesammelt von `Ready-to-publish` nach `main`, wenn Moritz es ansagt.
+  - [x] Gesammelt von `Ready-to-publish` nach `main` (v1.5.0, PR #19,
+    deployt 23.11.).
   - [ ] App-Setting `HR_USERS` im Azure-Portal anlegen (Jonathan).
 
 - [x] **Dialog Melder und IT mit Kennzeichen und Benachrichtigungen**

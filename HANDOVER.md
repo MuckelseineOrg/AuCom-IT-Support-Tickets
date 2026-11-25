@@ -35,6 +35,12 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   `nutzer_upn`, Tickets ohne UPN lösen keine Mail aus. Der Power-Automate-
   Flow muss die beiden Werte noch kennen (Jonathan), die Doku dazu steht in
   `docs/email-benachrichtigung-einrichten.md`. 511 Tests grün.
+- **25.11.: Abhängigkeiten angehoben** (Commit `52f57a9`, nur lokal auf
+  `work-in-progress`): Flask 3.1.3, SQLAlchemy 2.1.9, python-dotenv 1.2.4.
+  511 Tests grün in einer frischen venv (Python 3.14), auch mit
+  `DeprecationWarning` als Fehler. Python 3.12 wie in der Produktion prüft
+  erst `tests.yml` nach dem Push. Die lokale Umgebung braucht
+  `pip install -r requirements.txt`.
 
 Seit dem 12.11.2026 läuft die technische Überarbeitung. Ein Audit von `main`
 (v1.4.1) hat 55 Befunde ergeben, darunter doppelter Code, Logiklücken und

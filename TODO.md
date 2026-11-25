@@ -7,6 +7,17 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
+- [ ] **PDF-Anhänge beim Ticket-Melden** *(2026-11-25, auf `work-in-progress`)*
+  - Im Meldeformular lassen sich neben Screenshots auch PDF-Dateien anhängen
+    (max. 5 Dateien à 5 MB, Prüfung per Magic Bytes). Kommentar-Uploads
+    bleiben auf Bilder beschränkt.
+  - Dashboard, „Meine Tickets", Archiv und Wissensdatenbank zeigen ein PDF
+    als Symbol, ein Klick öffnet die Datei.
+  - [x] Umsetzung mit Tests (506 Tests grün, Commit `cb30adb`).
+  - [ ] Im Browser von Hand prüfen (PDF melden, im Dashboard öffnen).
+  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
+    es ansagt.
+
 - [ ] **Technische Überarbeitung** *(läuft seit 2026-11-12)*
   - Stand 2026-11-12: Phasen 1 bis 4 und die erledigten Teile der Phasen 5
     und 6 sind mit Pull Request #18 in `main` und deployt.

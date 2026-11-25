@@ -12,6 +12,14 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 
 ## Aktueller Stand
 
+- **25.11.: PDF-Anhänge beim Melden** liegen auf `work-in-progress` (Commit
+  `cb30adb`, nur lokal, noch nicht gepusht). Das Meldeformular nimmt neben
+  Bildern auch PDFs an. `_read_image_upload(..., allow_pdf=True)` in
+  `tickets.py` prüft die Magic Bytes `%PDF-`, nur der Melde-Endpunkt schaltet
+  das ein. Die Ansichten erkennen ein PDF daran, dass es nicht als Bild lädt
+  (`onerror`), und zeigen dann `static/img/pdf.svg`. Ein wirklich defektes
+  Bild sähe genauso aus. 506 Tests grün, im Browser noch nicht geprüft.
+
 Seit dem 12.11.2026 läuft die technische Überarbeitung. Ein Audit von `main`
 (v1.4.1) hat 55 Befunde ergeben, darunter doppelter Code, Logiklücken und
 Schwachstellen im Betrieb. Befunde mit Belegen und der Plan in sieben Phasen
@@ -182,6 +190,9 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
+0. **PDF-Anhänge (25.11.):** im Browser ein Ticket mit PDF melden und im
+   Dashboard sowie unter „Meine Tickets" öffnen. Danach `work-in-progress`
+   pushen und nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
 1. **Klicktest:** am 12.11. automatisiert in einem echten Browser
    durchgespielt (Edge ohne Fenster, Server im Produktionsmodus mit den drei
    Konten Melder, Team und Admin), 48 Prüfungen ohne Abweichung und ohne

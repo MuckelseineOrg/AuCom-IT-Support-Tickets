@@ -7,20 +7,24 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
-- [ ] **Automatische Nachricht an den Ersteller eines Tickets** *(2026-11-25)*
+- [ ] **Automatische Nachricht an den Ersteller eines Tickets** *(2026-11-25,
+  umgesetzt auf `work-in-progress`)*
   - Wer ein Ticket meldet, soll automatisch per E-Mail oder Teams
     benachrichtigt werden.
   - Heute gibt es nur die E-Mail bei einer für den Melder sichtbaren Antwort
     der IT (`anlass` `antwort` in `notify.py`, über `EMAIL_WEBHOOK_URL`).
     Teams-Karten gehen nur an den Team-Kanal, nicht an den Melder.
-  - Offen zu klären: bei welchen Anlässen (Eingangsbestätigung beim Melden,
-    Statuswechsel, Erledigt mit Lösung), über welchen Kanal (E-Mail, Teams
-    oder wählbar) und ob der Melder das abschalten kann.
-  - [ ] Einstellungen festlegen (Anlässe, Kanal, App-Settings).
-  - [ ] Power-Automate-Flow anlegen oder erweitern, der die Nachricht an den
-    Melder schickt (Jonathan); E-Mail-Flow muss die neuen `anlass`-Werte
-    kennen.
-  - [ ] Umsetzung in `notify.py`/`tickets.py` mit Tests.
+  - [x] Entscheidung Moritz (25.11.): per E-Mail, bei Zuweisung eines
+    Haupt-Bearbeiters (`anlass` `melder_zuweisung`) und bei Erledigt mit
+    Lösungstext (`anlass` `melder_erledigt`, Feld `ticket.loesung`). Keine
+    Eingangsbestätigung, kein Teams, nicht abschaltbar.
+  - [x] Umsetzung in `notify.py`/`tickets.py` mit Tests (511 Tests grün,
+    Commit `bedd848`). Doku für den Flow in
+    `docs/email-benachrichtigung-einrichten.md` und `DEPLOY-AZURE.md`.
+  - [ ] Power-Automate-Flow um die beiden neuen `anlass`-Werte erweitern
+    (Jonathan). Ohne `EMAIL_WEBHOOK_URL` ist die Mail ohnehin aus.
+  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
+    es ansagt.
 
 - [ ] **Bug: „Meine Tickets" zeigt fremde Tickets** *(2026-11-25, behoben auf
   `work-in-progress`)*
@@ -125,7 +129,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - „Meine Tickets" zeigt eine Antwort der IT in der Liste und lädt nach. Die
     Bestätigung nach dem Melden verweist dorthin.
   - [ ] Power-Automate-Flow an die beiden neuen Anlässe anpassen (Jonathan).
-  - [ ] Entscheidung: Mail an den Melder auch bei „Erledigt"?
+  - [x] Entscheidung: Mail an den Melder auch bei „Erledigt"? Ja, mit
+    Lösung (25.11., `melder_erledigt`).
   - [ ] Entscheidung: Verhalten bei einem Kommentar auf ein erledigtes Ticket.
 
 - [x] **Hashtags entfernen** — auf Tickets etc. *(v0.9.4: Anzeige entfernt)*

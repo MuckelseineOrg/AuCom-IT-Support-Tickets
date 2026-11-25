@@ -26,6 +26,12 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   ist weg. Tickets ohne UPN (vom Team angelegt oder vor v1.5.0 gemeldet)
   sieht der Melder dort nicht mehr. Im Dev-Modus speichert das Meldeformular
   `lokal` als Konto. 507 Tests grün.
+- **25.11.: E-Mail an den Melder** (Commit `bedd848`, nur lokal auf
+  `work-in-progress`): bei neuem Haupt-Bearbeiter (`melder_zuweisung`) und
+  bei Erledigt (`melder_erledigt`, mit `ticket.loesung`). Empfänger ist
+  `nutzer_upn`, Tickets ohne UPN lösen keine Mail aus. Der Power-Automate-
+  Flow muss die beiden Werte noch kennen (Jonathan), die Doku dazu steht in
+  `docs/email-benachrichtigung-einrichten.md`. 511 Tests grün.
 
 Seit dem 12.11.2026 läuft die technische Überarbeitung. Ein Audit von `main`
 (v1.4.1) hat 55 Befunde ergeben, darunter doppelter Code, Logiklücken und
@@ -200,7 +206,8 @@ hat am 12.11. bestätigt, dass beide stimmen.
 0. **PDF-Anhänge (25.11.):** im Browser ein Ticket mit PDF melden und im
    Dashboard sowie unter „Meine Tickets" öffnen. Danach `work-in-progress`
    pushen und nach `Ready-to-publish` mergen, wenn Moritz es ansagt. Der
-   Bugfix für „Meine Tickets" geht im selben Schritt mit.
+   Bugfix für „Meine Tickets" und die Melder-Mails gehen im selben Schritt
+   mit. Jonathan: Flow um `melder_zuweisung` und `melder_erledigt` erweitern.
 1. **Klicktest:** am 12.11. automatisiert in einem echten Browser
    durchgespielt (Edge ohne Fenster, Server im Produktionsmodus mit den drei
    Konten Melder, Team und Admin), 48 Prüfungen ohne Abweichung und ohne

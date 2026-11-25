@@ -7,6 +7,18 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
+- [ ] **Bug: „Meine Tickets" zeigt fremde Tickets** *(2026-11-25, gemeldet)*
+  - Eine Mitarbeiterin hat Test-Tickets angelegt und sieht unter „Meine
+    Tickets" neben ihren eigenen auch Tickets anderer Personen.
+  - Soll: nur selbst gemeldete Tickets, keine Tickets anderer und keine
+    Lösungsvorschläge.
+  - Verdacht, nicht geprüft: `_reporter_owns` in `tickets.py` fällt bei
+    Tickets ohne `nutzer_upn` (ältere oder vom Team angelegte) auf den
+    Anzeigenamen zurück. Prüfen, ob das die fremden Tickets erklärt, und
+    welche „Lösungsvorschläge" sie sieht (Lösung fremder Tickets oder eine
+    eigene Vorschlagsanzeige).
+  - [ ] Ursache klären, Test schreiben, der den Fall nachstellt, dann fixen.
+
 - [ ] **PDF-Anhänge beim Ticket-Melden** *(2026-11-25, auf `work-in-progress`)*
   - Im Meldeformular lassen sich neben Screenshots auch PDF-Dateien anhängen
     (max. 5 Dateien à 5 MB, Prüfung per Magic Bytes). Kommentar-Uploads

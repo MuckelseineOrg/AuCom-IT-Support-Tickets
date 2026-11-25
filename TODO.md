@@ -22,17 +22,21 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     kennen.
   - [ ] Umsetzung in `notify.py`/`tickets.py` mit Tests.
 
-- [ ] **Bug: „Meine Tickets" zeigt fremde Tickets** *(2026-11-25, gemeldet)*
+- [ ] **Bug: „Meine Tickets" zeigt fremde Tickets** *(2026-11-25, behoben auf
+  `work-in-progress`)*
   - Eine Mitarbeiterin hat Test-Tickets angelegt und sieht unter „Meine
     Tickets" neben ihren eigenen auch Tickets anderer Personen.
   - Soll: nur selbst gemeldete Tickets, keine Tickets anderer und keine
     Lösungsvorschläge.
-  - Verdacht, nicht geprüft: `_reporter_owns` in `tickets.py` fällt bei
-    Tickets ohne `nutzer_upn` (ältere oder vom Team angelegte) auf den
-    Anzeigenamen zurück. Prüfen, ob das die fremden Tickets erklärt, und
-    welche „Lösungsvorschläge" sie sieht (Lösung fremder Tickets oder eine
-    eigene Vorschlagsanzeige).
-  - [ ] Ursache klären, Test schreiben, der den Fall nachstellt, dann fixen.
+  - Ursache: Vom Team im Dashboard angelegte Tickets haben keinen
+    `nutzer_upn`. `_reporter_owns` ordnete sie über den Anzeigenamen der
+    Melderin zu, bei erledigten war auch die Lösung zu sehen. Die
+    Wissens-Vorschläge selbst sind nur fürs Team erreichbar.
+  - [x] Test, der den Fall nachstellt, und Fix: Der Namensabgleich gilt nur
+    noch für ältere Selbstmeldungen (`source` `mitarbeiter`). 507 Tests grün,
+    Commit `39b1d4f`.
+  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
+    es ansagt.
 
 - [ ] **PDF-Anhänge beim Ticket-Melden** *(2026-11-25, auf `work-in-progress`)*
   - Im Meldeformular lassen sich neben Screenshots auch PDF-Dateien anhängen

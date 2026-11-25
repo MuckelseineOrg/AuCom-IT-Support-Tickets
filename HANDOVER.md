@@ -19,6 +19,12 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   das ein. Die Ansichten erkennen ein PDF daran, dass es nicht als Bild lädt
   (`onerror`), und zeigen dann `static/img/pdf.svg`. Ein wirklich defektes
   Bild sähe genauso aus. 506 Tests grün, im Browser noch nicht geprüft.
+- **25.11.: Bugfix „Meine Tickets"** (Commit `39b1d4f`, ebenfalls nur lokal
+  auf `work-in-progress`): Eine Melderin sah in der Produktion vom Team für
+  ihren Namen angelegte Tickets samt Lösung. `_reporter_owns` gleicht den
+  Anzeigenamen jetzt nur noch bei älteren Selbstmeldungen ohne `nutzer_upn`
+  ab (`source` `mitarbeiter`). Vom Team angelegte Tickets sieht der Melder
+  dort nicht mehr. 507 Tests grün.
 
 Seit dem 12.11.2026 läuft die technische Überarbeitung. Ein Audit von `main`
 (v1.4.1) hat 55 Befunde ergeben, darunter doppelter Code, Logiklücken und
@@ -192,7 +198,8 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 0. **PDF-Anhänge (25.11.):** im Browser ein Ticket mit PDF melden und im
    Dashboard sowie unter „Meine Tickets" öffnen. Danach `work-in-progress`
-   pushen und nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
+   pushen und nach `Ready-to-publish` mergen, wenn Moritz es ansagt. Der
+   Bugfix für „Meine Tickets" geht im selben Schritt mit.
 1. **Klicktest:** am 12.11. automatisiert in einem echten Browser
    durchgespielt (Edge ohne Fenster, Server im Produktionsmodus mit den drei
    Konten Melder, Team und Admin), 48 Prüfungen ohne Abweichung und ohne

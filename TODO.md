@@ -7,6 +7,21 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
+- [ ] **Teams-Nachricht bei neuem Onboarding und Offboarding an das IT-Team**
+  *(2026-11-25)*
+  - Geht ein Onboarding oder Offboarding ein, sollen alle Mitglieder des
+    IT-Teams per Teams-Webhook benachrichtigt werden.
+  - Heute: Eine Teams-Karte gibt es nur bei der Zuweisung eines Bearbeiters
+    (`notify_boarding_assigned` in `notify.py`, aufgerufen in `boarding.py`).
+    Beim Anlegen geht nichts raus. Neue Tickets schicken schon eine Karte in
+    den IT-Kanal (`notify_teams`, `TEAMS_WEBHOOK_URL`).
+  - Offen zu klären: Karte in denselben IT-Kanal mit @Mention aller Konten aus
+    `TEAM_USERS`, oder persönliche Nachricht an jedes Mitglied (bräuchte einen
+    eigenen Flow)? Wer zählt zum „IT-Team" (`TEAM_USERS`, dazu
+    `ADMIN_USERS`)? Auch beim Offboarding, das die Personalabteilung anlegt?
+  - [ ] Entscheidung Moritz zu den offenen Punkten.
+  - [ ] Umsetzung in `notify.py`/`boarding.py` mit Tests.
+
 - [ ] **Automatische Nachricht an den Ersteller eines Tickets** *(2026-11-25,
   umgesetzt auf `work-in-progress`)*
   - Wer ein Ticket meldet, soll automatisch per E-Mail oder Teams

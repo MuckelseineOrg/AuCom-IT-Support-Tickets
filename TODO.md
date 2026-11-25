@@ -32,9 +32,11 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     `nutzer_upn`. `_reporter_owns` ordnete sie über den Anzeigenamen der
     Melderin zu, bei erledigten war auch die Lösung zu sehen. Die
     Wissens-Vorschläge selbst sind nur fürs Team erreichbar.
-  - [x] Test, der den Fall nachstellt, und Fix: Der Namensabgleich gilt nur
-    noch für ältere Selbstmeldungen (`source` `mitarbeiter`). 507 Tests grün,
-    Commit `39b1d4f`.
+  - [x] Test, der den Fall nachstellt, und Fix: Zuordnung nur noch über die
+    UPN des angemeldeten Kontos, kein Namensabgleich mehr (Entscheidung
+    Moritz: jeder Zugriff läuft über ein Konto). Meldungen von vor v1.5.0
+    ohne UPN erscheinen dort nicht mehr. 507 Tests grün, Commits `39b1d4f`
+    und `3764565`.
   - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
     es ansagt.
 

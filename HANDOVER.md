@@ -21,10 +21,11 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   Bild sähe genauso aus. 506 Tests grün, im Browser noch nicht geprüft.
 - **25.11.: Bugfix „Meine Tickets"** (Commit `39b1d4f`, ebenfalls nur lokal
   auf `work-in-progress`): Eine Melderin sah in der Produktion vom Team für
-  ihren Namen angelegte Tickets samt Lösung. `_reporter_owns` gleicht den
-  Anzeigenamen jetzt nur noch bei älteren Selbstmeldungen ohne `nutzer_upn`
-  ab (`source` `mitarbeiter`). Vom Team angelegte Tickets sieht der Melder
-  dort nicht mehr. 507 Tests grün.
+  ihren Namen angelegte Tickets samt Lösung. `_reporter_owns` vergleicht
+  jetzt nur noch `nutzer_upn` mit dem angemeldeten Konto, der Namensabgleich
+  ist weg. Tickets ohne UPN (vom Team angelegt oder vor v1.5.0 gemeldet)
+  sieht der Melder dort nicht mehr. Im Dev-Modus speichert das Meldeformular
+  `lokal` als Konto. 507 Tests grün.
 
 Seit dem 12.11.2026 läuft die technische Überarbeitung. Ein Audit von `main`
 (v1.4.1) hat 55 Befunde ergeben, darunter doppelter Code, Logiklücken und

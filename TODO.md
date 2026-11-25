@@ -8,7 +8,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 ## Offen
 
 - [ ] **Teams-Nachricht bei neuem Onboarding und Offboarding an das IT-Team**
-  *(2026-11-25)*
+  *(2026-11-25, umgesetzt auf `work-in-progress`)*
   - Geht ein Onboarding oder Offboarding ein, sollen alle Mitglieder des
     IT-Teams per Teams-Webhook benachrichtigt werden.
   - Heute: Eine Teams-Karte gibt es nur bei der Zuweisung eines Bearbeiters
@@ -19,12 +19,14 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     dem Trigger „Beim Empfang einer Teams-Webhookanforderung", eingerichtet
     unter Moritz' Benutzer (kein HTTP-Trigger). Änderungen am Flow macht
     deshalb Moritz.
-  - Offen zu klären: Karte in denselben IT-Kanal mit @Mention aller Konten aus
-    `TEAM_USERS` (geht mit dem bestehenden Flow), oder persönliche Nachricht
-    an jedes Mitglied (Flow müsste je Empfänger in einen Chat posten)? Wer zählt zum „IT-Team" (`TEAM_USERS`, dazu
-    `ADMIN_USERS`)? Auch beim Offboarding, das die Personalabteilung anlegt?
-  - [ ] Entscheidung Moritz zu den offenen Punkten.
-  - [ ] Umsetzung in `notify.py`/`boarding.py` mit Tests.
+  - [x] Entscheidung Moritz (25.11.): Karte in denselben IT-Kanal wie die
+    Tickets, getaggt wird das ganze Team. Der bestehende Flow reicht.
+  - [x] Umsetzung (`notify_boarding_new`, Commit `b71d1ef`): bei jedem neuen
+    Onboarding und Offboarding, auch wenn die Personalabteilung es anlegt.
+    Getaggt werden alle Konten aus `TEAM_USERS` und `ADMIN_USERS`. 515 Tests
+    grün.
+  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
+    es ansagt.
 
 - [ ] **Automatische Nachricht an den Ersteller eines Tickets** *(2026-11-25,
   umgesetzt auf `work-in-progress`)*

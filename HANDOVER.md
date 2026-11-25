@@ -51,6 +51,11 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   Hintergrund schließen überall, neu auch bei On- und Offboarding. Schließt
   der Browser hart, öffnet `initDialog` neu und fragt nach ungesendeten
   Eingaben. `tests/test_dialoge.py` wacht darüber, 512 Tests grün.
+- **25.11.: Teams-Karte bei neuem On-/Offboarding** (Commit `b71d1ef`, nur
+  lokal auf `work-in-progress`): Karte in den IT-Kanal über
+  `TEAMS_WEBHOOK_URL`, getaggt werden alle Konten aus `TEAM_USERS` und
+  `ADMIN_USERS`. Der Teams-Flow läuft unter Moritz' Benutzer, braucht dafür
+  aber keine Änderung. 515 Tests grün.
   - Klicktest: Edge ohne Fenster (Playwright) gegen einen lokalen Server mit
     festen Testdaten. Screenshots aller 15 Seiten und 6 Dialoge, Desktop und
     Handy-Breite, vorher und nachher pixelgleich bis auf Kantenglättung an

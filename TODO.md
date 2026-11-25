@@ -85,11 +85,11 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     `DATABASE_URL` gestrichen, gemeinsame Helfer (Login, Rollen, Bild-Antwort,
     Teams-Karte, Name je Seite), toter Code entfernt, `dev.py` in sieben
     Module geteilt. *(in `main` seit PR #18)*
-  - [ ] **Phase 5, Frontend zusammenführen:** erledigt sind die Logik-Punkte
-    (Ladefehler sichtbar, Schutz vor Doppelklick, abgelaufene Anmeldung
-    erkennen, Grenzwerte vom Server, Offboarding speichert nur Änderungen,
-    Onboarding speichert die Feldliste). Offen sind Basis-Template, gemeinsame
-    CSS- und JS-Helfer und ein Dialog. *(in `main` seit PR #18)*
+  - [x] **Phase 5, Frontend zusammenführen:** Logik-Punkte in `main` seit
+    PR #18. Am 25.11. abgeschlossen auf `work-in-progress`: Basis-Template,
+    gemeinsames CSS in `static/css/`, Helfer in `common.js`, alle Dialoge als
+    natives `<dialog>`. Templates 576 Zeilen kürzer, Aussehen per
+    Screenshot-Vergleich unverändert, Klicktest grün.
   - [ ] **Phase 6, Betrieb:** erledigt sind das tägliche Backup beider
     Datenbanken, die Zeitzone in `provision.ps1` und der Protokoll-Filter auf
     dem Server, dazu die Doku-Angleichung (`TODO.md` und `HANDOVER.md` nur

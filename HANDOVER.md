@@ -41,6 +41,22 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
   `DeprecationWarning` als Fehler. Python 3.12 wie in der Produktion prüft
   erst `tests.yml` nach dem Push. Die lokale Umgebung braucht
   `pip install -r requirements.txt`.
+- **25.11.: Phase 5 abgeschlossen** (Commits `a5b4ec4`, `045dfbb`, `95eed92`,
+  nur lokal auf `work-in-progress`). Alle 14 Seiten erben von
+  `templates/base.html`. Gemeinsame Stile liegen in `static/css/` (global
+  `aucom.css`, dazu `listen.css`, `wissen.css`, `boarding.css`,
+  `formular.css`, `editor.css`), gemeinsame Helfer in `common.js`. Alle
+  Dialoge samt Pop-up für neue Tickets sind native `<dialog>` mit
+  `openDialog`, `closeDialog` und `initDialog`. Escape und Klick auf den
+  Hintergrund schließen überall, neu auch bei On- und Offboarding. Schließt
+  der Browser hart, öffnet `initDialog` neu und fragt nach ungesendeten
+  Eingaben. `tests/test_dialoge.py` wacht darüber, 512 Tests grün.
+  - Klicktest: Edge ohne Fenster (Playwright) gegen einen lokalen Server mit
+    festen Testdaten. Screenshots aller 15 Seiten und 6 Dialoge, Desktop und
+    Handy-Breite, vorher und nachher pixelgleich bis auf Kantenglättung an
+    den Dialogecken. Die Skripte lagen im Scratchpad und sind nicht im Repo.
+  - Noch nicht von Hand angesehen: zwei Tabs gleichzeitig und ein echtes
+    Handy.
 
 Seit dem 12.11.2026 läuft die technische Überarbeitung. Ein Audit von `main`
 (v1.4.1) hat 55 Befunde ergeben, darunter doppelter Code, Logiklücken und
@@ -267,10 +283,9 @@ hat am 12.11. bestätigt, dass beide stimmen.
    `REQUIRE_LOGIN` hat einen falschen Wert (siehe oben). Für neue Arbeit
    einen frischen Arbeits-Branch von `main` anlegen oder
    `technische-ueberarbeitung` weiterverwenden, der Branch besteht noch.
-4. **Phase 5 abschließen:** Basis-Template mit gemeinsamen CSS- und
-   JS-Helfern und ein gemeinsamer Dialog. Beides ändert das Aussehen jeder
-   Seite und braucht einen Blick im Browser, deshalb erst nach dem Klicktest.
-   Danach **Phase 6** (Betrieb).
+4. **Phase 5 ist abgeschlossen** (25.11., auf `work-in-progress`, siehe
+   „Aktueller Stand"). Von Phase 6 fehlt nur der Prüfaufruf nach dem Deploy,
+   der an Jonathans Entscheidung zum Prüfpfad hängt.
 5. Seit dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` mit
    Stand 27.07. auf `main`. Sie werden mit der Doku-Angleichung (Phase 6)
    entfernt, samt Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.

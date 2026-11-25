@@ -26,6 +26,15 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   sichtbar.
 - Abhängigkeiten angehoben: Flask 3.1.3 (vorher 3.0.0), SQLAlchemy 2.1.9
   (vorher 2.0.36), python-dotenv 1.2.4 (vorher 1.0.0).
+- Dialoge: Ticket-Details, „Meine Tickets", Wissensdatenbank, Langzeitarchiv,
+  Onboarding, Offboarding und das Pop-up für neue Tickets sind jetzt native
+  Browser-Dialoge. Escape und ein Klick auf den abgedunkelten Hintergrund
+  schließen überall, neu auch bei On- und Offboarding. Escape schließt nur den
+  obersten Dialog, ein offener Ticket-Dialog bleibt beim Wegklicken des
+  Pop-ups stehen.
+- Technisch: Alle Seiten erben von einem Basis-Template. Gemeinsame Stile
+  liegen in `static/css/`, gemeinsame Hilfsfunktionen in `common.js`. Die
+  Templates sind zusammen 576 Zeilen kürzer, das Aussehen ist unverändert.
 
 ## [1.5.0] – 2026-11-23
 

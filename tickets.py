@@ -12,7 +12,7 @@ import auth
 import notify
 from core import app, _data_lock
 from auth import (assignee_name, audit, current_user, display_name,
-                  login_required, principal_name, reporter_name, team_required,
+                  login_required, reporter_name, team_required,
                   _upn_titlecase, user_is_admin)
 
 
@@ -498,7 +498,7 @@ def api_mitarbeiter_create_ticket():
                         error=fields["error"] or None, source="mitarbeiter",
                         images=images,
                         ansprechpartner=fields["ansprechpartner"],
-                        reporter_upn=principal_name())
+                        reporter_upn=current_user())
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 
@@ -545,14 +545,10 @@ def _image_response(att):
 def _reporter_owns(ticket):
     """True if the ticket was reported by the currently signed-in user.
     Matched by account ('nutzer_upn', stored at self-service creation) -
-    display names are neither unique nor stable. Older self-service tickets
-    without a stored UPN fall back to the display name stored as 'nutzer'.
-    Tickets entered by the team on someone's behalf never count as own."""
+    display names are neither unique nor stable. Tickets without a stored UPN
+    (entered by the team, or reported before v1.5.0) belong to nobody here."""
     upn = ticket.get('nutzer_upn')
-    if upn:
-        return upn == (principal_name() or '').casefold()
-    return (ticket.get('source') == "mitarbeiter"
-            and (ticket.get('nutzer') or '') == reporter_name())
+    return bool(upn) and upn == (current_user() or '').casefold()
 
 
 # Fields a reporter may see. Everything else (prio, deadline, ruecksprache,

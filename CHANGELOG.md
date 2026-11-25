@@ -14,10 +14,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Bilder beschränkt.
 
 ### Geändert
-- „Meine Tickets" zeigt nur noch selbst gemeldete Tickets. Tickets, die das
-  Team im Dashboard für jemanden anlegt, erscheinen dort nicht mehr, auch
-  wenn der Name passt. Damit sind auch deren Lösungen für den Melder nicht
-  mehr sichtbar.
+- „Meine Tickets" ordnet Tickets nur noch über das angemeldete Konto (UPN)
+  zu, nicht mehr über den Namen. Tickets, die das Team im Dashboard anlegt,
+  und Meldungen von vor v1.5.0 (ohne gespeichertes Konto) erscheinen dort
+  nicht mehr. Fremde Tickets samt Lösung sind für Melder damit nicht mehr
+  sichtbar.
 
 ## [1.5.0] – 2026-11-23
 

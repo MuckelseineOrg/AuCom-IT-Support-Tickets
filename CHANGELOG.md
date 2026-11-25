@@ -13,6 +13,12 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   PDF als Symbol, ein Klick öffnet die Datei. Kommentar-Uploads bleiben auf
   Bilder beschränkt.
 
+### Geändert
+- „Meine Tickets" zeigt nur noch selbst gemeldete Tickets. Tickets, die das
+  Team im Dashboard für jemanden anlegt, erscheinen dort nicht mehr, auch
+  wenn der Name passt. Damit sind auch deren Lösungen für den Melder nicht
+  mehr sichtbar.
+
 ## [1.5.0] – 2026-11-23
 
 Technische Überarbeitung, Rolle Personalabteilung mit Offboarding-Button auf

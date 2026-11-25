@@ -11,7 +11,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
 def _own(client, message="Mein Anliegen"):
     """Ticket, das im Dev-Modus dem 'Melder' (reporter_name()=='lokal') gehoert."""
     with core.app.test_request_context():
-        return tickets_mod.add_ticket("lokal", message)
+        return tickets_mod.add_ticket("lokal", message, source="mitarbeiter")
 
 
 def _foreign():
@@ -208,8 +208,16 @@ def test_eigenes_ticket_bleibt_sichtbar_wenn_der_anzeigename_wechselt(client, pr
 def test_altbestand_ohne_upn_gehoert_weiter_dem_anzeigenamen(client, prod_mode):
     prod_mode()
     with core.app.test_request_context():
-        t = tickets_mod.add_ticket("Max Mustermann", "Altes Ticket ohne UPN")
+        t = tickets_mod.add_ticket("Max Mustermann", "Altes Ticket ohne UPN",
+                                   source="mitarbeiter")
     assert t["id"] in _mine(client, _hdr("max.mustermann@aucom.com", "Max Mustermann"))
+
+
+def test_vom_team_angelegtes_ticket_erscheint_nicht_unter_meine(client, prod_mode):
+    prod_mode()
+    with core.app.test_request_context():
+        t = tickets_mod.add_ticket("Max Mustermann", "Vom Team erfasst")
+    assert t["id"] not in _mine(client, _hdr("max.mustermann@aucom.com", "Max Mustermann"))
 
 
 # --- Loesung fuer den Melder erst bei "Erledigt" (W11) ---

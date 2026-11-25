@@ -545,13 +545,14 @@ def _image_response(att):
 def _reporter_owns(ticket):
     """True if the ticket was reported by the currently signed-in user.
     Matched by account ('nutzer_upn', stored at self-service creation) -
-    display names are neither unique nor stable. Tickets without a stored UPN
-    (older ones, or entered by the team on someone's behalf) fall back to the
-    display name stored as 'nutzer'."""
+    display names are neither unique nor stable. Older self-service tickets
+    without a stored UPN fall back to the display name stored as 'nutzer'.
+    Tickets entered by the team on someone's behalf never count as own."""
     upn = ticket.get('nutzer_upn')
     if upn:
         return upn == (principal_name() or '').casefold()
-    return (ticket.get('nutzer') or '') == reporter_name()
+    return (ticket.get('source') == "mitarbeiter"
+            and (ticket.get('nutzer') or '') == reporter_name())
 
 
 # Fields a reporter may see. Everything else (prio, deadline, ruecksprache,

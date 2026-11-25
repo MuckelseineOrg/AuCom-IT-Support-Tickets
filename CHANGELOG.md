@@ -7,6 +7,30 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- Meldeformular: Neben Screenshots lassen sich jetzt auch **PDF-Dateien**
+  anhängen (gleiche Grenzen: max. 5 Dateien à 5 MB, Prüfung per Magic Bytes).
+  In Dashboard, „Meine Tickets", Archiv und Wissensdatenbank erscheint ein
+  PDF als Symbol, ein Klick öffnet die Datei. Kommentar-Uploads bleiben auf
+  Bilder beschränkt.
+- E-Mail an den Melder, wenn sein Ticket einen Bearbeiter bekommt
+  (`anlass` `melder_zuweisung`) und wenn es erledigt ist (`anlass`
+  `melder_erledigt`, mit Lösungstext). Geht wie die Antwort der IT an das
+  Konto des Melders, Link auf „Meine Tickets". Der Power-Automate-Flow muss
+  die beiden neuen Werte kennen.
+
+### Geändert
+- „Meine Tickets" ordnet Tickets nur noch über das angemeldete Konto (UPN)
+  zu, nicht mehr über den Namen. Tickets, die das Team im Dashboard anlegt,
+  und Meldungen von vor v1.5.0 (ohne gespeichertes Konto) erscheinen dort
+  nicht mehr. Fremde Tickets samt Lösung sind für Melder damit nicht mehr
+  sichtbar.
+
+## [1.5.0] – 2026-11-23
+
+Technische Überarbeitung, Rolle Personalabteilung mit Offboarding-Button auf
+der Startseite, Rückkanal zwischen Melder und IT.
+
+### Hinzugefügt
 - On-/Offboarding: je Vorgang kann ein **Bearbeiter** zugewiesen werden
   (Dropdown in der Team-Übersicht). Beim Zuweisen entsteht automatisch eine
   **Info-Notiz** im Vorgang (wer, wann, durch wen) und es geht — wie bei
@@ -126,6 +150,10 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Den Button „Onboarding" auf der Startseite sehen nur noch Abteilungsleiter
   und Admins. Das Team erreicht Onboarding weiter über das Dashboard, an den
   Rechten ändert sich nichts.
+- Kommentarfarben nach Herkunft, gleich auf allen Seiten (Dashboard, Meine
+  Tickets, Langzeitarchiv, Wissensdatenbank): Melder dunkelgrau, für den
+  Melder sichtbare Antworten von Team und Admin orange, interne Kommentare
+  hellgrau.
 
 ### Entfernt
 - `TODO.md` und `HANDOVER.md` aus den Code-Branches. Beide liegen nur noch

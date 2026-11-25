@@ -12,6 +12,9 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 
 ## Aktueller Stand
 
+- **Jonathan:** Alle offenen Azure-, Entra- und Power-Automate-Aufgaben stehen
+  als Auftrag für Claude in [AUFTRAG-JONATHAN.md](AUFTRAG-JONATHAN.md). Repo auf
+  `roadmap` öffnen, Claude Code starten und den Auftrag abarbeiten lassen.
 - **25.11.: PDF-Anhänge beim Melden** liegen auf `work-in-progress` (Commit
   `cb30adb`, nur lokal, noch nicht gepusht). Das Meldeformular nimmt neben
   Bildern auch PDFs an. `_read_image_upload(..., allow_pdf=True)` in

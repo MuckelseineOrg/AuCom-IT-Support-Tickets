@@ -1,24 +1,7 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verwaltung – IT Support Tickets</title>
-    <link rel="stylesheet" href="/static/css/aucom.css">
-    <style>
-        @font-face {
-            font-family: 'DIN Round Pro';
-            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
-                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
-            font-weight: 500; font-style: normal; font-display: swap;
-        }
+{% extends "base.html" %}
+{% block title %}Verwaltung – IT Support Tickets{% endblock %}
+{% block style %}
 
-        :root {
-            --aucom-grey: #696158;
-            --aucom-orange: #EB5D0B;
-            --aucom-light: #ECEBE9;
-            --white: #FFFFFF;
-        }
 
         body {
             font-family: 'DIN Round Pro', Arial, sans-serif;
@@ -93,9 +76,8 @@
         .msg.ok  { background: #eef5ee; border: 1px solid #5a9a5a; color: #2e6b2e; }
         .msg.err { background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708; }
 
-    </style>
-</head>
-<body>
+{% endblock %}
+{% block body %}
     <div class="container">
         <header>
             <div>
@@ -126,5 +108,4 @@
 
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>
-</body>
-</html>
+{% endblock %}

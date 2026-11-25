@@ -1,31 +1,12 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IT Support Tickets</title>
-    <link rel="stylesheet" href="/static/css/aucom.css">
-    <style>
+{% extends "base.html" %}
+{% block title %}IT Support Tickets{% endblock %}
+{% block style %}
         /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
-        @font-face {
-            font-family: 'DIN Round Pro';
-            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
-                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
-            font-weight: 500; font-style: normal; font-display: swap;
-        }
         @font-face {
             font-family: 'DIN Round Pro';
             src: url('/static/fonts/DINRoundPro-Light.woff2') format('woff2'),
                  url('/static/fonts/DINRoundPro-Light.woff') format('woff');
             font-weight: 300; font-style: normal; font-display: swap;
-        }
-
-        :root {
-            --aucom-grey: #696158;   /* Anker: Headings, Logo, Grafik */
-            --aucom-orange: #EB5D0B; /* Akzent – sparsam */
-            --aucom-light: #ECEBE9;  /* Flächen / Hintergrund */
-            --white: #FFFFFF;
-            --black: #000000;
         }
 
         body {
@@ -537,7 +518,6 @@
             }
         }
 
-
         /* ---- Ticket-Detail-Popup (v0.1.4) ---------------------------------- */
         .modal-overlay {
             position: fixed; inset: 0;
@@ -728,9 +708,8 @@
 
         /* Archiv: read-only */
         .modal.readonly input, .modal.readonly textarea { background: #f4f3f1; color: #555; }
-    </style>
-</head>
-<body>
+{% endblock %}
+{% block body %}
     <div class="container">
         <header>
             <div class="header-top">
@@ -875,7 +854,6 @@
         </div>
     </div>
 
-
     <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
     <!-- Ticket-Detail-Popup (v0.1.4) -->
@@ -886,7 +864,6 @@
         </div>
     </div>
 
-    <script src="/static/js/common.js"></script>
     <script>
         const API_BASE = '/api';
 
@@ -1549,17 +1526,12 @@
             return null;
         }
 
+        // Overrides fmtStamp from common.js: zero-padded date ('02.01.2026').
         function fmtStamp(iso) {
             if (!iso) return '';
             const d = new Date(iso);
             return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
                    ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        }
-
-        function fmtDate(iso) {
-            if (!iso) return '';
-            const [y, m, d] = String(iso).split('-');
-            return (d && m && y) ? `${d}.${m}.${y}` : iso;
         }
 
         function todayISO() {
@@ -2245,5 +2217,4 @@
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>
-</body>
-</html>
+{% endblock %}

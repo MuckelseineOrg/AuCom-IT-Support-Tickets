@@ -79,3 +79,19 @@ function showMsg(id, text, cls) {
     el.className = 'msg ' + (cls || 'ok');
     el.style.display = text ? 'block' : 'none';
 }
+
+/* ISO date 'YYYY-MM-DD' -> 'DD.MM.YYYY'; other values pass through. */
+function fmtDate(iso) {
+    if (!iso) return '';
+    const [y, m, d] = String(iso).split('-');
+    return (d && m && y) ? `${d}.${m}.${y}` : iso;
+}
+
+/* ISO timestamp -> local German date and time ('2.1.2026 14:05'). */
+function fmtStamp(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleDateString('de-DE') + ' ' +
+           d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}

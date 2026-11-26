@@ -20,6 +20,22 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - [ ] Umsetzung mit Test: Für Aufgaben liefert die Route eine leere Liste,
     der Abschnitt bleibt dann ausgeblendet.
 
+- [ ] **Ähnliche gelöste Tickets: zurück zum Ticket in Arbeit** *(2026-11-26,
+  offen)*
+  - Wunsch Moritz (26.11.): Aus einem Vorschlag heraus das gelöste Ticket in
+    der Wissensdatenbank öffnen, die Lösung ansehen und von dort direkt
+    zurück auf das ursprüngliche, noch geöffnete Ticket springen, um darin
+    weiterzuarbeiten.
+  - Heute: Der Link „In der Wissensdatenbank öffnen" im Detail-Dialog
+    (`fillVorschlaege` in `templates/dashboard.html`) öffnet
+    `/wissen?q=%23<nr>` in einem neuen Tab. Dort erscheint die Trefferliste,
+    das gelöste Ticket muss noch angeklickt werden. Einen Weg zurück gibt es
+    nicht, das Ausgangsticket bleibt nur im alten Tab offen.
+  - [ ] Klären: Rücksprung als Button in der Wissensdatenbank, der das
+    Dashboard mit dem Ausgangsticket im Dialog öffnet, oder das gelöste
+    Ticket gleich im Dashboard über dem Dialog zeigen, ohne Seitenwechsel.
+  - [ ] Umsetzung mit Klicktest im Browser.
+
 - [ ] **Automatische Priorität: „nicht eilig" wird erkannt, vier Stufen**
   *(2026-11-26, umgesetzt auf `work-in-progress`)*
   - Anlass: Tickets mit „Keine Dringlichkeit, aber bei Zeit …" oder

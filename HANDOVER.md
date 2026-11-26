@@ -288,7 +288,7 @@ hat am 12.11. bestätigt, dass beide stimmen.
 0. **Stand 26.11.:** Die Arbeit vom 26.11. (erledigte Aufgaben, automatische
    Priorität, Vorschläge bewerten und ansehen, Austrittsdatum) liegt gepusht
    auf `work-in-progress` und geht nach `Ready-to-publish`, wenn Moritz es
-   ansagt. Vorher prüfen, ob `tests.yml` für den Push grün ist. Die Arbeit
+   ansagt. `tests.yml` lief für den Push grün. Die Arbeit
    vom 25.11. liegt auf `Ready-to-publish`
    (`7b7213d`, CI grün) und geht nach `main`, wenn Moritz es ansagt. Vorher
    die Version erhöhen und den Changelog-Abschnitt „Unreleased" datieren. Der

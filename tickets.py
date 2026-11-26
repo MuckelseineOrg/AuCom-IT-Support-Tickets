@@ -734,7 +734,10 @@ def api_meine_tickets():
 @app.route('/api/meine/tickets/<ticket_id>/kommentar', methods=['POST'])
 @login_required
 def api_meine_add_comment(ticket_id):
-    """Reporter appends one external comment to their own ticket (text only)."""
+    """Reporter appends one external comment to their own ticket (text only).
+    A comment on a resolved ticket ('Erledigt') reopens it: otherwise it is
+    gone from the dashboard and nobody sees that the reporter is waiting.
+    The solution text stays as a draft for the team."""
     data = request.get_json(silent=True) or {}
     text = (data.get('text') or '').strip()
     if not text:
@@ -754,8 +757,13 @@ def api_meine_add_comment(ticket_id):
             "zeit": datetime.now().isoformat(),
             "autor": current_user() or "unbekannt", "extern": True,
             "melder": True})
+        reopened = ticket['status'] == "Erledigt"
+        if reopened:
+            ticket['status'] = DEFAULT_STATUS
+            ticket['geloest_am'] = None
         db.save_tickets(tickets)
-    audit("Melder-Kommentar", ticket_summary(ticket), ticket['id'])
+    audit("Melder-Kommentar",
+          ticket_summary(ticket) + (": wieder geöffnet" if reopened else ""), ticket['id'])
     notify.notify_teams_comment(ticket, text)
     notify.notify_email(ticket, "melder_kommentar")
     return jsonify({"ok": True}), 201

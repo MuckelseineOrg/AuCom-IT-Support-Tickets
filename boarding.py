@@ -473,6 +473,11 @@ def _offboarding_text_ok(data):
                for k in ("name", "austrittsdatum", "notiz"))
 
 
+def _de_date(iso):
+    """'2026-08-01' -> '01.08.2026'; no date -> '–'."""
+    return ".".join(reversed(iso.split("-"))) if iso else "–"
+
+
 def _valid_offboarding_case(name, austrittsdatum):
     """Returns an error string or None for the case header fields."""
     if not name or not name.strip():
@@ -554,12 +559,16 @@ def api_offboarding_update(offboarding_id):
         entry = next((o for o in items if str(o['id']) == offboarding_id), None)
         if entry is None:
             return jsonify({"error": "Offboarding nicht gefunden"}), 404
+        date_change = ""  # for the log: a corrected leaving date must be traceable
         if 'name' in data or 'austrittsdatum' in data:
             name = (data.get('name', entry['name']) or "").strip()
             austritt = (data.get('austrittsdatum', entry.get('austrittsdatum', '')) or "").strip()
             err = _valid_offboarding_case(name, austritt)
             if err:
                 return jsonify({"error": err}), 400
+            old_austritt = entry.get('austrittsdatum') or ""
+            if austritt != old_austritt:
+                date_change = f", Austritt {_de_date(old_austritt)} → {_de_date(austritt)}"
             entry['name'] = name
             entry['austrittsdatum'] = austritt
         if 'notiz' in data:
@@ -585,7 +594,8 @@ def api_offboarding_update(offboarding_id):
             entry['geloest_am'] = None
         entry['status'] = new_status
         db.save_offboardings(items)
-    audit("Offboarding geändert", f"#{entry.get('nr')} {entry['name']}: {entry['status']}",
+    audit("Offboarding geändert",
+          f"#{entry.get('nr')} {entry['name']}: {entry['status']}{date_change}",
           offboarding_id)
     if assigned:
         notify.notify_boarding_assigned("Offboarding", entry, entry.get('name', ''),

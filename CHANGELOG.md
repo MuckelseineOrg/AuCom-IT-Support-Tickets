@@ -6,6 +6,39 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Hinzugefügt
+- Meldeformular: Neben Screenshots lassen sich jetzt auch **PDF-Dateien**
+  anhängen (gleiche Grenzen: max. 5 Dateien à 5 MB, Prüfung per Magic Bytes).
+  In Dashboard, „Meine Tickets", Archiv und Wissensdatenbank erscheint ein
+  PDF als Symbol, ein Klick öffnet die Datei. Kommentar-Uploads bleiben auf
+  Bilder beschränkt.
+- E-Mail an den Melder, wenn sein Ticket einen Bearbeiter bekommt
+  (`anlass` `melder_zuweisung`) und wenn es erledigt ist (`anlass`
+  `melder_erledigt`, mit Lösungstext). Geht wie die Antwort der IT an das
+  Konto des Melders, Link auf „Meine Tickets". Der Power-Automate-Flow muss
+  die beiden neuen Werte kennen.
+- Teams-Karte bei neuem Onboarding und Offboarding im IT-Kanal (gleicher
+  Webhook wie bei Tickets). Getaggt werden alle Konten aus `TEAM_USERS` und
+  `ADMIN_USERS`.
+
+### Geändert
+- „Meine Tickets" ordnet Tickets nur noch über das angemeldete Konto (UPN)
+  zu, nicht mehr über den Namen. Tickets, die das Team im Dashboard anlegt,
+  und Meldungen von vor v1.5.0 (ohne gespeichertes Konto) erscheinen dort
+  nicht mehr. Fremde Tickets samt Lösung sind für Melder damit nicht mehr
+  sichtbar.
+- Abhängigkeiten angehoben: Flask 3.1.3 (vorher 3.0.0), SQLAlchemy 2.1.9
+  (vorher 2.0.36), python-dotenv 1.2.4 (vorher 1.0.0).
+- Dialoge: Ticket-Details, „Meine Tickets", Wissensdatenbank, Langzeitarchiv,
+  Onboarding, Offboarding und das Pop-up für neue Tickets sind jetzt native
+  Browser-Dialoge. Escape und ein Klick auf den abgedunkelten Hintergrund
+  schließen überall, neu auch bei On- und Offboarding. Escape schließt nur den
+  obersten Dialog, ein offener Ticket-Dialog bleibt beim Wegklicken des
+  Pop-ups stehen.
+- Technisch: Alle Seiten erben von einem Basis-Template. Gemeinsame Stile
+  liegen in `static/css/`, gemeinsame Hilfsfunktionen in `common.js`. Die
+  Templates sind zusammen 576 Zeilen kürzer, das Aussehen ist unverändert.
+
 ## [1.5.0] – 2026-11-23
 
 Technische Überarbeitung, Rolle Personalabteilung mit Offboarding-Button auf

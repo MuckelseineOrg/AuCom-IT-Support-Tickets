@@ -12,7 +12,7 @@ import auth
 import notify
 from core import app, _data_lock
 from auth import (assignee_name, audit, current_user, display_name,
-                  login_required, principal_name, reporter_name, team_required,
+                  login_required, reporter_name, team_required,
                   _upn_titlecase, user_is_admin)
 
 
@@ -242,7 +242,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
             ticket["bilder"].append(att["id"])
         tickets.append(ticket)
         db.save_tickets(tickets, insert_attachments=attachments)
-    suffix = f" ({len(attachments)} Bild(er))" if attachments else ""
+    suffix = f" ({len(attachments)} Anhang/Anhänge)" if attachments else ""
     audit("Ticket erstellt", ticket_summary(ticket) + suffix, ticket["id"])
     notify.notify_teams(ticket)
     return ticket
@@ -424,14 +424,19 @@ def _sniff_image(data):
     return None
 
 
-def _read_image_upload(file_storage):
-    """Validates one uploaded image. Returns (att, None) with att containing
-    filename/mime/size/data, or (None, error_message)."""
+def _read_image_upload(file_storage, allow_pdf=False):
+    """Validates one uploaded image (or PDF if allow_pdf - report form only).
+    Returns (att, None) with att containing filename/mime/size/data, or
+    (None, error_message)."""
     data = file_storage.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
-        return None, f"Bild zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
+        return None, f"Datei zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
     mime = _sniff_image(data)
+    if mime is None and allow_pdf and data[:5] == b"%PDF-":
+        mime = "application/pdf"
     if mime is None:
+        if allow_pdf:
+            return None, "Nur Bilder (PNG, JPEG, WebP, GIF) und PDF sind erlaubt."
         return None, "Nur Bilder (PNG, JPEG, WebP, GIF) sind erlaubt."
     filename = secure_filename(file_storage.filename or "") or "bild"
     return {"filename": filename[:200], "mime": mime,
@@ -469,10 +474,10 @@ def api_mitarbeiter_create_ticket():
         payload = request.form.to_dict()
         files = [f for f in request.files.getlist('bilder') if f and f.filename]
         if len(files) > MAX_IMAGES_PER_REPORT:
-            return jsonify({"error": f"Zu viele Bilder "
+            return jsonify({"error": f"Zu viele Anhänge "
                                      f"(max. {MAX_IMAGES_PER_REPORT})."}), 400
         for f in files:
-            img, img_err = _read_image_upload(f)
+            img, img_err = _read_image_upload(f, allow_pdf=True)
             if img_err:
                 return jsonify({"error": img_err}), 400
             images.append(img)
@@ -493,7 +498,7 @@ def api_mitarbeiter_create_ticket():
                         error=fields["error"] or None, source="mitarbeiter",
                         images=images,
                         ansprechpartner=fields["ansprechpartner"],
-                        reporter_upn=principal_name())
+                        reporter_upn=current_user())
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 
@@ -541,12 +546,9 @@ def _reporter_owns(ticket):
     """True if the ticket was reported by the currently signed-in user.
     Matched by account ('nutzer_upn', stored at self-service creation) -
     display names are neither unique nor stable. Tickets without a stored UPN
-    (older ones, or entered by the team on someone's behalf) fall back to the
-    display name stored as 'nutzer'."""
+    (entered by the team, or reported before v1.5.0) belong to nobody here."""
     upn = ticket.get('nutzer_upn')
-    if upn:
-        return upn == (principal_name() or '').casefold()
-    return (ticket.get('nutzer') or '') == reporter_name()
+    return bool(upn) and upn == (current_user() or '').casefold()
 
 
 # Fields a reporter may see. Everything else (prio, deadline, ruecksprache,
@@ -883,7 +885,8 @@ def update_ticket(ticket_id):
         # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb
         # des Locks): neue Zuweisung (Primaer geaendert oder Mitbearbeiter dazu)
         # bzw. Wechsel auf "Erledigt".
-        assigned = ((bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter)
+        primary_assigned = bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter
+        assigned = (primary_assigned
                     or bool(set(ticket.get('mitbearbeiter') or []) - set(old_mit)))
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
 
@@ -894,8 +897,11 @@ def update_ticket(ticket_id):
               f"{ticket_summary(ticket)}: {', '.join(changes)}", ticket_id)
     if resolved:
         notify.notify_email(ticket, "erledigt")
+        notify.notify_email(ticket, "melder_erledigt")
     if assigned:
         notify.notify_email(ticket, "zuweisung")
+    if primary_assigned:
+        notify.notify_email(ticket, "melder_zuweisung")
     if replied:
         notify.notify_email(ticket, "antwort")
     return jsonify(ticket)

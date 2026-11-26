@@ -1,0 +1,32 @@
+/* Gemeinsame Regeln: langzeitarchiv, wissen. */
+header { margin-bottom: 18px; }
+.btn-nav { display: inline-block; margin-top: 10px; background: var(--white);
+    color: var(--aucom-grey); border: 1px solid #cfcac3; border-radius: 4px;
+    padding: 8px 14px; text-decoration: none; font-size: 13px; }
+.search { width: 100%; padding: 10px; border: 1px solid #cfcac3;
+    border-radius: 4px; font-family: inherit; font-size: 14px;
+    margin: 14px 0; }
+.search:focus { outline: none; border-color: var(--aucom-orange); }
+.row .betreff { font-weight: 700; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    display: none; align-items: center; justify-content: center; padding: 20px; }
+.dialog { background: var(--white); border-top: 4px solid var(--aucom-orange);
+    border-radius: 4px; width: 100%; max-width: 640px; max-height: 85vh;
+    overflow-y: auto; padding: 22px; }
+.dialog h2 { color: var(--aucom-grey); font-size: 18px; margin-bottom: 6px; }
+.dialog h3 { color: var(--aucom-grey); font-size: 13px; text-transform: uppercase;
+    margin: 16px 0 6px; }
+.dialog .meta { color: var(--aucom-grey); font-size: 12px; }
+.dialog .msg { background: var(--aucom-light); border-radius: 4px;
+    padding: 10px 12px; font-size: 14px; white-space: pre-wrap; }
+.dialog .comment { border-left: 3px solid #cfcac3; padding: 6px 10px;
+    margin-bottom: 8px; font-size: 14px; white-space: pre-wrap; }
+.dialog .comment.extern { border-left-color: var(--aucom-orange); background: #fdf1e9; }
+.dialog .comment.melder { border-left-color: var(--aucom-grey); background: #ebe8e4; }
+.dialog .comment .meta { margin-top: 4px; }
+.att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.att-thumbs img { width: 72px; height: 72px; object-fit: cover;
+    border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer; }
+.close-btn { float: right; background: none; border: none; font-size: 22px;
+    color: var(--aucom-grey); cursor: pointer; }
+.step { font-size: 14px; margin-bottom: 4px; }

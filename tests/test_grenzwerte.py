@@ -43,4 +43,4 @@ def test_bildgrenzen_folgen_den_konstanten(client, monkeypatch):
     assert "Maximal 7 Bilder je Kommentar" in dashboard
     assert "max. 3 MB" in dashboard
     formular = client.get("/mitarbeiter").get_data(as_text=True)
-    assert "Maximal 9 Bilder" in formular and "max. 3 MB" in formular
+    assert "Maximal 9 Dateien" in formular and "max. 3 MB" in formular

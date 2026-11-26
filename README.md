@@ -18,7 +18,8 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   über die **Entra-Identität** (kein Passwort); der Melder-Name ist fest, ein
   optionales Feld **„Ansprechpartner"** dient als Rückfrage-Kontakt.
 - **Screenshots** an Kommentaren und Meldungen (Einfügen per Strg+V oder
-  Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB).
+  Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB). Beim Melden sind zusätzlich
+  **PDF-Dateien** erlaubt.
 - **Langzeitarchiv** (`/langzeitarchiv`): Gelöste Tickets werden 90 Tage
   nach Lösung automatisch samt Bildern in eine separate `archive.db`
   ausgelagert und bleiben dort durchsuchbar. Admins können dort die Lösung
@@ -35,7 +36,9 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   Aufgaben bleiben „Mittel". Manuell übersteuerbar.
 - **Teams-Benachrichtigung** bei neuen Tickets über einen
   Workflows-Webhook (`TEAMS_WEBHOOK_URL`, optional); der zugewiesene Bearbeiter
-  wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt.
+  wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt. Neue
+  On- und Offboardings landen im selben Kanal, dort wird das ganze IT-Team
+  getaggt.
 - **E-Mail-Benachrichtigung** bei Zuweisung und Erledigt über einen
   Power-Automate-Webhook (`EMAIL_WEBHOOK_URL`, optional); Empfänger sind die
   zugewiesenen Bearbeiter und der Team-Verteiler (`SUPPORT_TEAM_EMAIL`).

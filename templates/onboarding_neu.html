@@ -1,21 +1,7 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IT-Onboarding – IT Support Tickets</title>
-    <link rel="stylesheet" href="/static/css/aucom.css">
-    <style>
-        @font-face {
-            font-family: 'DIN Round Pro';
-            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
-                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
-            font-weight: 500; font-style: normal; font-display: swap;
-        }
-        :root {
-            --aucom-grey: #696158; --aucom-orange: #EB5D0B;
-            --aucom-light: #ECEBE9; --white: #FFFFFF; --black: #000000;
-        }
+{% extends "base.html" %}
+{% block title %}IT-Onboarding – IT Support Tickets{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/css/formular.css">{% endblock %}
+{% block style %}
         body {
             font-family: 'DIN Round Pro', Arial, sans-serif;
             background: var(--aucom-light); color: var(--black);
@@ -27,9 +13,6 @@
             padding: 36px; width: 100%; max-width: 640px; margin: 0 auto;
         }
         .card img.logo { display: block; height: 60px; width: auto; margin: 0 auto 22px; }
-        h1 { color: var(--aucom-grey); font-weight: 700; font-size: 20px; text-align: center; margin-bottom: 6px; }
-        .subtitle { color: var(--aucom-grey); font-size: 13px; text-align: center; margin-bottom: 24px; }
-        .form-group { margin-bottom: 16px; }
         .form-group > label { display: block; margin-bottom: 5px; color: var(--aucom-grey); font-weight: 500; font-size: 13px; }
         .form-group .req { color: var(--aucom-orange); }
         .form-group .hint { font-weight: 400; color: #8a847b; }
@@ -38,7 +21,6 @@
             font-family: inherit; font-size: 14px; background: var(--white);
         }
         .form-group textarea { min-height: 90px; resize: vertical; }
-        .form-group input:focus, .form-group textarea:focus { outline: none; border-color: var(--aucom-orange); }
         .choice { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 4px 0; color: var(--black); }
         .choice input { width: 16px; height: 16px; }
         .btn {
@@ -46,16 +28,6 @@
             padding: 11px; border: none; border-radius: 4px; cursor: pointer;
             font-family: inherit; font-size: 15px; font-weight: 700; margin-top: 8px;
         }
-        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .error {
-            background: #fdf0e8; border: 1px solid var(--aucom-orange); color: #b34708;
-            border-radius: 4px; padding: 10px 12px; font-size: 13px; margin-bottom: 16px; display: none;
-        }
-        .links { display: flex; justify-content: space-between; margin-top: 18px; font-size: 13px; }
-        .links a { color: var(--aucom-grey); text-decoration: none; }
-        .links a:hover { color: var(--aucom-orange); }
-        .success { text-align: center; }
-        .success .check { font-size: 46px; color: var(--aucom-orange); margin-bottom: 10px; }
         .success p { color: var(--aucom-grey); font-size: 14px; margin-bottom: 12px; }
         .success .ob-nr { font-weight: 700; font-size: 18px; color: var(--aucom-grey); margin-bottom: 24px; }
         .btn-secondary {
@@ -63,11 +35,9 @@
             color: var(--aucom-grey); border: 1px solid #cfcac3; padding: 11px; border-radius: 4px;
             font-weight: 700; font-size: 15px; margin-top: 12px;
         }
-        .btn-secondary:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
-        .hidden { display: none; }
-    </style>
-</head>
-<body>
+
+{% endblock %}
+{% block body %}
     <div class="card">
         <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
 
@@ -194,5 +164,4 @@
             }
         }
     </script>
-</body>
-</html>
+{% endblock %}

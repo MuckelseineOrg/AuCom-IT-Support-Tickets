@@ -1,31 +1,12 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IT Support Tickets</title>
-    <link rel="stylesheet" href="/static/css/aucom.css">
-    <style>
+{% extends "base.html" %}
+{% block title %}IT Support Tickets{% endblock %}
+{% block style %}
         /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
-        @font-face {
-            font-family: 'DIN Round Pro';
-            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
-                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
-            font-weight: 500; font-style: normal; font-display: swap;
-        }
         @font-face {
             font-family: 'DIN Round Pro';
             src: url('/static/fonts/DINRoundPro-Light.woff2') format('woff2'),
                  url('/static/fonts/DINRoundPro-Light.woff') format('woff');
             font-weight: 300; font-style: normal; font-display: swap;
-        }
-
-        :root {
-            --aucom-grey: #696158;   /* Anker: Headings, Logo, Grafik */
-            --aucom-orange: #EB5D0B; /* Akzent – sparsam */
-            --aucom-light: #ECEBE9;  /* Flächen / Hintergrund */
-            --white: #FFFFFF;
-            --black: #000000;
         }
 
         body {
@@ -537,7 +518,6 @@
             }
         }
 
-
         /* ---- Ticket-Detail-Popup (v0.1.4) ---------------------------------- */
         .modal-overlay {
             position: fixed; inset: 0;
@@ -548,7 +528,6 @@
             z-index: 1000;
             overflow-y: auto;
         }
-        .modal-overlay.open { display: flex; }
 
         .modal {
             background: var(--white);
@@ -728,9 +707,8 @@
 
         /* Archiv: read-only */
         .modal.readonly input, .modal.readonly textarea { background: #f4f3f1; color: #555; }
-    </style>
-</head>
-<body>
+{% endblock %}
+{% block body %}
     <div class="container">
         <header>
             <div class="header-top">
@@ -875,18 +853,16 @@
         </div>
     </div>
 
-
     <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
     <!-- Ticket-Detail-Popup (v0.1.4) -->
-    <div class="modal-overlay" id="ticketModal" onclick="if(event.target===this)closeModal()">
-        <div class="modal{% if page == 'archiv' %} readonly{% endif %}" role="dialog" aria-modal="true" aria-label="Ticket-Details" tabindex="-1">
+    <dialog class="modal-overlay" id="ticketModal" aria-label="Ticket-Details">
+        <div class="modal{% if page == 'archiv' %} readonly{% endif %}" tabindex="-1">
             <div class="modal-head" id="modalHead"></div>
             <div class="modal-body" id="modalBody"></div>
         </div>
-    </div>
+    </dialog>
 
-    <script src="/static/js/common.js"></script>
     <script>
         const API_BASE = '/api';
 
@@ -1549,17 +1525,12 @@
             return null;
         }
 
+        // Overrides fmtStamp from common.js: zero-padded date ('02.01.2026').
         function fmtStamp(iso) {
             if (!iso) return '';
             const d = new Date(iso);
             return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
                    ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        }
-
-        function fmtDate(iso) {
-            if (!iso) return '';
-            const [y, m, d] = String(iso).split('-');
-            return (d && m && y) ? `${d}.${m}.${y}` : iso;
         }
 
         function todayISO() {
@@ -1655,7 +1626,7 @@
             };
             renderModal();
             lastFocused = document.activeElement;
-            document.getElementById('ticketModal').classList.add('open');
+            openDialog('ticketModal');
             document.body.style.overflow = 'hidden';
             focusModal();
         }
@@ -1685,12 +1656,13 @@
                 if (!(await saveModal()) &&
                     !confirm('Speichern fehlgeschlagen. Dialog trotzdem schließen? Ungespeicherte Änderungen gehen verloren.')) return;
             }
-            document.getElementById('ticketModal').classList.remove('open');
+            closeDialog('ticketModal');
             document.body.style.overflow = '';
             modalState = null;
             if (lastFocused && lastFocused.focus) lastFocused.focus();
             lastFocused = null;
         }
+        initDialog('ticketModal', closeModal);
 
         function renderModal() {
             if (!modalState) return;
@@ -1922,7 +1894,7 @@
                          onclick="removeCommentImage('${escapeHtml(commentId)}','${escapeHtml(attId)}')">×</button>`;
             const items = ids.map(attId => `
                 <span class="att-thumb">
-                    <img src="/api/bilder/${escapeHtml(attId)}" alt="Anhang" loading="lazy"
+                    <img src="/api/bilder/${escapeHtml(attId)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
                          onclick="window.open('/api/bilder/${escapeHtml(attId)}', '_blank')">
                     ${del(attId)}
                 </span>`).join('');
@@ -2194,7 +2166,6 @@
         }
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && modalState) { closeModal(); return; }
             if (e.key === 'Tab' && modalState) {
                 const f = modalFocusables();
                 if (!f.length) return;
@@ -2245,5 +2216,4 @@
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>
-</body>
-</html>
+{% endblock %}

@@ -164,6 +164,7 @@ def add_onboarding(answers):
         db.save_onboardings(items)
     name = f"{entry['antworten'].get('vorname', '')} {entry['antworten'].get('nachname', '')}".strip()
     audit("Onboarding eingereicht", f"#{entry['nr']} {name}".strip(), entry["id"])
+    notify.notify_boarding_new("Onboarding", entry, name, "/onboarding")
     return entry
 
 
@@ -461,6 +462,7 @@ def add_offboarding(name, austrittsdatum, notiz):
         items.append(entry)
         db.save_offboardings(items)
     audit("Offboarding angelegt", f"#{entry['nr']} {name}".strip(), entry["id"])
+    notify.notify_boarding_new("Offboarding", entry, name, "/offboarding")
     return entry
 
 

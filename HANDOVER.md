@@ -6,18 +6,35 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-11-26 · `main` = v1.5.0 (PR #19, deployt 23.11.) ·
-`Ready-to-publish` enthält zusätzlich die Arbeit vom 25.11. (PDF-Anhänge,
-„Meine Tickets" über UPN, Melder-Mails, Abhängigkeiten, Phase 5,
-Teams-Karte bei On-/Offboarding; Merge-Commit `7b7213d`, CI grün) und wartet
-auf den Merge nach `main` · `work-in-progress` ist gepusht (bis `f78f972`)
-und liegt mit der Arbeit vom 26.11. vor `Ready-to-publish` · zuletzt: Moritz
-(mit Claude)
+`Ready-to-publish` enthält zusätzlich die Arbeit vom 25.11. und 26.11.
+(Merge-Commits `7b7213d` und `f6ef489`) und wartet auf den Merge nach `main`
+· `work-in-progress` liegt lokal drei Commits vor `origin` (`151d572`,
+`721854f`, `95b2978`, nicht gepusht) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
+- **26.11., nur lokal auf `work-in-progress`, nicht gepusht:**
+  - Kommentar des Melders öffnet ein erledigtes Ticket wieder (Commit
+    `721854f`, Entscheidung Moritz). `api_meine_add_comment` in `tickets.py`
+    setzt bei Status „Erledigt" auf „Offen" und leert `geloest_am`. Der
+    Lösungstext bleibt als Entwurf, die Wissensdatenbank führt das Ticket
+    erst nach erneutem Erledigen wieder. Dann geht auch `melder_erledigt`
+    ein zweites Mal raus. „Nicht lösbar" bleibt unverändert, dazu gibt es
+    keine Entscheidung.
+  - Das Protokoll nennt bei geändertem Austrittsdatum altes und neues Datum
+    (Commit `151d572`, `_de_date` und `date_change` in `boarding.py`).
+  - 609 Tests grün. Changelog und README sind angepasst (`95b2978`).
+- **26.11.: zweiter Klicktest, 21 Prüfungen grün** (Edge ohne Fenster,
+  lokaler Server): PDF im Meldeformular anhängen, Symbol und Öffnen im
+  Dashboard und unter „Meine Tickets"; Wiederöffnen durch Melder-Kommentar
+  samt Hinweis und Kennzeichen im Dashboard; Bilder eines Vorschlags aus dem
+  Langzeitarchiv laden über `/api/archiv/bilder/`; zweiter Dialog bei 390 px
+  Breite ohne seitliches Scrollen. Auf einem echten Handy hat es niemand
+  angesehen.
+
 - **26.11.: Vorschläge „Ähnliche gelöste Tickets" und Offboarding-Datum**
-  (Commits `d9e55ad`, `e7984fc`, `8f3657f`, `f78f972` auf `work-in-progress`,
-  gepusht, noch nicht auf `Ready-to-publish`). 604 Tests grün, Klicktest im
+  (Commits `d9e55ad`, `e7984fc`, `8f3657f`, `f78f972`, seit Merge-Commit
+  `f6ef489` auf `Ready-to-publish`). 604 Tests grün, Klicktest im
   Browser mit 23 Prüfungen grün.
   - Aufgaben bekommen keine Vorschläge mehr, `api_ticket_suggestions` in
     `wissen.py` liefert für sie eine leere Liste.
@@ -41,12 +58,11 @@ und liegt mit der Arbeit vom 26.11. vor `Ready-to-publish` · zuletzt: Moritz
   - Der Klicktest lief mit Playwright aus einer eigenen venv im Scratchpad
     gegen einen lokalen Server mit Wegwerf-Daten. Skript und venv sind nicht
     im Repo, Playwright ist im Projekt nicht installiert.
-  - Noch nicht von Hand angesehen: der zweite Dialog auf dem Handy und die
-    Bilder eines Vorschlags aus dem Langzeitarchiv
-    (`/api/archiv/bilder/`).
+  - Der zweite Dialog in Handy-Breite und die Bilder eines Vorschlags aus
+    dem Langzeitarchiv sind im zweiten Klicktest geprüft (siehe oben).
 
-- **26.11.: Automatische Priorität neu** (Commit `fd962af`, gepusht auf
-  `work-in-progress`): vier Stufen aus Betreff und Nachricht. Aussagen des
+- **26.11.: Automatische Priorität neu** (Commit `fd962af`, auf
+  `Ready-to-publish`): vier Stufen aus Betreff und Nachricht. Aussagen des
   Melders gelten für Fehler und Aufgaben („nicht eilig" → „Niedrig",
   „dringend" → „Hoch", „Notfall" → „Dringend"), Störungswörter stufen nur
   Fehler auf „Hoch", Widersprüche bleiben „Mittel". Regeln in
@@ -54,8 +70,8 @@ und liegt mit der Arbeit vom 26.11. vor `Ready-to-publish` · zuletzt: Moritz
   Stichwortregeln ohne Grammatik: frei umgestellte Verneinungen („nicht so,
   dass es dringend wäre") erkennt die Automatik nicht. 591 Tests grün.
 
-- **26.11.: Erledigte Aufgaben** (Commit `86873ad`, gepusht auf
-  `work-in-progress`, noch nicht auf `Ready-to-publish`): Aufgaben lassen
+- **26.11.: Erledigte Aufgaben** (Commit `86873ad`, auf
+  `Ready-to-publish`): Aufgaben lassen
   sich ohne Lösung erledigen und stehen unter `/aufgaben`, die
   Wissensdatenbank zeigt nur noch gelöste Fehler. Regeln in `tickets.py`:
   `is_done_task`, `is_wissen_entry`, `solution_missing`. `/aufgaben` rendert
@@ -285,15 +301,14 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-0. **Stand 26.11.:** Die Arbeit vom 26.11. (erledigte Aufgaben, automatische
-   Priorität, Vorschläge bewerten und ansehen, Austrittsdatum) liegt gepusht
-   auf `work-in-progress` und geht nach `Ready-to-publish`, wenn Moritz es
-   ansagt. `tests.yml` lief für den Push grün. Die Arbeit
-   vom 25.11. liegt auf `Ready-to-publish`
-   (`7b7213d`, CI grün) und geht nach `main`, wenn Moritz es ansagt. Vorher
-   die Version erhöhen und den Changelog-Abschnitt „Unreleased" datieren. Der
-   Klicktest hat das PDF-Symbol unter „Meine Tickets" gezeigt; das Öffnen
-   eines PDFs per Klick ist noch nicht im Browser geprüft. Jonathan: Flow um
+0. **Stand 26.11.:** Die Arbeit vom 25.11. und 26.11. (bis `f78f972`) liegt
+   auf `Ready-to-publish` (`f6ef489`) und geht nach `main`, wenn Moritz es
+   ansagt. Vorher
+   die Version erhöhen und den Changelog-Abschnitt „Unreleased" datieren.
+   Drei weitere Commits liegen nur lokal auf `work-in-progress` (Wiederöffnen
+   durch Melder-Kommentar, Datum im Protokoll). Push und Merge nach
+   `Ready-to-publish` brauchen die Ansage von Moritz. Das Öffnen eines PDFs
+   per Klick ist seit dem 26.11. im Browser geprüft. Jonathan: Flow um
    `melder_zuweisung` und `melder_erledigt` erweitern (AUFTRAG-JONATHAN.md).
 1. **Klicktest:** am 12.11. automatisiert in einem echten Browser
    durchgespielt (Edge ohne Fenster, Server im Produktionsmodus mit den drei
@@ -356,11 +371,11 @@ hat am 12.11. bestätigt, dass beide stimmen.
    `ASSIGNEE_UPNS` und das Repo-Secret `TEAMS_DEV_WEBHOOK_URL` setzen.
    Prüfen, ob `TEAM_USERS` gesetzt ist, sonst hat das Team keinen
    Dashboard-Zugriff.
-7. **Offene Entscheidungen von Moritz zum Melder-Dialog.** Soll der Melder
-   auch bei „Erledigt" eine Mail bekommen? Was soll passieren, wenn der Melder
-   ein erledigtes Ticket kommentiert? Es steht dann nicht mehr im Dashboard,
-   das Kennzeichen sieht dort niemand. Teams-Karte und Mail gehen trotzdem
-   raus.
+7. **Entscheidungen zum Melder-Dialog sind gefallen.** Mail bei „Erledigt":
+   ja (25.11.). Kommentar auf ein erledigtes Ticket: öffnet es wieder
+   (26.11., siehe „Aktueller Stand"). Offen ist nur der Fall „Nicht lösbar":
+   Dort ändert ein Kommentar nichts, Teams-Karte und Mail gehen raus, im
+   Dashboard sieht es niemand.
 8. **Jonathan, optional: E-Mail-Benachrichtigung einschalten.** Die App kann
    bei einer Zuweisung, bei „Erledigt", bei einem Kommentar des Melders und
    bei einer sichtbaren Antwort der IT eine Mail auslösen. Dafür braucht sie

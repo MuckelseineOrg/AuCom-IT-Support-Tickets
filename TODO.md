@@ -21,8 +21,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     bestätigt.
   - „Drumherum" ist nicht eigens geklärt. Vorschläge gibt es im Code nur im
     Detail-Dialog, eine weitere Stelle war nicht anzupassen.
-  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
-  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `f6ef489`).
 
 - [ ] **Ähnliche gelöste Tickets: zurück zum Ticket in Arbeit** *(2026-11-26,
   umgesetzt auf `work-in-progress`)*
@@ -42,8 +42,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Wissensdatenbank steht jetzt in diesem Dialog.
   - [x] Klicktest im Browser (23 Prüfungen über alle vier Punkte vom 26.11.,
     Edge ohne Fenster gegen einen lokalen Server, ohne Skriptfehler).
-  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
-  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `f6ef489`).
 
 - [ ] **Ähnliche gelöste Tickets: Vorschlag bewerten, Wissensdatenbank lernt**
   *(2026-11-26, umgesetzt auf `work-in-progress`)*
@@ -75,8 +75,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Grenze: Die Punkte summieren sich ohne Deckel. Drängen viel gelobte
     Einträge bessere Worttreffer weg, die Summe in `api_ticket_suggestions`
     begrenzen.
-  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
-  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `f6ef489`).
 
 - [ ] **Offboarding: Austrittsdatum nachträglich ändern** *(2026-11-26,
   umgesetzt auf `work-in-progress`)*
@@ -91,11 +91,12 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     den Aufgaben, nur wenn es sich geändert hat. Zwei Tests für die Route,
     Klicktest im Browser. Im Langzeitarchiv bleibt der Fall
     schreibgeschützt.
-  - [x] Protokoll geprüft: Die Änderung steht als „Offboarding geändert" mit
-    Nummer, Name und Status im Protokoll. Altes und neues Datum nennt der
-    Eintrag nicht. Bei Bedarf ergänzen.
-  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
-  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
+  - [x] Protokoll: Die Änderung steht als „Offboarding geändert" im
+    Protokoll, seit Commit `151d572` mit altem und neuem Datum („Austritt
+    01.08.2026 → 15.09.2026", Entscheidung Moritz 26.11.). Dieser Commit
+    liegt noch nur lokal auf `work-in-progress`.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `f6ef489`).
 
 - [ ] **Automatische Priorität: „nicht eilig" wird erkannt, vier Stufen**
   *(2026-11-26, umgesetzt auf `work-in-progress`)*
@@ -110,8 +111,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Stichwortlisten `LOW_PRIORITY_KEYWORDS`, `EMERGENCY_KEYWORDS`,
     `URGENCY_KEYWORDS`, `SEVERITY_KEYWORDS` oben in `tickets.py`, verneinte
     Dringlichkeit über `_NEGATED_URGENCY`. Der Betreff zählt mit.
-  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
-  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `f6ef489`).
   - Bestehende Tickets behalten ihre Priorität, eingestuft wird nur beim
     Anlegen. Fällt eine Formulierung durch, das Stichwort in die passende
     Liste eintragen und einen Fall in `tests/test_priority.py` ergänzen.
@@ -126,8 +127,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Wissensdatenbank zeigt nur noch gelöste Fehler.
   - [x] Umsetzung mit Tests (530 Tests grün, Commit `86873ad`) und Klicktest
     im Browser (13 Prüfungen, lokaler Server).
-  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
-  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `f6ef489`).
   - Folge: Ein Fehler, den die automatische Erkennung als Aufgabe einstuft,
     lässt sich ohne Lösung schließen. Die Art vorher auf der Ticketkarte
     prüfen.
@@ -197,7 +198,10 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Dashboard, „Meine Tickets", Archiv und Wissensdatenbank zeigen ein PDF
     als Symbol, ein Klick öffnet die Datei.
   - [x] Umsetzung mit Tests (506 Tests grün, Commit `cb30adb`).
-  - [ ] Im Browser von Hand prüfen (PDF melden, im Dashboard öffnen).
+  - [x] Im Browser geprüft (26.11., Klicktest mit Edge ohne Fenster, nicht
+    von Hand): PDF im Meldeformular angehängt und gemeldet, Dashboard und
+    „Meine Tickets" zeigen das PDF-Symbol, ein Klick öffnet die Datei in
+    einem neuen Tab, ausgeliefert als `application/pdf`.
   - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
     (2026-11-26, Merge-Commit `7b7213d`).
 
@@ -281,7 +285,16 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - [ ] Power-Automate-Flow an die beiden neuen Anlässe anpassen (Jonathan).
   - [x] Entscheidung: Mail an den Melder auch bei „Erledigt"? Ja, mit
     Lösung (25.11., `melder_erledigt`).
-  - [ ] Entscheidung: Verhalten bei einem Kommentar auf ein erledigtes Ticket.
+  - [x] Entscheidung Moritz (26.11.): Ein Kommentar des Melders öffnet ein
+    erledigtes Ticket wieder. Umgesetzt mit Tests (Commit `721854f`,
+    `api_meine_add_comment` in `tickets.py`): Status „Offen", `geloest_am`
+    leer, das Ticket steht wieder im Dashboard mit „Melder wartet auf
+    Antwort". Der Lösungstext bleibt als Entwurf. „Meine Tickets" weist vor
+    dem Senden darauf hin, das Protokoll vermerkt „wieder geöffnet".
+  - „Nicht lösbar" bleibt beim Kommentar unverändert (Teams-Karte und Mail
+    gehen raus, das Ticket steht nicht im Dashboard). Nicht entschieden.
+  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
+    es ansagt (Commits `151d572`, `721854f`, `95b2978`, nur lokal).
 
 - [x] **Hashtags entfernen** — auf Tickets etc. *(v0.9.4: Anzeige entfernt)*
   - Nur die **Anzeige** entfernen: `#`-Pills im Dashboard und im Detail-Modal

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Wissensdatenbank – IT Support Tickets{% endblock %}
+{% block title %}{{ 'Erledigte Aufgaben' if aufgaben else 'Wissensdatenbank' }} – IT Support Tickets{% endblock %}
 {% block css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/wissen.css">{% endblock %}
 {% block style %}
         .row { background: var(--white); border-left: 3px solid var(--aucom-orange);
@@ -23,11 +23,19 @@
 {% block body %}
     <div class="container">
         <header>
-            <h1>Wissensdatenbank</h1>
-            <p>Durchsucht gelöste Tickets samt Lösungstext – aktuell und im Langzeitarchiv.</p>
+            {% if aufgaben %}
+            <h1>Erledigte Aufgaben</h1>
+            <p>Erledigte Tickets der Art „Aufgabe" – aktuell und im Langzeitarchiv. Eine Notiz dazu ist freiwillig.</p>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+            <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
+            {% else %}
+            <h1>Wissensdatenbank</h1>
+            <p>Durchsucht gelöste Fehler samt Lösungstext – aktuell und im Langzeitarchiv.</p>
+            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+            <a href="/aufgaben" class="btn-nav">Erledigte Aufgaben</a>
+            {% endif %}
         </header>
-        <input class="search" id="search" placeholder="Stichwörter, z. B. Drucker Papierstau oder #57"
+        <input class="search" id="search" placeholder="Stichwörter, z. B. {{ 'Laptop einrichten' if aufgaben else 'Drucker Papierstau' }} oder #57"
                oninput="onSearch()" autofocus>
         <div id="list"><div class="empty">Lade…</div></div>
     </div>
@@ -39,6 +47,12 @@
     <script>
 
         const IS_ADMIN = {{ is_admin|tojson }};
+        // Same page for the knowledge base and the finished tasks (/aufgaben).
+        // A task's text is an optional note, not a solution.
+        const AUFGABEN = {{ aufgaben|tojson }};
+        const API = {{ ('/api/aufgaben' if aufgaben else '/api/wissen')|tojson }};
+        const FELD = AUFGABEN ? 'Notiz' : 'Lösung';
+        const GELOEST = AUFGABEN ? 'erledigt' : 'gelöst';
         let HITS = [];        // letzte Trefferliste
         let current = null;   // Eintrag im geöffneten Dialog
 
@@ -52,7 +66,7 @@
             const box = document.getElementById('list');
             box.textContent = '';
             if (!hits.length) {
-                box.innerHTML = '<div class="empty">Keine gelösten Tickets gefunden.</div>';
+                box.innerHTML = `<div class="empty">${AUFGABEN ? 'Keine erledigten Aufgaben gefunden.' : 'Keine gelösten Tickets gefunden.'}</div>`;
                 return;
             }
             for (const t of hits) {
@@ -64,9 +78,9 @@
                         ${Number.isInteger(t.nr) ? `<span class="nr">#${t.nr}</span>` : ''}
                         <span class="betreff">${escapeHtml(t.fehler || '')}</span>
                     </div>
-                    <div class="loesung">${escapeHtml(t.loesung || '')}</div>
+                    ${t.loesung ? `<div class="loesung">${escapeHtml(t.loesung)}</div>` : ''}
                     <div class="meta">👤 ${escapeHtml(t.nutzer || '')} ·
-                        gelöst ${escapeHtml(fmtStamp(t.geloest_am || t.datum))}</div>`;
+                        ${GELOEST} ${escapeHtml(fmtStamp(t.geloest_am || t.datum))}</div>`;
                 box.appendChild(row);
             }
             if (total > hits.length) {
@@ -97,9 +111,9 @@
                     <button onclick="saveLoesung()">Speichern</button>
                     <button onclick="openDetail(current)">Abbrechen</button>
                 </div>` : `
-                <div class="loesung">${escapeHtml(t.loesung || '')}</div>
+                ${t.loesung ? `<div class="loesung">${escapeHtml(t.loesung)}</div>` : ''}
                 <div class="actions">
-                    ${canEdit ? '<button onclick="openDetail(current, true)">Lösung bearbeiten</button>' : ''}
+                    ${canEdit ? `<button onclick="openDetail(current, true)">${FELD} bearbeiten</button>` : ''}
                     ${t.archiviert ? '' : '<button onclick="reopenTicket()">Wieder öffnen</button>'}
                     ${t.archiviert && IS_ADMIN ? '<button onclick="deleteEntry()">Eintrag löschen</button>' : ''}
                 </div>`;
@@ -117,11 +131,11 @@
                 <div class="meta">👤 ${escapeHtml(t.nutzer || '')} · 🛠️ ${escapeHtml(bearb)} ·
                     ${escapeHtml(t.typ || '')} · ${escapeHtml(t.status || '')} ·
                     erstellt ${escapeHtml(fmtStamp(t.datum))} ·
-                    gelöst ${escapeHtml(fmtStamp(t.geloest_am))}</div>
+                    ${GELOEST} ${escapeHtml(fmtStamp(t.geloest_am))}</div>
                 <h3>Nachricht</h3>
                 <div class="msg">${escapeHtml(t.nachricht || '')}</div>
                 ${thumbs(t.bilder, t.archiviert)}
-                <h3>Lösung${t.archiviert ? ' (Langzeitarchiv)' : ''}</h3>
+                <h3>${FELD}${t.archiviert ? ' (Langzeitarchiv)' : ''}</h3>
                 ${loesung}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}
                 ${comments ? `<h3>Kommentare</h3>${comments}` : ''}`;
@@ -131,7 +145,7 @@
         function closeDetail() {
             const el = document.getElementById('loesungEdit');
             if (el && current && el.value.trim() !== (current.loesung || '')
-                && !confirm('Änderung an der Lösung verwerfen?')) return;
+                && !confirm(`Änderung an der ${FELD} verwerfen?`)) return;
             closeDialog('overlay');
             document.getElementById('dialog').textContent = '';
             current = null;
@@ -185,7 +199,7 @@
             const seq = ++loadSeq;
             const q = document.getElementById('search').value.trim();
             try {
-                const r = await apiFetch('/api/wissen?q=' + encodeURIComponent(q));
+                const r = await apiFetch(API + '?q=' + encodeURIComponent(q));
                 const hits = r.ok ? await r.json() : null;
                 if (seq !== loadSeq) return;  // eine neuere Suche ist schon unterwegs
                 if (hits === null) { showLoadError('list'); return; }

@@ -510,19 +510,28 @@ def archiv():
                            is_admin=user_is_admin())
 
 
+def is_done_task(ticket):
+    """A finished task: resolved ('Erledigt') and of type 'Aufgabe'. Tasks
+    need no solution text and have their own view (/aufgaben), apart from
+    the knowledge base."""
+    return ticket.get('status') == "Erledigt" and ticket.get('typ') == "Aufgabe"
+
+
 def is_wissen_entry(ticket):
-    """The selection rule: resolved ('Erledigt') and carrying a solution."""
-    return (ticket.get('status') == "Erledigt"
+    """The selection rule: a resolved error ('Erledigt', not a task) carrying
+    a solution."""
+    return (ticket.get('status') == "Erledigt" and not is_done_task(ticket)
             and bool((ticket.get('loesung') or '').strip()))
 
 
 def solution_missing(ticket):
-    """The obligation behind the selection rule: a resolved ticket without a
-    solution. Checked wherever status or solution of a ticket change."""
-    return ticket.get('status') == "Erledigt" and not is_wissen_entry(ticket)
+    """The obligation behind the selection rule: a resolved error without a
+    solution. Checked wherever status, type or solution of a ticket change."""
+    return (ticket.get('status') == "Erledigt"
+            and not is_done_task(ticket) and not is_wissen_entry(ticket))
 
 
-SOLUTION_REQUIRED = "Für den Status Erledigt ist ein Lösungstext erforderlich."
+SOLUTION_REQUIRED = "Für den Status Erledigt ist bei Fehlern ein Lösungstext erforderlich."
 
 
 def _image_response(att):
@@ -874,12 +883,14 @@ def update_ticket(ticket_id):
                 ticket['mitbearbeiter'] = cleaned
                 changes.append("Mitbearbeiter aktualisiert")
 
-        # Knowledge base (v1.0.0): a resolved ticket carries a solution text.
+        # Knowledge base (v1.0.0): a resolved error carries a solution text.
         # Checked against the RESULTING state whenever the request touches
-        # status or loesung - so the solution of a resolved ticket cannot be
-        # blanked afterwards (e.g. by a stale dialog sending loesung=""), while
+        # status, type or loesung - so the solution of a resolved ticket cannot
+        # be blanked afterwards (e.g. by a stale dialog sending loesung=""),
+        # and a finished task without one cannot be turned into an error, while
         # unrelated edits of legacy resolved tickets without one stay possible.
-        if ('status' in data or 'loesung' in data) and solution_missing(ticket):
+        if (('status' in data or 'typ' in data or 'loesung' in data)
+                and solution_missing(ticket)):
             return jsonify({"error": SOLUTION_REQUIRED}), 400
 
         # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb

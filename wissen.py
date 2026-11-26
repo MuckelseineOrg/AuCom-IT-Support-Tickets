@@ -1,5 +1,5 @@
-"""Long-term archive and knowledge base: read model, keyword search,
-suggestions and the maintenance path for archived tickets.
+"""Long-term archive, knowledge base and finished tasks: read model, keyword
+search, suggestions and the maintenance path for archived tickets.
 """
 from flask import jsonify, render_template, request
 import re
@@ -7,9 +7,9 @@ import re
 import db
 from core import app, _data_lock
 from auth import admin_required, audit, team_required, user_is_admin
-from tickets import (_fold, _image_response, is_wissen_entry, MAX_LOESUNG_LEN,
-                     normalize_ticket, solution_missing, SOLUTION_REQUIRED,
-                     ticket_summary)
+from tickets import (_fold, _image_response, is_done_task, is_wissen_entry,
+                     MAX_LOESUNG_LEN, normalize_ticket, solution_missing,
+                     SOLUTION_REQUIRED, ticket_summary)
 
 
 @app.route('/langzeitarchiv')
@@ -22,14 +22,23 @@ def langzeitarchiv():
 @team_required
 def wissen():
     """Knowledge base page: search over resolved tickets and their solutions."""
-    return render_template('wissen.html', is_admin=user_is_admin())
+    return render_template('wissen.html', is_admin=user_is_admin(), aufgaben=False)
+
+
+@app.route('/aufgaben')
+@team_required
+def aufgaben():
+    """Finished tasks: the knowledge base page with the other selection rule."""
+    return render_template('wissen.html', is_admin=user_is_admin(), aufgaben=True)
 
 
 # ---------------------------------------------------------------------------
 # Knowledge base read model. An entry is a resolved ticket that carries a
 # solution, from the live DB or the long-term archive. One selection rule
 # (is_wissen_entry), one search (wissen_search) - the search page and the
-# suggestions in the ticket dialog both go through them.
+# suggestions in the ticket dialog both go through them. Finished tasks
+# (is_done_task) use the same read model and search; their solution text is
+# optional.
 # ---------------------------------------------------------------------------
 
 WISSEN_MAX_HITS = 50       # entries per search response; the total goes along
@@ -48,8 +57,9 @@ _WISSEN_STOPWORDS = frozenset("""
 """.split())
 
 
-def wissen_entries():
-    """All knowledge-base entries. Live tickets come first so they win the
+def wissen_entries(select=is_wissen_entry):
+    """All entries picked by `select` (knowledge base by default, is_done_task
+    for the finished tasks). Live tickets come first so they win the
     dedup over their archived copy (also when the live one was reopened);
     'archiviert' tells the client which image endpoint to call. The archive
     is read outside the lock so a search never holds up a save - a ticket the
@@ -63,12 +73,12 @@ def wissen_entries():
             if tid in seen:
                 continue
             seen.add(tid)
-            if not is_wissen_entry(t):
+            if not select(t):
                 continue
             entries.append({
                 "id": t.get('id'), "nr": t.get('nr'), "typ": t.get('typ'),
                 "fehler": t.get('fehler'), "nutzer": t.get('nutzer'),
-                "loesung": t['loesung'].strip(), "datum": t.get('datum'),
+                "loesung": (t.get('loesung') or '').strip(), "datum": t.get('datum'),
                 "geloest_am": t.get('geloest_am'),
                 "nachricht": t.get('nachricht') or '',
                 "bearbeiter": t.get('bearbeiter') or '',
@@ -132,15 +142,28 @@ def wissen_search(entries, query, min_score=1, min_len=1):
     return [e for _, e in scored]
 
 
-@app.route('/api/wissen')
-@team_required
-def api_wissen():
-    """Knowledge base search (see wissen_search). The response carries at most
-    WISSEN_MAX_HITS entries, X-Total-Count the number of all matches."""
-    hits = wissen_search(wissen_entries(), request.args.get('q') or '')
+def _search_response(entries):
+    """Search over `entries` with the request's q (see wissen_search). The
+    response carries at most WISSEN_MAX_HITS entries, X-Total-Count the
+    number of all matches."""
+    hits = wissen_search(entries, request.args.get('q') or '')
     resp = jsonify(hits[:WISSEN_MAX_HITS])
     resp.headers['X-Total-Count'] = str(len(hits))
     return resp
+
+
+@app.route('/api/wissen')
+@team_required
+def api_wissen():
+    """Knowledge base search: resolved errors with their solution."""
+    return _search_response(wissen_entries())
+
+
+@app.route('/api/aufgaben')
+@team_required
+def api_aufgaben():
+    """Finished tasks, searched like the knowledge base."""
+    return _search_response(wissen_entries(is_done_task))
 
 
 @app.route('/api/tickets/<ticket_id>/vorschlaege')

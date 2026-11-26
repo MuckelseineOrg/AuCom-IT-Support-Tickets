@@ -24,13 +24,17 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   nach Lösung automatisch samt Bildern in eine separate `archive.db`
   ausgelagert und bleiben dort durchsuchbar. Admins können dort die Lösung
   korrigieren und Einträge löschen.
-- **Wissensdatenbank** (`/wissen`): Beim Abschließen wird ein **Lösungstext**
-  erfasst (Pflicht bei „Erledigt"); gelöste Tickets sind darüber samt Lösung
-  durchsuchbar – inklusive Langzeitarchiv. Die Suche nimmt einzelne
+- **Wissensdatenbank** (`/wissen`): Beim Abschließen eines Fehlers wird ein
+  **Lösungstext** erfasst (Pflicht bei „Erledigt"); gelöste Fehler sind
+  darüber samt Lösung durchsuchbar – inklusive Langzeitarchiv. Die Suche nimmt einzelne
   Stichwörter und stellt den besten Treffer nach oben. Der Ticket-Dialog
   schlägt zu jedem Ticket bis zu drei ähnliche gelöste Tickets vor. Im Dialog
   der Wissensdatenbank lässt sich die Lösung korrigieren und ein Ticket
   wieder öffnen.
+- **Erledigte Aufgaben** (`/aufgaben`): Tickets der Art „Aufgabe" lassen sich
+  ohne Lösungstext erledigen und stehen danach in einer eigenen Ansicht,
+  getrennt von der Wissensdatenbank. Suche, Detail-Dialog und „Wieder öffnen"
+  funktionieren wie dort, eine Notiz zur Erledigung ist freiwillig.
 - **Automatische Priorität**: Ein neues Fehler-Ticket wird bei Schwere-
   Stichwörtern (z. B. „Ausfall", „kein Zugriff", „dringend") auf „Hoch" gesetzt;
   Aufgaben bleiben „Mittel". Manuell übersteuerbar.

@@ -26,6 +26,7 @@ PAGES = {
     "/archiv": _TEAM,
     "/langzeitarchiv": _TEAM,
     "/wissen": _TEAM,
+    "/aufgaben": _TEAM,
     "/protokoll": _TEAM,
     "/onboarding": _TEAM,
     "/offboarding": {"personal"} | _TEAM,

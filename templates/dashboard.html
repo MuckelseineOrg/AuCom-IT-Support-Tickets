@@ -736,6 +736,7 @@
                 <a href="/" class="btn-nav">Startseite</a>
                 <a href="/archiv" class="btn-nav">Nicht lösbar</a>
                 <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
+                <a href="/aufgaben" class="btn-nav">Erledigte Aufgaben</a>
                 <a href="/onboarding" class="btn-nav">Onboarding<span class="cnt" id="count-onboarding">0</span></a>
                 <a href="/offboarding" class="btn-nav">Offboarding<span class="cnt" id="count-offboarding">0</span></a>
             </div>
@@ -1737,8 +1738,11 @@
 
         function fillLoesung() {
             const dis = READONLY ? 'disabled' : '';
-            const pflicht = modalState.ticket.status === 'Erledigt'
-                ? '' : ' <span style="font-weight:400;">(nötig für „Erledigt")</span>';
+            // Tasks need no solution: they go to "Erledigte Aufgaben", not
+            // into the knowledge base.
+            const aufgabe = modalState.ticket.typ === 'Aufgabe';
+            const pflicht = modalState.ticket.status === 'Erledigt' ? ''
+                : ` <span style="font-weight:400;">(${aufgabe ? 'bei Aufgaben freiwillig' : 'nötig für „Erledigt"'})</span>`;
             const warn = modalState.loesungWarnung
                 ? `<div class="loesung-hinweis" id="loesungHinweis">⚠ Bitte zuerst eine Lösung eintragen, dann „Erledigt".</div>`
                 : '';
@@ -1750,7 +1754,7 @@
                 <h3>Lösung${pflicht}</h3>
                 ${warn}
                 <textarea class="note-input${warnCls}" style="min-height:70px;resize:vertical;"
-                    maxlength="{{ limits.loesung }}" placeholder="Wie wurde das Problem gelöst?" ${dis}
+                    maxlength="{{ limits.loesung }}" placeholder="${aufgabe ? 'Notiz zur Erledigung (freiwillig)' : 'Wie wurde das Problem gelöst?'}" ${dis}
                     oninput="modalState.loesung = this.value; clearLoesungWarnung()" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>
                 ${doneBtn}`;
         }
@@ -1779,7 +1783,7 @@
         async function completeFromModal() {
             if (!modalState || READONLY) return;
             const id = modalState.id;
-            if (!(modalState.loesung || '').trim()) {
+            if (modalState.ticket.typ !== 'Aufgabe' && !(modalState.loesung || '').trim()) {
                 promptLoesung(id);
                 return;
             }

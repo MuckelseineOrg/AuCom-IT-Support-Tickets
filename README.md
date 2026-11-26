@@ -28,7 +28,12 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   **Lösungstext** erfasst (Pflicht bei „Erledigt"); gelöste Fehler sind
   darüber samt Lösung durchsuchbar – inklusive Langzeitarchiv. Die Suche nimmt einzelne
   Stichwörter und stellt den besten Treffer nach oben. Der Ticket-Dialog
-  schlägt zu jedem Ticket bis zu drei ähnliche gelöste Tickets vor. Im Dialog
+  schlägt zu jedem Fehler bis zu drei ähnliche gelöste Tickets vor, Aufgaben
+  bekommen keine. „Ticket ansehen" öffnet das gelöste Ticket über dem
+  offenen Ticket, Schließen führt zurück. Das Team bewertet Vorschläge mit
+  „Sinnvoll" oder „Nicht sinnvoll": Ein abgelehnter Vorschlag verschwindet
+  bei diesem Ticket, und die Summe aller Bewertungen hebt oder senkt den
+  Rang eines Eintrags bei allen Tickets. Im Dialog
   der Wissensdatenbank lässt sich die Lösung korrigieren und ein Ticket
   wieder öffnen.
 - **Erledigte Aufgaben** (`/aufgaben`): Tickets der Art „Aufgabe" lassen sich

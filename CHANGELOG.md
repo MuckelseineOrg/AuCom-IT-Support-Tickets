@@ -23,8 +23,28 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Ansicht **„Erledigte Aufgaben"** (`/aufgaben`, Button im Dashboard): zeigt
   erledigte Tickets der Art „Aufgabe", mit Suche, Detail-Dialog und „Wieder
   öffnen" wie in der Wissensdatenbank, auch aus dem Langzeitarchiv.
+- Ähnliche gelöste Tickets: „Ticket ansehen" öffnet das gelöste Ticket im
+  Dashboard als zweiten Dialog über dem offenen Ticket, mit Lösung,
+  Nachricht, Schritten, Kommentaren und Bildern. „Zurück zum Ticket",
+  Escape oder ein Klick auf den Hintergrund führen zurück, getippte Eingaben
+  im Ticket bleiben stehen. Der Link in die Wissensdatenbank steht jetzt in
+  diesem Dialog.
+- Ähnliche gelöste Tickets: Jeder Vorschlag lässt sich mit „Sinnvoll" oder
+  „Nicht sinnvoll" bewerten, ein zweiter Klick nimmt die Bewertung zurück.
+  Es gilt eine Bewertung je Ticket und Eintrag, für das ganze Team. Ein
+  abgelehnter Vorschlag erscheint bei diesem Ticket nicht mehr, ein als
+  sinnvoll bewerteter steht oben. Die Summe aller Bewertungen eines Eintrags
+  zählt bei jedem Ticket zu seiner Wortpunktzahl (je Bewertung ein Punkt).
+  Fällt sie unter die Mindestpunktzahl 2, entfällt der Vorschlag; ohne
+  Wortbezug bringt auch eine gute Bewertung keinen Vorschlag. Die Suche in
+  der Wissensdatenbank bleibt davon unberührt. Bewertungen stehen im
+  Protokoll („Vorschlag bewertet").
+- Offboarding: Das Austrittsdatum lässt sich im geöffneten Fall nachträglich
+  ändern.
 
 ### Geändert
+- Tickets der Art „Aufgabe" bekommen keine Vorschläge „Ähnliche gelöste
+  Tickets" mehr.
 - Automatische Priorität neu: vier Stufen statt zwei, aus Betreff und
   Nachricht. „Nicht eilig", „keine Dringlichkeit", „bei Gelegenheit" und
   ähnliche Aussagen ergeben „Niedrig", auch mit Verstärkern („überhaupt nicht

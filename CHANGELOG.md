@@ -20,8 +20,45 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Teams-Karte bei neuem Onboarding und Offboarding im IT-Kanal (gleicher
   Webhook wie bei Tickets). Getaggt werden alle Konten aus `TEAM_USERS` und
   `ADMIN_USERS`.
+- Ansicht **„Erledigte Aufgaben"** (`/aufgaben`, Button im Dashboard): zeigt
+  erledigte Tickets der Art „Aufgabe", mit Suche, Detail-Dialog und „Wieder
+  öffnen" wie in der Wissensdatenbank, auch aus dem Langzeitarchiv.
+- Ähnliche gelöste Tickets: „Ticket ansehen" öffnet das gelöste Ticket im
+  Dashboard als zweiten Dialog über dem offenen Ticket, mit Lösung,
+  Nachricht, Schritten, Kommentaren und Bildern. „Zurück zum Ticket",
+  Escape oder ein Klick auf den Hintergrund führen zurück, getippte Eingaben
+  im Ticket bleiben stehen. Der Link in die Wissensdatenbank steht jetzt in
+  diesem Dialog.
+- Ähnliche gelöste Tickets: Jeder Vorschlag lässt sich mit „Sinnvoll" oder
+  „Nicht sinnvoll" bewerten, ein zweiter Klick nimmt die Bewertung zurück.
+  Es gilt eine Bewertung je Ticket und Eintrag, für das ganze Team. Ein
+  abgelehnter Vorschlag erscheint bei diesem Ticket nicht mehr, ein als
+  sinnvoll bewerteter steht oben. Die Summe aller Bewertungen eines Eintrags
+  zählt bei jedem Ticket zu seiner Wortpunktzahl (je Bewertung ein Punkt).
+  Fällt sie unter die Mindestpunktzahl 2, entfällt der Vorschlag; ohne
+  Wortbezug bringt auch eine gute Bewertung keinen Vorschlag. Die Suche in
+  der Wissensdatenbank bleibt davon unberührt. Bewertungen stehen im
+  Protokoll („Vorschlag bewertet").
+- Offboarding: Das Austrittsdatum lässt sich im geöffneten Fall nachträglich
+  ändern.
 
 ### Geändert
+- Tickets der Art „Aufgabe" bekommen keine Vorschläge „Ähnliche gelöste
+  Tickets" mehr.
+- Automatische Priorität neu: vier Stufen statt zwei, aus Betreff und
+  Nachricht. „Nicht eilig", „keine Dringlichkeit", „bei Gelegenheit" und
+  ähnliche Aussagen ergeben „Niedrig", auch mit Verstärkern („überhaupt nicht
+  eilig", „wirklich gar keine Dringlichkeit"). „Dringend", „zeitnah", „heute
+  noch" ergeben „Hoch", klare Notfälle („Notfall", „Produktion steht",
+  „niemand kann arbeiten", „bitte sofort") ergeben „Dringend". Diese Aussagen
+  gelten jetzt auch für Aufgaben. Störungswörter stufen weiter nur Fehler auf
+  „Hoch", die Liste ist erweitert. Widersprechen sich die Aussagen, bleibt
+  es bei „Mittel". Bestehende Tickets werden nicht neu eingestuft.
+- Tickets der Art „Aufgabe" lassen sich ohne Lösungstext erledigen, eine
+  Notiz ist freiwillig. Für Fehler bleibt die Lösung Pflicht. Die
+  Wissensdatenbank zeigt nur noch gelöste Fehler, erledigte Aufgaben stehen
+  unter „Erledigte Aufgaben". Eine erledigte Aufgabe ohne Notiz lässt sich
+  nicht nachträglich zum Fehler machen.
 - „Meine Tickets" ordnet Tickets nur noch über das angemeldete Konto (UPN)
   zu, nicht mehr über den Namen. Tickets, die das Team im Dashboard anlegt,
   und Meldungen von vor v1.5.0 (ohne gespeichertes Konto) erscheinen dort

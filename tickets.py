@@ -63,15 +63,98 @@ TASK_KEYWORDS = [
 ]
 KEYWORDS = ERROR_KEYWORDS + TASK_KEYWORDS
 
-# Severity signals that raise a malfunction to "Hoch" - a curated list,
-# deliberately narrower than ERROR_KEYWORDS ("sehr langsam"/"bug" must not
-# escalate). The priority level "Dringend" is never auto-assigned; the team
-# sets it manually.
+# ---------------------------------------------------------------------------
+# Priority signals, read by classify_priority. What the reporter says about
+# the urgency counts for errors and tasks alike; symptoms of a malfunction
+# (SEVERITY_KEYWORDS) only raise errors. Entries match as whole words or
+# phrases, with German endings ("dringend" also finds "dringendes").
+# ---------------------------------------------------------------------------
+
+# "Not urgent" in so many words -> "Niedrig". Negated urgency ("nicht eilig",
+# "keine Dringlichkeit") is not listed here, see _NEGATED_URGENCY.
+LOW_PRIORITY_KEYWORDS = [
+    "unwichtig", "unkritisch", "nebensächlich", "kleinigkeit",
+    "schönheitsfehler", "kosmetisch",
+    "bei gelegenheit", "bei nächster gelegenheit", "bei zeit",
+    "wenn ihr zeit habt", "wenn ihr mal zeit habt", "wenn du zeit hast",
+    "wenn du mal zeit hast", "wenn jemand zeit hat", "wenn zeit ist",
+    "wenn mal zeit ist", "sobald zeit ist", "wenn es passt",
+    "wenn es mal passt", "wenns passt",
+    "das hat zeit", "es hat zeit", "hat noch zeit", "hat zeit bis",
+    "zeit lassen", "lass dir zeit", "lasst euch zeit", "kann warten",
+    "eilt nicht", "eilt überhaupt nicht", "eilt gar nicht",
+    "eilt wirklich nicht", "eilt aber nicht",
+    "dringend ist es nicht", "dringend ist das nicht", "eilig ist es nicht",
+    "eilig ist das nicht", "eilig habe ich es nicht", "eilig hab ich es nicht",
+    "irgendwann mal", "halb so wild", "kein muss", "nice to have",
+    "nur zur info", "stört nicht weiter", "stört mich nicht",
+    "niedrige priorität", "niedrige prio", "geringe priorität", "geringe prio",
+    "niedrige dringlichkeit", "geringe dringlichkeit", "dringlichkeit niedrig",
+    "dringlichkeit gering", "low prio", "low priority",
+    "nächste woche reicht", "reicht nächste woche", "reicht auch nächste woche",
+]
+
+# Negated urgency: negation + up to two intensifiers + urgency word, e.g.
+# "nicht eilig", "nicht ganz so dringend", "keine große Eile", "nichts
+# Dringendes", "ohne Zeitdruck".
+_NEGATIONS = ["nicht", "nichts", "nix", "kein", "keine", "keinen", "keiner",
+              "keinerlei", "ohne", "kaum", "weniger"]
+_INTENSIFIERS = ["so", "ganz", "gar", "wirklich", "unbedingt", "besonders",
+                 "sonderlich", "sehr", "allzu", "zu", "mehr", "akut", "super",
+                 "extrem", "hohe", "hohen", "große", "großen", "großer",
+                 "besondere", "besonderen", "echte", "echter"]
+_NEGATABLE = ["dringend", "dringlich", "dringlichkeit", "eilig", "eile",
+              "wichtig", "kritisch", "zeitkritisch", "notfall", "zeitdruck",
+              "hektik", "stress", "priorität", "prio", "sofort", "schlimm",
+              "tragisch"]
+
+# A clear emergency -> "Dringend".
+EMERGENCY_KEYWORDS = [
+    "notfall", "produktion steht", "produktionsstillstand",
+    "produktionsausfall", "fertigung steht", "alle betroffen",
+    "alle sind betroffen", "niemand kann", "keiner kann", "nichts geht mehr",
+    "geht nichts mehr", "gar nichts geht",
+    "totalausfall", "totaler ausfall", "komplettausfall", "kompletter ausfall",
+    "komplett ausgefallen",
+    "bitte sofort", "sofort hilfe", "brauche sofort", "benötige sofort",
+    "sofortige hilfe", "sofortige unterstützung",
+    "sehr dringend", "extrem dringend", "äußerst dringend", "super dringend",
+    "höchste priorität", "höchste prio", "höchste dringlichkeit", "top prio",
+    "es brennt", "sicherheitsvorfall", "gehackt", "ransomware", "datenverlust",
+]
+
+# The reporter calls it urgent -> "Hoch".
+URGENCY_KEYWORDS = [
+    "dringend", "dringendst", "dringlich", "hohe dringlichkeit",
+    "dringlichkeit hoch", "dringlichkeit: hoch", "eilig", "eilt", "in eile",
+    "zeitkritisch", "zeitdruck", "kritisch",
+    "sehr wichtig", "extrem wichtig", "äußerst wichtig", "enorm wichtig",
+    "wirklich wichtig", "hohe priorität", "hohe prio", "priorität hoch",
+    "priorität: hoch", "prio hoch",
+    "asap", "schnellstmöglich", "schnellstens", "so schnell wie möglich",
+    "möglichst schnell", "möglichst bald", "baldmöglichst", "umgehend",
+    "unverzüglich", "zeitnah", "kurzfristig", "heute noch", "noch heute",
+    "bis morgen", "deadline", "frist läuft", "kunde wartet", "kunden warten",
+    "kann nicht arbeiten", "können nicht arbeiten",
+    "kann nicht weiterarbeiten", "nicht arbeitsfähig", "arbeitsunfähig",
+    "virus", "trojaner", "phishing",
+]
+
+# Symptoms that raise a malfunction to "Hoch" - a curated list, deliberately
+# narrower than ERROR_KEYWORDS ("sehr langsam"/"bug" must not escalate).
 SEVERITY_KEYWORDS = [
-    "ausfall", "geht nicht mehr", "geht nicht", "kein zugriff", "kein zugang",
-    "keine verbindung", "abgestürzt", "stürzt ab", "bluescreen", "bsod",
-    "produktion steht", "alle betroffen", "niemand kann", "dringend", "sofort",
-    "kritisch", "notfall",
+    "ausfall", "ausfälle", "ausgefallen", "serverausfall", "netzwerkausfall",
+    "systemausfall", "stromausfall", "internetausfall",
+    "geht nicht mehr", "geht nicht", "geht gar nicht", "geht nichts",
+    "funktioniert nicht mehr", "funktioniert gar nicht", "startet nicht mehr",
+    "fährt nicht hoch", "fährt nicht mehr hoch", "bootet nicht",
+    "lässt sich nicht starten", "lässt sich nicht einschalten",
+    "kein zugriff", "keinen zugriff", "kein zugang", "keinen zugang",
+    "keine verbindung", "kein internet", "kein netzwerk", "kein netz",
+    "abgestürzt", "stürzt ab", "bluescreen", "bsod", "schwarzer bildschirm",
+    "bildschirm bleibt schwarz", "konto gesperrt", "account gesperrt",
+    "ausgesperrt", "kann mich nicht anmelden", "anmeldung nicht möglich",
+    "login nicht möglich", "daten weg", "dateien weg", "sofort",
 ]
 
 # Ticket type
@@ -138,15 +221,54 @@ def classify_type(text, keywords):
         return "Fehler"
     return "Aufgabe" if "?" in text else DEFAULT_TYPE
 
+_ENDING = r'(?:e[rsnm]?|n)?\b'  # dringend -> dringende(r/s/n/m), eile -> eilen
+
+
+def _alternatives(words):
+    return '|'.join(sorted({re.escape(_fold(w)) for w in words}, key=len, reverse=True))
+
+
+def _signal_pattern(keywords):
+    """One regex for a keyword list, for the folded text."""
+    return re.compile(r'\b(?:' + _alternatives(keywords) + ')' + _ENDING)
+
+
+_LOW_PRIORITY = _signal_pattern(LOW_PRIORITY_KEYWORDS)
+_EMERGENCY = _signal_pattern(EMERGENCY_KEYWORDS)
+_URGENCY = _signal_pattern(URGENCY_KEYWORDS)
+_SEVERITY = _signal_pattern(SEVERITY_KEYWORDS)
+# A "nicht" that belongs to a symptom ("geht nicht dringend Hilfe") negates
+# nothing: no match right after the verbs of the ERROR_KEYWORDS ending in it.
+_NEGATED_URGENCY = re.compile(
+    ''.join(f"(?<!{re.escape(_fold(kw)[:-len('nicht')])})"
+            for kw in ERROR_KEYWORDS if kw.endswith(" nicht"))
+    + r'\b(?:' + _alternatives(_NEGATIONS) + ') '
+    + '(?:(?:' + _alternatives(_INTENSIFIERS) + ') ){0,2}'
+    + '(?:' + _alternatives(_NEGATABLE) + ')' + _ENDING)
+
+
 def classify_priority(text, type_value):
-    """Rule-based severity: a malfunction ('Fehler') containing a severity
-    keyword becomes 'Hoch', everything else stays DEFAULT_PRIORITY. Tasks are
-    never auto-escalated. Matched like extract_keywords (folded + word
-    boundary). Runs only at creation; manual changes are never overwritten."""
-    if type_value != "Fehler":
-        return DEFAULT_PRIORITY
-    folded = _fold(text)
-    if any(re.search(r'\b' + re.escape(_fold(kw)), folded) for kw in SEVERITY_KEYWORDS):
+    """Rule-based priority at creation; manual changes are never overwritten.
+    What the reporter says about the urgency wins, for errors and tasks:
+    'not urgent' -> 'Niedrig', an emergency -> 'Dringend', urgent -> 'Hoch'.
+    Without such a statement a malfunction ('Fehler') with a severity symptom
+    becomes 'Hoch', everything else stays DEFAULT_PRIORITY."""
+    # ponytail: keyword rules, no grammar. A negation after the urgency word
+    # is only seen in the listed phrases ("dringend ist es nicht"), not in
+    # free form ("nicht so, dass es dringend wäre"). A language model is the
+    # upgrade path if the lists stop being enough.
+    # Line breaks stay: "geht nicht\nDringend!" is no negation.
+    folded = re.sub(r'[ \t]+', ' ', _fold(text))
+    rest, negated = _NEGATED_URGENCY.subn(' | ', folded)
+    rest, low = _LOW_PRIORITY.subn(' | ', rest)
+    explicit = ("Dringend" if _EMERGENCY.search(rest)
+                else "Hoch" if _URGENCY.search(rest) else None)
+    if negated or low:
+        # "Sehr dringend ... das andere ist nicht eilig": the team decides.
+        return DEFAULT_PRIORITY if explicit else "Niedrig"
+    if explicit:
+        return explicit
+    if type_value == "Fehler" and _SEVERITY.search(rest):
         return "Hoch"
     return DEFAULT_PRIORITY
 
@@ -219,7 +341,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         "fehler": subject,
         "nachricht": message,
         "keywords": keywords,
-        "prioritaet": classify_priority(message, type_value),
+        "prioritaet": classify_priority(f"{subject}\n{message}", type_value),
         "bearbeiter": assignee if assignee in auth.ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
         "loesung": "",
@@ -510,19 +632,28 @@ def archiv():
                            is_admin=user_is_admin())
 
 
+def is_done_task(ticket):
+    """A finished task: resolved ('Erledigt') and of type 'Aufgabe'. Tasks
+    need no solution text and have their own view (/aufgaben), apart from
+    the knowledge base."""
+    return ticket.get('status') == "Erledigt" and ticket.get('typ') == "Aufgabe"
+
+
 def is_wissen_entry(ticket):
-    """The selection rule: resolved ('Erledigt') and carrying a solution."""
-    return (ticket.get('status') == "Erledigt"
+    """The selection rule: a resolved error ('Erledigt', not a task) carrying
+    a solution."""
+    return (ticket.get('status') == "Erledigt" and not is_done_task(ticket)
             and bool((ticket.get('loesung') or '').strip()))
 
 
 def solution_missing(ticket):
-    """The obligation behind the selection rule: a resolved ticket without a
-    solution. Checked wherever status or solution of a ticket change."""
-    return ticket.get('status') == "Erledigt" and not is_wissen_entry(ticket)
+    """The obligation behind the selection rule: a resolved error without a
+    solution. Checked wherever status, type or solution of a ticket change."""
+    return (ticket.get('status') == "Erledigt"
+            and not is_done_task(ticket) and not is_wissen_entry(ticket))
 
 
-SOLUTION_REQUIRED = "Für den Status Erledigt ist ein Lösungstext erforderlich."
+SOLUTION_REQUIRED = "Für den Status Erledigt ist bei Fehlern ein Lösungstext erforderlich."
 
 
 def _image_response(att):
@@ -874,12 +1005,14 @@ def update_ticket(ticket_id):
                 ticket['mitbearbeiter'] = cleaned
                 changes.append("Mitbearbeiter aktualisiert")
 
-        # Knowledge base (v1.0.0): a resolved ticket carries a solution text.
+        # Knowledge base (v1.0.0): a resolved error carries a solution text.
         # Checked against the RESULTING state whenever the request touches
-        # status or loesung - so the solution of a resolved ticket cannot be
-        # blanked afterwards (e.g. by a stale dialog sending loesung=""), while
+        # status, type or loesung - so the solution of a resolved ticket cannot
+        # be blanked afterwards (e.g. by a stale dialog sending loesung=""),
+        # and a finished task without one cannot be turned into an error, while
         # unrelated edits of legacy resolved tickets without one stay possible.
-        if ('status' in data or 'loesung' in data) and solution_missing(ticket):
+        if (('status' in data or 'typ' in data or 'loesung' in data)
+                and solution_missing(ticket)):
             return jsonify({"error": SOLUTION_REQUIRED}), 400
 
         # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb

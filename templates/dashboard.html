@@ -581,7 +581,11 @@
                      border-radius: 4px; padding: 6px 10px; margin-bottom: 6px; font-size: 14px; }
         .vorschlag summary { cursor: pointer; font-weight: 600; }
         .vorschlag .loesung { white-space: pre-wrap; margin: 8px 0; }
-        .vorschlag a { font-size: 12px; color: var(--aucom-grey); }
+        .vorschlag.abgelehnt { opacity: 0.55; }
+        .vorschlag-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+        .vorschlag-actions [aria-pressed="true"] { background: var(--aucom-orange); color: var(--white);
+                                                   border-color: var(--aucom-orange); }
+        #vorschlagBody a { font-size: 12px; color: var(--aucom-grey); margin-left: 10px; }
         .modal-section:last-child { margin-bottom: 0; }
         .modal-section > h3 {
             font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
@@ -736,6 +740,7 @@
                 <a href="/" class="btn-nav">Startseite</a>
                 <a href="/archiv" class="btn-nav">Nicht lösbar</a>
                 <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
+                <a href="/aufgaben" class="btn-nav">Erledigte Aufgaben</a>
                 <a href="/onboarding" class="btn-nav">Onboarding<span class="cnt" id="count-onboarding">0</span></a>
                 <a href="/offboarding" class="btn-nav">Offboarding<span class="cnt" id="count-offboarding">0</span></a>
             </div>
@@ -860,6 +865,14 @@
         <div class="modal{% if page == 'archiv' %} readonly{% endif %}" tabindex="-1">
             <div class="modal-head" id="modalHead"></div>
             <div class="modal-body" id="modalBody"></div>
+        </div>
+    </dialog>
+
+    <!-- Gelöstes Ticket zu einem Vorschlag, liegt über dem Ticket-Dialog -->
+    <dialog class="modal-overlay" id="vorschlagModal" aria-label="Gelöstes Ticket">
+        <div class="modal">
+            <div class="modal-head" id="vorschlagHead"></div>
+            <div class="modal-body" id="vorschlagBody"></div>
         </div>
     </dialog>
 
@@ -1726,19 +1739,87 @@
             }
             const el = document.getElementById('sec-vorschlaege');
             if (!el) return;
+            const open = [...el.querySelectorAll('details[open]')].map(d => d.dataset.id);
             el.hidden = !modalState.vorschlaege.length;
-            el.innerHTML = '<h3>Ähnliche gelöste Tickets</h3>' + modalState.vorschlaege.map(v => `
-                <details class="vorschlag">
+            el.innerHTML = '<h3>Ähnliche gelöste Tickets</h3>' + modalState.vorschlaege.map((v, i) => `
+                <details class="vorschlag${v.bewertung === -1 ? ' abgelehnt' : ''}" data-id="${escapeHtml(v.id)}"${open.includes(String(v.id)) ? ' open' : ''}>
                     <summary>${Number.isInteger(v.nr) ? '#' + v.nr + ' · ' : ''}${escapeHtml(v.fehler || '')}</summary>
                     <div class="loesung">${escapeHtml(v.loesung || '')}</div>
-                    ${Number.isInteger(v.nr) ? `<a href="/wissen?q=%23${v.nr}" target="_blank" rel="noopener">In der Wissensdatenbank öffnen</a>` : ''}
+                    <div class="vorschlag-actions">
+                        <button type="button" class="btn-action" onclick="openVorschlag(${i})">Ticket ansehen</button>
+                        ${READONLY ? '' : `
+                        <button type="button" class="btn-action" aria-pressed="${v.bewertung === 1}" onclick="rateVorschlag(${i}, 1)">Sinnvoll</button>
+                        <button type="button" class="btn-action" aria-pressed="${v.bewertung === -1}" onclick="rateVorschlag(${i}, -1)">Nicht sinnvoll</button>`}
+                    </div>
                 </details>`).join('');
         }
 
+        // Bewertung eines Vorschlags für dieses Ticket: 1 sinnvoll, -1 nicht
+        // sinnvoll, ein zweiter Klick nimmt sie zurück. Ein abgelehnter
+        // Vorschlag bleibt blass stehen, bis der Dialog schließt, damit sich
+        // ein Fehlklick zurücknehmen lässt. Danach liefert ihn der Server
+        // für dieses Ticket nicht mehr.
+        async function rateVorschlag(i, wert) {
+            const id = modalState.id;
+            const v = modalState.vorschlaege[i];
+            const neu = v.bewertung === wert ? 0 : wert;
+            try {
+                const r = await apiFetch(`${API_BASE}/tickets/${id}/vorschlaege/${encodeURIComponent(v.id)}`, {
+                    method: 'PUT', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ bewertung: neu }) });
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+            } catch (e) {
+                alert('Bewertung konnte nicht gespeichert werden.');
+                return;
+            }
+            v.bewertung = neu;
+            if (modalState && modalState.id === id) fillVorschlaege();
+        }
+
+        // Gelöstes Ticket zu einem Vorschlag als zweiter Dialog über dem
+        // Ticket-Dialog. Schließen führt zurück ins offene Ticket, dessen
+        // Eingaben bleiben stehen.
+        function openVorschlag(i) {
+            const v = modalState.vorschlaege[i];
+            const base = v.archiviert ? '/api/archiv/bilder/' : '/api/bilder/';
+            const bearb = [v.bearbeiter, ...(v.mitbearbeiter || [])].filter(Boolean).join(', ') || '—';
+            const steps = (v.schritte || []).map(s =>
+                `<div class="comment-ro">${s.done ? '☑' : '☐'} ${escapeHtml(s.text || '')}</div>`).join('');
+            const comments = (v.kommentare || []).map(c => savedCommentHtml(c, base)).join('');
+            document.getElementById('vorschlagHead').innerHTML = `
+                <div>
+                    <h2>${Number.isInteger(v.nr) ? '#' + v.nr + ' · ' : ''}${escapeHtml(v.fehler || '')}</h2>
+                    <div class="modal-meta">👤 ${escapeHtml(v.nutzer || '')} · 🛠 ${escapeHtml(bearb)} · gelöst ${escapeHtml(fmtStamp(v.geloest_am || v.datum))}${v.archiviert ? ' · Langzeitarchiv' : ''}</div>
+                </div>
+                <button class="modal-close" onclick="closeVorschlag()" title="Schließen" aria-label="Dialog schließen">×</button>`;
+            document.getElementById('vorschlagBody').innerHTML = `
+                <div class="modal-section">
+                    <button type="button" class="btn-action" onclick="closeVorschlag()">← Zurück zum Ticket</button>
+                    ${Number.isInteger(v.nr) ? `<a href="/wissen?q=%23${v.nr}" target="_blank" rel="noopener">In der Wissensdatenbank öffnen</a>` : ''}
+                </div>
+                <div class="modal-section">
+                    <h3>Lösung</h3>
+                    <div class="modal-message">${escapeHtml(v.loesung || '')}</div>
+                </div>
+                <div class="modal-section">
+                    <h3>Nachricht</h3>
+                    <div class="modal-message">${escapeHtml(v.nachricht || '')}</div>
+                    ${renderThumbs(v.bilder || [], null, base)}
+                </div>
+                ${steps ? `<div class="modal-section"><h3>Schritte</h3>${steps}</div>` : ''}
+                ${comments ? `<div class="modal-section"><h3>Kommentare / Infos</h3>${comments}</div>` : ''}`;
+            openDialog('vorschlagModal');
+        }
+        function closeVorschlag() { closeDialog('vorschlagModal'); }
+        initDialog('vorschlagModal', closeVorschlag);
+
         function fillLoesung() {
             const dis = READONLY ? 'disabled' : '';
-            const pflicht = modalState.ticket.status === 'Erledigt'
-                ? '' : ' <span style="font-weight:400;">(nötig für „Erledigt")</span>';
+            // Tasks need no solution: they go to "Erledigte Aufgaben", not
+            // into the knowledge base.
+            const aufgabe = modalState.ticket.typ === 'Aufgabe';
+            const pflicht = modalState.ticket.status === 'Erledigt' ? ''
+                : ` <span style="font-weight:400;">(${aufgabe ? 'bei Aufgaben freiwillig' : 'nötig für „Erledigt"'})</span>`;
             const warn = modalState.loesungWarnung
                 ? `<div class="loesung-hinweis" id="loesungHinweis">⚠ Bitte zuerst eine Lösung eintragen, dann „Erledigt".</div>`
                 : '';
@@ -1750,7 +1831,7 @@
                 <h3>Lösung${pflicht}</h3>
                 ${warn}
                 <textarea class="note-input${warnCls}" style="min-height:70px;resize:vertical;"
-                    maxlength="{{ limits.loesung }}" placeholder="Wie wurde das Problem gelöst?" ${dis}
+                    maxlength="{{ limits.loesung }}" placeholder="${aufgabe ? 'Notiz zur Erledigung (freiwillig)' : 'Wie wurde das Problem gelöst?'}" ${dis}
                     oninput="modalState.loesung = this.value; clearLoesungWarnung()" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>
                 ${doneBtn}`;
         }
@@ -1779,7 +1860,7 @@
         async function completeFromModal() {
             if (!modalState || READONLY) return;
             const id = modalState.id;
-            if (!(modalState.loesung || '').trim()) {
+            if (modalState.ticket.typ !== 'Aufgabe' && !(modalState.loesung || '').trim()) {
                 promptLoesung(id);
                 return;
             }
@@ -1887,18 +1968,34 @@
             await saveModal();
         }
 
-        function renderThumbs(ids, commentId) {
+        // base: Bilder eines Eintrags aus dem Langzeitarchiv liegen unter
+        // /api/archiv/bilder/ (Vorschläge).
+        function renderThumbs(ids, commentId, base = '/api/bilder/') {
             if (!ids.length) return '';
             const del = (attId) => (READONLY || commentId === null) ? '' :
                 `<button class="att-del" title="Bild entfernen"
                          onclick="removeCommentImage('${escapeHtml(commentId)}','${escapeHtml(attId)}')">×</button>`;
             const items = ids.map(attId => `
                 <span class="att-thumb">
-                    <img src="/api/bilder/${escapeHtml(attId)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
-                         onclick="window.open('/api/bilder/${escapeHtml(attId)}', '_blank')">
+                    <img src="${base}${escapeHtml(attId)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
+                         onclick="window.open('${base}${escapeHtml(attId)}', '_blank')">
                     ${del(attId)}
                 </span>`).join('');
             return `<div class="att-thumbs">${items}</div>`;
+        }
+
+        // Gespeicherter Kommentar, unveränderlich (kein Edit/Löschen).
+        function savedCommentHtml(c, base) {
+            const badge = c.melder ? '<span class="cbadge mel">Vom Melder</span>'
+                        : c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
+                                   : '<span class="cbadge int">🔒 intern</span>';
+            const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
+            const cls = 'comment-ro-box ' + (c.melder ? 'melder' : c.extern ? 'extern' : 'intern');
+            return `<div class="comment-box ${cls}">
+                <div class="comment-meta top"><span>${badge}</span><span>${stamp}</span></div>
+                <div class="comment-ro">${escapeHtml(c.text)}</div>
+                ${renderThumbs(c.bilder || [], null, base)}
+            </div>`;
         }
 
         function fillComments() {
@@ -1910,18 +2007,7 @@
             }
             const boxes = modalState.kommentare.map(c => {
                 const idE = escapeHtml(c.id);
-                const badge = c.melder ? '<span class="cbadge mel">Vom Melder</span>'
-                            : c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
-                                       : '<span class="cbadge int">🔒 intern</span>';
-                if (c.zeit) {  // gespeichert -> unveraenderlich (kein Edit/Loeschen)
-                    const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
-                    const cls = 'comment-ro-box ' + (c.melder ? 'melder' : c.extern ? 'extern' : 'intern');
-                    return `<div class="comment-box ${cls}">
-                        <div class="comment-meta top"><span>${badge}</span><span>${stamp}</span></div>
-                        <div class="comment-ro">${escapeHtml(c.text)}</div>
-                        ${renderThumbs(c.bilder || [], null)}
-                    </div>`;
-                }
+                if (c.zeit) return savedCommentHtml(c);
                 if (READONLY) return '';
                 const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
                 const toggle = `<label class="ext-toggle"><input type="checkbox" ${c.extern ? 'checked' : ''}

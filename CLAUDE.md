@@ -39,7 +39,7 @@ es nur auf App Service (`REQUIRE_LOGIN` dort automatisch aktiv).
 | [tickets.py](tickets.py) | Ticket-Logik und -API, Bilder, Meldeformular, „Meine Tickets" |
 | [jobs.py](jobs.py) | Tagesjob: Sweep ins Langzeitarchiv, Aufräumen, Deadline-Erinnerung |
 | [boarding.py](boarding.py) | Onboarding und Offboarding |
-| [wissen.py](wissen.py) | Langzeitarchiv und Wissensdatenbank |
+| [wissen.py](wissen.py) | Langzeitarchiv, Wissensdatenbank und erledigte Aufgaben |
 | [db.py](db.py) | Persistenz (SQLAlchemy Core): Tickets, Audit, kv-Store |
 | [config.py](config.py) | Nur Auflösung des Datenverzeichnisses (`DATA_DIR`) |
 | [version.py](version.py) | Einzige Quelle der Versionsnummer |

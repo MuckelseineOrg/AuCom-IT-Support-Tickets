@@ -25,6 +25,15 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   öffnen" wie in der Wissensdatenbank, auch aus dem Langzeitarchiv.
 
 ### Geändert
+- Automatische Priorität neu: vier Stufen statt zwei, aus Betreff und
+  Nachricht. „Nicht eilig", „keine Dringlichkeit", „bei Gelegenheit" und
+  ähnliche Aussagen ergeben „Niedrig", auch mit Verstärkern („überhaupt nicht
+  eilig", „wirklich gar keine Dringlichkeit"). „Dringend", „zeitnah", „heute
+  noch" ergeben „Hoch", klare Notfälle („Notfall", „Produktion steht",
+  „niemand kann arbeiten", „bitte sofort") ergeben „Dringend". Diese Aussagen
+  gelten jetzt auch für Aufgaben. Störungswörter stufen weiter nur Fehler auf
+  „Hoch", die Liste ist erweitert. Widersprechen sich die Aussagen, bleibt
+  es bei „Mittel". Bestehende Tickets werden nicht neu eingestuft.
 - Tickets der Art „Aufgabe" lassen sich ohne Lösungstext erledigen, eine
   Notiz ist freiwillig. Für Fehler bleibt die Lösung Pflicht. Die
   Wissensdatenbank zeigt nur noch gelöste Fehler, erledigte Aufgaben stehen

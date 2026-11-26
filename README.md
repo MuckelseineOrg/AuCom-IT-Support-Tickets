@@ -35,9 +35,13 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   ohne Lösungstext erledigen und stehen danach in einer eigenen Ansicht,
   getrennt von der Wissensdatenbank. Suche, Detail-Dialog und „Wieder öffnen"
   funktionieren wie dort, eine Notiz zur Erledigung ist freiwillig.
-- **Automatische Priorität**: Ein neues Fehler-Ticket wird bei Schwere-
-  Stichwörtern (z. B. „Ausfall", „kein Zugriff", „dringend") auf „Hoch" gesetzt;
-  Aufgaben bleiben „Mittel". Manuell übersteuerbar.
+- **Automatische Priorität** in vier Stufen, aus Betreff und Nachricht: Was
+  der Melder zur Dringlichkeit sagt, gilt für Fehler und Aufgaben („nicht
+  eilig", „bei Gelegenheit" → „Niedrig"; „dringend", „zeitnah" → „Hoch";
+  „Notfall", „Produktion steht" → „Dringend"). Ohne solche Aussage wird ein
+  Fehler bei Störungswörtern („Ausfall", „kein Zugriff") „Hoch", alles andere
+  bleibt „Mittel". Die Stichwortlisten stehen oben in `tickets.py`. Manuell
+  übersteuerbar.
 - **Teams-Benachrichtigung** bei neuen Tickets über einen
   Workflows-Webhook (`TEAMS_WEBHOOK_URL`, optional); der zugewiesene Bearbeiter
   wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt. Neue

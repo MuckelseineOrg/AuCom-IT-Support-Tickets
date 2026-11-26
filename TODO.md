@@ -7,6 +7,22 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
+- [ ] **Erledigte Aufgaben getrennt von der Wissensdatenbank** *(2026-11-26,
+  umgesetzt auf `work-in-progress`)*
+  - Tickets der Art „Aufgabe" brauchen für „Erledigt" keinen Lösungstext
+    mehr, eine Notiz ist freiwillig. Für Fehler bleibt die Lösung Pflicht.
+  - Neue Ansicht „Erledigte Aufgaben" (`/aufgaben`, Button im Dashboard
+    neben „Wissensdatenbank"): Suche, Detail-Dialog, Notiz bearbeiten und
+    „Wieder öffnen" wie in der Wissensdatenbank, samt Langzeitarchiv. Die
+    Wissensdatenbank zeigt nur noch gelöste Fehler.
+  - [x] Umsetzung mit Tests (530 Tests grün, Commit `86873ad`) und Klicktest
+    im Browser (13 Prüfungen, lokaler Server).
+  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
+    es ansagt.
+  - Folge: Ein Fehler, den die automatische Erkennung als Aufgabe einstuft,
+    lässt sich ohne Lösung schließen. Die Art vorher auf der Ticketkarte
+    prüfen.
+
 - [ ] **Teams-Nachricht bei neuem Onboarding und Offboarding an das IT-Team**
   *(2026-11-25, umgesetzt auf `work-in-progress`)*
   - Geht ein Onboarding oder Offboarding ein, sollen alle Mitglieder des

@@ -69,7 +69,7 @@ Felder:
 | `ticket.bearbeiter` | Text | Name des Bearbeiters, kann leer sein |
 | `ticket.mitbearbeiter` | Liste von Texten | weitere Bearbeiter, kann leer sein |
 | `ticket.link` | Text | Adresse der passenden Seite in der App |
-| `ticket.loesung` | Text | nur bei `melder_erledigt`: Lösungstext des Tickets |
+| `ticket.loesung` | Text | nur bei `melder_erledigt`: Lösungstext des Tickets. Bei Tickets der Art „Aufgabe" kann er leer sein. |
 
 Kommentartext und Bilder stehen nicht im Payload, die Lösung nur bei
 `melder_erledigt`. Wer die Mail
@@ -224,6 +224,8 @@ Kurz halten, der Inhalt steht in der App.
   bearbeitet. Status und Rückmeldungen: {ticket.link}"
 - `melder_erledigt`: „Ihr Ticket ist erledigt. Lösung: {ticket.loesung}
   Falls das Problem weiter besteht, schreiben Sie bitte unter: {ticket.link}"
+  Ist `ticket.loesung` leer (erledigte Aufgabe ohne Notiz), den Satz mit der
+  Lösung weglassen.
 - alles andere: „Es gibt eine Änderung an diesem Vorgang: {ticket.link}"
 
 Die Mails an den Melder (`antwort`, `melder_zuweisung`, `melder_erledigt`)

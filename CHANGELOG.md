@@ -20,8 +20,16 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Teams-Karte bei neuem Onboarding und Offboarding im IT-Kanal (gleicher
   Webhook wie bei Tickets). Getaggt werden alle Konten aus `TEAM_USERS` und
   `ADMIN_USERS`.
+- Ansicht **„Erledigte Aufgaben"** (`/aufgaben`, Button im Dashboard): zeigt
+  erledigte Tickets der Art „Aufgabe", mit Suche, Detail-Dialog und „Wieder
+  öffnen" wie in der Wissensdatenbank, auch aus dem Langzeitarchiv.
 
 ### Geändert
+- Tickets der Art „Aufgabe" lassen sich ohne Lösungstext erledigen, eine
+  Notiz ist freiwillig. Für Fehler bleibt die Lösung Pflicht. Die
+  Wissensdatenbank zeigt nur noch gelöste Fehler, erledigte Aufgaben stehen
+  unter „Erledigte Aufgaben". Eine erledigte Aufgabe ohne Notiz lässt sich
+  nicht nachträglich zum Fehler machen.
 - „Meine Tickets" ordnet Tickets nur noch über das angemeldete Konto (UPN)
   zu, nicht mehr über den Namen. Tickets, die das Team im Dashboard anlegt,
   und Meldungen von vor v1.5.0 (ohne gespeichertes Konto) erscheinen dort

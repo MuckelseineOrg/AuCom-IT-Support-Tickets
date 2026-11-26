@@ -13,6 +13,16 @@ auf den Merge nach `main` · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
+- **26.11.: Erledigte Aufgaben** (Commit `86873ad`, nur lokal auf
+  `work-in-progress`, noch nicht auf `Ready-to-publish`): Aufgaben lassen
+  sich ohne Lösung erledigen und stehen unter `/aufgaben`, die
+  Wissensdatenbank zeigt nur noch gelöste Fehler. Regeln in `tickets.py`:
+  `is_done_task`, `is_wissen_entry`, `solution_missing`. `/aufgaben` rendert
+  `wissen.html` mit `aufgaben=True`, die API `/api/aufgaben` nutzt
+  `wissen_entries(is_done_task)`. Im Flow für `melder_erledigt` kann
+  `ticket.loesung` jetzt leer sein, die Anleitung nennt das. 530 Tests grün,
+  Klicktest im Browser grün.
+
 - **Jonathan:** Alle offenen Azure-, Entra- und Power-Automate-Aufgaben stehen
   als Auftrag für Claude in [AUFTRAG-JONATHAN.md](AUFTRAG-JONATHAN.md). Repo auf
   `roadmap` öffnen, Claude Code starten und den Auftrag abarbeiten lassen.

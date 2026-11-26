@@ -296,5 +296,40 @@ def test_sichtbare_antwort_benachrichtigt_melder_per_mail(client, monkeypatch):
     assert calls == ["antwort"]
 
 
+# --- Kommentar des Melders auf ein erledigtes Ticket oeffnet es wieder ---
+
+def _close(client, ticket_id, status="Erledigt"):
+    r = client.patch(f"/api/tickets/{ticket_id}",
+                     json={"status": status, "loesung": "Neu gestartet"})
+    assert r.status_code == 200
+
+
+def test_melder_kommentar_oeffnet_erledigtes_ticket_wieder(client):
+    t = _own(client)
+    _close(client, t["id"])
+    assert t["id"] not in _board(client)
+    _ask(client, t["id"])
+    karte = _board(client)[t["id"]]
+    assert karte["status"] == "Offen"
+    assert karte["geloest_am"] is None
+    assert karte["melder_wartet"] is True
+    assert karte["loesung"] == "Neu gestartet"  # bleibt als Entwurf fuer das Team
+
+
+def test_wiederoeffnen_durch_den_melder_steht_im_protokoll(client):
+    t = _own(client)
+    _close(client, t["id"])
+    _ask(client, t["id"])
+    assert any(e["aktion"] == "Melder-Kommentar" and e.get("ticket_id") == t["id"]
+               and "wieder geöffnet" in e["details"] for e in db.get_audit())
+
+
+def test_melder_kommentar_oeffnet_nicht_loesbares_ticket_nicht(client):
+    t = _own(client)
+    _close(client, t["id"], status="Nicht lösbar")
+    _ask(client, t["id"])
+    assert t["id"] not in _board(client)
+
+
 def test_bestaetigung_verweist_auf_meine_tickets(client):
     assert b'href="/meine"' in client.get("/mitarbeiter").data

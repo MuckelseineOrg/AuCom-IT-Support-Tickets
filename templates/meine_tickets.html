@@ -98,6 +98,7 @@
                 ${t.loesung?`<h3>Lösung</h3><div class="loesung">${escapeHtml(t.loesung)}</div>`:''}
                 <h3>Verlauf</h3>${comments}
                 <h3>Kommentar hinzufügen</h3>
+                ${t.status==='Erledigt'?'<div class="meta">Das Ticket ist erledigt. Ein Kommentar öffnet es wieder.</div>':''}
                 <textarea class="cbox" id="newComment" maxlength="{{ limits.kommentar }}"
                           placeholder="Rückmeldung an die IT… (Enter sendet, Shift+Enter = neue Zeile)"
                           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendComment('${escapeHtml(t.id)}');}"></textarea>

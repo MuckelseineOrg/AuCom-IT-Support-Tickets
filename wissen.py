@@ -44,6 +44,14 @@ def aufgaben():
 WISSEN_MAX_HITS = 50       # entries per search response; the total goes along
 WISSEN_SUGGESTIONS = 3     # similar entries shown in the ticket dialog
 
+# Votes of the team on the suggestions, kept in the kv table:
+# {entry id: {ticket id: 1 (helpful) | -1 (not helpful)}}.
+# ponytail: one JSON blob, never pruned. Votes of deleted tickets keep
+# counting, votes on deleted entries are dead weight. Give them their own
+# table if the blob grows.
+VOTES_KEY = "vorschlag_bewertungen"
+VOTE_LABELS = {1: "sinnvoll", -1: "nicht sinnvoll", 0: "Bewertung zurückgenommen"}
+
 # Filler words (folded) that say nothing about the topic of a ticket.
 _WISSEN_STOPWORDS = frozenset("""
     ab aber alle als also am an auch auf aus bei beim bin bis bitte da damit
@@ -126,9 +134,12 @@ def _wissen_score(entry, terms):
     return score
 
 
-def wissen_search(entries, query, min_score=1, min_len=1):
+def wissen_search(entries, query, min_score=1, min_len=1, bonus=None):
     """Entries that match at least one search word, best first; with the same
-    score the newer solution wins. An empty query returns all, newest first."""
+    score the newer solution wins. An empty query returns all, newest first.
+    `bonus` maps entry ids to extra points (votes on suggestions). It counts
+    only for entries whose words reach min_score; a negative bonus can push
+    such an entry below min_score again."""
     # ponytail: substring match over all entries per call. Fine for a few
     # thousand tickets; an index (SQLite FTS5) is the upgrade path.
     newest = sorted(entries, reverse=True,
@@ -136,7 +147,9 @@ def wissen_search(entries, query, min_score=1, min_len=1):
     terms = _wissen_terms(query, min_len)
     if not terms:
         return newest
+    bonus = bonus or {}
     scored = [(_wissen_score(e, terms), e) for e in newest]
+    scored = [(s + bonus.get(str(e['id']), 0), e) for s, e in scored if s >= min_score]
     scored = [p for p in scored if p[0] >= min_score]
     scored.sort(key=lambda p: p[0], reverse=True)  # stable: newest first per score
     return [e for _, e in scored]
@@ -171,7 +184,10 @@ def api_aufgaben():
 def api_ticket_suggestions(ticket_id):
     """Up to WISSEN_SUGGESTIONS knowledge-base entries similar to this ticket,
     found by the words of its subject and message. Tasks get none: the
-    knowledge base holds solved errors only."""
+    knowledge base holds solved errors only. The team's votes steer the
+    list: an entry rated unhelpful for this ticket is left out, one rated
+    helpful comes first, and the sum of all votes on an entry counts for
+    every ticket ('bewertung' is this ticket's own vote)."""
     with _data_lock:
         ticket = next((t for t in db.get_tickets()
                        if str(t['id']) == ticket_id), None)
@@ -179,12 +195,50 @@ def api_ticket_suggestions(ticket_id):
         return jsonify({"error": "Ticket nicht gefunden"}), 404
     if ticket.get('typ') == "Aufgabe":
         return jsonify([])
-    others = [e for e in wissen_entries() if str(e['id']) != ticket_id]
+    votes = db.get_kv(VOTES_KEY) or {}
+    own = {eid: by[ticket_id] for eid, by in votes.items() if ticket_id in by}
+    others = [e for e in wissen_entries()
+              if str(e['id']) != ticket_id and own.get(str(e['id'])) != -1]
     # ponytail: plain word overlap - a hit needs one word in subject/solution
     # or two elsewhere. Weight words by rarity if the suggestions get noisy.
+    # A vote weighs like half a word in the subject and adds up without a
+    # limit; cap the sum if much-praised entries crowd out better matches.
     hits = wissen_search(others, f"{ticket.get('fehler') or ''} {ticket.get('nachricht') or ''}",
-                         min_score=2, min_len=3)
-    return jsonify(hits[:WISSEN_SUGGESTIONS])
+                         min_score=2, min_len=3,
+                         bonus={eid: sum(by.values()) for eid, by in votes.items()})
+    hits.sort(key=lambda e: own.get(str(e['id'])) != 1)  # stable: helpful first
+    return jsonify([dict(e, bewertung=own.get(str(e['id']), 0))
+                    for e in hits[:WISSEN_SUGGESTIONS]])
+
+
+@app.route('/api/tickets/<ticket_id>/vorschlaege/<entry_id>', methods=['PUT'])
+@team_required
+def api_rate_suggestion(ticket_id, entry_id):
+    """The team's vote on a suggestion for this ticket: 1 helpful, -1 not
+    helpful, 0 takes the vote back. One vote per ticket and entry, the last
+    one wins. api_ticket_suggestions describes the effect."""
+    data = request.get_json(silent=True)
+    value = data.get('bewertung') if isinstance(data, dict) else None
+    if type(value) is not int or value not in VOTE_LABELS:
+        return jsonify({"error": "Bewertung muss 1, -1 oder 0 sein."}), 400
+    with _data_lock:
+        ticket = next((t for t in db.get_tickets()
+                       if str(t['id']) == ticket_id), None)
+    entry = None if entry_id == ticket_id else next(
+        (e for e in wissen_entries() if str(e['id']) == entry_id), None)
+    if ticket is None or entry is None:
+        return jsonify({"error": "Ticket oder Vorschlag nicht gefunden"}), 404
+    with _data_lock:
+        votes = db.get_kv(VOTES_KEY) or {}
+        by_ticket = votes.setdefault(entry_id, {})
+        by_ticket.pop(ticket_id, None)
+        if value:
+            by_ticket[ticket_id] = value
+        db.set_kv(VOTES_KEY, votes)
+    audit("Vorschlag bewertet",
+          f"{ticket_summary(ticket)}: {ticket_summary(entry)} {VOTE_LABELS[value]}",
+          ticket_id)
+    return jsonify({"bewertung": value})
 
 
 @app.route('/api/archiv/tickets')

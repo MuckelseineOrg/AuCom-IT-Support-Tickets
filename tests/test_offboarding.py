@@ -94,6 +94,23 @@ def test_patch_keeps_titel_fixed_edits_details(client):
     assert t0["notiz"] == "Notiz gesetzt"     # Detail uebernommen
 
 
+def test_austrittsdatum_laesst_sich_nachtraeglich_aendern(client):
+    body = _new_case(client, name="Datum Korrektur", austritt="2026-08-01").get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "2026-09-15"})
+    assert r.status_code == 200
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    assert entry["austrittsdatum"] == "2026-09-15"
+    assert entry["name"] == "Datum Korrektur"
+
+
+def test_ungueltiges_austrittsdatum_aendert_nichts(client):
+    body = _new_case(client, austritt="2026-08-01").get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "15.09.2026"})
+    assert r.status_code == 400
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    assert entry["austrittsdatum"] == "2026-08-01"
+
+
 def test_patch_unknown_case_404(client):
     assert client.patch("/api/offboarding/nope", json={"tasks": []}).status_code == 404
 

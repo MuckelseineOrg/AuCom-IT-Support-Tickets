@@ -141,6 +141,11 @@
             const groups = [...BUCKETS, ...extra, ''];
             let html = o.zuweisung_info
                 ? `<div class="savehint" style="margin-bottom:12px;">${escapeHtml(o.zuweisung_info)}</div>` : '';
+            if (!showArchive) {
+                html += `<div class="bucket"><h3>Austrittsdatum</h3>
+                    <div class="task"><input type="date" id="austritt" style="max-width:190px;"
+                        value="${escapeHtml(o.austrittsdatum || '')}"></div></div>`;
+            }
             if (o.notiz) {
                 html += `<div class="bucket"><h3>Notiz zum Fall</h3>
                     <div class="task"><div class="steps" style="margin-left:0;">${escapeHtml(o.notiz)}</div></div></div>`;
@@ -177,12 +182,16 @@
 
         async function saveCase() {
             const hint = document.getElementById('savehint');
+            const body = {};
             const tasks = collectTasks();
-            if (tasks.every(t => t === null)) { closeModal(); return; }  // nichts geändert
+            if (tasks.some(t => t !== null)) body.tasks = tasks;
+            const austritt = document.getElementById('austritt').value;
+            if (austritt !== (current.austrittsdatum || '')) body.austrittsdatum = austritt;
+            if (!Object.keys(body).length) { closeModal(); return; }  // nichts geändert
             try {
                 const resp = await apiFetch(`/api/offboarding/${current.id}`, {
                     method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ tasks })
+                    body: JSON.stringify(body)
                 });
                 if (resp.ok) {
                     await loadList();

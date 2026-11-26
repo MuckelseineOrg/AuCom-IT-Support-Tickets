@@ -4,7 +4,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [1.5.1] – 2026-11-26
+
+Erledigte Aufgaben als eigene Ansicht, PDF-Anhänge beim Melden, bewertbare
+Lösungsvorschläge, automatische Priorität in vier Stufen und E-Mails an den
+Melder.
 
 ### Hinzugefügt
 - Meldeformular: Neben Screenshots lassen sich jetzt auch **PDF-Dateien**

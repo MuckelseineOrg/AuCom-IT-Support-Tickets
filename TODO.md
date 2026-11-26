@@ -54,6 +54,21 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - [ ] Umsetzung mit Tests: Speicherung, Route für die Bewertung, Einfluss
     auf die Rangfolge, Buttons im Detail-Dialog.
 
+- [ ] **Offboarding: Austrittsdatum nachträglich ändern** *(2026-11-26,
+  offen)*
+  - Wunsch Moritz (26.11.): Das Austrittsdatum eines Offboarding-Falls muss
+    sich nachträglich anpassen lassen, bei einem Fehler oder wenn neue
+    Informationen vorliegen.
+  - Heute: Das Datum wird nur beim Anlegen erfasst
+    (`templates/offboarding_neu.html`). Die Übersicht zeigt es als Text
+    (`templates/offboarding.html`), ein Eingabefeld fehlt. Der Server nimmt
+    die Änderung schon an: `PATCH /api/offboarding/<id>` mit
+    `austrittsdatum`, samt Datumsprüfung (`api_offboarding_update` in
+    `boarding.py`). Es fehlt also nur die Oberfläche.
+  - [ ] Datumsfeld im Fall ergänzen, das per `PATCH` speichert. Dazu ein
+    Test für die Änderung über die Route und ein Klicktest im Browser.
+  - [ ] Prüfen, ob die Änderung im Protokoll landet.
+
 - [ ] **Automatische Priorität: „nicht eilig" wird erkannt, vier Stufen**
   *(2026-11-26, umgesetzt auf `work-in-progress`)*
   - Anlass: Tickets mit „Keine Dringlichkeit, aber bei Zeit …" oder

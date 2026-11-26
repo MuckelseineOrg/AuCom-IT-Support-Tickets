@@ -15,7 +15,25 @@
          url('/static/fonts/DINRoundPro-Bold.woff') format('woff');
     font-weight: 700; font-style: normal; font-display: swap;
 }
+@font-face {
+    font-family: 'DIN Round Pro';
+    src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
+         url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
+    font-weight: 500; font-style: normal; font-display: swap;
+}
+
+/* AuCom CI colours */
+:root { --aucom-grey: #696158; --aucom-orange: #EB5D0B;
+        --aucom-light: #ECEBE9; --white: #FFFFFF; --black: #000000; }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* Native <dialog> as full-screen overlay (see openDialog in common.js): the
+   page CSS positions, pads and dims it, this resets the browser defaults. */
+dialog.overlay, dialog.modal-overlay { width: auto; height: auto; max-width: none;
+    max-height: none; margin: 0; border: 0; color: inherit; }
+dialog.overlay[open], dialog.modal-overlay[open] { display: flex; }
+dialog::backdrop { background: transparent; }
+dialog:focus { outline: none; }
 
 .btn:hover { opacity: 0.9; }

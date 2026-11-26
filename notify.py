@@ -203,15 +203,21 @@ def _email_recipients(ticket):
     return emails
 
 
+# Anlaesse, deren Mail an das Konto des Melders geht (Link auf /meine).
+_REPORTER_ANLAESSE = ("antwort", "melder_zuweisung", "melder_erledigt")
+
+
 def _email_payload(ticket, anlass, empfaenger, base_url):
     nr = ticket.get('nr')
     titel = {"zuweisung": "Ticket zugewiesen",
              "erledigt": "Ticket erledigt",
              "melder_kommentar": "Neue Rückmeldung vom Melder",
-             "antwort": "Neue Antwort der IT"}.get(anlass, "Ticket-Update")
-    page = "/meine" if anlass == "antwort" else "/dashboard"
+             "antwort": "Neue Antwort der IT",
+             "melder_zuweisung": "Ihr Ticket wird bearbeitet",
+             "melder_erledigt": "Ihr Ticket ist erledigt"}.get(anlass, "Ticket-Update")
+    page = "/meine" if anlass in _REPORTER_ANLAESSE else "/dashboard"
     nr_str = f" #{nr}" if isinstance(nr, int) else ""
-    return {
+    payload = {
         "empfaenger": empfaenger,
         "betreff": f"[Support{nr_str}] {titel}: {ticket.get('fehler', '')}",
         "anlass": anlass,
@@ -225,22 +231,42 @@ def _email_payload(ticket, anlass, empfaenger, base_url):
             "link": _link(base_url, page),
         },
     }
+    if anlass == "melder_erledigt":
+        payload["ticket"]["loesung"] = ticket.get('loesung', '')
+    return payload
 
 
 def notify_email(ticket, anlass):
     """Fire-and-forget E-Mail ueber den Power-Automate-Webhook (EMAIL_WEBHOOK_URL).
     No-op ohne URL oder ohne Empfaenger. anlass: 'zuweisung' | 'erledigt' |
-    'melder_kommentar' go to the assignees; 'antwort' goes to the reporter's
-    account (tickets without a stored UPN get no mail)."""
+    'melder_kommentar' go to the assignees; 'antwort' | 'melder_zuweisung' |
+    'melder_erledigt' go to the reporter's account (tickets without a stored
+    UPN get no mail)."""
     if not EMAIL_WEBHOOK_URL:
         return
-    if anlass == "antwort":
+    if anlass in _REPORTER_ANLAESSE:
         empfaenger = [ticket['nutzer_upn']] if ticket.get('nutzer_upn') else []
     else:
         empfaenger = _email_recipients(ticket)
     if empfaenger:
         _send(EMAIL_WEBHOOK_URL,
               _email_payload(ticket, anlass, empfaenger, _base_url()))
+
+
+def notify_boarding_new(art, entry, person, link_path):
+    """Teams-Karte in den IT-Kanal bei neuem On-/Offboarding; getaggt wird das
+    ganze IT-Team (Bearbeiterliste aus TEAM_USERS + ADMIN_USERS, soweit die
+    UPN bekannt ist). Fire-and-forget, no-op ohne TEAMS_WEBHOOK_URL."""
+    if not TEAMS_WEBHOOK_URL:
+        return
+    nr = entry.get('nr')
+    _send(TEAMS_WEBHOOK_URL, _card_payload(
+        f"Neues {art} #{nr}" if isinstance(nr, int) else f"Neues {art}",
+        [{"title": "Person", "value": person},
+         {"title": "Von", "value": entry.get('eingereicht_von')
+                                   or entry.get('erstellt_von') or ''}],
+        {'mitbearbeiter': list(auth.ASSIGNEES)}, ": neuer Vorgang zum Übernehmen.",
+        link=_link(_base_url(), link_path), link_title="Öffnen"))
 
 
 def notify_boarding_assigned(art, entry, person, link_path):

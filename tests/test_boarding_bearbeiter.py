@@ -174,3 +174,42 @@ def test_notify_noop_without_bearbeiter(monkeypatch):
                         lambda *a, **k: sent.append(a))
     notify.notify_boarding_assigned("Onboarding", {"nr": 1}, "Max", "/onboarding")
     assert sent == []
+
+
+# --- Neues On-/Offboarding: Karte in den IT-Kanal, ganzes Team getaggt ---
+
+def test_neues_onboarding_und_offboarding_melden_sich_im_teams_kanal(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify, "notify_boarding_new",
+                        lambda art, entry, person, link: calls.append((art, person, link)))
+    _new_onboarding(client)
+    _new_offboarding(client)
+    assert calls == [("Onboarding", "Max Muster", "/onboarding"),
+                     ("Offboarding", "Max Muster", "/offboarding")]
+
+
+def test_neues_onboarding_karte_taggt_das_ganze_it_team(monkeypatch):
+    sent = []
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "http://example.test/t")
+    monkeypatch.setattr(auth, "ASSIGNEES", ["Alex Beispiel", "Moritz Fleuter"])
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME",
+                        {"alex beispiel": "alex.beispiel@aucom.com",
+                         "moritz fleuter": "moritz.fleuter@aucom.com"})
+    monkeypatch.setattr(notify, "_send", lambda url, payload: sent.append((url, payload)))
+    notify.notify_boarding_new("Onboarding", {"nr": 4, "eingereicht_von": "Chef"},
+                               "Max Muster", "/onboarding")
+    assert len(sent) == 1
+    url, payload = sent[0]
+    card = payload["attachments"][0]["content"]
+    assert url == "http://example.test/t"
+    assert card["body"][0]["text"] == "Neues Onboarding #4"
+    assert [e["mentioned"]["id"] for e in card["msteams"]["entities"]] == [
+        "alex.beispiel@aucom.com", "moritz.fleuter@aucom.com"]
+
+
+def test_neues_onboarding_ohne_webhook_sendet_nichts(monkeypatch):
+    sent = []
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "")
+    monkeypatch.setattr(notify, "_send", lambda *a: sent.append(a))
+    notify.notify_boarding_new("Offboarding", {"nr": 1}, "Max", "/offboarding")
+    assert sent == []

@@ -94,6 +94,41 @@ def test_patch_keeps_titel_fixed_edits_details(client):
     assert t0["notiz"] == "Notiz gesetzt"     # Detail uebernommen
 
 
+def test_austrittsdatum_laesst_sich_nachtraeglich_aendern(client):
+    body = _new_case(client, name="Datum Korrektur", austritt="2026-08-01").get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "2026-09-15"})
+    assert r.status_code == 200
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    assert entry["austrittsdatum"] == "2026-09-15"
+    assert entry["name"] == "Datum Korrektur"
+
+
+def test_ungueltiges_austrittsdatum_aendert_nichts(client):
+    body = _new_case(client, austritt="2026-08-01").get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "15.09.2026"})
+    assert r.status_code == 400
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    assert entry["austrittsdatum"] == "2026-08-01"
+
+
+def _audit_details(case_id):
+    return [e["details"] for e in dev.db.get_audit()
+            if e.get("ticket_id") == case_id and e["aktion"] == "Offboarding geändert"]
+
+
+def test_geaendertes_austrittsdatum_steht_im_protokoll(client):
+    body = _new_case(client, name="Protokoll Datum", austritt="2026-08-01").get_json()
+    client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "2026-09-15"})
+    assert any("Austritt 01.08.2026 → 15.09.2026" in d for d in _audit_details(body["id"]))
+
+
+def test_protokoll_nennt_das_austrittsdatum_nur_bei_aenderung(client):
+    body = _new_case(client, name="Protokoll Gleich", austritt="2026-08-01").get_json()
+    client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "2026-08-01"})
+    details = _audit_details(body["id"])
+    assert details and not any("Austritt" in d for d in details)
+
+
 def test_patch_unknown_case_404(client):
     assert client.patch("/api/offboarding/nope", json={"tasks": []}).status_code == 404
 

@@ -155,3 +155,25 @@ def test_ticket_delete_removes_attachments(client):
                  json={"status": "Erledigt", "loesung": "erledigt"})
     assert client.delete(f"/api/tickets/{t['id']}").status_code == 204
     assert client.get(f"/api/bilder/{att_id}").status_code == 404
+
+
+PDF = b"%PDF-1.4\n%minimal\n"
+
+
+def test_mitarbeiter_multipart_accepts_pdf(client):
+    resp = client.post("/api/mitarbeiter/tickets", data={
+        "message": "Rechnung als PDF",
+        "bilder": [(io.BytesIO(PDF), "rechnung.pdf")],
+    }, content_type="multipart/form-data")
+    assert resp.status_code == 201
+    ticket_id = resp.get_json()["id"]
+    with core._data_lock:
+        ticket = next(t for t in db.get_tickets() if t["id"] == ticket_id)
+    doc = client.get(f"/api/bilder/{ticket['bilder'][0]}")
+    assert doc.data == PDF
+    assert doc.mimetype == "application/pdf"
+
+
+def test_comment_upload_still_rejects_pdf(client):
+    t = _make_ticket()
+    assert _upload(client, t["id"], data=PDF, name="x.pdf").status_code == 400

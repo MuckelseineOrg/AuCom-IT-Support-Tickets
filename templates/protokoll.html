@@ -1,26 +1,7 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Protokoll – IT Support Tickets</title>
-    <link rel="stylesheet" href="/static/css/aucom.css">
-    <style>
+{% extends "base.html" %}
+{% block title %}Protokoll – IT Support Tickets{% endblock %}
+{% block style %}
         /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
-        @font-face {
-            font-family: 'DIN Round Pro';
-            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
-                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
-            font-weight: 500; font-style: normal; font-display: swap;
-        }
-
-        :root {
-            --aucom-grey: #696158;
-            --aucom-orange: #EB5D0B;
-            --aucom-light: #ECEBE9;
-            --white: #FFFFFF;
-            --black: #000000;
-        }
 
         body {
             font-family: 'DIN Round Pro', Arial, sans-serif;
@@ -133,9 +114,8 @@
 
         .leer { text-align: center; color: #999; padding: 30px 0; }
 
-    </style>
-</head>
-<body>
+{% endblock %}
+{% block body %}
     <div class="container">
         <header>
             <div>
@@ -166,7 +146,6 @@
         </div>
     </div>
 
-    <script src="/static/js/common.js"></script>
     <script>
         // Badge-Stil je Aktion
         function aktionClass(aktion) {
@@ -250,5 +229,4 @@
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>
-</body>
-</html>
+{% endblock %}

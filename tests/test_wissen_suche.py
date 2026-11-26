@@ -144,6 +144,15 @@ def test_ein_eintrag_schlaegt_sich_nicht_selbst_vor(client):
     assert t["id"] not in _suggested(client, t["id"])
 
 
+def test_aufgabe_bekommt_keine_vorschlaege(client):
+    _solved(client, "Amethystdrucker druckt schief", "Treiber neu installiert")
+    body = {"user": "Max", "message": "Amethystdrucker druckt schief"}
+    fehler = client.post("/api/tickets", json={**body, "typ": "Fehler"}).get_json()
+    aufgabe = client.post("/api/tickets", json={**body, "typ": "Aufgabe"}).get_json()
+    assert _suggested(client, fehler["id"]) != []
+    assert _suggested(client, aufgabe["id"]) == []
+
+
 def test_vorschlaege_unbekanntes_ticket_404(client):
     assert client.get("/api/tickets/gibt-es-nicht/vorschlaege").status_code == 404
 
@@ -155,3 +164,97 @@ def test_vorschlaege_nur_fuer_das_team(client, prod_mode):
     assert client.get(path).status_code == 401
     assert client.get(path, headers={PRINCIPAL: "melder@aucom.com"}).status_code == 403
     assert client.get(path, headers={PRINCIPAL: "team@aucom.com"}).status_code == 200
+
+
+# --- Bewertung der Vorschlaege: sinnvoll (1), nicht sinnvoll (-1) ---
+
+def _vote(client, ticket_id, entry_id, wert, **kw):
+    return client.put(f"/api/tickets/{ticket_id}/vorschlaege/{entry_id}",
+                      json={"bewertung": wert}, **kw)
+
+
+def test_abgelehnter_vorschlag_verschwindet_bei_diesem_ticket(client):
+    geloest = _solved(client, "Citrinscanner zieht doppelt ein", "Walze getauscht")
+    offen = _open(client, "Citrinscanner zieht doppelt ein")
+    assert geloest["id"] in _suggested(client, offen["id"])
+    assert _vote(client, offen["id"], geloest["id"], -1).status_code == 200
+    assert geloest["id"] not in _suggested(client, offen["id"])
+
+
+def test_bewertung_laesst_sich_zuruecknehmen(client):
+    geloest = _solved(client, "Granatmonitor bleibt schwarz", "Kabel getauscht")
+    offen = _open(client, "Granatmonitor bleibt schwarz")
+    _vote(client, offen["id"], geloest["id"], -1)
+    assert _vote(client, offen["id"], geloest["id"], 0).status_code == 200
+    assert geloest["id"] in _suggested(client, offen["id"])
+
+
+def test_sinnvoller_vorschlag_steht_bei_diesem_ticket_oben(client):
+    schwach = _solved(client, "Turmalinheadset rauscht", "Stecker gereinigt")
+    _solved(client, "Turmalinheadset rauscht links, Mikrofon knackt", "Treiber aktualisiert")
+    offen = _open(client, "Turmalinheadset rauscht links, Mikrofon knackt")
+    assert _suggested(client, offen["id"])[0] != schwach["id"]
+    _vote(client, offen["id"], schwach["id"], 1)
+    hits = client.get(f"/api/tickets/{offen['id']}/vorschlaege").get_json()
+    assert hits[0]["id"] == schwach["id"]
+    assert [h["bewertung"] for h in hits[:2]] == [1, 0]
+
+
+def test_gute_bewertung_hebt_den_rang_bei_anderen_tickets(client):
+    alt = _solved(client, "Zirkonbeamer zuckt", "Kabel getauscht")
+    _set(alt["id"], geloest_am="2026-01-01T08:00:00")
+    neu = _solved(client, "Zirkonbeamer zuckt", "Lampe getauscht")
+    _vote(client, _open(client, "Zirkonbeamer zuckt")["id"], alt["id"], 1)
+    ids = _suggested(client, _open(client, "Zirkonbeamer zuckt")["id"])
+    assert ids.index(alt["id"]) < ids.index(neu["id"])
+
+
+def test_schlechte_bewertung_laesst_schwache_treffer_wegfallen(client):
+    eintrag = _solved(client, "Onyxkopierer klemmt", "Walze getauscht")
+    _vote(client, _open(client, "Onyxkopierer streikt")["id"], eintrag["id"], -1)
+    assert eintrag["id"] not in _suggested(client, _open(client, "Onyxkopierer piept")["id"])
+    assert eintrag["id"] in _suggested(client, _open(client, "Onyxkopierer klemmt")["id"])
+
+
+def test_gute_bewertung_ersetzt_keinen_wortbezug(client):
+    eintrag = _solved(client, "Peridotdock erkennt keinen Bildschirm", "Firmware aktualisiert")
+    erstes = _open(client, "Peridotdock erkennt keinen Bildschirm")
+    assert _vote(client, erstes["id"], eintrag["id"], 1).status_code == 200
+    fremd = _open(client, "Quittenpresse Malachitwaage")
+    assert eintrag["id"] not in _suggested(client, fremd["id"])
+
+
+def test_bewertung_fuer_unbekanntes_ticket_oder_unbekannten_eintrag_404(client):
+    geloest = _solved(client, "Spinellrouter haengt", "neu gestartet")
+    offen = _open(client, "Spinellrouter haengt")
+    assert _vote(client, "gibt-es-nicht", geloest["id"], 1).status_code == 404
+    assert _vote(client, offen["id"], "gibt-es-nicht", 1).status_code == 404
+    assert _vote(client, geloest["id"], geloest["id"], 1).status_code == 404
+    assert _vote(client, offen["id"], geloest["id"], 1).status_code == 200
+
+
+def test_bewertung_mit_ungueltigem_wert_400(client):
+    geloest = _solved(client, "Kunzitdrucker streikt", "neu gestartet")
+    offen = _open(client, "Kunzitdrucker streikt")
+    for wert in (2, "1", True, None):
+        assert _vote(client, offen["id"], geloest["id"], wert).status_code == 400
+    assert geloest["id"] in _suggested(client, offen["id"])
+
+
+def test_bewertung_steht_im_protokoll(client):
+    geloest = _solved(client, "Morganitkamera unscharf", "Linse gereinigt")
+    offen = _open(client, "Morganitkamera unscharf")
+    _vote(client, offen["id"], geloest["id"], -1)
+    assert any(e["aktion"] == "Vorschlag bewertet" and e.get("ticket_id") == offen["id"]
+               and "nicht sinnvoll" in e["details"] for e in db.get_audit())
+
+
+def test_bewertung_nur_fuer_das_team(client, prod_mode):
+    geloest = _solved(client, "Heliodortastatur prellt", "Tastatur getauscht")
+    offen = _open(client, "Heliodortastatur prellt")
+    prod_mode(team=["team@aucom.com"])
+    assert _vote(client, offen["id"], geloest["id"], 1).status_code == 401
+    assert _vote(client, offen["id"], geloest["id"], 1,
+                 headers={PRINCIPAL: "melder@aucom.com"}).status_code == 403
+    assert _vote(client, offen["id"], geloest["id"], 1,
+                 headers={PRINCIPAL: "team@aucom.com"}).status_code == 200

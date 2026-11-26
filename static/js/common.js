@@ -79,3 +79,56 @@ function showMsg(id, text, cls) {
     el.className = 'msg ' + (cls || 'ok');
     el.style.display = text ? 'block' : 'none';
 }
+
+/* ISO date 'YYYY-MM-DD' -> 'DD.MM.YYYY'; other values pass through. */
+function fmtDate(iso) {
+    if (!iso) return '';
+    const [y, m, d] = String(iso).split('-');
+    return (d && m && y) ? `${d}.${m}.${y}` : iso;
+}
+
+/* ISO timestamp -> local German date and time ('2.1.2026 14:05'). */
+function fmtStamp(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleDateString('de-DE') + ' ' +
+           d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+
+/* Dialogs are native <dialog> elements styled as a full-screen overlay
+   (class overlay or modal-overlay, see aucom.css). showModal() keeps the
+   focus inside and makes the page behind inert. Escape and a click on the
+   dimmed background call onDismiss, so a page can still ask before closing
+   (unsent comment, unsaved solution). Pages close with closeDialog(). */
+function openDialog(id) {
+    const dlg = document.getElementById(id);
+    if (dlg.open) return;
+    dlg.showModal();
+    // showModal() focuses the first button (focus ring on the close button)
+    // and may scroll to it. Focus the dialog itself instead, Tab goes on.
+    dlg.tabIndex = -1;
+    dlg.focus({ preventScroll: true });
+    dlg.scrollTop = 0;
+}
+
+function closeDialog(id) {
+    const dlg = document.getElementById(id);
+    if (!dlg.open) return;
+    dlg.dataset.closing = '1';
+    dlg.close();
+}
+
+function initDialog(id, onDismiss) {
+    const dlg = document.getElementById(id);
+    dlg.addEventListener('cancel', e => { e.preventDefault(); onDismiss(); });
+    dlg.addEventListener('click', e => { if (e.target === dlg) onDismiss(); });
+    // The browser may close on its own: Escape twice without a click in
+    // between skips the cancellable 'cancel'. Reopen and dismiss the normal
+    // way so the page's question about unsaved input still comes.
+    dlg.addEventListener('close', () => {
+        if (dlg.dataset.closing) { delete dlg.dataset.closing; return; }
+        dlg.showModal();
+        onDismiss();
+    });
+}

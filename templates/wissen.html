@@ -1,71 +1,16 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wissensdatenbank – IT Support Tickets</title>
-    <link rel="stylesheet" href="/static/css/aucom.css">
-    <style>
-        @font-face {
-            font-family: 'DIN Round Pro';
-            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
-                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
-            font-weight: 500; font-style: normal; font-display: swap;
-        }
-        :root {
-            --aucom-grey: #696158; --aucom-orange: #EB5D0B;
-            --aucom-light: #ECEBE9; --white: #FFFFFF; --black: #000000;
-        }
-        body { font-family: 'DIN Round Pro', Arial, sans-serif;
-               background: var(--aucom-light); color: var(--black); padding: 24px; }
-        .container { max-width: 900px; margin: 0 auto; }
-        header { margin-bottom: 18px; }
-        h1 { color: var(--aucom-grey); font-size: 22px; margin-bottom: 4px; }
-        header p { color: var(--aucom-grey); font-size: 13px; }
-        .btn-nav { display: inline-block; margin-top: 10px; background: var(--white);
-                   color: var(--aucom-grey); border: 1px solid #cfcac3; border-radius: 4px;
-                   padding: 8px 14px; text-decoration: none; font-size: 13px; }
-        .btn-nav:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
-        .search { width: 100%; padding: 10px; border: 1px solid #cfcac3;
-                  border-radius: 4px; font-family: inherit; font-size: 14px;
-                  margin: 14px 0; }
-        .search:focus { outline: none; border-color: var(--aucom-orange); }
+{% extends "base.html" %}
+{% block title %}{{ 'Erledigte Aufgaben' if aufgaben else 'Wissensdatenbank' }} – IT Support Tickets{% endblock %}
+{% block css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/wissen.css">{% endblock %}
+{% block style %}
         .row { background: var(--white); border-left: 3px solid var(--aucom-orange);
                border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
         .row:hover { border-left-color: var(--aucom-grey); }
-        .row .head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
-        .row .nr { color: var(--aucom-grey); font-weight: 700; }
-        .row .betreff { font-weight: 700; }
         .row .loesung { background: var(--aucom-light); border-radius: 4px;
                         padding: 8px 10px; font-size: 14px; white-space: pre-wrap;
                         margin: 6px 0; }
         .row .meta { color: var(--aucom-grey); font-size: 12px; }
-        .empty { color: var(--aucom-grey); text-align: center; padding: 40px 0; }
-        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45);
-                   display: none; align-items: center; justify-content: center; padding: 20px; }
-        .overlay.open { display: flex; }
-        .dialog { background: var(--white); border-top: 4px solid var(--aucom-orange);
-                  border-radius: 4px; width: 100%; max-width: 640px; max-height: 85vh;
-                  overflow-y: auto; padding: 22px; }
-        .dialog h2 { color: var(--aucom-grey); font-size: 18px; margin-bottom: 6px; }
-        .dialog h3 { color: var(--aucom-grey); font-size: 13px; text-transform: uppercase;
-                     margin: 16px 0 6px; }
-        .dialog .meta { color: var(--aucom-grey); font-size: 12px; }
-        .dialog .msg { background: var(--aucom-light); border-radius: 4px;
-                       padding: 10px 12px; font-size: 14px; white-space: pre-wrap; }
         .dialog .loesung { background: var(--aucom-light); border-radius: 4px;
                            padding: 10px 12px; font-size: 14px; white-space: pre-wrap; }
-        .dialog .comment { border-left: 3px solid #cfcac3; padding: 6px 10px;
-                           margin-bottom: 8px; font-size: 14px; white-space: pre-wrap; }
-        .dialog .comment.extern { border-left-color: var(--aucom-orange); background: #fdf1e9; }
-        .dialog .comment.melder { border-left-color: var(--aucom-grey); background: #ebe8e4; }
-        .dialog .comment .meta { margin-top: 4px; }
-        .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
-        .att-thumbs img { width: 72px; height: 72px; object-fit: cover;
-                          border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer; }
-        .close-btn { float: right; background: none; border: none; font-size: 22px;
-                     color: var(--aucom-grey); cursor: pointer; }
-        .step { font-size: 14px; margin-bottom: 4px; }
         .dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
         .dialog .actions button { background: var(--white); color: var(--aucom-grey);
                                   border: 1px solid #cfcac3; border-radius: 4px; padding: 6px 12px;
@@ -74,42 +19,40 @@
         .dialog .loesung-edit { width: 100%; min-height: 120px; padding: 10px; box-sizing: border-box;
                                 border: 1px solid #cfcac3; border-radius: 4px;
                                 font-family: inherit; font-size: 14px; }
-    </style>
-</head>
-<body>
+{% endblock %}
+{% block body %}
     <div class="container">
         <header>
-            <h1>Wissensdatenbank</h1>
-            <p>Durchsucht gelöste Tickets samt Lösungstext – aktuell und im Langzeitarchiv.</p>
+            {% if aufgaben %}
+            <h1>Erledigte Aufgaben</h1>
+            <p>Erledigte Tickets der Art „Aufgabe" – aktuell und im Langzeitarchiv. Eine Notiz dazu ist freiwillig.</p>
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+            <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
+            {% else %}
+            <h1>Wissensdatenbank</h1>
+            <p>Durchsucht gelöste Fehler samt Lösungstext – aktuell und im Langzeitarchiv.</p>
+            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
+            <a href="/aufgaben" class="btn-nav">Erledigte Aufgaben</a>
+            {% endif %}
         </header>
-        <input class="search" id="search" placeholder="Stichwörter, z. B. Drucker Papierstau oder #57"
+        <input class="search" id="search" placeholder="Stichwörter, z. B. {{ 'Laptop einrichten' if aufgaben else 'Drucker Papierstau' }} oder #57"
                oninput="onSearch()" autofocus>
         <div id="list"><div class="empty">Lade…</div></div>
     </div>
 
-    <div class="overlay" id="overlay" onclick="if (event.target === this) closeDetail()">
+    <dialog class="overlay" id="overlay">
         <div class="dialog" id="dialog"></div>
-    </div>
+    </dialog>
 
-    <script src="/static/js/common.js"></script>
     <script>
-        function escapeHtml(s) {
-            return String(s == null ? '' : s)
-                .replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-                .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-                .replaceAll("'", '&#39;');
-        }
-
-        function fmtStamp(iso) {
-            if (!iso) return '';
-            const d = new Date(iso);
-            if (isNaN(d)) return '';
-            return d.toLocaleDateString('de-DE') + ' ' +
-                   d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        }
 
         const IS_ADMIN = {{ is_admin|tojson }};
+        // Same page for the knowledge base and the finished tasks (/aufgaben).
+        // A task's text is an optional note, not a solution.
+        const AUFGABEN = {{ aufgaben|tojson }};
+        const API = {{ ('/api/aufgaben' if aufgaben else '/api/wissen')|tojson }};
+        const FELD = AUFGABEN ? 'Notiz' : 'Lösung';
+        const GELOEST = AUFGABEN ? 'erledigt' : 'gelöst';
         let HITS = [];        // letzte Trefferliste
         let current = null;   // Eintrag im geöffneten Dialog
 
@@ -123,7 +66,7 @@
             const box = document.getElementById('list');
             box.textContent = '';
             if (!hits.length) {
-                box.innerHTML = '<div class="empty">Keine gelösten Tickets gefunden.</div>';
+                box.innerHTML = `<div class="empty">${AUFGABEN ? 'Keine erledigten Aufgaben gefunden.' : 'Keine gelösten Tickets gefunden.'}</div>`;
                 return;
             }
             for (const t of hits) {
@@ -135,9 +78,9 @@
                         ${Number.isInteger(t.nr) ? `<span class="nr">#${t.nr}</span>` : ''}
                         <span class="betreff">${escapeHtml(t.fehler || '')}</span>
                     </div>
-                    <div class="loesung">${escapeHtml(t.loesung || '')}</div>
+                    ${t.loesung ? `<div class="loesung">${escapeHtml(t.loesung)}</div>` : ''}
                     <div class="meta">👤 ${escapeHtml(t.nutzer || '')} ·
-                        gelöst ${escapeHtml(fmtStamp(t.geloest_am || t.datum))}</div>`;
+                        ${GELOEST} ${escapeHtml(fmtStamp(t.geloest_am || t.datum))}</div>`;
                 box.appendChild(row);
             }
             if (total > hits.length) {
@@ -152,7 +95,7 @@
             if (!ids || !ids.length) return '';
             const base = archived ? '/api/archiv/bilder/' : '/api/bilder/';
             return `<div class="att-thumbs">` + ids.map(id =>
-                `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy"
+                `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
                       onclick="window.open('${base}${escapeHtml(id)}', '_blank')">`
             ).join('') + `</div>`;
         }
@@ -168,9 +111,9 @@
                     <button onclick="saveLoesung()">Speichern</button>
                     <button onclick="openDetail(current)">Abbrechen</button>
                 </div>` : `
-                <div class="loesung">${escapeHtml(t.loesung || '')}</div>
+                ${t.loesung ? `<div class="loesung">${escapeHtml(t.loesung)}</div>` : ''}
                 <div class="actions">
-                    ${canEdit ? '<button onclick="openDetail(current, true)">Lösung bearbeiten</button>' : ''}
+                    ${canEdit ? `<button onclick="openDetail(current, true)">${FELD} bearbeiten</button>` : ''}
                     ${t.archiviert ? '' : '<button onclick="reopenTicket()">Wieder öffnen</button>'}
                     ${t.archiviert && IS_ADMIN ? '<button onclick="deleteEntry()">Eintrag löschen</button>' : ''}
                 </div>`;
@@ -188,22 +131,22 @@
                 <div class="meta">👤 ${escapeHtml(t.nutzer || '')} · 🛠️ ${escapeHtml(bearb)} ·
                     ${escapeHtml(t.typ || '')} · ${escapeHtml(t.status || '')} ·
                     erstellt ${escapeHtml(fmtStamp(t.datum))} ·
-                    gelöst ${escapeHtml(fmtStamp(t.geloest_am))}</div>
+                    ${GELOEST} ${escapeHtml(fmtStamp(t.geloest_am))}</div>
                 <h3>Nachricht</h3>
                 <div class="msg">${escapeHtml(t.nachricht || '')}</div>
                 ${thumbs(t.bilder, t.archiviert)}
-                <h3>Lösung${t.archiviert ? ' (Langzeitarchiv)' : ''}</h3>
+                <h3>${FELD}${t.archiviert ? ' (Langzeitarchiv)' : ''}</h3>
                 ${loesung}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}
                 ${comments ? `<h3>Kommentare</h3>${comments}` : ''}`;
-            document.getElementById('overlay').classList.add('open');
+            openDialog('overlay');
         }
 
         function closeDetail() {
             const el = document.getElementById('loesungEdit');
             if (el && current && el.value.trim() !== (current.loesung || '')
-                && !confirm('Änderung an der Lösung verwerfen?')) return;
-            document.getElementById('overlay').classList.remove('open');
+                && !confirm(`Änderung an der ${FELD} verwerfen?`)) return;
+            closeDialog('overlay');
             document.getElementById('dialog').textContent = '';
             current = null;
         }
@@ -249,16 +192,14 @@
             load();
         }
 
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') closeDetail();
-        });
+        initDialog('overlay', closeDetail);
 
         let loadSeq = 0;
         async function load() {
             const seq = ++loadSeq;
             const q = document.getElementById('search').value.trim();
             try {
-                const r = await apiFetch('/api/wissen?q=' + encodeURIComponent(q));
+                const r = await apiFetch(API + '?q=' + encodeURIComponent(q));
                 const hits = r.ok ? await r.json() : null;
                 if (seq !== loadSeq) return;  // eine neuere Suche ist schon unterwegs
                 if (hits === null) { showLoadError('list'); return; }
@@ -272,5 +213,4 @@
         document.getElementById('search').value = new URLSearchParams(location.search).get('q') || '';
         load();
     </script>
-</body>
-</html>
+{% endblock %}

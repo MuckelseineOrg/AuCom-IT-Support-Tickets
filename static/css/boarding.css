@@ -1,0 +1,25 @@
+/* Gemeinsame Regeln: onboarding, offboarding. */
+header { margin-bottom: 14px; }
+.btn-nav { display: inline-block; margin-top: 10px; margin-right: 8px; background: var(--white);
+    color: var(--aucom-grey); border: 1px solid #cfcac3; border-radius: 4px;
+    padding: 8px 14px; text-decoration: none; font-size: 13px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0; }
+.filter-btn { background: var(--white); border: 1px solid #cfcac3; border-radius: 4px;
+    padding: 6px 12px; font-family: inherit; font-size: 13px; cursor: pointer; color: var(--aucom-grey); }
+.filter-btn.active { background: var(--aucom-orange); color: var(--white); border-color: var(--aucom-orange); }
+.row { background: var(--white); border-left: 3px solid var(--aucom-orange);
+    border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+.row .name { font-weight: 700; }
+.row .meta { color: var(--aucom-grey); font-size: 12px; margin-top: 4px; }
+.status-badge { font-size: 12px; padding: 2px 8px; border-radius: 4px; border: 1px solid #cfcac3; }
+.status-inbearbeitung { background: var(--white); color: var(--aucom-orange); border-color: var(--aucom-orange); }
+.status-erledigt { background: var(--aucom-grey); color: var(--white); border-color: var(--aucom-grey); }
+.row select { font-family: inherit; font-size: 12px; padding: 3px 6px; border: 1px solid #cfcac3; border-radius: 4px; }
+.modal-overlay { position: fixed; inset: 0; background: rgba(40,36,32,0.5);
+    display: none; align-items: flex-start; justify-content: center;
+    padding: 40px 16px; z-index: 1000; overflow-y: auto; }
+.modal-head { display: flex; justify-content: space-between; align-items: flex-start;
+    padding: 16px 20px; background: var(--aucom-light); border-bottom: 1px solid #e2ddd6; }
+.modal-head h2 { color: var(--aucom-grey); font-size: 18px; }
+.modal-close { background: transparent; border: none; font-size: 24px; color: var(--aucom-grey); cursor: pointer; }
+.modal-body { padding: 20px; }

@@ -1,0 +1,10 @@
+/* Gemeinsame Regeln: langzeitarchiv, wissen, onboarding, offboarding. */
+body { font-family: 'DIN Round Pro', Arial, sans-serif;
+    background: var(--aucom-light); color: var(--black); padding: 24px; }
+.container { max-width: 900px; margin: 0 auto; }
+h1 { color: var(--aucom-grey); font-size: 22px; margin-bottom: 4px; }
+header p { color: var(--aucom-grey); font-size: 13px; }
+.btn-nav:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+.row .head { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.row .nr { color: var(--aucom-grey); font-weight: 700; }
+.empty { color: var(--aucom-grey); text-align: center; padding: 40px 0; }

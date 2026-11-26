@@ -12,7 +12,7 @@ import auth
 import notify
 from core import app, _data_lock
 from auth import (assignee_name, audit, current_user, display_name,
-                  login_required, principal_name, reporter_name, team_required,
+                  login_required, reporter_name, team_required,
                   _upn_titlecase, user_is_admin)
 
 
@@ -63,15 +63,98 @@ TASK_KEYWORDS = [
 ]
 KEYWORDS = ERROR_KEYWORDS + TASK_KEYWORDS
 
-# Severity signals that raise a malfunction to "Hoch" - a curated list,
-# deliberately narrower than ERROR_KEYWORDS ("sehr langsam"/"bug" must not
-# escalate). The priority level "Dringend" is never auto-assigned; the team
-# sets it manually.
+# ---------------------------------------------------------------------------
+# Priority signals, read by classify_priority. What the reporter says about
+# the urgency counts for errors and tasks alike; symptoms of a malfunction
+# (SEVERITY_KEYWORDS) only raise errors. Entries match as whole words or
+# phrases, with German endings ("dringend" also finds "dringendes").
+# ---------------------------------------------------------------------------
+
+# "Not urgent" in so many words -> "Niedrig". Negated urgency ("nicht eilig",
+# "keine Dringlichkeit") is not listed here, see _NEGATED_URGENCY.
+LOW_PRIORITY_KEYWORDS = [
+    "unwichtig", "unkritisch", "nebensächlich", "kleinigkeit",
+    "schönheitsfehler", "kosmetisch",
+    "bei gelegenheit", "bei nächster gelegenheit", "bei zeit",
+    "wenn ihr zeit habt", "wenn ihr mal zeit habt", "wenn du zeit hast",
+    "wenn du mal zeit hast", "wenn jemand zeit hat", "wenn zeit ist",
+    "wenn mal zeit ist", "sobald zeit ist", "wenn es passt",
+    "wenn es mal passt", "wenns passt",
+    "das hat zeit", "es hat zeit", "hat noch zeit", "hat zeit bis",
+    "zeit lassen", "lass dir zeit", "lasst euch zeit", "kann warten",
+    "eilt nicht", "eilt überhaupt nicht", "eilt gar nicht",
+    "eilt wirklich nicht", "eilt aber nicht",
+    "dringend ist es nicht", "dringend ist das nicht", "eilig ist es nicht",
+    "eilig ist das nicht", "eilig habe ich es nicht", "eilig hab ich es nicht",
+    "irgendwann mal", "halb so wild", "kein muss", "nice to have",
+    "nur zur info", "stört nicht weiter", "stört mich nicht",
+    "niedrige priorität", "niedrige prio", "geringe priorität", "geringe prio",
+    "niedrige dringlichkeit", "geringe dringlichkeit", "dringlichkeit niedrig",
+    "dringlichkeit gering", "low prio", "low priority",
+    "nächste woche reicht", "reicht nächste woche", "reicht auch nächste woche",
+]
+
+# Negated urgency: negation + up to two intensifiers + urgency word, e.g.
+# "nicht eilig", "nicht ganz so dringend", "keine große Eile", "nichts
+# Dringendes", "ohne Zeitdruck".
+_NEGATIONS = ["nicht", "nichts", "nix", "kein", "keine", "keinen", "keiner",
+              "keinerlei", "ohne", "kaum", "weniger"]
+_INTENSIFIERS = ["so", "ganz", "gar", "wirklich", "unbedingt", "besonders",
+                 "sonderlich", "sehr", "allzu", "zu", "mehr", "akut", "super",
+                 "extrem", "hohe", "hohen", "große", "großen", "großer",
+                 "besondere", "besonderen", "echte", "echter"]
+_NEGATABLE = ["dringend", "dringlich", "dringlichkeit", "eilig", "eile",
+              "wichtig", "kritisch", "zeitkritisch", "notfall", "zeitdruck",
+              "hektik", "stress", "priorität", "prio", "sofort", "schlimm",
+              "tragisch"]
+
+# A clear emergency -> "Dringend".
+EMERGENCY_KEYWORDS = [
+    "notfall", "produktion steht", "produktionsstillstand",
+    "produktionsausfall", "fertigung steht", "alle betroffen",
+    "alle sind betroffen", "niemand kann", "keiner kann", "nichts geht mehr",
+    "geht nichts mehr", "gar nichts geht",
+    "totalausfall", "totaler ausfall", "komplettausfall", "kompletter ausfall",
+    "komplett ausgefallen",
+    "bitte sofort", "sofort hilfe", "brauche sofort", "benötige sofort",
+    "sofortige hilfe", "sofortige unterstützung",
+    "sehr dringend", "extrem dringend", "äußerst dringend", "super dringend",
+    "höchste priorität", "höchste prio", "höchste dringlichkeit", "top prio",
+    "es brennt", "sicherheitsvorfall", "gehackt", "ransomware", "datenverlust",
+]
+
+# The reporter calls it urgent -> "Hoch".
+URGENCY_KEYWORDS = [
+    "dringend", "dringendst", "dringlich", "hohe dringlichkeit",
+    "dringlichkeit hoch", "dringlichkeit: hoch", "eilig", "eilt", "in eile",
+    "zeitkritisch", "zeitdruck", "kritisch",
+    "sehr wichtig", "extrem wichtig", "äußerst wichtig", "enorm wichtig",
+    "wirklich wichtig", "hohe priorität", "hohe prio", "priorität hoch",
+    "priorität: hoch", "prio hoch",
+    "asap", "schnellstmöglich", "schnellstens", "so schnell wie möglich",
+    "möglichst schnell", "möglichst bald", "baldmöglichst", "umgehend",
+    "unverzüglich", "zeitnah", "kurzfristig", "heute noch", "noch heute",
+    "bis morgen", "deadline", "frist läuft", "kunde wartet", "kunden warten",
+    "kann nicht arbeiten", "können nicht arbeiten",
+    "kann nicht weiterarbeiten", "nicht arbeitsfähig", "arbeitsunfähig",
+    "virus", "trojaner", "phishing",
+]
+
+# Symptoms that raise a malfunction to "Hoch" - a curated list, deliberately
+# narrower than ERROR_KEYWORDS ("sehr langsam"/"bug" must not escalate).
 SEVERITY_KEYWORDS = [
-    "ausfall", "geht nicht mehr", "geht nicht", "kein zugriff", "kein zugang",
-    "keine verbindung", "abgestürzt", "stürzt ab", "bluescreen", "bsod",
-    "produktion steht", "alle betroffen", "niemand kann", "dringend", "sofort",
-    "kritisch", "notfall",
+    "ausfall", "ausfälle", "ausgefallen", "serverausfall", "netzwerkausfall",
+    "systemausfall", "stromausfall", "internetausfall",
+    "geht nicht mehr", "geht nicht", "geht gar nicht", "geht nichts",
+    "funktioniert nicht mehr", "funktioniert gar nicht", "startet nicht mehr",
+    "fährt nicht hoch", "fährt nicht mehr hoch", "bootet nicht",
+    "lässt sich nicht starten", "lässt sich nicht einschalten",
+    "kein zugriff", "keinen zugriff", "kein zugang", "keinen zugang",
+    "keine verbindung", "kein internet", "kein netzwerk", "kein netz",
+    "abgestürzt", "stürzt ab", "bluescreen", "bsod", "schwarzer bildschirm",
+    "bildschirm bleibt schwarz", "konto gesperrt", "account gesperrt",
+    "ausgesperrt", "kann mich nicht anmelden", "anmeldung nicht möglich",
+    "login nicht möglich", "daten weg", "dateien weg", "sofort",
 ]
 
 # Ticket type
@@ -138,15 +221,54 @@ def classify_type(text, keywords):
         return "Fehler"
     return "Aufgabe" if "?" in text else DEFAULT_TYPE
 
+_ENDING = r'(?:e[rsnm]?|n)?\b'  # dringend -> dringende(r/s/n/m), eile -> eilen
+
+
+def _alternatives(words):
+    return '|'.join(sorted({re.escape(_fold(w)) for w in words}, key=len, reverse=True))
+
+
+def _signal_pattern(keywords):
+    """One regex for a keyword list, for the folded text."""
+    return re.compile(r'\b(?:' + _alternatives(keywords) + ')' + _ENDING)
+
+
+_LOW_PRIORITY = _signal_pattern(LOW_PRIORITY_KEYWORDS)
+_EMERGENCY = _signal_pattern(EMERGENCY_KEYWORDS)
+_URGENCY = _signal_pattern(URGENCY_KEYWORDS)
+_SEVERITY = _signal_pattern(SEVERITY_KEYWORDS)
+# A "nicht" that belongs to a symptom ("geht nicht dringend Hilfe") negates
+# nothing: no match right after the verbs of the ERROR_KEYWORDS ending in it.
+_NEGATED_URGENCY = re.compile(
+    ''.join(f"(?<!{re.escape(_fold(kw)[:-len('nicht')])})"
+            for kw in ERROR_KEYWORDS if kw.endswith(" nicht"))
+    + r'\b(?:' + _alternatives(_NEGATIONS) + ') '
+    + '(?:(?:' + _alternatives(_INTENSIFIERS) + ') ){0,2}'
+    + '(?:' + _alternatives(_NEGATABLE) + ')' + _ENDING)
+
+
 def classify_priority(text, type_value):
-    """Rule-based severity: a malfunction ('Fehler') containing a severity
-    keyword becomes 'Hoch', everything else stays DEFAULT_PRIORITY. Tasks are
-    never auto-escalated. Matched like extract_keywords (folded + word
-    boundary). Runs only at creation; manual changes are never overwritten."""
-    if type_value != "Fehler":
-        return DEFAULT_PRIORITY
-    folded = _fold(text)
-    if any(re.search(r'\b' + re.escape(_fold(kw)), folded) for kw in SEVERITY_KEYWORDS):
+    """Rule-based priority at creation; manual changes are never overwritten.
+    What the reporter says about the urgency wins, for errors and tasks:
+    'not urgent' -> 'Niedrig', an emergency -> 'Dringend', urgent -> 'Hoch'.
+    Without such a statement a malfunction ('Fehler') with a severity symptom
+    becomes 'Hoch', everything else stays DEFAULT_PRIORITY."""
+    # ponytail: keyword rules, no grammar. A negation after the urgency word
+    # is only seen in the listed phrases ("dringend ist es nicht"), not in
+    # free form ("nicht so, dass es dringend wäre"). A language model is the
+    # upgrade path if the lists stop being enough.
+    # Line breaks stay: "geht nicht\nDringend!" is no negation.
+    folded = re.sub(r'[ \t]+', ' ', _fold(text))
+    rest, negated = _NEGATED_URGENCY.subn(' | ', folded)
+    rest, low = _LOW_PRIORITY.subn(' | ', rest)
+    explicit = ("Dringend" if _EMERGENCY.search(rest)
+                else "Hoch" if _URGENCY.search(rest) else None)
+    if negated or low:
+        # "Sehr dringend ... das andere ist nicht eilig": the team decides.
+        return DEFAULT_PRIORITY if explicit else "Niedrig"
+    if explicit:
+        return explicit
+    if type_value == "Fehler" and _SEVERITY.search(rest):
         return "Hoch"
     return DEFAULT_PRIORITY
 
@@ -219,7 +341,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         "fehler": subject,
         "nachricht": message,
         "keywords": keywords,
-        "prioritaet": classify_priority(message, type_value),
+        "prioritaet": classify_priority(f"{subject}\n{message}", type_value),
         "bearbeiter": assignee if assignee in auth.ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
         "loesung": "",
@@ -242,7 +364,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
             ticket["bilder"].append(att["id"])
         tickets.append(ticket)
         db.save_tickets(tickets, insert_attachments=attachments)
-    suffix = f" ({len(attachments)} Bild(er))" if attachments else ""
+    suffix = f" ({len(attachments)} Anhang/Anhänge)" if attachments else ""
     audit("Ticket erstellt", ticket_summary(ticket) + suffix, ticket["id"])
     notify.notify_teams(ticket)
     return ticket
@@ -424,14 +546,19 @@ def _sniff_image(data):
     return None
 
 
-def _read_image_upload(file_storage):
-    """Validates one uploaded image. Returns (att, None) with att containing
-    filename/mime/size/data, or (None, error_message)."""
+def _read_image_upload(file_storage, allow_pdf=False):
+    """Validates one uploaded image (or PDF if allow_pdf - report form only).
+    Returns (att, None) with att containing filename/mime/size/data, or
+    (None, error_message)."""
     data = file_storage.read(MAX_IMAGE_BYTES + 1)
     if len(data) > MAX_IMAGE_BYTES:
-        return None, f"Bild zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
+        return None, f"Datei zu groß (max. {MAX_IMAGE_BYTES // (1024 * 1024)} MB)."
     mime = _sniff_image(data)
+    if mime is None and allow_pdf and data[:5] == b"%PDF-":
+        mime = "application/pdf"
     if mime is None:
+        if allow_pdf:
+            return None, "Nur Bilder (PNG, JPEG, WebP, GIF) und PDF sind erlaubt."
         return None, "Nur Bilder (PNG, JPEG, WebP, GIF) sind erlaubt."
     filename = secure_filename(file_storage.filename or "") or "bild"
     return {"filename": filename[:200], "mime": mime,
@@ -469,10 +596,10 @@ def api_mitarbeiter_create_ticket():
         payload = request.form.to_dict()
         files = [f for f in request.files.getlist('bilder') if f and f.filename]
         if len(files) > MAX_IMAGES_PER_REPORT:
-            return jsonify({"error": f"Zu viele Bilder "
+            return jsonify({"error": f"Zu viele Anhänge "
                                      f"(max. {MAX_IMAGES_PER_REPORT})."}), 400
         for f in files:
-            img, img_err = _read_image_upload(f)
+            img, img_err = _read_image_upload(f, allow_pdf=True)
             if img_err:
                 return jsonify({"error": img_err}), 400
             images.append(img)
@@ -493,7 +620,7 @@ def api_mitarbeiter_create_ticket():
                         error=fields["error"] or None, source="mitarbeiter",
                         images=images,
                         ansprechpartner=fields["ansprechpartner"],
-                        reporter_upn=principal_name())
+                        reporter_upn=current_user())
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 
@@ -505,19 +632,28 @@ def archiv():
                            is_admin=user_is_admin())
 
 
+def is_done_task(ticket):
+    """A finished task: resolved ('Erledigt') and of type 'Aufgabe'. Tasks
+    need no solution text and have their own view (/aufgaben), apart from
+    the knowledge base."""
+    return ticket.get('status') == "Erledigt" and ticket.get('typ') == "Aufgabe"
+
+
 def is_wissen_entry(ticket):
-    """The selection rule: resolved ('Erledigt') and carrying a solution."""
-    return (ticket.get('status') == "Erledigt"
+    """The selection rule: a resolved error ('Erledigt', not a task) carrying
+    a solution."""
+    return (ticket.get('status') == "Erledigt" and not is_done_task(ticket)
             and bool((ticket.get('loesung') or '').strip()))
 
 
 def solution_missing(ticket):
-    """The obligation behind the selection rule: a resolved ticket without a
-    solution. Checked wherever status or solution of a ticket change."""
-    return ticket.get('status') == "Erledigt" and not is_wissen_entry(ticket)
+    """The obligation behind the selection rule: a resolved error without a
+    solution. Checked wherever status, type or solution of a ticket change."""
+    return (ticket.get('status') == "Erledigt"
+            and not is_done_task(ticket) and not is_wissen_entry(ticket))
 
 
-SOLUTION_REQUIRED = "Für den Status Erledigt ist ein Lösungstext erforderlich."
+SOLUTION_REQUIRED = "Für den Status Erledigt ist bei Fehlern ein Lösungstext erforderlich."
 
 
 def _image_response(att):
@@ -541,12 +677,9 @@ def _reporter_owns(ticket):
     """True if the ticket was reported by the currently signed-in user.
     Matched by account ('nutzer_upn', stored at self-service creation) -
     display names are neither unique nor stable. Tickets without a stored UPN
-    (older ones, or entered by the team on someone's behalf) fall back to the
-    display name stored as 'nutzer'."""
+    (entered by the team, or reported before v1.5.0) belong to nobody here."""
     upn = ticket.get('nutzer_upn')
-    if upn:
-        return upn == (principal_name() or '').casefold()
-    return (ticket.get('nutzer') or '') == reporter_name()
+    return bool(upn) and upn == (current_user() or '').casefold()
 
 
 # Fields a reporter may see. Everything else (prio, deadline, ruecksprache,
@@ -601,7 +734,10 @@ def api_meine_tickets():
 @app.route('/api/meine/tickets/<ticket_id>/kommentar', methods=['POST'])
 @login_required
 def api_meine_add_comment(ticket_id):
-    """Reporter appends one external comment to their own ticket (text only)."""
+    """Reporter appends one external comment to their own ticket (text only).
+    A comment on a resolved ticket ('Erledigt') reopens it: otherwise it is
+    gone from the dashboard and nobody sees that the reporter is waiting.
+    The solution text stays as a draft for the team."""
     data = request.get_json(silent=True) or {}
     text = (data.get('text') or '').strip()
     if not text:
@@ -621,8 +757,13 @@ def api_meine_add_comment(ticket_id):
             "zeit": datetime.now().isoformat(),
             "autor": current_user() or "unbekannt", "extern": True,
             "melder": True})
+        reopened = ticket['status'] == "Erledigt"
+        if reopened:
+            ticket['status'] = DEFAULT_STATUS
+            ticket['geloest_am'] = None
         db.save_tickets(tickets)
-    audit("Melder-Kommentar", ticket_summary(ticket), ticket['id'])
+    audit("Melder-Kommentar",
+          ticket_summary(ticket) + (": wieder geöffnet" if reopened else ""), ticket['id'])
     notify.notify_teams_comment(ticket, text)
     notify.notify_email(ticket, "melder_kommentar")
     return jsonify({"ok": True}), 201
@@ -872,18 +1013,21 @@ def update_ticket(ticket_id):
                 ticket['mitbearbeiter'] = cleaned
                 changes.append("Mitbearbeiter aktualisiert")
 
-        # Knowledge base (v1.0.0): a resolved ticket carries a solution text.
+        # Knowledge base (v1.0.0): a resolved error carries a solution text.
         # Checked against the RESULTING state whenever the request touches
-        # status or loesung - so the solution of a resolved ticket cannot be
-        # blanked afterwards (e.g. by a stale dialog sending loesung=""), while
+        # status, type or loesung - so the solution of a resolved ticket cannot
+        # be blanked afterwards (e.g. by a stale dialog sending loesung=""),
+        # and a finished task without one cannot be turned into an error, while
         # unrelated edits of legacy resolved tickets without one stay possible.
-        if ('status' in data or 'loesung' in data) and solution_missing(ticket):
+        if (('status' in data or 'typ' in data or 'loesung' in data)
+                and solution_missing(ticket)):
             return jsonify({"error": SOLUTION_REQUIRED}), 400
 
         # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb
         # des Locks): neue Zuweisung (Primaer geaendert oder Mitbearbeiter dazu)
         # bzw. Wechsel auf "Erledigt".
-        assigned = ((bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter)
+        primary_assigned = bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter
+        assigned = (primary_assigned
                     or bool(set(ticket.get('mitbearbeiter') or []) - set(old_mit)))
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
 
@@ -894,8 +1038,11 @@ def update_ticket(ticket_id):
               f"{ticket_summary(ticket)}: {', '.join(changes)}", ticket_id)
     if resolved:
         notify.notify_email(ticket, "erledigt")
+        notify.notify_email(ticket, "melder_erledigt")
     if assigned:
         notify.notify_email(ticket, "zuweisung")
+    if primary_assigned:
+        notify.notify_email(ticket, "melder_zuweisung")
     if replied:
         notify.notify_email(ticket, "antwort")
     return jsonify(ticket)

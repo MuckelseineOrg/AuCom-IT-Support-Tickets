@@ -11,7 +11,8 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
 def _own(client, message="Mein Anliegen"):
     """Ticket, das im Dev-Modus dem 'Melder' (reporter_name()=='lokal') gehoert."""
     with core.app.test_request_context():
-        return tickets_mod.add_ticket("lokal", message)
+        return tickets_mod.add_ticket("lokal", message, source="mitarbeiter",
+                                      reporter_upn="lokal")
 
 
 def _foreign():
@@ -205,11 +206,19 @@ def test_eigenes_ticket_bleibt_sichtbar_wenn_der_anzeigename_wechselt(client, pr
     assert tid in _mine(client, spaeter)
 
 
-def test_altbestand_ohne_upn_gehoert_weiter_dem_anzeigenamen(client, prod_mode):
+def test_altbestand_ohne_upn_erscheint_nicht_unter_meine(client, prod_mode):
     prod_mode()
     with core.app.test_request_context():
-        t = tickets_mod.add_ticket("Max Mustermann", "Altes Ticket ohne UPN")
-    assert t["id"] in _mine(client, _hdr("max.mustermann@aucom.com", "Max Mustermann"))
+        t = tickets_mod.add_ticket("Max Mustermann", "Altes Ticket ohne UPN",
+                                   source="mitarbeiter")
+    assert t["id"] not in _mine(client, _hdr("max.mustermann@aucom.com", "Max Mustermann"))
+
+
+def test_vom_team_angelegtes_ticket_erscheint_nicht_unter_meine(client, prod_mode):
+    prod_mode()
+    with core.app.test_request_context():
+        t = tickets_mod.add_ticket("Max Mustermann", "Vom Team erfasst")
+    assert t["id"] not in _mine(client, _hdr("max.mustermann@aucom.com", "Max Mustermann"))
 
 
 # --- Loesung fuer den Melder erst bei "Erledigt" (W11) ---
@@ -285,6 +294,41 @@ def test_sichtbare_antwort_benachrichtigt_melder_per_mail(client, monkeypatch):
     assert calls == []
     _team_comment(client, t["id"], "extern-1", extern=True)
     assert calls == ["antwort"]
+
+
+# --- Kommentar des Melders auf ein erledigtes Ticket oeffnet es wieder ---
+
+def _close(client, ticket_id, status="Erledigt"):
+    r = client.patch(f"/api/tickets/{ticket_id}",
+                     json={"status": status, "loesung": "Neu gestartet"})
+    assert r.status_code == 200
+
+
+def test_melder_kommentar_oeffnet_erledigtes_ticket_wieder(client):
+    t = _own(client)
+    _close(client, t["id"])
+    assert t["id"] not in _board(client)
+    _ask(client, t["id"])
+    karte = _board(client)[t["id"]]
+    assert karte["status"] == "Offen"
+    assert karte["geloest_am"] is None
+    assert karte["melder_wartet"] is True
+    assert karte["loesung"] == "Neu gestartet"  # bleibt als Entwurf fuer das Team
+
+
+def test_wiederoeffnen_durch_den_melder_steht_im_protokoll(client):
+    t = _own(client)
+    _close(client, t["id"])
+    _ask(client, t["id"])
+    assert any(e["aktion"] == "Melder-Kommentar" and e.get("ticket_id") == t["id"]
+               and "wieder geöffnet" in e["details"] for e in db.get_audit())
+
+
+def test_melder_kommentar_oeffnet_nicht_loesbares_ticket_nicht(client):
+    t = _own(client)
+    _close(client, t["id"], status="Nicht lösbar")
+    _ask(client, t["id"])
+    assert t["id"] not in _board(client)
 
 
 def test_bestaetigung_verweist_auf_meine_tickets(client):

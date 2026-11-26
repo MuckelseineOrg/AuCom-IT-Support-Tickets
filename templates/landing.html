@@ -1,26 +1,7 @@
-<!DOCTYPE html>
-<html lang="de">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IT-Support Tickets</title>
-    <link rel="stylesheet" href="/static/css/aucom.css">
-    <style>
+{% extends "base.html" %}
+{% block title %}IT-Support Tickets{% endblock %}
+{% block style %}
         /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
-        @font-face {
-            font-family: 'DIN Round Pro';
-            src: url('/static/fonts/DINRoundPro-Medi.woff2') format('woff2'),
-                 url('/static/fonts/DINRoundPro-Medi.woff') format('woff');
-            font-weight: 500; font-style: normal; font-display: swap;
-        }
-
-        :root {
-            --aucom-grey: #696158;
-            --aucom-orange: #EB5D0B;
-            --aucom-light: #ECEBE9;
-            --white: #FFFFFF;
-            --black: #000000;
-        }
 
         body {
             font-family: 'DIN Round Pro', Arial, sans-serif;
@@ -112,9 +93,8 @@
             font-size: 11px;
             opacity: 0.6;
         }
-    </style>
-</head>
-<body>
+{% endblock %}
+{% block body %}
     <div class="start-card">
         <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
         <h1>IT-Support Tickets</h1>
@@ -155,5 +135,4 @@
         </p>
     </div>
     <div class="app-version">Version {{ app_version }}</div>
-</body>
-</html>
+{% endblock %}

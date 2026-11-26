@@ -18,24 +18,40 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   über die **Entra-Identität** (kein Passwort); der Melder-Name ist fest, ein
   optionales Feld **„Ansprechpartner"** dient als Rückfrage-Kontakt.
 - **Screenshots** an Kommentaren und Meldungen (Einfügen per Strg+V oder
-  Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB).
+  Datei-Auswahl; PNG/JPEG/WebP/GIF bis 5 MB). Beim Melden sind zusätzlich
+  **PDF-Dateien** erlaubt.
 - **Langzeitarchiv** (`/langzeitarchiv`): Gelöste Tickets werden 90 Tage
   nach Lösung automatisch samt Bildern in eine separate `archive.db`
   ausgelagert und bleiben dort durchsuchbar. Admins können dort die Lösung
   korrigieren und Einträge löschen.
-- **Wissensdatenbank** (`/wissen`): Beim Abschließen wird ein **Lösungstext**
-  erfasst (Pflicht bei „Erledigt"); gelöste Tickets sind darüber samt Lösung
-  durchsuchbar – inklusive Langzeitarchiv. Die Suche nimmt einzelne
+- **Wissensdatenbank** (`/wissen`): Beim Abschließen eines Fehlers wird ein
+  **Lösungstext** erfasst (Pflicht bei „Erledigt"); gelöste Fehler sind
+  darüber samt Lösung durchsuchbar – inklusive Langzeitarchiv. Die Suche nimmt einzelne
   Stichwörter und stellt den besten Treffer nach oben. Der Ticket-Dialog
-  schlägt zu jedem Ticket bis zu drei ähnliche gelöste Tickets vor. Im Dialog
+  schlägt zu jedem Fehler bis zu drei ähnliche gelöste Tickets vor, Aufgaben
+  bekommen keine. „Ticket ansehen" öffnet das gelöste Ticket über dem
+  offenen Ticket, Schließen führt zurück. Das Team bewertet Vorschläge mit
+  „Sinnvoll" oder „Nicht sinnvoll": Ein abgelehnter Vorschlag verschwindet
+  bei diesem Ticket, und die Summe aller Bewertungen hebt oder senkt den
+  Rang eines Eintrags bei allen Tickets. Im Dialog
   der Wissensdatenbank lässt sich die Lösung korrigieren und ein Ticket
   wieder öffnen.
-- **Automatische Priorität**: Ein neues Fehler-Ticket wird bei Schwere-
-  Stichwörtern (z. B. „Ausfall", „kein Zugriff", „dringend") auf „Hoch" gesetzt;
-  Aufgaben bleiben „Mittel". Manuell übersteuerbar.
+- **Erledigte Aufgaben** (`/aufgaben`): Tickets der Art „Aufgabe" lassen sich
+  ohne Lösungstext erledigen und stehen danach in einer eigenen Ansicht,
+  getrennt von der Wissensdatenbank. Suche, Detail-Dialog und „Wieder öffnen"
+  funktionieren wie dort, eine Notiz zur Erledigung ist freiwillig.
+- **Automatische Priorität** in vier Stufen, aus Betreff und Nachricht: Was
+  der Melder zur Dringlichkeit sagt, gilt für Fehler und Aufgaben („nicht
+  eilig", „bei Gelegenheit" → „Niedrig"; „dringend", „zeitnah" → „Hoch";
+  „Notfall", „Produktion steht" → „Dringend"). Ohne solche Aussage wird ein
+  Fehler bei Störungswörtern („Ausfall", „kein Zugriff") „Hoch", alles andere
+  bleibt „Mittel". Die Stichwortlisten stehen oben in `tickets.py`. Manuell
+  übersteuerbar.
 - **Teams-Benachrichtigung** bei neuen Tickets über einen
   Workflows-Webhook (`TEAMS_WEBHOOK_URL`, optional); der zugewiesene Bearbeiter
-  wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt.
+  wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt. Neue
+  On- und Offboardings landen im selben Kanal, dort wird das ganze IT-Team
+  getaggt.
 - **E-Mail-Benachrichtigung** bei Zuweisung und Erledigt über einen
   Power-Automate-Webhook (`EMAIL_WEBHOOK_URL`, optional); Empfänger sind die
   zugewiesenen Bearbeiter und der Team-Verteiler (`SUPPORT_TEAM_EMAIL`).
@@ -43,7 +59,8 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   seiner Tickets und kann nachfragen. Sein Kommentar erzeugt eine Teams-Karte,
   eine Mail an die Bearbeiter und das Kennzeichen „Melder wartet auf Antwort"
   auf der Ticketkarte. Antwortet die IT für den Melder sichtbar, bekommt der
-  Melder eine Mail mit Link auf „Meine Tickets".
+  Melder eine Mail mit Link auf „Meine Tickets". Kommentiert der Melder ein
+  erledigtes Ticket, wird es wieder geöffnet und steht erneut im Dashboard.
 - **Fälligkeitsdatum (Deadline)** je Ticket (nur Team): im Detail-Dialog
   setzbar, auf den Karten sichtbar, überfällige hervorgehoben; einmalige
   Teams-Erinnerung über den täglichen Job.

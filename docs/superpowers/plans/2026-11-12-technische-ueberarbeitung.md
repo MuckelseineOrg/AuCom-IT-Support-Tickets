@@ -243,6 +243,8 @@ Stand 12.11.2026: Alle fünf Schritte sind im Arbeits-Branch umgesetzt, 448 Test
 
 Stand 12.11.2026: Die Schritte ohne Eingriff ins Aussehen sind im Arbeits-Branch umgesetzt (F2, F3, F4, F5, F7, dazu aus F6 die verspätete Antwort), 455 Tests grün. Offen sind das Basis-Template mit gemeinsamen CSS- und JS-Helfern und der gemeinsame Dialog. Beide ändern jede Seite sichtbar und brauchen einen Blick im Browser. Die Erkennung der abgelaufenen Anmeldung (F2) ist nur im Nachbau geprüft, in Produktion noch nicht beobachtet. Aus F5 ist nur die Feldliste je Einreichung umgesetzt. Die Übersicht liest Name, Startdatum und Abteilung weiter über feste Feld-IDs, und bedingte Felder brauchen weiter eine Einfachauswahl als Auslöser.
 
+Stand 25.11.2026: Phase 5 ist abgeschlossen. Alle 14 Seiten erben von `templates/base.html`. Schrift und Farben liegen global in `aucom.css`, Regeln, die in allen Seiten einer Gruppe wortgleich standen, in `listen.css`, `wissen.css`, `boarding.css`, `formular.css` und `editor.css`. Die Templates sind zusammen 576 Zeilen kürzer. Alle Dialoge samt Pop-up für neue Tickets sind native `<dialog>`-Elemente mit `openDialog`, `closeDialog` und `initDialog` aus `common.js`. Geprüft mit einem Klicktest in Edge ohne Fenster gegen einen lokalen Server mit festen Testdaten. Screenshots aller Seiten und Dialoge vorher und nachher sind pixelgleich bis auf Kantenglättung an den Dialogecken. Escape und Klick auf den Hintergrund schließen jeden Dialog, ein ungesendeter Kommentar übersteht Escape und hartes Schließen durch den Browser.
+
 ### Phase 6, Betrieb (ein Tag, auch parallel möglich)
 
 | Schritt | Befund | Prüfung |

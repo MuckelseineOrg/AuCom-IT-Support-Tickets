@@ -145,10 +145,9 @@
         .tn-overlay {
             position: fixed; inset: 0;
             background: rgba(0, 0, 0, 0.45);
-            display: flex; align-items: center; justify-content: center;
-            z-index: 1000; padding: 20px;
+            align-items: center; justify-content: center;
+            padding: 20px;
         }
-        .tn-overlay[hidden] { display: none; }
         .tn-dialog {
             background: var(--white, #FFFFFF);
             border-top: 4px solid var(--aucom-orange, #EB5D0B);
@@ -230,15 +229,15 @@
         style.textContent = CSS;
         document.head.appendChild(style);
 
-        overlay = document.createElement('div');
-        overlay.className = 'tn-overlay';
-        overlay.setAttribute('hidden', '');
+        // Native <dialog> (see openDialog in common.js): it opens above an
+        // open ticket dialog, which also lives in the browser's top layer.
+        overlay = document.createElement('dialog');
+        overlay.id = 'tn-overlay';
+        overlay.className = 'overlay tn-overlay';
+        overlay.setAttribute('aria-labelledby', 'tn-title');
 
         const dialog = document.createElement('div');
         dialog.className = 'tn-dialog';
-        dialog.setAttribute('role', 'dialog');
-        dialog.setAttribute('aria-modal', 'true');
-        dialog.setAttribute('aria-labelledby', 'tn-title');
 
         titleEl = document.createElement('h2');
         titleEl.id = 'tn-title';
@@ -262,17 +261,9 @@
         dialog.appendChild(footer);
         overlay.appendChild(dialog);
 
-        // Klick auf den abgedunkelten Hintergrund oder Escape schließt ebenfalls
-        overlay.addEventListener('click', (event) => {
-            if (event.target === overlay) closePopup();
-        });
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && overlay && !overlay.hasAttribute('hidden')) {
-                closePopup();
-            }
-        });
-
         document.body.appendChild(overlay);
+        // Klick auf den abgedunkelten Hintergrund oder Escape schließt ebenfalls
+        initDialog('tn-overlay', closePopup);
     }
 
     function formatWhen(iso) {
@@ -371,16 +362,16 @@
             : '🔔 ' + queue.length + ' neue Support-Tickets';
         listEl.textContent = '';
         for (const ticket of queue) listEl.appendChild(entryNode(ticket));
-        if (overlay.hasAttribute('hidden')) {
+        if (!overlay.open) {
             lastFocus = document.activeElement;
-            overlay.removeAttribute('hidden');
+            openDialog('tn-overlay');
         }
         okBtn.focus();
     }
 
     function closePopup() {
         queue = [];
-        overlay.setAttribute('hidden', '');
+        closeDialog('tn-overlay');
         if (lastFocus && typeof lastFocus.focus === 'function' &&
                 document.contains(lastFocus)) {
             lastFocus.focus();

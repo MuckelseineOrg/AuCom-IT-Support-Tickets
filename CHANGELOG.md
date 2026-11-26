@@ -4,7 +4,90 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [1.5.1] – 2026-11-26
+
+Erledigte Aufgaben als eigene Ansicht, PDF-Anhänge beim Melden, bewertbare
+Lösungsvorschläge, automatische Priorität in vier Stufen und E-Mails an den
+Melder.
+
+### Hinzugefügt
+- Meldeformular: Neben Screenshots lassen sich jetzt auch **PDF-Dateien**
+  anhängen (gleiche Grenzen: max. 5 Dateien à 5 MB, Prüfung per Magic Bytes).
+  In Dashboard, „Meine Tickets", Archiv und Wissensdatenbank erscheint ein
+  PDF als Symbol, ein Klick öffnet die Datei. Kommentar-Uploads bleiben auf
+  Bilder beschränkt.
+- E-Mail an den Melder, wenn sein Ticket einen Bearbeiter bekommt
+  (`anlass` `melder_zuweisung`) und wenn es erledigt ist (`anlass`
+  `melder_erledigt`, mit Lösungstext). Geht wie die Antwort der IT an das
+  Konto des Melders, Link auf „Meine Tickets". Der Power-Automate-Flow muss
+  die beiden neuen Werte kennen.
+- Teams-Karte bei neuem Onboarding und Offboarding im IT-Kanal (gleicher
+  Webhook wie bei Tickets). Getaggt werden alle Konten aus `TEAM_USERS` und
+  `ADMIN_USERS`.
+- Ansicht **„Erledigte Aufgaben"** (`/aufgaben`, Button im Dashboard): zeigt
+  erledigte Tickets der Art „Aufgabe", mit Suche, Detail-Dialog und „Wieder
+  öffnen" wie in der Wissensdatenbank, auch aus dem Langzeitarchiv.
+- Ähnliche gelöste Tickets: „Ticket ansehen" öffnet das gelöste Ticket im
+  Dashboard als zweiten Dialog über dem offenen Ticket, mit Lösung,
+  Nachricht, Schritten, Kommentaren und Bildern. „Zurück zum Ticket",
+  Escape oder ein Klick auf den Hintergrund führen zurück, getippte Eingaben
+  im Ticket bleiben stehen. Der Link in die Wissensdatenbank steht jetzt in
+  diesem Dialog.
+- Ähnliche gelöste Tickets: Jeder Vorschlag lässt sich mit „Sinnvoll" oder
+  „Nicht sinnvoll" bewerten, ein zweiter Klick nimmt die Bewertung zurück.
+  Es gilt eine Bewertung je Ticket und Eintrag, für das ganze Team. Ein
+  abgelehnter Vorschlag erscheint bei diesem Ticket nicht mehr, ein als
+  sinnvoll bewerteter steht oben. Die Summe aller Bewertungen eines Eintrags
+  zählt bei jedem Ticket zu seiner Wortpunktzahl (je Bewertung ein Punkt).
+  Fällt sie unter die Mindestpunktzahl 2, entfällt der Vorschlag; ohne
+  Wortbezug bringt auch eine gute Bewertung keinen Vorschlag. Die Suche in
+  der Wissensdatenbank bleibt davon unberührt. Bewertungen stehen im
+  Protokoll („Vorschlag bewertet").
+- Offboarding: Das Austrittsdatum lässt sich im geöffneten Fall nachträglich
+  ändern.
+
+### Geändert
+- Tickets der Art „Aufgabe" bekommen keine Vorschläge „Ähnliche gelöste
+  Tickets" mehr.
+- Kommentiert ein Melder unter „Meine Tickets" ein erledigtes Ticket, wird es
+  wieder geöffnet (Status „Offen"). Es steht damit wieder im Dashboard, mit
+  dem Kennzeichen „Melder wartet auf Antwort", und fehlt in der
+  Wissensdatenbank, bis es erneut erledigt ist. Der Lösungstext bleibt als
+  Entwurf im Ticket. „Meine Tickets" weist vor dem Senden darauf hin, das
+  Protokoll vermerkt „wieder geöffnet". Tickets mit Status „Nicht lösbar"
+  bleiben beim Kommentar unverändert.
+- Offboarding: Das Protokoll nennt bei einem geänderten Austrittsdatum das
+  alte und das neue Datum.
+- Automatische Priorität neu: vier Stufen statt zwei, aus Betreff und
+  Nachricht. „Nicht eilig", „keine Dringlichkeit", „bei Gelegenheit" und
+  ähnliche Aussagen ergeben „Niedrig", auch mit Verstärkern („überhaupt nicht
+  eilig", „wirklich gar keine Dringlichkeit"). „Dringend", „zeitnah", „heute
+  noch" ergeben „Hoch", klare Notfälle („Notfall", „Produktion steht",
+  „niemand kann arbeiten", „bitte sofort") ergeben „Dringend". Diese Aussagen
+  gelten jetzt auch für Aufgaben. Störungswörter stufen weiter nur Fehler auf
+  „Hoch", die Liste ist erweitert. Widersprechen sich die Aussagen, bleibt
+  es bei „Mittel". Bestehende Tickets werden nicht neu eingestuft.
+- Tickets der Art „Aufgabe" lassen sich ohne Lösungstext erledigen, eine
+  Notiz ist freiwillig. Für Fehler bleibt die Lösung Pflicht. Die
+  Wissensdatenbank zeigt nur noch gelöste Fehler, erledigte Aufgaben stehen
+  unter „Erledigte Aufgaben". Eine erledigte Aufgabe ohne Notiz lässt sich
+  nicht nachträglich zum Fehler machen.
+- „Meine Tickets" ordnet Tickets nur noch über das angemeldete Konto (UPN)
+  zu, nicht mehr über den Namen. Tickets, die das Team im Dashboard anlegt,
+  und Meldungen von vor v1.5.0 (ohne gespeichertes Konto) erscheinen dort
+  nicht mehr. Fremde Tickets samt Lösung sind für Melder damit nicht mehr
+  sichtbar.
+- Abhängigkeiten angehoben: Flask 3.1.3 (vorher 3.0.0), SQLAlchemy 2.1.9
+  (vorher 2.0.36), python-dotenv 1.2.4 (vorher 1.0.0).
+- Dialoge: Ticket-Details, „Meine Tickets", Wissensdatenbank, Langzeitarchiv,
+  Onboarding, Offboarding und das Pop-up für neue Tickets sind jetzt native
+  Browser-Dialoge. Escape und ein Klick auf den abgedunkelten Hintergrund
+  schließen überall, neu auch bei On- und Offboarding. Escape schließt nur den
+  obersten Dialog, ein offener Ticket-Dialog bleibt beim Wegklicken des
+  Pop-ups stehen.
+- Technisch: Alle Seiten erben von einem Basis-Template. Gemeinsame Stile
+  liegen in `static/css/`, gemeinsame Hilfsfunktionen in `common.js`. Die
+  Templates sind zusammen 576 Zeilen kürzer, das Aussehen ist unverändert.
 
 ## [1.5.0] – 2026-11-23
 

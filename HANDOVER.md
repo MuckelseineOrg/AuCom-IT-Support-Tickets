@@ -13,6 +13,10 @@ vollständig in `Ready-to-publish` enthalten · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
+- **26.11.: `TODO.md` geleert, Aufgaben für Jonathan entfernt** (auf Wunsch
+  von Moritz). In der Liste steht nur noch der neue Punkt zu Checkboxen im
+  Onboarding. `AUFTRAG-JONATHAN.md` ist gelöscht, die Punkte für Jonathan
+  unter „Als Nächstes" sind raus. Der Stand davor steht in Commit `d43bcaf`.
 - **26.11., auf `Ready-to-publish` seit Merge-Commit `3e16e63`:**
   - Kommentar des Melders öffnet ein erledigtes Ticket wieder (Commit
     `721854f`, Entscheidung Moritz). `api_meine_add_comment` in `tickets.py`
@@ -80,9 +84,6 @@ vollständig in `Ready-to-publish` enthalten · zuletzt: Moritz (mit Claude)
   `ticket.loesung` jetzt leer sein, die Anleitung nennt das. 530 Tests grün,
   Klicktest im Browser grün.
 
-- **Jonathan:** Alle offenen Azure-, Entra- und Power-Automate-Aufgaben stehen
-  als Auftrag für Claude in [AUFTRAG-JONATHAN.md](AUFTRAG-JONATHAN.md). Repo auf
-  `roadmap` öffnen, Claude Code starten und den Auftrag abarbeiten lassen.
 - **25.11.: PDF-Anhänge beim Melden** liegen auf `work-in-progress` (Commit
   `cb30adb`, nur lokal, noch nicht gepusht). Das Meldeformular nimmt neben
   Bildern auch PDFs an. `_read_image_upload(..., allow_pdf=True)` in
@@ -101,7 +102,7 @@ vollständig in `Ready-to-publish` enthalten · zuletzt: Moritz (mit Claude)
   `work-in-progress`): bei neuem Haupt-Bearbeiter (`melder_zuweisung`) und
   bei Erledigt (`melder_erledigt`, mit `ticket.loesung`). Empfänger ist
   `nutzer_upn`, Tickets ohne UPN lösen keine Mail aus. Der Power-Automate-
-  Flow muss die beiden Werte noch kennen (Jonathan), die Doku dazu steht in
+  Flow muss die beiden Werte noch kennen, die Doku dazu steht in
   `docs/email-benachrichtigung-einrichten.md`. 511 Tests grün.
 - **25.11.: Abhängigkeiten angehoben** (Commit `52f57a9`, nur lokal auf
   `work-in-progress`): Flask 3.1.3, SQLAlchemy 2.1.9, python-dotenv 1.2.4.
@@ -306,8 +307,7 @@ hat am 12.11. bestätigt, dass beide stimmen.
    ansagt. Vorher
    die Version erhöhen und den Changelog-Abschnitt „Unreleased" datieren.
    Das Öffnen eines PDFs
-   per Klick ist seit dem 26.11. im Browser geprüft. Jonathan: Flow um
-   `melder_zuweisung` und `melder_erledigt` erweitern (AUFTRAG-JONATHAN.md).
+   per Klick ist seit dem 26.11. im Browser geprüft.
 1. **Klicktest:** am 12.11. automatisiert in einem echten Browser
    durchgespielt (Edge ohne Fenster, Server im Produktionsmodus mit den drei
    Konten Melder, Team und Admin), 48 Prüfungen ohne Abweichung und ohne
@@ -331,109 +331,42 @@ hat am 12.11. bestätigt, dass beide stimmen.
    eine Lösung korrigieren und ein Ticket wieder öffnen. Im Dashboard ein
    Ticket öffnen, zu dem es ein ähnliches gelöstes gibt (der Abschnitt
    „Ähnliche gelöste Tickets" muss erscheinen).
-2. **Jonathan, bitte im Azure-Portal nachsehen** und die Antworten hier
-   eintragen:
-   - `REQUIRE_LOGIN` und `DATA_DIR` sind geprüft (Moritz, 12.11.), hier ist
-     nichts mehr zu tun.
-   - Ist das App-Setting `TZ` gesetzt? Ohne `TZ=Europe/Berlin` zeigt die App
-     alle Uhrzeiten eine bis zwei Stunden zu früh. `provision.ps1` setzt es
-     jetzt, bei der bestehenden App bitte im Portal nachtragen.
-   - Für einen Prüfaufruf nach dem Deploy braucht die App einen Pfad, den
-     Easy Auth ohne Anmeldung durchlässt. Ohne ihn sieht der Workflow nur die
-     Umleitung zum Login. Ist so ein Pfad gewollt?
-   - Gibt es im B1-Plan Plattform-Backups, und wann wurde zuletzt ein Backup
-     von `app.db` und `archive.db` gezogen? Alle Wissenseinträge älter als
-     90 Tage liegen in `archive.db`.
-   - Was passiert in einem Dashboard-Tab, wenn die Easy-Auth-Sitzung abläuft?
-     Vermutung aus dem Code ist, dass die Liste still stehen bleibt.
-   - Lädt ein Dashboard-Tab nach abgelaufener Sitzung jetzt von selbst neu?
-     Die Erkennung ist neu und nur im Nachbau geprüft.
-   - Kennt der E-Mail-Flow die neuen Werte `melder_kommentar` und `antwort`
-     im Feld `anlass`, und darf er an beliebige Konten im Tenant senden? Bei
-     `antwort` ist der Melder der Empfänger. Einzelheiten stehen in
-     `DEPLOY-AZURE.md` auf dem Arbeits-Branch.
-3. **Pull Request #18 ist gemergt und deployt** (12.11.). Als Nächstes bitte
+2. **Pull Request #18 ist gemergt und deployt** (12.11.). Als Nächstes bitte
    die App in der Produktion öffnen und prüfen, dass sie startet und die
    Tickets da sind. Zeigt sie „Application Error", fehlt `DATA_DIR` oder
    `REQUIRE_LOGIN` hat einen falschen Wert (siehe oben). Für neue Arbeit
    einen frischen Arbeits-Branch von `main` anlegen oder
    `technische-ueberarbeitung` weiterverwenden, der Branch besteht noch.
-4. **Phase 5 ist abgeschlossen** (25.11., auf `work-in-progress`, siehe
-   „Aktueller Stand"). Von Phase 6 fehlt nur der Prüfaufruf nach dem Deploy,
-   der an Jonathans Entscheidung zum Prüfpfad hängt.
-5. Seit dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` mit
+3. **Phase 5 ist abgeschlossen** (25.11., auf `work-in-progress`, siehe
+   „Aktueller Stand"). Von Phase 6 fehlt nur der Prüfaufruf nach dem Deploy.
+   Er braucht einen Pfad, den Easy Auth ohne Anmeldung durchlässt. Ob es den
+   geben soll, ist nicht entschieden.
+4. Seit dem Merge von #17 liegen Kopien von `TODO.md` und `HANDOVER.md` mit
    Stand 27.07. auf `main`. Sie werden mit der Doku-Angleichung (Phase 6)
    entfernt, samt Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.
-6. Aus der Sitzung vom 27.07. übernommen, Stand unbekannt: App-Settings
+5. Aus der Sitzung vom 27.07. übernommen, Stand unbekannt: App-Settings
    `DEPARTMENT_HEAD_USERS`, `EMAIL_WEBHOOK_URL` mit `SUPPORT_TEAM_EMAIL`,
    `ASSIGNEE_UPNS` und das Repo-Secret `TEAMS_DEV_WEBHOOK_URL` setzen.
    Prüfen, ob `TEAM_USERS` gesetzt ist, sonst hat das Team keinen
    Dashboard-Zugriff.
-7. **Entscheidungen zum Melder-Dialog sind gefallen.** Mail bei „Erledigt":
+6. **Entscheidungen zum Melder-Dialog sind gefallen.** Mail bei „Erledigt":
    ja (25.11.). Kommentar auf ein erledigtes Ticket: öffnet es wieder
    (26.11., siehe „Aktueller Stand"). Offen ist nur der Fall „Nicht lösbar":
    Dort ändert ein Kommentar nichts, Teams-Karte und Mail gehen raus, im
    Dashboard sieht es niemand.
-8. **E-Mail-Benachrichtigung: es gehen keine Mails raus (Moritz, 26.11.).**
+7. **E-Mail-Benachrichtigung: es gehen keine Mails raus (Moritz, 26.11.).**
    Geprüft am 26.11.: Lokal sendet die App mit gesetzter `EMAIL_WEBHOOK_URL`
    alle Anlässe (`zuweisung`, `melder_zuweisung`, `antwort`, `erledigt`,
    `melder_erledigt`) an einen Test-Endpunkt, ohne das Setting nichts. In
    Moritz' Postfach liegt keine einzige Mail der App. Ob das Setting in der
-   Produktion gesetzt ist und der Flow existiert, ließ sich von Moritz'
+   Produktion gesetzt ist und ein Flow existiert, ließ sich von Moritz'
    Rechner nicht prüfen (keine Azure CLI). Vermerkt ist beides nirgends.
    Erster Schritt: im Portal nach `EMAIL_WEBHOOK_URL` sehen. Fehlt es, den
-   Flow nach der Anleitung unten bauen. Ist es gesetzt, den Verlauf des
-   Flows in Power Automate und das App-Log ansehen (Fehler stehen dort als
-   „Teams-Benachrichtigung fehlgeschlagen").
-   **Bisheriger Text, Jonathan: E-Mail-Benachrichtigung einschalten.** Die App kann
-   bei einer Zuweisung, bei „Erledigt", bei einem Kommentar des Melders und
-   bei einer sichtbaren Antwort der IT eine Mail auslösen. Dafür braucht sie
-   einen Power-Automate-Flow und dessen URL im App-Setting
-   `EMAIL_WEBHOOK_URL`. Ohne das Setting ist die Funktion aus, es eilt also
-   nicht. Ein guter Zugewinn ist sie trotzdem, weil Melder von einer Antwort
-   erfahren, ohne in die App zu schauen.
-   - Die vollständige Anleitung liegt hier auf `roadmap`:
-     [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
-     Sie enthält die Felder und ein Schema für den Flow, Beispiele, die
-     Schritte samt Test, eine Fehlersuche und am Ende einen Auftrag, den eine
-     Claude-Instanz bei dir abarbeiten kann.
-   - Kurzfassung: Flow mit HTTP-Trigger bauen, der `empfaenger`, `betreff`,
-     `anlass` und `ticket` annimmt und eine Mail sendet. Die URL als
-     `EMAIL_WEBHOOK_URL` setzen, auf Wunsch `SUPPORT_TEAM_EMAIL` für einen
-     Verteiler. Die URL ist ein Geheimnis und gehört nicht ins Repo.
-   - Vorab zu klären: aus welchem Postfach gesendet wird, ob es schon einen
-     Flow für diese App gibt und welcher Trigger im Tenant ohne Zusatzlizenz
-     verfügbar ist.
-   - Nach dem Einrichten bitte hier eintragen: eingerichtet am,
-     Absender-Postfach, Verteiler ja oder nein.
-9. **Rolle Personalabteilung ausrollen.** Die Rolle und die Buttons der
-   Startseite liegen seit dem 12.11. auf `Ready-to-publish`. Der Merge nach
-   `main` folgt gesammelt, wenn Moritz ihn ansagt. Sobald
-   die Rolle in `main` ist, legt Jonathan im Azure-Portal das App-Setting
-   `HR_USERS` an. Es ist eine UPN-Liste, getrennt durch Komma oder Semikolon.
-   Ohne das Setting hat niemand die Rolle, an den übrigen Rechten ändert sich
-   nichts. Wer zugleich Abteilungsleiter ist, steht zusätzlich in
-   `DEPARTMENT_HEAD_USERS`.
-10. **Jonathan, bitte in Entra zuweisen: Mitarbeiter ohne Zuweisung kommen
-    nicht in die App.** Am 12.11. bekam eine Mitarbeiterin bei der Anmeldung
-    den Fehler `AADSTS50105`. Die Unternehmensanwendung „AuCom
-    IT-Support-Tickets" verlangt eine Zuweisung, deshalb kommen nur
-    zugewiesene Konten bis zur App. Das Meldeformular ist damit für alle
-    anderen gesperrt. Am Code liegt es nicht.
-    - Die Zuweisung bleibt eingeschaltet (Entscheidung 11). Zugang und Rechte
-      sind damit zwei getrennte Schritte.
-    - Schritt 1, Zugang: im Entra Admin Center unter Unternehmensanwendungen,
-      „AuCom IT-Support-Tickets", Benutzer und Gruppen das Konto oder eine
-      Gruppe hinzufügen. Wer zugewiesen ist und in keiner Rollenliste steht,
-      kann Tickets melden und die eigenen Tickets sehen.
-    - Schritt 2, Rechte: das Konto zusätzlich in die passende Liste der
-      App-Settings eintragen (`ADMIN_USERS`, `TEAM_USERS`,
-      `DEPARTMENT_HEAD_USERS`, `HR_USERS`). Ein Eintrag dort ohne Zuweisung
-      in Entra wirkt nicht, das Konto kommt dann gar nicht bis zur App.
-    - Sollen alle Mitarbeiter Tickets melden können, braucht die Anwendung
-      eine Gruppe mit allen Mitarbeitern. Verschachtelte Gruppen zählen
-      nicht, die Mitglieder müssen direkt in der Gruppe stehen. Bitte hier
-      eintragen, welche Gruppe zugewiesen ist.
+   Flow nach
+   [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md)
+   bauen. Ist es gesetzt, den Verlauf des Flows in Power Automate und das
+   App-Log ansehen (Fehler stehen dort als „Teams-Benachrichtigung
+   fehlgeschlagen").
 
 ## Hinweise
 

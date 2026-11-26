@@ -5,14 +5,19 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-11-26 · `main` = v1.5.0 (PR #19, deployt 23.11.) ·
-`Ready-to-publish` enthält zusätzlich die Arbeit vom 25.11. und 26.11.
-(Merge-Commits `7b7213d`, `f6ef489` und `3e16e63`, CI grün) und wartet auf
-den Merge nach `main` · `work-in-progress` ist gepusht (bis `95b2978`) und
-vollständig in `Ready-to-publish` enthalten · zuletzt: Moritz (mit Claude)
+**Stand:** 2026-11-26 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
+deployt 26.11.) · `Ready-to-publish` und `work-in-progress` enthalten nichts,
+was nicht in `main` ist · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
+- **26.11.: v1.5.1 ist in `main` und deployt.** Release-Commit `cc4e9fd` auf
+  `work-in-progress` (Tag `v1.5.1`), Merge nach `Ready-to-publish`
+  (`aef1b26`), Pull Request #20 nach `main` als Merge-Commit `1b4d56f`. Der
+  Deploy-Workflow lief mit allen Schritten erfolgreich durch, 609 Tests grün.
+  Enthalten ist die gesamte Arbeit vom 25.11. und 26.11., siehe die Punkte
+  darunter und den Changelog. Ob die App in der Produktion gestartet ist, hat
+  noch niemand bestätigt: Von außen antwortet nur die Anmeldung (401).
 - **26.11.: `TODO.md` geleert, Aufgaben für Jonathan entfernt** (auf Wunsch
   von Moritz). In der Liste steht nur noch der neue Punkt zu Checkboxen im
   Onboarding. `AUFTRAG-JONATHAN.md` ist gelöscht, die Punkte für Jonathan
@@ -302,12 +307,11 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-0. **Stand 26.11.:** Die Arbeit vom 25.11. und 26.11. (bis `95b2978`) liegt
-   auf `Ready-to-publish` (`3e16e63`) und geht nach `main`, wenn Moritz es
-   ansagt. Vorher
-   die Version erhöhen und den Changelog-Abschnitt „Unreleased" datieren.
-   Das Öffnen eines PDFs
-   per Klick ist seit dem 26.11. im Browser geprüft.
+0. **Nach dem Release v1.5.1 (26.11.):** Die App in der Produktion öffnen
+   und prüfen, dass sie startet, unten auf der Startseite 1.5.1 steht und die
+   Tickets da sind. Neue Arbeit geht wieder auf `work-in-progress`, von dort
+   nach `Ready-to-publish`. Im Changelog beginnt der nächste Eintrag wieder
+   unter „Unreleased".
 1. **Klicktest:** am 12.11. automatisiert in einem echten Browser
    durchgespielt (Edge ohne Fenster, Server im Produktionsmodus mit den drei
    Konten Melder, Team und Admin), 48 Prüfungen ohne Abweichung und ohne

@@ -9,11 +9,43 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 `Ready-to-publish` enthält zusätzlich die Arbeit vom 25.11. (PDF-Anhänge,
 „Meine Tickets" über UPN, Melder-Mails, Abhängigkeiten, Phase 5,
 Teams-Karte bei On-/Offboarding; Merge-Commit `7b7213d`, CI grün) und wartet
-auf den Merge nach `main` · zuletzt: Moritz (mit Claude)
+auf den Merge nach `main` · `work-in-progress` ist gepusht (bis `f78f972`)
+und liegt mit der Arbeit vom 26.11. vor `Ready-to-publish` · zuletzt: Moritz
+(mit Claude)
 
 ## Aktueller Stand
 
-- **26.11.: Automatische Priorität neu** (Commit `fd962af`, nur lokal auf
+- **26.11.: Vorschläge „Ähnliche gelöste Tickets" und Offboarding-Datum**
+  (Commits `d9e55ad`, `e7984fc`, `8f3657f`, `f78f972` auf `work-in-progress`,
+  gepusht, noch nicht auf `Ready-to-publish`). 604 Tests grün, Klicktest im
+  Browser mit 23 Prüfungen grün.
+  - Aufgaben bekommen keine Vorschläge mehr, `api_ticket_suggestions` in
+    `wissen.py` liefert für sie eine leere Liste.
+  - „Ticket ansehen" öffnet das gelöste Ticket als zweiten Dialog über dem
+    Ticket-Dialog (`openVorschlag`, `vorschlagModal` in
+    `templates/dashboard.html`). Schließen führt zurück, Eingaben bleiben.
+    Die Vorschlags-Route liefert dafür schon den ganzen Eintrag.
+  - Bewertung: `PUT /api/tickets/<id>/vorschlaege/<eintrag>` mit `bewertung`
+    1, -1 oder 0 (`api_rate_suggestion`). Gespeichert im kv-Store unter
+    `vorschlag_bewertungen` als `{Eintrag: {Ticket: 1 | -1}}`, eine Bewertung
+    je Ticket und Eintrag. Wirkung in `api_ticket_suggestions`: abgelehnte
+    Einträge fehlen bei diesem Ticket, als sinnvoll bewertete stehen oben,
+    die Summe aller Bewertungen geht als `bonus` in `wissen_search` und zählt
+    nur bei Einträgen, deren Wörter den Mindestwert 2 erreichen. Die Summe
+    hat keinen Deckel und der Speicher wird nie aufgeräumt (Kommentare im
+    Code nennen den Ausweg). Die Suche unter `/wissen` nutzt die Bewertungen
+    nicht.
+  - Offboarding: Datumsfeld `austritt` im Fall-Dialog, `saveCase` sendet es
+    nur bei Änderung. Die Route konnte das schon. Das Protokoll nennt bei
+    „Offboarding geändert" weder altes noch neues Datum.
+  - Der Klicktest lief mit Playwright aus einer eigenen venv im Scratchpad
+    gegen einen lokalen Server mit Wegwerf-Daten. Skript und venv sind nicht
+    im Repo, Playwright ist im Projekt nicht installiert.
+  - Noch nicht von Hand angesehen: der zweite Dialog auf dem Handy und die
+    Bilder eines Vorschlags aus dem Langzeitarchiv
+    (`/api/archiv/bilder/`).
+
+- **26.11.: Automatische Priorität neu** (Commit `fd962af`, gepusht auf
   `work-in-progress`): vier Stufen aus Betreff und Nachricht. Aussagen des
   Melders gelten für Fehler und Aufgaben („nicht eilig" → „Niedrig",
   „dringend" → „Hoch", „Notfall" → „Dringend"), Störungswörter stufen nur
@@ -22,7 +54,7 @@ auf den Merge nach `main` · zuletzt: Moritz (mit Claude)
   Stichwortregeln ohne Grammatik: frei umgestellte Verneinungen („nicht so,
   dass es dringend wäre") erkennt die Automatik nicht. 591 Tests grün.
 
-- **26.11.: Erledigte Aufgaben** (Commit `86873ad`, nur lokal auf
+- **26.11.: Erledigte Aufgaben** (Commit `86873ad`, gepusht auf
   `work-in-progress`, noch nicht auf `Ready-to-publish`): Aufgaben lassen
   sich ohne Lösung erledigen und stehen unter `/aufgaben`, die
   Wissensdatenbank zeigt nur noch gelöste Fehler. Regeln in `tickets.py`:
@@ -253,7 +285,11 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-0. **Stand 26.11.:** Die Arbeit vom 25.11. liegt auf `Ready-to-publish`
+0. **Stand 26.11.:** Die Arbeit vom 26.11. (erledigte Aufgaben, automatische
+   Priorität, Vorschläge bewerten und ansehen, Austrittsdatum) liegt gepusht
+   auf `work-in-progress` und geht nach `Ready-to-publish`, wenn Moritz es
+   ansagt. Vorher prüfen, ob `tests.yml` für den Push grün ist. Die Arbeit
+   vom 25.11. liegt auf `Ready-to-publish`
    (`7b7213d`, CI grün) und geht nach `main`, wenn Moritz es ansagt. Vorher
    die Version erhöhen und den Changelog-Abschnitt „Unreleased" datieren. Der
    Klicktest hat das PDF-Symbol unter „Meine Tickets" gezeigt; das Öffnen

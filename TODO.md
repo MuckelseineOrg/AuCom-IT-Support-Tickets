@@ -8,7 +8,7 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 ## Offen
 
 - [ ] **Aufgaben: keine „Ähnlichen gelösten Tickets" anzeigen** *(2026-11-26,
-  offen)*
+  umgesetzt auf `work-in-progress`)*
   - Wunsch Moritz (26.11.): Bei Tickets der Art „Aufgabe" braucht es im
     geöffneten Ticket und drumherum keine Vorschläge aus der
     Wissensdatenbank. Für Fehler bleiben sie.
@@ -16,58 +16,86 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Vorschläge (`fillVorschlaege` und `sec-vorschlaege` in
     `templates/dashboard.html`, Route `/api/tickets/<id>/vorschlaege` in
     `wissen.py`). Das ist die einzige Stelle im Code.
-  - [ ] Klären, was „drumherum" außer dem Detail-Dialog meint.
-  - [ ] Umsetzung mit Test: Für Aufgaben liefert die Route eine leere Liste,
-    der Abschnitt bleibt dann ausgeblendet.
+  - [x] Umsetzung mit Test (Commit `d9e55ad`): Für Aufgaben liefert die Route
+    eine leere Liste, der Abschnitt bleibt ausgeblendet. Im Klicktest
+    bestätigt.
+  - „Drumherum" ist nicht eigens geklärt. Vorschläge gibt es im Code nur im
+    Detail-Dialog, eine weitere Stelle war nicht anzupassen.
+  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
+  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
 
 - [ ] **Ähnliche gelöste Tickets: zurück zum Ticket in Arbeit** *(2026-11-26,
-  offen)*
+  umgesetzt auf `work-in-progress`)*
   - Wunsch Moritz (26.11.): Aus einem Vorschlag heraus das gelöste Ticket in
     der Wissensdatenbank öffnen, die Lösung ansehen und von dort direkt
     zurück auf das ursprüngliche, noch geöffnete Ticket springen, um darin
     weiterzuarbeiten.
-  - Heute: Der Link „In der Wissensdatenbank öffnen" im Detail-Dialog
-    (`fillVorschlaege` in `templates/dashboard.html`) öffnet
-    `/wissen?q=%23<nr>` in einem neuen Tab. Dort erscheint die Trefferliste,
-    das gelöste Ticket muss noch angeklickt werden. Einen Weg zurück gibt es
-    nicht, das Ausgangsticket bleibt nur im alten Tab offen.
-  - [ ] Klären: Rücksprung als Button in der Wissensdatenbank, der das
-    Dashboard mit dem Ausgangsticket im Dialog öffnet, oder das gelöste
-    Ticket gleich im Dashboard über dem Dialog zeigen, ohne Seitenwechsel.
-  - [ ] Umsetzung mit Klicktest im Browser.
+  - Vorher: Der Link „In der Wissensdatenbank öffnen" im Detail-Dialog
+    öffnete `/wissen?q=%23<nr>` in einem neuen Tab, ohne Weg zurück.
+  - [x] Entscheidung Moritz (26.11.): Das gelöste Ticket öffnet im Dashboard
+    als zweiter Dialog über dem offenen Ticket, ohne Seitenwechsel.
+  - [x] Umsetzung (Commit `e7984fc`): Button „Ticket ansehen" je Vorschlag
+    (`openVorschlag` in `templates/dashboard.html`, Dialog `vorschlagModal`)
+    mit Lösung, Nachricht, Schritten, Kommentaren und Bildern. „Zurück zum
+    Ticket", Escape oder ein Klick auf den Hintergrund schließen nur diesen
+    Dialog. Getippte Eingaben im Ticket bleiben stehen. Der Link in die
+    Wissensdatenbank steht jetzt in diesem Dialog.
+  - [x] Klicktest im Browser (23 Prüfungen über alle vier Punkte vom 26.11.,
+    Edge ohne Fenster gegen einen lokalen Server, ohne Skriptfehler).
+  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
+  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
 
 - [ ] **Ähnliche gelöste Tickets: Vorschlag bewerten, Wissensdatenbank lernt**
-  *(2026-11-26, offen)*
+  *(2026-11-26, umgesetzt auf `work-in-progress`)*
   - Wunsch Moritz (26.11.): Zwei Buttons je Vorschlag, „sinnvoll" und
     „nicht sinnvoll". Die Bewertung soll einen Lerneffekt haben, damit die
     Lösungsvorschläge auf lange Sicht besser werden.
-  - Heute: Die Vorschläge kommen aus reiner Wortüberschneidung
-    (`wissen_search` und `_wissen_score` in `wissen.py`: 2 Punkte je Wort in
-    Betreff oder Lösung, 1 Punkt sonst, Mindestwert 2, die besten drei).
-    Eine Rückmeldung wird nirgends gespeichert.
-  - [ ] Klären, wie gelernt wird. Naheliegend: Bewertung je Paar aus offenem
-    Ticket und Vorschlag speichern. „Nicht sinnvoll" blendet den Vorschlag
-    für dieses Ticket aus. Die Summe der Bewertungen eines Eintrags hebt
-    oder senkt seinen Rang bei allen Tickets.
-  - [ ] Klären: eine Bewertung je Person oder je Ticket, und ob sie sich
-    zurücknehmen lässt.
-  - [ ] Umsetzung mit Tests: Speicherung, Route für die Bewertung, Einfluss
-    auf die Rangfolge, Buttons im Detail-Dialog.
+  - Grundlage bleibt die Wortüberschneidung (`wissen_search` und
+    `_wissen_score` in `wissen.py`: 2 Punkte je Wort in Betreff oder Lösung,
+    1 Punkt sonst, Mindestwert 2, die besten drei).
+  - [x] Entscheidung Moritz (26.11.): pro Ticket und global. „Nicht sinnvoll"
+    blendet den Vorschlag bei diesem Ticket aus, „Sinnvoll" hält ihn oben.
+    Die Summe aller Bewertungen hebt oder senkt den Rang des Eintrags bei
+    allen Tickets.
+  - [x] Umsetzung mit Tests (604 Tests grün, Commit `e7984fc`):
+    `PUT /api/tickets/<id>/vorschlaege/<eintrag>` mit `bewertung` 1, -1 oder
+    0, nur für das Team, mit Eintrag im Protokoll („Vorschlag bewertet").
+    Gespeichert im kv-Store unter `vorschlag_bewertungen`. Buttons
+    „Sinnvoll" und „Nicht sinnvoll" im aufgeklappten Vorschlag
+    (`rateVorschlag` in `templates/dashboard.html`).
+  - Von Claude festgelegt, nicht eigens abgestimmt: Es gilt eine Bewertung
+    je Ticket und Eintrag für das ganze Team, nicht je Person. Ein zweiter
+    Klick nimmt sie zurück. Jede Bewertung zählt einen Punkt zur
+    Wortpunktzahl. Fällt die Summe unter den Mindestwert 2, entfällt der
+    Vorschlag, schwache Treffer eines abgelehnten Eintrags verschwinden also
+    zuerst. Ohne Wortbezug bringt auch eine gute Bewertung keinen Vorschlag.
+    Ein abgelehnter Vorschlag bleibt blass stehen, bis der Dialog schließt,
+    damit sich ein Fehlklick zurücknehmen lässt. Die Suche unter `/wissen`
+    bleibt unberührt.
+  - Grenze: Die Punkte summieren sich ohne Deckel. Drängen viel gelobte
+    Einträge bessere Worttreffer weg, die Summe in `api_ticket_suggestions`
+    begrenzen.
+  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
+  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
 
 - [ ] **Offboarding: Austrittsdatum nachträglich ändern** *(2026-11-26,
-  offen)*
+  umgesetzt auf `work-in-progress`)*
   - Wunsch Moritz (26.11.): Das Austrittsdatum eines Offboarding-Falls muss
     sich nachträglich anpassen lassen, bei einem Fehler oder wenn neue
     Informationen vorliegen.
-  - Heute: Das Datum wird nur beim Anlegen erfasst
-    (`templates/offboarding_neu.html`). Die Übersicht zeigt es als Text
-    (`templates/offboarding.html`), ein Eingabefeld fehlt. Der Server nimmt
-    die Änderung schon an: `PATCH /api/offboarding/<id>` mit
-    `austrittsdatum`, samt Datumsprüfung (`api_offboarding_update` in
-    `boarding.py`). Es fehlt also nur die Oberfläche.
-  - [ ] Datumsfeld im Fall ergänzen, das per `PATCH` speichert. Dazu ein
-    Test für die Änderung über die Route und ein Klicktest im Browser.
-  - [ ] Prüfen, ob die Änderung im Protokoll landet.
+  - Der Server nahm die Änderung schon an (`PATCH /api/offboarding/<id>` mit
+    `austrittsdatum`, samt Datumsprüfung in `api_offboarding_update`). Es
+    fehlte nur die Oberfläche.
+  - [x] Datumsfeld im geöffneten Fall (Commit `8f3657f`,
+    `templates/offboarding.html`). „Speichern" sendet das Datum zusammen mit
+    den Aufgaben, nur wenn es sich geändert hat. Zwei Tests für die Route,
+    Klicktest im Browser. Im Langzeitarchiv bleibt der Fall
+    schreibgeschützt.
+  - [x] Protokoll geprüft: Die Änderung steht als „Offboarding geändert" mit
+    Nummer, Name und Status im Protokoll. Altes und neues Datum nennt der
+    Eintrag nicht. Bei Bedarf ergänzen.
+  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
+  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
 
 - [ ] **Automatische Priorität: „nicht eilig" wird erkannt, vier Stufen**
   *(2026-11-26, umgesetzt auf `work-in-progress`)*
@@ -82,8 +110,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Stichwortlisten `LOW_PRIORITY_KEYWORDS`, `EMERGENCY_KEYWORDS`,
     `URGENCY_KEYWORDS`, `SEVERITY_KEYWORDS` oben in `tickets.py`, verneinte
     Dringlichkeit über `_NEGATED_URGENCY`. Der Betreff zählt mit.
-  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
-    es ansagt.
+  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
+  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
   - Bestehende Tickets behalten ihre Priorität, eingestuft wird nur beim
     Anlegen. Fällt eine Formulierung durch, das Stichwort in die passende
     Liste eintragen und einen Fall in `tests/test_priority.py` ergänzen.
@@ -98,8 +126,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Wissensdatenbank zeigt nur noch gelöste Fehler.
   - [x] Umsetzung mit Tests (530 Tests grün, Commit `86873ad`) und Klicktest
     im Browser (13 Prüfungen, lokaler Server).
-  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
-    es ansagt.
+  - [x] Arbeits-Branch gepusht (2026-11-26, bis Commit `f78f972`).
+  - [ ] Nach `Ready-to-publish` mergen, wenn Moritz es ansagt.
   - Folge: Ein Fehler, den die automatische Erkennung als Aufgabe einstuft,
     lässt sich ohne Lösung schließen. Die Art vorher auf der Ticketkarte
     prüfen.

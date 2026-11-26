@@ -5,10 +5,11 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-11-12 · `main` enthält die technische Überarbeitung
-(PR #18 gemergt und deployt) · die neue Rolle Personalabteilung liegt auf
-`Ready-to-publish` und wartet auf den Merge nach `main` · zuletzt: Moritz
-(mit Claude)
+**Stand:** 2026-11-26 · `main` = v1.5.0 (PR #19, deployt 23.11.) ·
+`Ready-to-publish` enthält zusätzlich die Arbeit vom 25.11. (PDF-Anhänge,
+„Meine Tickets" über UPN, Melder-Mails, Abhängigkeiten, Phase 5,
+Teams-Karte bei On-/Offboarding; Merge-Commit `7b7213d`, CI grün) und wartet
+auf den Merge nach `main` · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
@@ -233,11 +234,12 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-0. **PDF-Anhänge (25.11.):** im Browser ein Ticket mit PDF melden und im
-   Dashboard sowie unter „Meine Tickets" öffnen. Danach `work-in-progress`
-   pushen und nach `Ready-to-publish` mergen, wenn Moritz es ansagt. Der
-   Bugfix für „Meine Tickets" und die Melder-Mails gehen im selben Schritt
-   mit. Jonathan: Flow um `melder_zuweisung` und `melder_erledigt` erweitern.
+0. **Stand 26.11.:** Die Arbeit vom 25.11. liegt auf `Ready-to-publish`
+   (`7b7213d`, CI grün) und geht nach `main`, wenn Moritz es ansagt. Vorher
+   die Version erhöhen und den Changelog-Abschnitt „Unreleased" datieren. Der
+   Klicktest hat das PDF-Symbol unter „Meine Tickets" gezeigt; das Öffnen
+   eines PDFs per Klick ist noch nicht im Browser geprüft. Jonathan: Flow um
+   `melder_zuweisung` und `melder_erledigt` erweitern (AUFTRAG-JONATHAN.md).
 1. **Klicktest:** am 12.11. automatisiert in einem echten Browser
    durchgespielt (Edge ohne Fenster, Server im Produktionsmodus mit den drei
    Konten Melder, Team und Admin), 48 Prüfungen ohne Abweichung und ohne

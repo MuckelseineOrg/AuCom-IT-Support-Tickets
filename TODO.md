@@ -25,8 +25,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Onboarding und Offboarding, auch wenn die Personalabteilung es anlegt.
     Getaggt werden alle Konten aus `TEAM_USERS` und `ADMIN_USERS`. 515 Tests
     grün.
-  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
-    es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `7b7213d`).
 
 - [ ] **Automatische Nachricht an den Ersteller eines Tickets** *(2026-11-25,
   umgesetzt auf `work-in-progress`)*
@@ -44,8 +44,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     `docs/email-benachrichtigung-einrichten.md` und `DEPLOY-AZURE.md`.
   - [ ] Power-Automate-Flow um die beiden neuen `anlass`-Werte erweitern
     (Jonathan). Ohne `EMAIL_WEBHOOK_URL` ist die Mail ohnehin aus.
-  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
-    es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `7b7213d`).
 
 - [ ] **Bug: „Meine Tickets" zeigt fremde Tickets** *(2026-11-25, behoben auf
   `work-in-progress`)*
@@ -62,8 +62,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Moritz: jeder Zugriff läuft über ein Konto). Meldungen von vor v1.5.0
     ohne UPN erscheinen dort nicht mehr. 507 Tests grün, Commits `39b1d4f`
     und `3764565`.
-  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
-    es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `7b7213d`).
 
 - [ ] **PDF-Anhänge beim Ticket-Melden** *(2026-11-25, auf `work-in-progress`)*
   - Im Meldeformular lassen sich neben Screenshots auch PDF-Dateien anhängen
@@ -73,8 +73,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     als Symbol, ein Klick öffnet die Datei.
   - [x] Umsetzung mit Tests (506 Tests grün, Commit `cb30adb`).
   - [ ] Im Browser von Hand prüfen (PDF melden, im Dashboard öffnen).
-  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
-    es ansagt.
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `7b7213d`).
 
 - [ ] **Technische Überarbeitung** *(läuft seit 2026-11-12)*
   - Stand 2026-11-12: Phasen 1 bis 4 und die erledigten Teile der Phasen 5

@@ -7,13 +7,13 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 
 **Stand:** 2026-11-26 · `main` = v1.5.0 (PR #19, deployt 23.11.) ·
 `Ready-to-publish` enthält zusätzlich die Arbeit vom 25.11. und 26.11.
-(Merge-Commits `7b7213d` und `f6ef489`) und wartet auf den Merge nach `main`
-· `work-in-progress` liegt lokal drei Commits vor `origin` (`151d572`,
-`721854f`, `95b2978`, nicht gepusht) · zuletzt: Moritz (mit Claude)
+(Merge-Commits `7b7213d`, `f6ef489` und `3e16e63`, CI grün) und wartet auf
+den Merge nach `main` · `work-in-progress` ist gepusht (bis `95b2978`) und
+vollständig in `Ready-to-publish` enthalten · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
-- **26.11., nur lokal auf `work-in-progress`, nicht gepusht:**
+- **26.11., auf `Ready-to-publish` seit Merge-Commit `3e16e63`:**
   - Kommentar des Melders öffnet ein erledigtes Ticket wieder (Commit
     `721854f`, Entscheidung Moritz). `api_meine_add_comment` in `tickets.py`
     setzt bei Status „Erledigt" auf „Offen" und leert `geloest_am`. Der
@@ -301,13 +301,11 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-0. **Stand 26.11.:** Die Arbeit vom 25.11. und 26.11. (bis `f78f972`) liegt
-   auf `Ready-to-publish` (`f6ef489`) und geht nach `main`, wenn Moritz es
+0. **Stand 26.11.:** Die Arbeit vom 25.11. und 26.11. (bis `95b2978`) liegt
+   auf `Ready-to-publish` (`3e16e63`) und geht nach `main`, wenn Moritz es
    ansagt. Vorher
    die Version erhöhen und den Changelog-Abschnitt „Unreleased" datieren.
-   Drei weitere Commits liegen nur lokal auf `work-in-progress` (Wiederöffnen
-   durch Melder-Kommentar, Datum im Protokoll). Push und Merge nach
-   `Ready-to-publish` brauchen die Ansage von Moritz. Das Öffnen eines PDFs
+   Das Öffnen eines PDFs
    per Klick ist seit dem 26.11. im Browser geprüft. Jonathan: Flow um
    `melder_zuweisung` und `melder_erledigt` erweitern (AUFTRAG-JONATHAN.md).
 1. **Klicktest:** am 12.11. automatisiert in einem echten Browser

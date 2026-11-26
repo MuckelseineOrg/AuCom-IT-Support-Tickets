@@ -93,8 +93,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     schreibgeschützt.
   - [x] Protokoll: Die Änderung steht als „Offboarding geändert" im
     Protokoll, seit Commit `151d572` mit altem und neuem Datum („Austritt
-    01.08.2026 → 15.09.2026", Entscheidung Moritz 26.11.). Dieser Commit
-    liegt noch nur lokal auf `work-in-progress`.
+    01.08.2026 → 15.09.2026", Entscheidung Moritz 26.11.). Auf
+    `Ready-to-publish` seit Merge-Commit `3e16e63`.
   - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
     (2026-11-26, Merge-Commit `f6ef489`).
 
@@ -293,8 +293,8 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     dem Senden darauf hin, das Protokoll vermerkt „wieder geöffnet".
   - „Nicht lösbar" bleibt beim Kommentar unverändert (Teams-Karte und Mail
     gehen raus, das Ticket steht nicht im Dashboard). Nicht entschieden.
-  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
-    es ansagt (Commits `151d572`, `721854f`, `95b2978`, nur lokal).
+  - [x] Arbeits-Branch gepusht und nach `Ready-to-publish` gemergt
+    (2026-11-26, Merge-Commit `3e16e63`).
 
 - [x] **Hashtags entfernen** — auf Tickets etc. *(v0.9.4: Anzeige entfernt)*
   - Nur die **Anzeige** entfernen: `#`-Pills im Dashboard und im Detail-Modal

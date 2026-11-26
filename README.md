@@ -59,7 +59,8 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   seiner Tickets und kann nachfragen. Sein Kommentar erzeugt eine Teams-Karte,
   eine Mail an die Bearbeiter und das Kennzeichen „Melder wartet auf Antwort"
   auf der Ticketkarte. Antwortet die IT für den Melder sichtbar, bekommt der
-  Melder eine Mail mit Link auf „Meine Tickets".
+  Melder eine Mail mit Link auf „Meine Tickets". Kommentiert der Melder ein
+  erledigtes Ticket, wird es wieder geöffnet und steht erneut im Dashboard.
 - **Fälligkeitsdatum (Deadline)** je Ticket (nur Team): im Detail-Dialog
   setzbar, auf den Karten sichtbar, überfällige hervorgehoben; einmalige
   Teams-Erinnerung über den täglichen Job.

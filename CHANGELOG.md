@@ -45,6 +45,15 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ### Geändert
 - Tickets der Art „Aufgabe" bekommen keine Vorschläge „Ähnliche gelöste
   Tickets" mehr.
+- Kommentiert ein Melder unter „Meine Tickets" ein erledigtes Ticket, wird es
+  wieder geöffnet (Status „Offen"). Es steht damit wieder im Dashboard, mit
+  dem Kennzeichen „Melder wartet auf Antwort", und fehlt in der
+  Wissensdatenbank, bis es erneut erledigt ist. Der Lösungstext bleibt als
+  Entwurf im Ticket. „Meine Tickets" weist vor dem Senden darauf hin, das
+  Protokoll vermerkt „wieder geöffnet". Tickets mit Status „Nicht lösbar"
+  bleiben beim Kommentar unverändert.
+- Offboarding: Das Protokoll nennt bei einem geänderten Austrittsdatum das
+  alte und das neue Datum.
 - Automatische Priorität neu: vier Stufen statt zwei, aus Betreff und
   Nachricht. „Nicht eilig", „keine Dringlichkeit", „bei Gelegenheit" und
   ähnliche Aussagen ergeben „Niedrig", auch mit Verstärkern („überhaupt nicht

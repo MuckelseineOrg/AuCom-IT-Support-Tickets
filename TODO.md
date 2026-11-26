@@ -7,6 +7,25 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
+- [ ] **Automatische Priorität: „nicht eilig" wird erkannt, vier Stufen**
+  *(2026-11-26, umgesetzt auf `work-in-progress`)*
+  - Anlass: Tickets mit „Keine Dringlichkeit, aber bei Zeit …" oder
+    „überhaupt nicht eilig" landeten auf „Mittel". Die Automatik kannte nur
+    „Mittel" und „Hoch" und keine Verneinungen.
+  - Entscheidungen Moritz (26.11.): „Dringend" wird bei klaren Notfällen
+    automatisch vergeben. Aussagen zur Dringlichkeit gelten auch für
+    Aufgaben, hoch wie runter. Das ersetzt die Entscheidungen vom 09.07.
+    (eine Stufe, „Dringend" nur von Hand, Aufgaben immer „Mittel").
+  - [x] Umsetzung mit Tests (591 Tests grün, Commit `fd962af`):
+    Stichwortlisten `LOW_PRIORITY_KEYWORDS`, `EMERGENCY_KEYWORDS`,
+    `URGENCY_KEYWORDS`, `SEVERITY_KEYWORDS` oben in `tickets.py`, verneinte
+    Dringlichkeit über `_NEGATED_URGENCY`. Der Betreff zählt mit.
+  - [ ] Arbeits-Branch pushen und nach `Ready-to-publish` mergen, wenn Moritz
+    es ansagt.
+  - Bestehende Tickets behalten ihre Priorität, eingestuft wird nur beim
+    Anlegen. Fällt eine Formulierung durch, das Stichwort in die passende
+    Liste eintragen und einen Fall in `tests/test_priority.py` ergänzen.
+
 - [ ] **Erledigte Aufgaben getrennt von der Wissensdatenbank** *(2026-11-26,
   umgesetzt auf `work-in-progress`)*
   - Tickets der Art „Aufgabe" brauchen für „Erledigt" keinen Lösungstext

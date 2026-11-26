@@ -13,6 +13,15 @@ auf den Merge nach `main` · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
+- **26.11.: Automatische Priorität neu** (Commit `fd962af`, nur lokal auf
+  `work-in-progress`): vier Stufen aus Betreff und Nachricht. Aussagen des
+  Melders gelten für Fehler und Aufgaben („nicht eilig" → „Niedrig",
+  „dringend" → „Hoch", „Notfall" → „Dringend"), Störungswörter stufen nur
+  Fehler auf „Hoch", Widersprüche bleiben „Mittel". Regeln in
+  `classify_priority` (`tickets.py`), Listen direkt darüber. Reine
+  Stichwortregeln ohne Grammatik: frei umgestellte Verneinungen („nicht so,
+  dass es dringend wäre") erkennt die Automatik nicht. 591 Tests grün.
+
 - **26.11.: Erledigte Aufgaben** (Commit `86873ad`, nur lokal auf
   `work-in-progress`, noch nicht auf `Ready-to-publish`): Aufgaben lassen
   sich ohne Lösung erledigen und stehen unter `/aufgaben`, die

@@ -170,12 +170,15 @@ def api_aufgaben():
 @team_required
 def api_ticket_suggestions(ticket_id):
     """Up to WISSEN_SUGGESTIONS knowledge-base entries similar to this ticket,
-    found by the words of its subject and message."""
+    found by the words of its subject and message. Tasks get none: the
+    knowledge base holds solved errors only."""
     with _data_lock:
         ticket = next((t for t in db.get_tickets()
                        if str(t['id']) == ticket_id), None)
     if ticket is None:
         return jsonify({"error": "Ticket nicht gefunden"}), 404
+    if ticket.get('typ') == "Aufgabe":
+        return jsonify([])
     others = [e for e in wissen_entries() if str(e['id']) != ticket_id]
     # ponytail: plain word overlap - a hit needs one word in subject/solution
     # or two elsewhere. Weight words by rarity if the suggestions get noisy.

@@ -144,6 +144,15 @@ def test_ein_eintrag_schlaegt_sich_nicht_selbst_vor(client):
     assert t["id"] not in _suggested(client, t["id"])
 
 
+def test_aufgabe_bekommt_keine_vorschlaege(client):
+    _solved(client, "Amethystdrucker druckt schief", "Treiber neu installiert")
+    body = {"user": "Max", "message": "Amethystdrucker druckt schief"}
+    fehler = client.post("/api/tickets", json={**body, "typ": "Fehler"}).get_json()
+    aufgabe = client.post("/api/tickets", json={**body, "typ": "Aufgabe"}).get_json()
+    assert _suggested(client, fehler["id"]) != []
+    assert _suggested(client, aufgabe["id"]) == []
+
+
 def test_vorschlaege_unbekanntes_ticket_404(client):
     assert client.get("/api/tickets/gibt-es-nicht/vorschlaege").status_code == 404
 

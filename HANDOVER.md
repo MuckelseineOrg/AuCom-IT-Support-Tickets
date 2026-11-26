@@ -374,7 +374,18 @@ hat am 12.11. bestätigt, dass beide stimmen.
    (26.11., siehe „Aktueller Stand"). Offen ist nur der Fall „Nicht lösbar":
    Dort ändert ein Kommentar nichts, Teams-Karte und Mail gehen raus, im
    Dashboard sieht es niemand.
-8. **Jonathan, optional: E-Mail-Benachrichtigung einschalten.** Die App kann
+8. **E-Mail-Benachrichtigung: es gehen keine Mails raus (Moritz, 26.11.).**
+   Geprüft am 26.11.: Lokal sendet die App mit gesetzter `EMAIL_WEBHOOK_URL`
+   alle Anlässe (`zuweisung`, `melder_zuweisung`, `antwort`, `erledigt`,
+   `melder_erledigt`) an einen Test-Endpunkt, ohne das Setting nichts. In
+   Moritz' Postfach liegt keine einzige Mail der App. Ob das Setting in der
+   Produktion gesetzt ist und der Flow existiert, ließ sich von Moritz'
+   Rechner nicht prüfen (keine Azure CLI). Vermerkt ist beides nirgends.
+   Erster Schritt: im Portal nach `EMAIL_WEBHOOK_URL` sehen. Fehlt es, den
+   Flow nach der Anleitung unten bauen. Ist es gesetzt, den Verlauf des
+   Flows in Power Automate und das App-Log ansehen (Fehler stehen dort als
+   „Teams-Benachrichtigung fehlgeschlagen").
+   **Bisheriger Text, Jonathan: E-Mail-Benachrichtigung einschalten.** Die App kann
    bei einer Zuweisung, bei „Erledigt", bei einem Kommentar des Melders und
    bei einer sichtbaren Antwort der IT eine Mail auslösen. Dafür braucht sie
    einen Power-Automate-Flow und dessen URL im App-Setting

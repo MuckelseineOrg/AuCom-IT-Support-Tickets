@@ -257,6 +257,15 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
   - Anleitung samt Auftrag für eine Claude-Instanz:
     [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
   - Danach den Stand im [HANDOVER.md](HANDOVER.md) eintragen.
+  - 26.11.: Moritz meldet, dass keine Mails rausgehen. Geprüft: Die App
+    sendet lokal mit gesetzter `EMAIL_WEBHOOK_URL` alle Anlässe an einen
+    Test-Endpunkt, ohne das Setting sendet sie nichts (so gewollt). In
+    Moritz' Postfach liegt keine Mail der App. Dass der Flow je gebaut und
+    das Setting je gesetzt wurde, ist nirgends vermerkt. Die Ursache liegt
+    damit sehr wahrscheinlich hier und nicht im Code.
+  - [ ] Im Azure-Portal prüfen, ob `EMAIL_WEBHOOK_URL` gesetzt ist (App
+    Service `aucom-it-tickets`, Einstellungen, Umgebungsvariablen). Aus einer
+    Claude-Sitzung bei Moritz geht das nicht, dort fehlt die Azure CLI.
 
 - [ ] **Rolle Personalabteilung (`HR_USERS`)** *(2026-11-12, in `main` seit
   v1.5.0, PR #19)*

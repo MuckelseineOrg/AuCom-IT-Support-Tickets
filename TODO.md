@@ -36,6 +36,24 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
     Ticket gleich im Dashboard über dem Dialog zeigen, ohne Seitenwechsel.
   - [ ] Umsetzung mit Klicktest im Browser.
 
+- [ ] **Ähnliche gelöste Tickets: Vorschlag bewerten, Wissensdatenbank lernt**
+  *(2026-11-26, offen)*
+  - Wunsch Moritz (26.11.): Zwei Buttons je Vorschlag, „sinnvoll" und
+    „nicht sinnvoll". Die Bewertung soll einen Lerneffekt haben, damit die
+    Lösungsvorschläge auf lange Sicht besser werden.
+  - Heute: Die Vorschläge kommen aus reiner Wortüberschneidung
+    (`wissen_search` und `_wissen_score` in `wissen.py`: 2 Punkte je Wort in
+    Betreff oder Lösung, 1 Punkt sonst, Mindestwert 2, die besten drei).
+    Eine Rückmeldung wird nirgends gespeichert.
+  - [ ] Klären, wie gelernt wird. Naheliegend: Bewertung je Paar aus offenem
+    Ticket und Vorschlag speichern. „Nicht sinnvoll" blendet den Vorschlag
+    für dieses Ticket aus. Die Summe der Bewertungen eines Eintrags hebt
+    oder senkt seinen Rang bei allen Tickets.
+  - [ ] Klären: eine Bewertung je Person oder je Ticket, und ob sie sich
+    zurücknehmen lässt.
+  - [ ] Umsetzung mit Tests: Speicherung, Route für die Bewertung, Einfluss
+    auf die Rangfolge, Buttons im Detail-Dialog.
+
 - [ ] **Automatische Priorität: „nicht eilig" wird erkannt, vier Stufen**
   *(2026-11-26, umgesetzt auf `work-in-progress`)*
   - Anlass: Tickets mit „Keine Dringlichkeit, aber bei Zeit …" oder

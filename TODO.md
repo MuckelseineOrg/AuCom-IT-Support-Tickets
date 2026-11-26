@@ -7,6 +7,19 @@ Unter jedem Punkt steht der abgestimmte Umfang (Entscheidungen aus der Planung).
 
 ## Offen
 
+- [ ] **Aufgaben: keine „Ähnlichen gelösten Tickets" anzeigen** *(2026-11-26,
+  offen)*
+  - Wunsch Moritz (26.11.): Bei Tickets der Art „Aufgabe" braucht es im
+    geöffneten Ticket und drumherum keine Vorschläge aus der
+    Wissensdatenbank. Für Fehler bleiben sie.
+  - Heute: Der Detail-Dialog im Dashboard lädt für jedes Ticket bis zu drei
+    Vorschläge (`fillVorschlaege` und `sec-vorschlaege` in
+    `templates/dashboard.html`, Route `/api/tickets/<id>/vorschlaege` in
+    `wissen.py`). Das ist die einzige Stelle im Code.
+  - [ ] Klären, was „drumherum" außer dem Detail-Dialog meint.
+  - [ ] Umsetzung mit Test: Für Aufgaben liefert die Route eine leere Liste,
+    der Abschnitt bleibt dann ausgeblendet.
+
 - [ ] **Automatische Priorität: „nicht eilig" wird erkannt, vier Stufen**
   *(2026-11-26, umgesetzt auf `work-in-progress`)*
   - Anlass: Tickets mit „Keine Dringlichkeit, aber bei Zeit …" oder

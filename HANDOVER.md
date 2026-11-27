@@ -5,12 +5,26 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-11-26 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
-deployt 26.11.) · `Ready-to-publish` und `work-in-progress` enthalten nichts,
-was nicht in `main` ist · zuletzt: Moritz (mit Claude)
+**Stand:** 2026-11-27 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
+deployt 26.11.) · `work-in-progress` hat zwei Commits mehr (`c5e0a52`,
+`c3938f6`), am 27.11. nur lokal, nicht gepusht · `Ready-to-publish` enthält
+nichts, was nicht in `main` ist · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
+- **27.11.: Melder bekommt eine Teams-Direktnachricht statt einer E-Mail**
+  (Commits `c5e0a52` und `c3938f6` auf `work-in-progress`, 606 Tests grün).
+  Entscheidungen von Moritz: Direktnachricht statt Mail, zweiter Flow statt
+  Umbau des Kanal-Flows, nur der Melder bekommt etwas, die App baut die Karte,
+  es bleibt bei den drei Anlässen (`antwort`, `melder_zuweisung`,
+  `melder_erledigt`). Die App schickt die fertige Karte samt `empfaenger`
+  (Konto des Melders) an `TEAMS_DM_WEBHOOK_URL`. Jede Karte verweist auf das
+  Ticketsystem und hat den Button „Meine Tickets öffnen". `notify_email`
+  heißt jetzt `notify_reporter`. Entfernt sind `EMAIL_WEBHOOK_URL`,
+  `SUPPORT_TEAM_EMAIL` und alle Mails an Bearbeiter (Zuweisung, Erledigt,
+  Melder-Kommentar, Boarding-Zuweisung), die Karten im IT-Kanal bleiben. Die
+  Anleitung heißt jetzt `docs/melder-nachricht-einrichten.md`. Der Flow
+  selbst existiert noch nicht, siehe „Als Nächstes" Punkt 7.
 - **26.11.: v1.5.1 ist in `main` und deployt.** Release-Commit `cc4e9fd` auf
   `work-in-progress` (Tag `v1.5.1`), Merge nach `Ready-to-publish`
   (`aef1b26`), Pull Request #20 nach `main` als Merge-Commit `1b4d56f`. Der
@@ -349,28 +363,29 @@ hat am 12.11. bestätigt, dass beide stimmen.
    Stand 27.07. auf `main`. Sie werden mit der Doku-Angleichung (Phase 6)
    entfernt, samt Anpassung von `DOCS-AUF-ROADMAP.md` und `CLAUDE.md`.
 5. Aus der Sitzung vom 27.07. übernommen, Stand unbekannt: App-Settings
-   `DEPARTMENT_HEAD_USERS`, `EMAIL_WEBHOOK_URL` mit `SUPPORT_TEAM_EMAIL`,
+   `DEPARTMENT_HEAD_USERS`,
    `ASSIGNEE_UPNS` und das Repo-Secret `TEAMS_DEV_WEBHOOK_URL` setzen.
+   `EMAIL_WEBHOOK_URL` und `SUPPORT_TEAM_EMAIL` liest die App seit dem 27.11.
+   nicht mehr.
    Prüfen, ob `TEAM_USERS` gesetzt ist, sonst hat das Team keinen
    Dashboard-Zugriff.
-6. **Entscheidungen zum Melder-Dialog sind gefallen.** Mail bei „Erledigt":
-   ja (25.11.). Kommentar auf ein erledigtes Ticket: öffnet es wieder
+6. **Entscheidungen zum Melder-Dialog sind gefallen.** Nachricht bei
+   „Erledigt": ja (25.11., seit 27.11. als Teams-Direktnachricht). Kommentar
+   auf ein erledigtes Ticket: öffnet es wieder
    (26.11., siehe „Aktueller Stand"). Offen ist nur der Fall „Nicht lösbar":
-   Dort ändert ein Kommentar nichts, Teams-Karte und Mail gehen raus, im
+   Dort ändert ein Kommentar nichts, die Teams-Karte geht raus, im
    Dashboard sieht es niemand.
-7. **E-Mail-Benachrichtigung: es gehen keine Mails raus (Moritz, 26.11.).**
-   Geprüft am 26.11.: Lokal sendet die App mit gesetzter `EMAIL_WEBHOOK_URL`
-   alle Anlässe (`zuweisung`, `melder_zuweisung`, `antwort`, `erledigt`,
-   `melder_erledigt`) an einen Test-Endpunkt, ohne das Setting nichts. In
-   Moritz' Postfach liegt keine einzige Mail der App. Ob das Setting in der
-   Produktion gesetzt ist und ein Flow existiert, ließ sich von Moritz'
-   Rechner nicht prüfen (keine Azure CLI). Vermerkt ist beides nirgends.
-   Erster Schritt: im Portal nach `EMAIL_WEBHOOK_URL` sehen. Fehlt es, den
-   Flow nach
-   [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md)
-   bauen. Ist es gesetzt, den Verlauf des Flows in Power Automate und das
-   App-Log ansehen (Fehler stehen dort als „Teams-Benachrichtigung
-   fehlgeschlagen").
+7. **Direktnachricht an den Melder: Der Flow fehlt noch (27.11.).** Bis er
+   steht, bekommt der Melder nichts, in der Produktion war auch der frühere
+   Mail-Weg nie eingerichtet. Reihenfolge: Die Commits vom 27.11. müssen erst
+   nach `main` (über `Ready-to-publish`). Dann baut Moritz den zweiten
+   Teams-Workflow nach
+   [docs/melder-nachricht-einrichten.md](docs/melder-nachricht-einrichten.md)
+   und setzt `TEAMS_DM_WEBHOOK_URL` im Portal. Zwei Punkte sind im Tenant
+   nicht geprüft, der Test in Schritt 4 der Anleitung klärt beide: Reicht der
+   Trigger „Teams-Webhookanforderung" das Feld `empfaenger` durch? Darf der
+   Flow-Bot jedes Konto anschreiben? Nach dem Einrichten hier eintragen, seit
+   wann und unter welchem Konto der Flow läuft.
 
 ## Hinweise
 
@@ -383,7 +398,8 @@ hat am 12.11. bestätigt, dass beide stimmen.
 - Der Changelog gehört laut Entscheidung 4 in die Code-Branches. Die Kopie
   auf `roadmap` wird weiter mitgepflegt.
 - Auf `roadmap` liegt außerdem eine Kopie der Anleitung
-  `docs/email-benachrichtigung-einrichten.md`. Gepflegt wird sie im
+  `docs/melder-nachricht-einrichten.md` (bis 27.11.
+  `email-benachrichtigung-einrichten.md`). Gepflegt wird sie im
   Code-Branch, hier wird sie gespiegelt.
 - Vor Commits `python -m pytest` (siehe CLAUDE.md).
 - Geheimnisse (Webhook-URLs, Adressen) nie einchecken — nur als App-Setting in

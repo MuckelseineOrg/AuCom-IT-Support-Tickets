@@ -21,5 +21,5 @@ git show origin/roadmap:TODO.md
 Der Changelog ([CHANGELOG.md](CHANGELOG.md)) gehört zum Code und wird in den
 Code-Branches gepflegt. Auf `roadmap` liegt eine Kopie, damit das Handover
 darauf verweisen kann. Dasselbe gilt für die Anleitung
-[docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
+[docs/melder-nachricht-einrichten.md](docs/melder-nachricht-einrichten.md).
 Wer eine der beiden Dateien ändert, spiegelt sie nach `roadmap`.

@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Geändert
+- Der Melder bekommt statt einer E-Mail eine **Direktnachricht in Teams**:
+  bei einer Antwort der IT, bei einem neuen Haupt-Bearbeiter und bei
+  „Erledigt" (mit Lösung). Die App schickt eine fertige Karte mit dem Hinweis,
+  im Ticketsystem zu antworten, und dem Button „Meine Tickets öffnen". Dafür
+  braucht es einen zweiten Teams-Workflow und das App-Setting
+  `TEAMS_DM_WEBHOOK_URL`, siehe
+  [docs/melder-nachricht-einrichten.md](docs/melder-nachricht-einrichten.md).
+
+### Entfernt
+- E-Mail-Versand über `EMAIL_WEBHOOK_URL` samt Team-Verteiler
+  `SUPPORT_TEAM_EMAIL`. Er war in der Produktion nie eingerichtet. Damit
+  entfallen die Mails an Bearbeiter bei Zuweisung, Erledigt, Melder-Kommentar
+  und On-/Offboarding-Zuweisung. Die Karten im IT-Kanal bleiben.
+
 ## [1.5.1] – 2026-11-26
 
 Erledigte Aufgaben als eigene Ansicht, PDF-Anhänge beim Melden, bewertbare

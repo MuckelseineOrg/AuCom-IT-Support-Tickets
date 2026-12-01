@@ -12,12 +12,19 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Auswahl oder mit Strg+V aus der Zwischenablage. Ein Kommentar darf auch nur
   aus einem Bild bestehen. Das Team sieht die Bilder im Ticket-Dialog, die
   Teams-Karte im IT-Kanal nennt die Zahl der Anhänge.
+- **Reaktionen auf Kommentare**: Daumen hoch, Daumen runter, Lachen, Weinen
+  und Herz, im Ticket-Dialog des Dashboards und unter „Meine Tickets". Jede
+  Person hat je Kommentar eine Reaktion: Eine andere ersetzt sie, dieselbe
+  noch einmal nimmt sie zurück. Der Melder reagiert nur auf Kommentare, die er
+  sieht. Eine Reaktion benachrichtigt niemanden, zählt nicht als Antwort und
+  steht nicht im Protokoll. Im Archiv werden Reaktionen nur angezeigt.
 
 ### Geändert
 - **Teams-Karte „Neue Melder-Rückmeldung"**: Der Button „Im Dashboard öffnen"
-  öffnet jetzt direkt den Dialog des Tickets (`/dashboard?ticket=<id>`). Ist
-  das Ticket nicht mehr offen, führt der Link ins Archiv. Die Karten für neue
-  und überfällige Tickets verlinken weiter auf das Dashboard.
+  öffnet jetzt direkt den Dialog des Tickets (`/dashboard?ticket=<id>`). Ein
+  nicht lösbares Ticket öffnet sich im Archiv. Für ein erledigtes Ticket
+  erscheint ein Hinweis auf Wissensdatenbank und erledigte Aufgaben. Die
+  Karten für neue und überfällige Tickets verlinken weiter auf das Dashboard.
 - **Meine Tickets: Interne Kommentare bleiben im Team.** Die Ansicht des
   Melders zeigte neben den für ihn sichtbaren Kommentaren auch die eigenen.
   Hatte ein Team-Mitglied an seinem selbst gemeldeten Ticket intern

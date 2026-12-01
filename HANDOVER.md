@@ -6,13 +6,47 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-12-01 · `main` = v1.5.2 (PR #21, Merge-Commit `0eabe14`,
-deployt 01.12.) · `work-in-progress` hat drei Commits mehr (`33a543d`
+deployt 01.12.) · `work-in-progress` hat vier Commits mehr (`33a543d`
 interne Kommentare unter „Meine Tickets", `ae49d8b` Screenshots am
-Melder-Kommentar, `2108322` Teams-Karte öffnet das Ticket), am 01.12. nur
-lokal, nicht gepusht · `Ready-to-publish` enthält nichts, was nicht in
-`main` ist · zuletzt: Moritz (mit Claude)
+Melder-Kommentar, `2108322` Teams-Karte öffnet das Ticket, `4a4a455`
+Reaktionen auf Kommentare), am 01.12. nur lokal, nicht gepusht ·
+`Ready-to-publish` enthält nichts, was nicht in `main` ist · zuletzt: Moritz
+(mit Claude)
 
 ## Aktueller Stand
+
+- **01.12.: Reaktionen auf Kommentare** (Commit `4a4a455` auf
+  `work-in-progress`, nur lokal, 653 Tests grün, Klicktest im Browser mit 12
+  Prüfungen grün). Wunsch Moritz: Daumen hoch, Daumen runter, Lachen, Weinen,
+  Herz. Von Claude festgelegt, nicht von Moritz entschieden:
+  - Beide Seiten können reagieren, im Ticket-Dialog des Dashboards und unter
+    „Meine Tickets". Der Melder nur auf Kommentare, die er sieht
+    (`_reporter_sees`).
+  - Eine Reaktion je Konto und Kommentar. Eine andere ersetzt sie, dieselbe
+    noch einmal nimmt sie zurück.
+  - Eine Reaktion benachrichtigt niemanden, ändert „Melder wartet auf
+    Antwort" nicht und steht nicht im Protokoll (sonst liefe es voll).
+  - Im Archiv werden Reaktionen nur angezeigt.
+
+  Technik: gespeichert im Kommentar unter `reaktionen` als
+  `{Schlüssel: [Konten]}`, Schlüssel in `REACTIONS` (`tickets.py`). Die
+  Seiten bekommen `{Schlüssel: {anzahl, mine, namen}}` (`_project_reactions`),
+  im Dashboard über `_with_reaction_view` in der Ticketliste und in der
+  Antwort auf das Speichern. Routen:
+  `POST /api/tickets/<id>/kommentare/<kid>/reaktion` (Team) und
+  `POST /api/meine/tickets/<id>/kommentare/<kid>/reaktion` (Melder), Körper
+  `{"reaktion": "<Schlüssel>"}`. Emojis und Leiste stehen in
+  `static/js/common.js` (`REACTIONS`, `reactionsHtml`), das Aussehen in
+  `static/css/aucom.css`. Nicht gewählte Emojis erscheinen erst, wenn der
+  Mauszeiger über dem Kommentar ist, auf Touch-Geräten immer. Nicht geprüft:
+  die Bedienung auf dem Handy.
+- **01.12.: Berichtigung zum Link aus der Teams-Karte.** Die Archiv-Seite
+  führt nur nicht lösbare Tickets (`ARCHIVE_PAGE_STATUS`), erledigte liegen
+  in der Wissensdatenbank bzw. unter den erledigten Aufgaben. Der Link öffnet
+  ein erledigtes Ticket deshalb nicht, sondern zeigt einen Hinweis darauf
+  (Text mit Commit `4a4a455` angepasst). Für die Karte „Neue
+  Melder-Rückmeldung" kommt das selten vor, weil der Kommentar des Melders
+  ein erledigtes Ticket wieder öffnet.
 
 - **01.12.: Teams-Karte zur Melder-Rückmeldung öffnet direkt das Ticket**
   (Commit `2108322` auf `work-in-progress`, nur lokal, 638 Tests grün,

@@ -13,7 +13,7 @@ import notify
 from core import app, _data_lock
 from auth import (assignee_name, audit, current_user, display_name,
                   login_required, reporter_name, team_required,
-                  _upn_titlecase, user_is_admin)
+                  _upn_titlecase, user_in_team, user_is_admin)
 
 
 MAX_MESSAGE_LEN = 2000
@@ -688,9 +688,85 @@ _REPORTER_FIELDS = ("id", "nr", "fehler", "nachricht", "status", "loesung",
                     "bearbeiter", "mitbearbeiter", "datum", "bilder")
 
 
+# Reactions on comments. Stored per comment as {key: [accounts]}; the pages
+# know the emoji that belongs to each key (REACTIONS in common.js).
+REACTIONS = ("daumen_hoch", "daumen_runter", "lachen", "weinen", "herz")
+
+
+def _project_reactions(comment, me):
+    """Reactions of one comment as the pages render them: {key: {anzahl,
+    mine, namen}} for every key somebody chose. Accounts become display names."""
+    return {key: {"anzahl": len(users), "mine": me in users,
+                  "namen": [display_name(u) for u in users]}
+            for key, users in (comment.get('reaktionen') or {}).items() if users}
+
+
+def _with_reaction_view(ticket):
+    """Swaps the stored reactions of every comment for the rendered form.
+    For responses to the dashboard only, never before saving."""
+    me = current_user() or "unbekannt"
+    for c in ticket.get('kommentare') or []:
+        if isinstance(c, dict):
+            c['reaktionen'] = _project_reactions(c, me)
+    return ticket
+
+
+def _react(ticket_id, comment_id, may_react):
+    """Sets, replaces or takes back the reaction of the signed-in account on
+    one comment: one reaction per account and comment, the same one again
+    removes it. may_react(ticket, comment) decides whether this account may
+    see the comment at all; otherwise it does not exist for them (404).
+    Nobody is notified and the waiting state of the ticket does not change."""
+    data = request.get_json(silent=True)
+    key = data.get('reaktion') if isinstance(data, dict) else None
+    if key not in REACTIONS:
+        return jsonify({"error": "Unbekannte Reaktion."}), 400
+    me = current_user() or "unbekannt"
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        comment = next((c for c in (ticket.get('kommentare') or [])
+                        if isinstance(c, dict) and c.get('id') == comment_id),
+                       None) if ticket else None
+        if comment is None or not may_react(ticket, comment):
+            return jsonify({"error": "Kommentar nicht gefunden"}), 404
+        reactions = comment.get('reaktionen') or {}
+        had = me in reactions.get(key, [])
+        reactions = {k: [u for u in users if u != me] for k, users in reactions.items()}
+        if not had:
+            reactions.setdefault(key, []).append(me)
+        comment['reaktionen'] = {k: users for k, users in reactions.items() if users}
+        db.save_tickets(tickets)
+    return jsonify(_project_reactions(comment, me))
+
+
+@app.route('/api/tickets/<ticket_id>/kommentare/<comment_id>/reaktion', methods=['POST'])
+@team_required
+def api_react(ticket_id, comment_id):
+    """Team: reaction on any comment of a ticket."""
+    return _react(ticket_id, comment_id, lambda ticket, comment: True)
+
+
+@app.route('/api/meine/tickets/<ticket_id>/kommentare/<comment_id>/reaktion',
+           methods=['POST'])
+@login_required
+def api_meine_react(ticket_id, comment_id):
+    """Reporter: reaction on a comment they see on their own ticket."""
+    me = current_user()
+    return _react(ticket_id, comment_id,
+                  lambda ticket, comment: _reporter_owns(ticket) and _reporter_sees(comment, me))
+
+
+def _reporter_sees(comment, me):
+    """External comments reach the reporter. An internal one never leaves the
+    team: it shows here only for its own author, and only while that account
+    is in the team (a team member who reported the ticket themselves)."""
+    return bool(comment.get('extern')) or (comment.get('autor') == me and user_in_team())
+
+
 def _project_ticket_for_reporter(ticket):
-    """Server-side projection: only reporter-visible fields, only external or
-    own comments, comment authors rendered as display names."""
+    """Server-side projection: only reporter-visible fields and comments
+    (_reporter_sees), comment authors rendered as display names."""
     me = current_user()
     out = {k: ticket.get(k) for k in _REPORTER_FIELDS}
     if ticket.get('status') != "Erledigt":
@@ -699,13 +775,14 @@ def _project_ticket_for_reporter(ticket):
     for c in (ticket.get('kommentare') or []):
         if not isinstance(c, dict):
             continue
-        if c.get('extern') or c.get('autor') == me:
+        if _reporter_sees(c, me):
             komm.append({"id": c.get('id'), "text": c.get('text') or '',
                          "bilder": c.get('bilder') or [],
                          "zeit": c.get('zeit'),
                          "autor": display_name(c.get('autor') or ''),
                          "extern": bool(c.get('extern')),
-                         "mine": c.get('autor') == me})
+                         "mine": c.get('autor') == me,
+                         "reaktionen": _project_reactions(c, me)})
     out["kommentare"] = komm
     return out
 
@@ -734,13 +811,28 @@ def api_meine_tickets():
 @app.route('/api/meine/tickets/<ticket_id>/kommentar', methods=['POST'])
 @login_required
 def api_meine_add_comment(ticket_id):
-    """Reporter appends one external comment to their own ticket (text only).
+    """Reporter appends one external comment to their own ticket: text and/or
+    up to MAX_IMAGES_PER_COMMENT screenshots. Accepts JSON (text only) or
+    multipart/form-data with the files in 'bilder'.
     A comment on a resolved ticket ('Erledigt') reopens it: otherwise it is
     gone from the dashboard and nobody sees that the reporter is waiting.
     The solution text stays as a draft for the team."""
-    data = request.get_json(silent=True) or {}
+    images = []
+    if request.content_type and request.content_type.startswith('multipart/'):
+        data = request.form
+        files = [f for f in request.files.getlist('bilder') if f and f.filename]
+        if len(files) > MAX_IMAGES_PER_COMMENT:
+            return jsonify({"error": "Zu viele Bilder je Kommentar "
+                                     f"(max. {MAX_IMAGES_PER_COMMENT})."}), 400
+        for f in files:
+            img, img_err = _read_image_upload(f)
+            if img_err:
+                return jsonify({"error": img_err}), 400
+            images.append(img)
+    else:
+        data = request.get_json(silent=True) or {}
     text = (data.get('text') or '').strip()
-    if not text:
+    if not text and not images:
         return jsonify({"error": "Kommentar darf nicht leer sein."}), 400
     if len(text) > MAX_COMMENT_LEN:
         return jsonify({"error": f"Kommentar zu lang (max. {MAX_COMMENT_LEN})."}), 400
@@ -752,19 +844,24 @@ def api_meine_add_comment(ticket_id):
         normalize_ticket(ticket)
         if len(ticket['kommentare']) >= MAX_COMMENTS:
             return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
+        comment_id = uuid.uuid4().hex
+        now = datetime.now().isoformat()
+        attachments = [dict(img, id=uuid.uuid4().hex, ticket_id=ticket['id'],
+                            kommentar_id=comment_id, zeit=now) for img in images]
         ticket['kommentare'].append({
-            "id": uuid.uuid4().hex, "text": text, "bilder": [],
-            "zeit": datetime.now().isoformat(),
+            "id": comment_id, "text": text,
+            "bilder": [att["id"] for att in attachments], "zeit": now,
             "autor": current_user() or "unbekannt", "extern": True,
             "melder": True})
         reopened = ticket['status'] == "Erledigt"
         if reopened:
             ticket['status'] = DEFAULT_STATUS
             ticket['geloest_am'] = None
-        db.save_tickets(tickets)
+        db.save_tickets(tickets, insert_attachments=attachments)
     audit("Melder-Kommentar",
-          ticket_summary(ticket) + (": wieder geöffnet" if reopened else ""), ticket['id'])
-    notify.notify_teams_comment(ticket, text)
+          ticket_summary(ticket) + (f" ({len(attachments)} Bild(er))" if attachments else "")
+          + (": wieder geöffnet" if reopened else ""), ticket['id'])
+    notify.notify_teams_comment(ticket, text, len(attachments))
     return jsonify({"ok": True}), 201
 
 
@@ -789,6 +886,7 @@ def get_tickets():
         if ticket['status'] not in allowed:
             continue
         ticket['melder_wartet'] = _reporter_waiting(ticket)
+        _with_reaction_view(ticket)
         date = ticket['datum'].split('T')[0]
         if date not in grouped:
             grouped[date] = []
@@ -948,6 +1046,9 @@ def update_ticket(ticket_id):
                     ticket['geloest_am'] = datetime.now().isoformat()
             else:
                 ticket['geloest_am'] = None
+                # Reopened "Nicht lösbar": back in the dashboard under today.
+                if old_status == "Nicht lösbar":
+                    ticket['datum'] = datetime.now().isoformat()
 
         # Detail fields (v0.1.4): reconcile full value, timestamps server-side
         if 'ruecksprache' in data:
@@ -1037,7 +1138,7 @@ def update_ticket(ticket_id):
         notify.notify_reporter(ticket, "melder_zuweisung")
     if replied:
         notify.notify_reporter(ticket, "antwort")
-    return jsonify(ticket)
+    return jsonify(_with_reaction_view(ticket))
 
 @app.route('/api/tickets/<ticket_id>/bilder', methods=['POST'])
 @team_required
@@ -1085,7 +1186,8 @@ def api_get_image(att_id):
 
 def _reporter_visible_att_ids():
     """All attachment ids the signed-in reporter may fetch: ticket-level
-    screenshots plus images on external/own comments of their own tickets."""
+    screenshots plus images on the comments they see (_reporter_sees) of
+    their own tickets."""
     me = current_user()
     ids = set()
     with _data_lock:
@@ -1095,7 +1197,7 @@ def _reporter_visible_att_ids():
             continue
         ids.update(t.get('bilder') or [])
         for c in (t.get('kommentare') or []):
-            if isinstance(c, dict) and (c.get('extern') or c.get('autor') == me):
+            if isinstance(c, dict) and _reporter_sees(c, me):
                 ids.update(c.get('bilder') or [])
     return ids
 

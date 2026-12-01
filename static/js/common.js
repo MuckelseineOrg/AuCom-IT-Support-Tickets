@@ -12,6 +12,36 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
+/* Reactions on comments (dashboard and "Meine Tickets"). The keys are what
+   the server stores (REACTIONS in tickets.py). */
+const REACTIONS = {
+    daumen_hoch: ['👍', 'Daumen hoch'], daumen_runter: ['👎', 'Daumen runter'],
+    lachen: ['😂', 'Lachen'], weinen: ['😢', 'Weinen'], herz: ['❤️', 'Herz'],
+};
+
+/* Reaction bar of one comment. `data` is {key: {anzahl, mine, namen}} from
+   the API. With `canReact` every emoji is a button that calls the page's
+   reactTo(commentId, key); without, only the chosen ones are shown. Chosen
+   ones come first: the rest stays invisible until the pointer is over the
+   comment (aucom.css) and must not leave gaps in between. */
+function reactionsHtml(data, commentId, canReact) {
+    data = data || {};
+    const keys = Object.keys(REACTIONS);
+    return keys.filter(k => data[k]).concat(keys.filter(k => !data[k])).map(key => {
+        const r = data[key];
+        if (!r && !canReact) return '';
+        const [emoji, label] = REACTIONS[key];
+        const title = escapeHtml(r ? `${label}: ${r.namen.join(', ')}` : label);
+        const cls = 'rx' + (r ? '' : ' empty') + (r && r.mine ? ' mine' : '');
+        const inner = emoji + (r ? ` <span>${r.anzahl}</span>` : '');
+        return canReact
+            ? `<button type="button" class="${cls}" title="${title}" aria-label="${title}"
+                       aria-pressed="${!!(r && r.mine)}"
+                       onclick="reactTo('${escapeHtml(commentId)}','${key}')">${inner}</button>`
+            : `<span class="${cls}" title="${title}">${inner}</span>`;
+    }).join('');
+}
+
 /* True if the response says "sign in again". Behind Easy Auth an expired
    session shows up as 401 or as a redirect to the Microsoft login. Requests
    are sent with redirect: 'manual' (see apiFetch) - a followed redirect ends

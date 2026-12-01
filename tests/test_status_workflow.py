@@ -6,7 +6,11 @@ auf "In Arbeit" weist das Ticket automatisch dem handelnden Supporter zu,
 wenn noch kein Bearbeiter gesetzt ist und sein Anzeigename in der
 Bearbeiter-Liste steht.
 """
+from datetime import datetime
+
 import pytest
+
+import db
 
 PRINCIPAL = "X-MS-CLIENT-PRINCIPAL-NAME"
 ADMIN = "moritz.fleuter@aucom.com"   # -> Bearbeiter "Moritz Fleuter"
@@ -97,6 +101,17 @@ def test_reopen_to_in_arbeit_clears_geloest_am(client):
     updated = patch_ticket(client, t["id"], {"status": "In Arbeit"})
     assert updated["geloest_am"] is None
     assert t["id"] in ids_in_bucket(client, "offen")
+
+
+def test_reopen_nicht_loesbar_setzt_datum_auf_heute(client):
+    t = make_ticket(client)
+    patch_ticket(client, t["id"], {"status": "Nicht lösbar"})
+    tickets = db.get_tickets()
+    for x in tickets:
+        x["datum"] = "2020-01-01T10:00:00"
+    db.save_tickets(tickets)
+    updated = patch_ticket(client, t["id"], {"status": "Offen"})
+    assert updated["datum"][:10] == datetime.now().date().isoformat()
 
 
 # ---------------------------------------------------------------------------

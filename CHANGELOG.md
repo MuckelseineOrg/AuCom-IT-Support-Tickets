@@ -4,6 +4,47 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+## [1.5.3] – 2026-12-01
+
+Screenshots und Reaktionen bei Kommentaren, Teams-Karte der Melder-Rückmeldung
+mit Direktlink und Überschrift, wieder geöffnete nicht lösbare Tickets unter
+dem heutigen Datum.
+
+### Hinzugefügt
+- **Meine Tickets: Screenshots am Kommentar.** Der Melder kann seinem
+  Kommentar bis zu drei Bilder mitgeben (PNG, JPEG, WebP, GIF, je 5 MB), per
+  Auswahl oder mit Strg+V aus der Zwischenablage. Ein Kommentar darf auch nur
+  aus einem Bild bestehen. Das Team sieht die Bilder im Ticket-Dialog, die
+  Teams-Karte im IT-Kanal nennt die Zahl der Anhänge.
+- **Reaktionen auf Kommentare**: Daumen hoch, Daumen runter, Lachen, Weinen
+  und Herz, im Ticket-Dialog des Dashboards und unter „Meine Tickets". Jede
+  Person hat je Kommentar eine Reaktion: Eine andere ersetzt sie, dieselbe
+  noch einmal nimmt sie zurück. Der Melder reagiert nur auf Kommentare, die er
+  sieht. Eine Reaktion benachrichtigt niemanden, zählt nicht als Antwort und
+  steht nicht im Protokoll. Im Archiv werden Reaktionen nur angezeigt.
+
+### Geändert
+- **Nicht lösbares Ticket wieder öffnen**: Das Datum des Tickets wird auf den
+  Zeitpunkt des Wiederöffnens gesetzt, das Ticket erscheint im Dashboard unter
+  dem heutigen Tag. Ein wieder geöffnetes erledigtes Ticket behält sein Datum.
+- **Teams-Karte „Neue Melder-Rückmeldung"**: Der Text der Rückmeldung steht
+  unter der Überschrift „Nachricht".
+- **Teams-Karte „Neue Melder-Rückmeldung"**: Der Button „Im Dashboard öffnen"
+  öffnet jetzt direkt den Dialog des Tickets (`/dashboard?ticket=<id>`). Ein
+  nicht lösbares Ticket öffnet sich im Archiv. Für ein erledigtes Ticket
+  erscheint ein Hinweis auf Wissensdatenbank und erledigte Aufgaben. Die
+  Karten für neue und überfällige Tickets verlinken weiter auf das Dashboard.
+- **Meine Tickets: Interne Kommentare bleiben im Team.** Die Ansicht des
+  Melders zeigte neben den für ihn sichtbaren Kommentaren auch die eigenen.
+  Hatte ein Team-Mitglied an seinem selbst gemeldeten Ticket intern
+  kommentiert, stand dieser Kommentar dort ohne Kennzeichnung. Kommentare
+  anderer waren nicht betroffen. Jetzt erscheint ein interner Kommentar dort
+  nur noch für seinen Autor, solange der im Team oder Admin ist, und trägt
+  die Markierung „Intern · nur für das IT-Team sichtbar". Für angehängte
+  Bilder gilt dasselbe.
+
 ## [1.5.2] – 2026-12-01
 
 Teams-Direktnachricht an den Melder statt E-Mail, Offboarding mit letztem

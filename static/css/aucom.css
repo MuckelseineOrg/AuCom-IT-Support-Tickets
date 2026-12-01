@@ -37,3 +37,21 @@ dialog::backdrop { background: transparent; }
 dialog:focus { outline: none; }
 
 .btn:hover { opacity: 0.9; }
+
+/* Reactions on comments (reactionsHtml in common.js). Emojis nobody chose yet
+   stay hidden until the pointer is over the comment; without a pointer
+   (touch) they are always there. */
+.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.reactions .rx { border: 1px solid #cfcac3; background: var(--white); border-radius: 12px;
+    padding: 0 8px; font-size: 13px; line-height: 22px; font-family: inherit;
+    color: var(--aucom-grey); }
+.reactions button.rx { cursor: pointer; }
+.reactions .rx.mine { border-color: var(--aucom-orange); background: #fdf1e9; font-weight: 700; }
+.reactions .rx.empty { opacity: 0.45; }
+.reactions button.rx:hover, .reactions button.rx:focus-visible { opacity: 1; border-color: var(--aucom-grey); }
+@media (hover: hover) {
+    .reactions .rx.empty { opacity: 0; }
+    .comment-box:hover .rx.empty, .msg-bubble:hover .rx.empty,
+    .reactions:focus-within .rx.empty { opacity: 0.45; }
+    .reactions button.rx.empty:hover, .reactions button.rx.empty:focus-visible { opacity: 1; }
+}

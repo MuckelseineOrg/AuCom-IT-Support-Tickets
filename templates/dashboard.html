@@ -1635,7 +1635,8 @@
                 kommentare: (ticket.kommentare || []).map(c => ({
                     id: c.id, text: c.text || '', zeit: c.zeit || null,
                     autor: c.autor || null, bilder: (c.bilder || []).slice(),
-                    extern: !!c.extern, melder: !!c.melder }))
+                    extern: !!c.extern, melder: !!c.melder,
+                    reaktionen: c.reaktionen || {} }))
             };
             renderModal();
             lastFocused = document.activeElement;
@@ -1991,11 +1992,38 @@
                                    : '<span class="cbadge int">🔒 intern</span>';
             const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
             const cls = 'comment-ro-box ' + (c.melder ? 'melder' : c.extern ? 'extern' : 'intern');
+            // Reaktionen nur am eigenen Ticket des Dialogs, nicht in der
+            // Ansicht eines Lösungsvorschlags (base gesetzt).
+            const reactions = base ? ''
+                : `<div class="reactions" id="rx-${escapeHtml(c.id)}">${reactionsHtml(c.reaktionen, c.id, !READONLY)}</div>`;
             return `<div class="comment-box ${cls}">
                 <div class="comment-meta top"><span>${badge}</span><span>${stamp}</span></div>
                 <div class="comment-ro">${escapeHtml(c.text)}</div>
                 ${renderThumbs(c.bilder || [], null, base)}
+                ${reactions}
             </div>`;
+        }
+
+        // Reaktion setzen, wechseln oder zurücknehmen. Nur die Leiste des
+        // Kommentars wird neu gezeichnet, getippter Text bleibt stehen.
+        function showReactions(commentId, reaktionen) {
+            const c = modalState && modalState.kommentare.find(x => x.id === commentId);
+            if (c) c.reaktionen = reaktionen || {};
+            const bar = document.getElementById('rx-' + commentId);
+            if (bar) bar.innerHTML = reactionsHtml(reaktionen, commentId, !READONLY);
+        }
+        async function reactTo(commentId, key) {
+            if (!modalState) return;
+            try {
+                saveSeq++;  // laufende Listen-Abrufe kennen die Reaktion noch nicht
+                const r = await apiFetch(
+                    `${API_BASE}/tickets/${modalState.id}/kommentare/${encodeURIComponent(commentId)}/reaktion`,
+                    { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ reaktion: key }) });
+                saveSeq++;
+                if (r.ok) showReactions(commentId, await r.json());
+                else showToast('Reaktion konnte nicht gespeichert werden.', { error: true });
+            } catch (e) { showToast('Reaktion konnte nicht gespeichert werden.', { error: true }); }
         }
 
         function fillComments() {
@@ -2213,7 +2241,8 @@
             modalState.kommentare.forEach(c => {
                 const srv = srvCom[c.id];
                 if (srv) { c.zeit = srv.zeit || null; c.autor = srv.autor || null;
-                           c.bilder = (srv.bilder || []).slice(); c.extern = !!srv.extern; }
+                           c.bilder = (srv.bilder || []).slice(); c.extern = !!srv.extern;
+                           c.reaktionen = srv.reaktionen || {}; }
             });
             modalState.ticket = Object.assign({}, modalState.ticket, updated);
         }
@@ -2242,8 +2271,11 @@
                 if (!haveCom.has(c.id)) {
                     modalState.kommentare.push({ id: c.id, text: c.text || '', zeit: c.zeit || null,
                                                  autor: c.autor || null, bilder: (c.bilder || []).slice(),
-                                                 extern: !!c.extern, melder: !!c.melder });
+                                                 extern: !!c.extern, melder: !!c.melder,
+                                                 reaktionen: c.reaktionen || {} });
                     comAdded = true;
+                } else {
+                    showReactions(c.id, c.reaktionen);  // Reaktionen anderer nachziehen
                 }
             });
             const active = document.activeElement;
@@ -2275,9 +2307,25 @@
             }, 0);
         });
 
+        // Link aus einer Teams-Karte (?ticket=<id>): das Ticket nach dem ersten
+        // Laden einmal öffnen. Der Parameter verschwindet aus der Adresse,
+        // damit ein Neuladen den Dialog nicht wieder aufmacht. Ein Ticket,
+        // das nicht mehr offen ist, wird im Archiv gesucht. Dort stehen nur
+        // die nicht lösbaren, erledigte liegen in der Wissensdatenbank bzw.
+        // unter den erledigten Aufgaben.
+        function openLinkedTicket() {
+            const id = new URLSearchParams(location.search).get('ticket');
+            if (!id) return;
+            history.replaceState(null, '', location.pathname);
+            if (findTicket(id)) openTicketModal(id);
+            else if (PAGE !== 'archiv') location.replace('/archiv?ticket=' + encodeURIComponent(id));
+            else showToast('Das verlinkte Ticket ist weder offen noch im Archiv. Erledigte Tickets '
+                           + 'stehen in der Wissensdatenbank oder unter „Erledigte Aufgaben“.', { error: true });
+        }
+
         // Config zuerst laden, damit die Dropdowns beim ersten Render gefüllt sind
         loadConfig().then(() => {
-            loadTickets();
+            loadTickets().then(openLinkedTicket);
             loadSummary();
         });
 

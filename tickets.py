@@ -13,7 +13,7 @@ import notify
 from core import app, _data_lock
 from auth import (assignee_name, audit, current_user, display_name,
                   login_required, reporter_name, team_required,
-                  _upn_titlecase, user_is_admin)
+                  _upn_titlecase, user_in_team, user_is_admin)
 
 
 MAX_MESSAGE_LEN = 2000
@@ -688,9 +688,16 @@ _REPORTER_FIELDS = ("id", "nr", "fehler", "nachricht", "status", "loesung",
                     "bearbeiter", "mitbearbeiter", "datum", "bilder")
 
 
+def _reporter_sees(comment, me):
+    """External comments reach the reporter. An internal one never leaves the
+    team: it shows here only for its own author, and only while that account
+    is in the team (a team member who reported the ticket themselves)."""
+    return bool(comment.get('extern')) or (comment.get('autor') == me and user_in_team())
+
+
 def _project_ticket_for_reporter(ticket):
-    """Server-side projection: only reporter-visible fields, only external or
-    own comments, comment authors rendered as display names."""
+    """Server-side projection: only reporter-visible fields and comments
+    (_reporter_sees), comment authors rendered as display names."""
     me = current_user()
     out = {k: ticket.get(k) for k in _REPORTER_FIELDS}
     if ticket.get('status') != "Erledigt":
@@ -699,7 +706,7 @@ def _project_ticket_for_reporter(ticket):
     for c in (ticket.get('kommentare') or []):
         if not isinstance(c, dict):
             continue
-        if c.get('extern') or c.get('autor') == me:
+        if _reporter_sees(c, me):
             komm.append({"id": c.get('id'), "text": c.get('text') or '',
                          "bilder": c.get('bilder') or [],
                          "zeit": c.get('zeit'),
@@ -1085,7 +1092,8 @@ def api_get_image(att_id):
 
 def _reporter_visible_att_ids():
     """All attachment ids the signed-in reporter may fetch: ticket-level
-    screenshots plus images on external/own comments of their own tickets."""
+    screenshots plus images on the comments they see (_reporter_sees) of
+    their own tickets."""
     me = current_user()
     ids = set()
     with _data_lock:
@@ -1095,7 +1103,7 @@ def _reporter_visible_att_ids():
             continue
         ids.update(t.get('bilder') or [])
         for c in (t.get('kommentare') or []):
-            if isinstance(c, dict) and (c.get('extern') or c.get('autor') == me):
+            if isinstance(c, dict) and _reporter_sees(c, me):
                 ids.update(c.get('bilder') or [])
     return ids
 

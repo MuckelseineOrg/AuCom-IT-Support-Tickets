@@ -4,6 +4,18 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Geändert
+- **Meine Tickets: Interne Kommentare bleiben im Team.** Die Ansicht des
+  Melders zeigte neben den für ihn sichtbaren Kommentaren auch die eigenen.
+  Hatte ein Team-Mitglied an seinem selbst gemeldeten Ticket intern
+  kommentiert, stand dieser Kommentar dort ohne Kennzeichnung. Kommentare
+  anderer waren nicht betroffen. Jetzt erscheint ein interner Kommentar dort
+  nur noch für seinen Autor, solange der im Team oder Admin ist, und trägt
+  die Markierung „Intern · nur für das IT-Team sichtbar". Für angehängte
+  Bilder gilt dasselbe.
+
 ## [1.5.2] – 2026-12-01
 
 Teams-Direktnachricht an den Melder statt E-Mail, Offboarding mit letztem

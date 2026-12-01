@@ -325,3 +325,50 @@ def test_melder_kommentar_oeffnet_nicht_loesbares_ticket_nicht(client):
 
 def test_bestaetigung_verweist_auf_meine_tickets(client):
     assert b'href="/meine"' in client.get("/mitarbeiter").data
+
+
+# --- Interne Kommentare bleiben im Team ---
+
+def _report_with_own_internal_comment(client, upn):
+    """Ticket reported by `upn` carrying an internal comment (with image) by
+    the same account - possible only for someone who is or was in the team -
+    and an external one from the team. Returns (ticket id, headers)."""
+    headers = _hdr(upn)
+    tid = _report(client, headers)
+    _set(tid, kommentare=[
+        {"id": "own-int", "text": "nur fürs Team", "bilder": [f"att-{tid}"],
+         "zeit": "z", "autor": upn, "extern": False},
+        {"id": "ext", "text": "für den Melder", "bilder": [], "zeit": "z",
+         "autor": "team@aucom.com", "extern": True}])
+    db.insert_attachment({"id": f"att-{tid}", "ticket_id": tid,
+                          "kommentar_id": "own-int", "filename": "i.png",
+                          "mime": "image/png", "size": 3,
+                          "zeit": "2026-01-01T10:00:00", "data": PNG})
+    return tid, headers
+
+
+def test_interner_kommentar_erreicht_niemanden_ausserhalb_des_teams(client, prod_mode):
+    """Not even the author sees an internal comment under 'Meine Tickets'
+    while they are not (or no longer) in the team."""
+    prod_mode(team=["team@aucom.com"], admins=["admin@aucom.com"])
+    tid, headers = _report_with_own_internal_comment(client, "ehemals.team@aucom.com")
+    texte = [c["text"] for c in _mine(client, headers)[tid]["kommentare"]]
+    assert texte == ["für den Melder"]
+    assert client.get(f"/api/meine/bilder/att-{tid}", headers=headers).status_code == 404
+
+
+def test_teammitglied_sieht_eigenen_internen_kommentar_als_intern(client, prod_mode):
+    """Team member or admin who reported the ticket themselves: the own
+    internal comment stays visible and is flagged, so the page can mark it."""
+    prod_mode(team=["team@aucom.com"], admins=["admin@aucom.com"])
+    for upn in ("team@aucom.com", "admin@aucom.com"):
+        tid, headers = _report_with_own_internal_comment(client, upn)
+        by_text = {c["text"]: c for c in _mine(client, headers)[tid]["kommentare"]}
+        assert by_text["nur fürs Team"]["extern"] is False
+        assert by_text["für den Melder"]["extern"] is True
+        assert client.get(f"/api/meine/bilder/att-{tid}", headers=headers).status_code == 200
+
+
+def test_meine_seite_markiert_interne_kommentare(client):
+    html = client.get("/meine").get_data(as_text=True)
+    assert "c.extern" in html and "nur für das IT-Team sichtbar" in html

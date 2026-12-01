@@ -5,12 +5,28 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-11-27 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
+**Stand:** 2026-12-01 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
 deployt 26.11.) · `work-in-progress` hat zwei Commits mehr (`c5e0a52`,
-`c3938f6`), am 27.11. nur lokal, nicht gepusht · `Ready-to-publish` enthält
+`c3938f6`), am 01.12. nur lokal, nicht gepusht · `Ready-to-publish` enthält
 nichts, was nicht in `main` ist · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **01.12.: Der zweite Teams-Workflow für die Direktnachricht steht.** Er
+  heißt „IT-Support-Tickets Direktnachricht", liegt in der Standardumgebung
+  und läuft unter Moritz' Konto mit derselben Teams-Verbindung wie der
+  Kanal-Flow „Webhookwarnungen an Tickets senden". Er ist eine Kopie dieses
+  Flows, angelegt über die Power-Automate-API. Beide Karten-Aktionen posten
+  als Flow-Bot in „Chat with Flow bot", Empfänger ist
+  `triggerBody()?['empfaenger']`. Die Vorlagen-Bindung an Team und Kanal
+  (Variable „flow.IL") fehlt in der Kopie, das Schema des Triggers kennt
+  zusätzlich `empfaenger`. Der Kanal-Flow ist unverändert. Test mit einer
+  Karte an Moritz' eigenes Konto: Flow-Lauf „Succeeded", Karte kam an. Damit
+  ist geklärt, dass der Trigger `empfaenger` durchreicht. Ob der Flow-Bot
+  jedes Konto anschreiben darf, ist nur für das eigene Konto geprüft. In der
+  Produktion ist noch nichts aktiv: `TEAMS_DM_WEBHOOK_URL` ist nicht gesetzt
+  und der Code liegt nicht auf `main`. Offen ist der Absender, siehe „Als
+  Nächstes" Punkt 7.
 
 - **27.11.: Melder bekommt eine Teams-Direktnachricht statt einer E-Mail**
   (Commits `c5e0a52` und `c3938f6` auf `work-in-progress`, 606 Tests grün).
@@ -375,17 +391,26 @@ hat am 12.11. bestätigt, dass beide stimmen.
    (26.11., siehe „Aktueller Stand"). Offen ist nur der Fall „Nicht lösbar":
    Dort ändert ein Kommentar nichts, die Teams-Karte geht raus, im
    Dashboard sieht es niemand.
-7. **Direktnachricht an den Melder: Der Flow fehlt noch (27.11.).** Bis er
-   steht, bekommt der Melder nichts, in der Produktion war auch der frühere
-   Mail-Weg nie eingerichtet. Reihenfolge: Die Commits vom 27.11. müssen erst
-   nach `main` (über `Ready-to-publish`). Dann baut Moritz den zweiten
-   Teams-Workflow nach
-   [docs/melder-nachricht-einrichten.md](docs/melder-nachricht-einrichten.md)
-   und setzt `TEAMS_DM_WEBHOOK_URL` im Portal. Zwei Punkte sind im Tenant
-   nicht geprüft, der Test in Schritt 4 der Anleitung klärt beide: Reicht der
-   Trigger „Teams-Webhookanforderung" das Feld `empfaenger` durch? Darf der
-   Flow-Bot jedes Konto anschreiben? Nach dem Einrichten hier eintragen, seit
-   wann und unter welchem Konto der Flow läuft.
+7. **Direktnachricht an den Melder: Der Flow steht seit 01.12., aktiv ist
+   noch nichts.** Bis zum Rest bekommt der Melder nichts, in der Produktion
+   war auch der frühere Mail-Weg nie eingerichtet. Offen, in dieser
+   Reihenfolge:
+   - Absender entscheiden (Moritz, 01.12.: „Der Absender muss geändert
+     werden"). Die Karte kommt vom Bot „Workflows", so heißt die Teams-App
+     von Power Automate, der Name lässt sich je Flow nicht ändern. Zur Wahl
+     stehen: Flow-Bot behalten und den Absender in der Karte nennen, als
+     Benutzer über ein eigenes Dienstkonto posten, oder ein eigener Bot über
+     Copilot Studio. Je nach Wahl ändert sich der Flow noch einmal.
+   - Die Commits vom 27.11. nach `main` bringen (über `Ready-to-publish`).
+   - `TEAMS_DM_WEBHOOK_URL` im Portal setzen. Die URL steht im Trigger des
+     Flows in Power Automate.
+   - Schritt 6 der Anleitung
+     [docs/melder-nachricht-einrichten.md](docs/melder-nachricht-einrichten.md)
+     in der App durchspielen und dabei mit einem zweiten Konto prüfen, ob der
+     Flow-Bot auch andere Konten anschreiben darf.
+   - Die Anleitung nennt die beiden Tenant-Fragen noch als ungeprüft und
+     beschreibt den Aufbau von Hand. Nach der Entscheidung zum Absender
+     anpassen.
 
 ## Hinweise
 

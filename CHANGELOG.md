@@ -6,6 +6,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **Meine Tickets: Screenshots am Kommentar.** Der Melder kann seinem
+  Kommentar bis zu drei Bilder mitgeben (PNG, JPEG, WebP, GIF, je 5 MB), per
+  Auswahl oder mit Strg+V aus der Zwischenablage. Ein Kommentar darf auch nur
+  aus einem Bild bestehen. Das Team sieht die Bilder im Ticket-Dialog, die
+  Teams-Karte im IT-Kanal nennt die Zahl der Anhänge.
+
 ### Geändert
 - **Meine Tickets: Interne Kommentare bleiben im Team.** Die Ansicht des
   Melders zeigte neben den für ihn sichtbaren Kommentaren auch die eigenen.

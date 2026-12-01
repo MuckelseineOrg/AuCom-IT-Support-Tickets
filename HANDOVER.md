@@ -6,12 +6,27 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-12-01 · `main` = v1.5.2 (PR #21, Merge-Commit `0eabe14`,
-deployt 01.12.) · `work-in-progress` hat einen Commit mehr (`33a543d`,
-interne Kommentare unter „Meine Tickets"), am 01.12. nur lokal, nicht
-gepusht · `Ready-to-publish` enthält nichts, was nicht in `main` ist ·
-zuletzt: Moritz (mit Claude)
+deployt 01.12.) · `work-in-progress` hat zwei Commits mehr (`33a543d`
+interne Kommentare unter „Meine Tickets", `ae49d8b` Screenshots am
+Melder-Kommentar), am 01.12. nur lokal, nicht gepusht · `Ready-to-publish`
+enthält nichts, was nicht in `main` ist · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **01.12.: Screenshots am Melder-Kommentar** (Commit `ae49d8b` auf
+  `work-in-progress`, nur lokal, 636 Tests grün, Klicktest im Browser mit 10
+  Prüfungen grün). Wunsch Moritz: Melder sollen in ihren Kommentaren
+  Screenshots mitgeben können. `api_meine_add_comment` in `tickets.py` nimmt
+  neben JSON jetzt Formulardaten mit bis zu drei Bildern im Feld `bilder` an
+  (`MAX_IMAGES_PER_COMMENT`, je 5 MB, PNG/JPEG/WebP/GIF, keine PDFs). Bilder
+  und Kommentar gehen in einer Transaktion in die Datenbank, die Anhänge
+  tragen die Kommentar-ID. Ein Kommentar darf nur aus einem Bild bestehen.
+  Die Seite `templates/meine_tickets.html` hat Dateiauswahl, Einfügen mit
+  Strg+V und eine Vorschau mit Entfernen. Das Team sieht die Bilder im
+  Ticket-Dialog (dort war nichts zu ändern), die Teams-Karte nennt die Zahl
+  der Anhänge als eigene Zeile. Nicht geprüft: Einfügen aus der echten
+  Zwischenablage (der Klicktest löst das Ereignis künstlich aus) und die
+  Bedienung auf dem Handy.
 
 - **01.12.: Interne Kommentare unter „Meine Tickets"** (Commit `33a543d` auf
   `work-in-progress`, nur lokal, 628 Tests grün, im Browser geprüft). Moritz

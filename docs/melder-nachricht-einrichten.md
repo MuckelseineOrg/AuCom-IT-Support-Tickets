@@ -14,9 +14,13 @@ Produktion nie eingerichtet und ist entfernt.
 
 | Anlass im Code | Auslöser in der App | Titel der Karte |
 |---|---|---|
-| `antwort` | Die IT schreibt einen Kommentar mit Haken „für Melder sichtbar" | Neue Antwort der IT zu Ihrem Ticket #7 |
-| `melder_zuweisung` | Ein Ticket bekommt einen (neuen) Haupt-Bearbeiter | Ihr Ticket #7 wird bearbeitet |
-| `melder_erledigt` | Ein Ticket wechselt auf „Erledigt" | Ihr Ticket #7 ist erledigt |
+| `antwort` | Die IT schreibt einen Kommentar mit Haken „für Melder sichtbar" | IT-Support: Antwort zu Ihrem Ticket #7 |
+| `melder_zuweisung` | Ein Ticket bekommt einen (neuen) Haupt-Bearbeiter | IT-Support: Ihr Ticket #7 wird bearbeitet |
+| `melder_erledigt` | Ein Ticket wechselt auf „Erledigt" | IT-Support: Ihr Ticket #7 ist erledigt |
+
+Absender der Nachricht ist in Teams der Bot „Workflows". So heißt die
+Teams-App von Power Automate, der Name lässt sich je Flow nicht ändern.
+Deshalb nennt jeder Titel den IT-Support.
 
 Jede Karte zeigt Betreff und Status, dazu einen Satz, der den Melder ins
 Ticketsystem schickt, und den Button „Meine Tickets öffnen". Bei der
@@ -69,7 +73,7 @@ Beispiel für „Erledigt":
         "version": "1.4",
         "body": [
           { "type": "TextBlock", "weight": "Bolder", "size": "Medium",
-            "text": "Ihr Ticket #7 ist erledigt" },
+            "text": "IT-Support: Ihr Ticket #7 ist erledigt" },
           { "type": "FactSet", "facts": [
             { "title": "Betreff", "value": "Drucker offline" },
             { "title": "Status", "value": "Erledigt" },

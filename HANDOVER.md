@@ -5,14 +5,21 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-01 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
-deployt 26.11.) · `work-in-progress` hat fünf Commits mehr (`c5e0a52`,
-`c3938f6`, `1fa16a8`, `05c20fd`, `e111597`), alle gepusht ·
-`Ready-to-publish` enthält dieselben fünf (Merge-Commits `36b5fc1` und
-`4f0d993` vom 01.12., 625 Tests grün, gepusht) und liegt damit vor `main` ·
-zuletzt: Moritz (mit Claude)
+**Stand:** 2026-12-01 · `main` = v1.5.2 (PR #21, Merge-Commit `0eabe14`,
+deployt 01.12.) · `work-in-progress` und `Ready-to-publish` enthalten nichts,
+was nicht in `main` ist · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **01.12.: v1.5.2 ist in `main` und deployt.** Release-Commit `67d163b` auf
+  `work-in-progress` (Tag `v1.5.2`, gepusht), Merge nach `Ready-to-publish`
+  (`35c4344`), Pull Request #21 nach `main` als Merge-Commit `0eabe14`.
+  Checks und Deploy-Workflow grün, 625 Tests. Enthalten: Direktnachricht an
+  den Melder (Titel „IT-Support: …"), Entfernen des Mail-Wegs, Offboarding
+  mit festem Austrittsdatum, letztem Arbeitstag und Erinnerung. Ob die App in
+  der Produktion gestartet ist und unten 1.5.2 zeigt, hat noch niemand im
+  Browser geprüft. Im Changelog beginnt der nächste Eintrag wieder unter
+  „Unreleased".
 
 - **01.12.: Rückmeldung von Jonathan** (Nachricht an Moritz, er arbeitete
   noch nach dem gelöschten `AUFTRAG-JONATHAN.md` vom 25.11.). Erledigt:
@@ -441,16 +448,9 @@ hat am 12.11. bestätigt, dass beide stimmen.
    (26.11., siehe „Aktueller Stand"). Offen ist nur der Fall „Nicht lösbar":
    Dort ändert ein Kommentar nichts, die Teams-Karte geht raus, im
    Dashboard sieht es niemand.
-7. **Direktnachricht an den Melder: Der Flow steht seit 01.12., aktiv ist
-   noch nichts.** Bis zum Rest bekommt der Melder nichts, in der Produktion
-   war auch der frühere Mail-Weg nie eingerichtet. Offen, in dieser
-   Reihenfolge:
-   - Moritz sieht sich die Testkarte vom 01.12. mit dem neuen Titel an und
-     gibt die Überschrift frei oder nennt einen anderen Wortlaut.
-   - Von `Ready-to-publish` nach `main` (Pull Request, nur auf Ansage von
-     Moritz). Die Commits vom 27.11. und 01.12. liegen seit 01.12. auf
-     `Ready-to-publish`. Die Version ist noch 1.5.1, der Changelog-Eintrag
-     steht unter „Unreleased".
+7. **Direktnachricht an den Melder: Code und Flow sind in der Produktion
+   (v1.5.2, 01.12.), aktiv ist sie noch nicht.** Bis das App-Setting steht,
+   bekommt der Melder nichts. Offen, in dieser Reihenfolge:
    - `TEAMS_DM_WEBHOOK_URL` im Portal setzen. Die URL steht im Trigger des
      Flows in Power Automate.
    - Schritt 6 der Anleitung
@@ -458,12 +458,10 @@ hat am 12.11. bestätigt, dass beide stimmen.
      in der App durchspielen und dabei mit einem zweiten Konto prüfen, ob der
      Flow-Bot auch andere Konten anschreiben darf.
    - Die Anleitung nennt die beiden Tenant-Fragen noch als ungeprüft und
-     beschreibt den Aufbau von Hand, das ist anzupassen. Die Kopie der
-     Anleitung auf `roadmap` hat außerdem noch die alten Titel.
-8. **Offboarding mit letztem Arbeitstag (01.12.):** liegt auf
-   `Ready-to-publish` (Merge-Commit `4f0d993`) und kommt mit dem nächsten
-   Release nach `main`. Die Erinnerung nutzt den bestehenden Kanal-Flow,
-   einzurichten ist nichts.
+     beschreibt den Aufbau von Hand, das ist anzupassen.
+8. **Offboarding mit letztem Arbeitstag (01.12.):** seit v1.5.2 in der
+   Produktion. Die Erinnerung nutzt den bestehenden Kanal-Flow, einzurichten
+   ist nichts. Nach dem ersten echten Fall prüfen, ob die Karten kommen.
 9. **Zeitzonen (Wunsch Jonathan, 01.12.):** Kollegen aus anderen Zeitzonen
    (etwa Dubai) kommen dazu, Uhrzeiten sollen sich nach dem Betrachter
    richten. Jonathans Vorschlag: Zeitstempel mit Zone speichern, alte ohne

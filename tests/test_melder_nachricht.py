@@ -40,7 +40,7 @@ def test_antwort_geht_als_karte_an_das_konto_des_melders(monkeypatch):
     url, payload = sent[0]
     assert url == "http://example.test/dm"
     assert payload["empfaenger"] == "eva.beispiel@aucom.com"
-    assert _card(payload)["body"][0]["text"] == "Neue Antwort der IT zu Ihrem Ticket #7"
+    assert _card(payload)["body"][0]["text"] == "IT-Support: Antwort zu Ihrem Ticket #7"
 
 
 def test_karte_schickt_den_melder_ins_ticketsystem(monkeypatch):
@@ -70,7 +70,7 @@ def test_zuweisung_nennt_den_bearbeiter(monkeypatch):
     sent = _capture(monkeypatch)
     notify.notify_reporter(TICKET, "melder_zuweisung")
     card = _card(sent[0][1])
-    assert card["body"][0]["text"] == "Ihr Ticket #7 wird bearbeitet"
+    assert card["body"][0]["text"] == "IT-Support: Ihr Ticket #7 wird bearbeitet"
     assert {"title": "Bearbeiter", "value": "Moritz"} in card["body"][1]["facts"]
 
 
@@ -79,7 +79,7 @@ def test_erledigt_nennt_die_loesung(monkeypatch):
     notify.notify_reporter(dict(TICKET, status="Erledigt",
                                 loesung="Treiber neu installiert"), "melder_erledigt")
     card = _card(sent[0][1])
-    assert card["body"][0]["text"] == "Ihr Ticket #7 ist erledigt"
+    assert card["body"][0]["text"] == "IT-Support: Ihr Ticket #7 ist erledigt"
     assert {"title": "Lösung", "value": "Treiber neu installiert"} in card["body"][1]["facts"]
 
 

@@ -192,19 +192,20 @@ def _overdue_teams_payload(ticket, base_url):
 # the card as Flow bot into the chat with the account in `empfaenger`.
 # ---------------------------------------------------------------------------
 
-# Occasion -> (title, text). Nobody reads replies to the Flow bot, so every
+# Occasion -> (title, text). The bot shows up as "Workflows" in Teams, so
+# every title names the sender. Nobody reads replies to the Flow bot, so every
 # text sends the reporter to the ticket system.
 _REPORTER_CARDS = {
     "antwort": (
-        "Neue Antwort der IT zu Ihrem Ticket{nr}",
+        "IT-Support: Antwort zu Ihrem Ticket{nr}",
         "Die IT hat auf Ihr Ticket geantwortet. Bitte im Ticketsystem unter "
         "„Meine Tickets“ ansehen und dort antworten, nicht in diesem Chat."),
     "melder_zuweisung": (
-        "Ihr Ticket{nr} wird bearbeitet",
+        "IT-Support: Ihr Ticket{nr} wird bearbeitet",
         "Stand und Rückfragen stehen im Ticketsystem unter „Meine Tickets“. "
         "Bitte dort antworten, nicht in diesem Chat."),
     "melder_erledigt": (
-        "Ihr Ticket{nr} ist erledigt",
+        "IT-Support: Ihr Ticket{nr} ist erledigt",
         "Besteht das Problem weiter, schreiben Sie bitte im Ticketsystem "
         "unter „Meine Tickets“ einen Kommentar, nicht in diesem Chat. Das "
         "Ticket wird dann wieder geöffnet."),

@@ -6,8 +6,8 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-12-01 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
-deployt 26.11.) · `work-in-progress` hat zwei Commits mehr (`c5e0a52`,
-`c3938f6`), am 01.12. nur lokal, nicht gepusht · `Ready-to-publish` enthält
+deployt 26.11.) · `work-in-progress` hat drei Commits mehr (`c5e0a52`,
+`c3938f6`, `1fa16a8`), am 01.12. nur lokal, nicht gepusht · `Ready-to-publish` enthält
 nichts, was nicht in `main` ist · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
@@ -25,8 +25,16 @@ nichts, was nicht in `main` ist · zuletzt: Moritz (mit Claude)
   ist geklärt, dass der Trigger `empfaenger` durchreicht. Ob der Flow-Bot
   jedes Konto anschreiben darf, ist nur für das eigene Konto geprüft. In der
   Produktion ist noch nichts aktiv: `TEAMS_DM_WEBHOOK_URL` ist nicht gesetzt
-  und der Code liegt nicht auf `main`. Offen ist der Absender, siehe „Als
-  Nächstes" Punkt 7.
+  und der Code liegt nicht auf `main`.
+- **01.12.: Absender der Direktnachricht.** Die Karte kommt in Teams vom Bot
+  „Workflows". So heißt die Teams-App von Power Automate, der Name lässt sich
+  je Flow nicht ändern. Entscheidung Moritz: Der Flow-Bot bleibt, die
+  Überschrift nennt den Absender. Alle drei Titel beginnen jetzt mit
+  „IT-Support:" (Commit `1fa16a8` auf `work-in-progress`, 606 Tests grün).
+  Verworfen sind das Posten als Benutzer (eigenes Konto oder Dienstkonto) und
+  ein eigener Bot über Copilot Studio. Zweiter Test mit einer Karte, die der
+  App-Code selbst baut und sendet (`_reporter_payload`, Anlass
+  `melder_zuweisung`), an Moritz' Konto: Flow-Lauf „Succeeded".
 
 - **27.11.: Melder bekommt eine Teams-Direktnachricht statt einer E-Mail**
   (Commits `c5e0a52` und `c3938f6` auf `work-in-progress`, 606 Tests grün).
@@ -395,13 +403,10 @@ hat am 12.11. bestätigt, dass beide stimmen.
    noch nichts.** Bis zum Rest bekommt der Melder nichts, in der Produktion
    war auch der frühere Mail-Weg nie eingerichtet. Offen, in dieser
    Reihenfolge:
-   - Absender entscheiden (Moritz, 01.12.: „Der Absender muss geändert
-     werden"). Die Karte kommt vom Bot „Workflows", so heißt die Teams-App
-     von Power Automate, der Name lässt sich je Flow nicht ändern. Zur Wahl
-     stehen: Flow-Bot behalten und den Absender in der Karte nennen, als
-     Benutzer über ein eigenes Dienstkonto posten, oder ein eigener Bot über
-     Copilot Studio. Je nach Wahl ändert sich der Flow noch einmal.
-   - Die Commits vom 27.11. nach `main` bringen (über `Ready-to-publish`).
+   - Moritz sieht sich die Testkarte vom 01.12. mit dem neuen Titel an und
+     gibt die Überschrift frei oder nennt einen anderen Wortlaut.
+   - Die Commits vom 27.11. und 01.12. nach `main` bringen (über
+     `Ready-to-publish`).
    - `TEAMS_DM_WEBHOOK_URL` im Portal setzen. Die URL steht im Trigger des
      Flows in Power Automate.
    - Schritt 6 der Anleitung
@@ -409,8 +414,8 @@ hat am 12.11. bestätigt, dass beide stimmen.
      in der App durchspielen und dabei mit einem zweiten Konto prüfen, ob der
      Flow-Bot auch andere Konten anschreiben darf.
    - Die Anleitung nennt die beiden Tenant-Fragen noch als ungeprüft und
-     beschreibt den Aufbau von Hand. Nach der Entscheidung zum Absender
-     anpassen.
+     beschreibt den Aufbau von Hand, das ist anzupassen. Die Kopie der
+     Anleitung auf `roadmap` hat außerdem noch die alten Titel.
 
 ## Hinweise
 

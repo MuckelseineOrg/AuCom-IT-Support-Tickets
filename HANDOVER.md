@@ -6,10 +6,27 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-12-01 · `main` = v1.5.2 (PR #21, Merge-Commit `0eabe14`,
-deployt 01.12.) · `work-in-progress` und `Ready-to-publish` enthalten nichts,
-was nicht in `main` ist · zuletzt: Moritz (mit Claude)
+deployt 01.12.) · `work-in-progress` hat einen Commit mehr (`33a543d`,
+interne Kommentare unter „Meine Tickets"), am 01.12. nur lokal, nicht
+gepusht · `Ready-to-publish` enthält nichts, was nicht in `main` ist ·
+zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **01.12.: Interne Kommentare unter „Meine Tickets"** (Commit `33a543d` auf
+  `work-in-progress`, nur lokal, 628 Tests grün, im Browser geprüft). Moritz
+  sah in der Produktion unter „Meine Tickets" seinen eigenen internen
+  Kommentar, ohne Kennzeichnung. Ursache: `_project_ticket_for_reporter` in
+  `tickets.py` zeigte „externe oder eigene" Kommentare, das war seit v1.4.1 so
+  gewollt. Betroffen war nur, wer intern an einem selbst gemeldeten Ticket
+  kommentiert hat, also Team-Mitglieder. Interne Kommentare anderer gingen
+  nie an den Melder, dafür gab es schon einen Test. Entscheidung Moritz:
+  Interne Kommentare bleiben bei Team und Admins, der Sonderfall wird
+  markiert. Neu: `_reporter_sees` lässt einen internen Kommentar nur noch für
+  seinen Autor durch, solange der im Team oder Admin ist, auch bei den
+  Bildern (`_reporter_visible_att_ids`). Die Seite zeigt ihn gestrichelt mit
+  „Intern · nur für das IT-Team sichtbar". In der Produktion (1.5.2) läuft
+  noch das alte Verhalten.
 
 - **01.12.: v1.5.2 ist in `main` und deployt.** Release-Commit `67d163b` auf
   `work-in-progress` (Tag `v1.5.2`, gepusht), Merge nach `Ready-to-publish`

@@ -159,11 +159,13 @@ def _comment_teams_payload(ticket, text, base_url, bilder=0):
     ]
     if bilder:
         facts.append({"title": "Anhänge", "value": f"{bilder} Bild(er)"})
+    # The button opens the ticket's dialog right away (?ticket=, see dashboard.html).
     return _card_payload(
         f"💬 Neue Melder-Rückmeldung zu #{nr}" if isinstance(nr, int)
         else "💬 Neue Melder-Rückmeldung",
         facts, ticket, ", bitte antworten.",
-        text=_shorten(text), link=_link(base_url, "/dashboard"))
+        text=_shorten(text),
+        link=_link(base_url, f"/dashboard?ticket={ticket.get('id', '')}"))
 
 
 def notify_teams_comment(ticket, text, bilder=0):

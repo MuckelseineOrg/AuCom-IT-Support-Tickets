@@ -2275,9 +2275,22 @@
             }, 0);
         });
 
+        // Link aus einer Teams-Karte (?ticket=<id>): das Ticket nach dem ersten
+        // Laden einmal öffnen. Der Parameter verschwindet aus der Adresse,
+        // damit ein Neuladen den Dialog nicht wieder aufmacht. Ein Ticket,
+        // das nicht mehr offen ist, wird im Archiv gesucht.
+        function openLinkedTicket() {
+            const id = new URLSearchParams(location.search).get('ticket');
+            if (!id) return;
+            history.replaceState(null, '', location.pathname);
+            if (findTicket(id)) openTicketModal(id);
+            else if (PAGE !== 'archiv') location.replace('/archiv?ticket=' + encodeURIComponent(id));
+            else showToast('Das verlinkte Ticket wurde nicht gefunden.', { error: true });
+        }
+
         // Config zuerst laden, damit die Dropdowns beim ersten Render gefüllt sind
         loadConfig().then(() => {
-            loadTickets();
+            loadTickets().then(openLinkedTicket);
             loadSummary();
         });
 

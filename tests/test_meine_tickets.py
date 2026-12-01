@@ -161,6 +161,22 @@ def test_comment_payload_mentions_assignee(monkeypatch):
     assert {e["mentioned"]["name"] for e in entities} == {"Moritz"}
 
 
+def test_melder_karte_verlinkt_direkt_auf_das_ticket():
+    ticket = {"id": "abc123", "nr": 7, "fehler": "B", "nutzer": "lokal"}
+    card = notify._comment_teams_payload(
+        ticket, "neue Info", "http://support.test/")["attachments"][0]["content"]
+    assert card["actions"] == [{"type": "Action.OpenUrl", "title": "Im Dashboard öffnen",
+                                "url": "http://support.test/dashboard?ticket=abc123"}]
+
+
+def test_dashboard_und_archiv_oeffnen_das_verlinkte_ticket(client):
+    # The link lands on the dashboard; an archived ticket is passed on to /archiv.
+    for page in ("/dashboard", "/archiv"):
+        r = client.get(page + "?ticket=abc123")
+        assert r.status_code == 200
+        assert "openLinkedTicket" in r.get_data(as_text=True)
+
+
 # --- Besitz ueber das Konto (UPN), nicht ueber den Anzeigenamen (I1) ---
 
 P = "X-MS-CLIENT-PRINCIPAL-NAME"

@@ -14,6 +14,10 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Teams-Karte im IT-Kanal nennt die Zahl der Anhänge.
 
 ### Geändert
+- **Teams-Karte „Neue Melder-Rückmeldung"**: Der Button „Im Dashboard öffnen"
+  öffnet jetzt direkt den Dialog des Tickets (`/dashboard?ticket=<id>`). Ist
+  das Ticket nicht mehr offen, führt der Link ins Archiv. Die Karten für neue
+  und überfällige Tickets verlinken weiter auf das Dashboard.
 - **Meine Tickets: Interne Kommentare bleiben im Team.** Die Ansicht des
   Melders zeigte neben den für ihn sichtbaren Kommentaren auch die eigenen.
   Hatte ein Team-Mitglied an seinem selbst gemeldeten Ticket intern

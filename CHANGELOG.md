@@ -4,7 +4,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [1.5.2] – 2026-12-01
+
+Teams-Direktnachricht an den Melder statt E-Mail, Offboarding mit letztem
+Arbeitstag und Erinnerung an das IT-Team, Austrittsdatum fest nach dem
+Anlegen.
 
 ### Hinzugefügt
 - **Offboarding: Feld „Letzter Arbeitstag"** beim Anlegen, direkt unter dem

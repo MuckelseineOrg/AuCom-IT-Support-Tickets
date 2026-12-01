@@ -82,7 +82,7 @@ def test_projektion_markiert_eigene_kommentare(client):
 
 
 def test_meine_seite_laedt(client):
-    r = client.get("/meine")
+    r = client.get("/mytickets")
     assert r.status_code == 200
     assert "Meine Tickets" in r.get_data(as_text=True)
 
@@ -174,6 +174,11 @@ def test_melder_karte_hat_ueberschrift_ueber_der_nachricht():
     body = notify._comment_teams_payload(
         ticket, "neue Info", None)["attachments"][0]["content"]["body"]
     assert [b["text"] for b in body if b["type"] == "TextBlock"][-2:] == ["Nachricht", "neue Info"]
+
+
+def test_alte_meine_url_leitet_um(client):
+    r = client.get("/meine")
+    assert r.status_code == 301 and r.headers["Location"].endswith("/mytickets")
 
 
 def test_dashboard_und_archiv_oeffnen_das_verlinkte_ticket(client):
@@ -349,7 +354,7 @@ def test_melder_kommentar_oeffnet_nicht_loesbares_ticket_nicht(client):
 
 
 def test_bestaetigung_verweist_auf_meine_tickets(client):
-    assert b'href="/meine"' in client.get("/mitarbeiter").data
+    assert b'href="/mytickets"' in client.get("/mitarbeiter").data
 
 
 # --- Interne Kommentare bleiben im Team ---
@@ -395,7 +400,7 @@ def test_teammitglied_sieht_eigenen_internen_kommentar_als_intern(client, prod_m
 
 
 def test_meine_seite_markiert_interne_kommentare(client):
-    html = client.get("/meine").get_data(as_text=True)
+    html = client.get("/mytickets").get_data(as_text=True)
     assert "c.extern" in html and "nur für das IT-Team sichtbar" in html
 
 
@@ -489,5 +494,5 @@ def test_teams_karte_nennt_die_angehaengten_bilder(client, monkeypatch):
 
 
 def test_meine_seite_hat_die_bildauswahl(client):
-    html = client.get("/meine").get_data(as_text=True)
+    html = client.get("/mytickets").get_data(as_text=True)
     assert 'id="commentFiles"' in html and "Strg+V" in html

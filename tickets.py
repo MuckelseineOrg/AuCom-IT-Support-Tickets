@@ -1,7 +1,7 @@
 """Tickets: classification, validation, images, the report form, the
 reporter's own view and the ticket API.
 """
-from flask import jsonify, render_template, request
+from flask import jsonify, redirect, render_template, request
 from datetime import datetime
 from werkzeug.utils import secure_filename
 import re
@@ -787,10 +787,16 @@ def _project_ticket_for_reporter(ticket):
     return out
 
 
-@app.route('/meine')
+@app.route('/mytickets')
 @login_required
 def meine_tickets():
     return render_template('meine_tickets.html')
+
+
+@app.route('/meine')
+def meine_tickets_alt():
+    # Old URL (bookmarks, Teams cards already sent).
+    return redirect('/mytickets', code=301)
 
 
 @app.route('/api/meine/tickets')

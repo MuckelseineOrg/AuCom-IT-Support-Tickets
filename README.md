@@ -57,7 +57,7 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   Workflows-Webhook (`TEAMS_DM_WEBHOOK_URL`, optional): bei einer Antwort der
   IT, bei einem neuen Haupt-Bearbeiter und bei „Erledigt". Die Karte schickt
   den Melder mit einem Button auf „Meine Tickets".
-- **Meine Tickets** (`/meine`): Der Melder sieht Stand, Bearbeiter und Verlauf
+- **Meine Tickets** (`/mytickets`): Der Melder sieht Stand, Bearbeiter und Verlauf
   seiner Tickets und kann nachfragen, auf Wunsch mit bis zu drei Screenshots
   je Kommentar. Sein Kommentar erzeugt eine Teams-Karte
   im IT-Kanal und das Kennzeichen „Melder wartet auf Antwort"

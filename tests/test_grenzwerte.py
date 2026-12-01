@@ -28,7 +28,7 @@ def test_textlaengen_folgen_den_konstanten(client, monkeypatch):
     assert 'maxlength="3456"' in dashboard      # Nachricht
     assert 'maxlength="123"' in dashboard       # Betreff
     assert 'maxlength="1234"' in client.get("/wissen").get_data(as_text=True)
-    assert 'maxlength="2345"' in client.get("/meine").get_data(as_text=True)
+    assert 'maxlength="2345"' in client.get("/mytickets").get_data(as_text=True)
     formular = client.get("/mitarbeiter").get_data(as_text=True)
     assert 'maxlength="3456"' in formular and 'maxlength="123"' in formular
     assert 'maxlength="4567"' in client.get("/onboarding/neu").get_data(as_text=True)

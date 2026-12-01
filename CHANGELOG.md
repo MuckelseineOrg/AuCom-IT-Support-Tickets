@@ -6,6 +6,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Geändert
+- **„Meine Tickets" liegt jetzt unter `/mytickets`.** Die alte Adresse `/meine`
+  leitet dauerhaft dorthin um, Lesezeichen und bereits gesendete Teams-Karten
+  funktionieren weiter. Die Schnittstelle `/api/meine/*` bleibt unverändert.
+
 ## [1.5.3] – 2026-12-01
 
 Screenshots und Reaktionen bei Kommentaren, Teams-Karte der Melder-Rückmeldung

@@ -174,5 +174,5 @@ def test_seiten_bieten_die_reaktionen_an(client):
     assert "function reactionsHtml" in js
     for key in tickets_mod.REACTIONS:
         assert key in js
-    for page in ("/dashboard", "/meine"):
+    for page in ("/dashboard", "/mytickets"):
         assert "function reactTo" in client.get(page).get_data(as_text=True)

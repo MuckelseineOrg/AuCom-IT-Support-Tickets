@@ -20,7 +20,7 @@ _TEAM = {"team", "admin"}
 PAGES = {
     "/": _ALLE,
     "/mitarbeiter": _ANGEMELDET,
-    "/meine": _ANGEMELDET,
+    "/mytickets": _ANGEMELDET,
     "/onboarding/neu": {"leitung"} | _TEAM,
     "/dashboard": _TEAM,
     "/archiv": _TEAM,
@@ -83,7 +83,7 @@ def test_jede_seitenroute_steht_in_pages():
     routes = {r.rule for r in core.app.url_map.iter_rules()
               if "GET" in r.methods and not r.rule.startswith(("/api/", "/static"))
               and "<" not in r.rule}
-    assert routes - {"/gast"} == set(PAGES)
+    assert routes - {"/gast", "/meine"} == set(PAGES)
 
 
 @pytest.mark.parametrize("path", PAGES)

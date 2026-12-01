@@ -140,35 +140,29 @@ zugewiesenen Bearbeiter per @Mention in der Karte — ohne Eintrag nur als Text.
 Ob der Ping ankommt, hängt am Power-Automate-Flow (muss die Mention-Entities
 durchreichen).
 
-### E-Mail-Benachrichtigung (optional)
+### Direktnachricht an den Melder (optional)
 
-Die vollständige Anleitung mit Beispiel-Payloads, Schema, Test und Fehlersuche
-steht in [docs/email-benachrichtigung-einrichten.md](docs/email-benachrichtigung-einrichten.md).
+Die vollständige Anleitung mit Beispiel-Payload, Test und Fehlersuche
+steht in [docs/melder-nachricht-einrichten.md](docs/melder-nachricht-einrichten.md).
 Hier die Kurzfassung.
 
-Zusätzlich zur Teams-Karte kann die App bei **Zuweisung** und beim **Erledigen**
-eine E-Mail auslösen. Der Versand läuft über einen **Power-Automate-Flow** (kein
-Graph/SMTP-Credential in der App):
+Der Melder bekommt eine Direktnachricht in Teams, wenn die IT für ihn sichtbar
+kommentiert, wenn sein Ticket einen neuen Haupt-Bearbeiter bekommt und wenn es
+erledigt ist. Dafür braucht es einen zweiten Teams-Workflow:
 
-1. Flow mit HTTP-Trigger anlegen, der ein JSON `{ empfaenger: [...], betreff,
-   anlass, ticket: {...} }` empfängt und eine E-Mail an `empfaenger` sendet.
-2. Die Trigger-URL als App-Setting `EMAIL_WEBHOOK_URL` setzen (Geheimnis).
-3. Optional `SUPPORT_TEAM_EMAIL` setzen — diese Adresse wird bei jeder
-   Benachrichtigung zusätzlich zu den zugewiesenen Bearbeitern adressiert.
+1. Den Workflow für den Kanal kopieren und die Aktion „Karte in einem Chat
+   oder Kanal veröffentlichen" auf „Chat mit Flow-Bot" umstellen, Empfänger
+   ist der Ausdruck `triggerBody()?['empfaenger']`.
+2. Die Trigger-URL als App-Setting `TEAMS_DM_WEBHOOK_URL` setzen (Geheimnis).
 
-Ohne `EMAIL_WEBHOOK_URL` ist die Funktion aus; der Teams-Webhook bleibt davon
-unberührt.
+Ohne `TEAMS_DM_WEBHOOK_URL` ist die Funktion aus, die Karten im Kanal bleiben
+davon unberührt.
 
-Das Feld `anlass` hat sechs Werte. `zuweisung`, `erledigt` und
-`melder_kommentar` (der Melder hat unter „Meine Tickets" geschrieben) gehen an
-die Bearbeiter. `antwort` (die IT hat für den Melder sichtbar kommentiert),
-`melder_zuweisung` (neuer Haupt-Bearbeiter) und `melder_erledigt` (Ticket
-erledigt, mit `ticket.loesung`) gehen an das Konto des Melders, `ticket.link`
-zeigt dann auf „Meine Tickets". Der
-Flow muss also an beliebige Konten im Tenant senden dürfen. Der Kommentartext
-steht nicht im Payload. Tickets ohne gespeichertes Melder-Konto (vom Team
-erfasst oder vor der Umstellung auf Konten gemeldet) lösen keine Mail an den
-Melder aus.
+Die App schickt die fertige Karte und in `empfaenger` das Konto des Melders.
+Der Flow-Bot muss also beliebige Konten im Tenant anschreiben dürfen. Der
+Kommentartext steht nicht in der Karte. Tickets ohne gespeichertes
+Melder-Konto (vom Team erfasst oder vor Version 1.5.0 gemeldet) lösen keine
+Nachricht aus.
 
 ### Entwickler-Push-Benachrichtigung
 

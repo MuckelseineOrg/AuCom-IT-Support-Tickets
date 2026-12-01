@@ -4,11 +4,13 @@ from datetime import datetime, timedelta
 
 import pytest
 
+import auth
 import db
 import dev
 import boarding
 import jobs
 import core
+import notify
 
 
 # --- Phase 1: Persistenz ---
@@ -32,9 +34,14 @@ def test_copy_records_to_archive_idempotent():
 
 # --- Phase 2: Kern (Fall + Auto-Status) ---
 
-def _new_case(client, name="Max Muster", austritt="2026-08-01"):
+def _new_case(client, name="Max Muster", austritt="2026-08-01", letzter=""):
     return client.post("/api/offboarding",
-                       json={"name": name, "austrittsdatum": austritt, "notiz": ""})
+                       json={"name": name, "austrittsdatum": austritt,
+                             "letzter_arbeitstag": letzter, "notiz": ""})
+
+
+def _entry(case_id):
+    return next(o for o in dev.db.get_offboardings() if o["id"] == case_id)
 
 
 def test_create_case_seeds_tasks_from_template(client):
@@ -57,6 +64,19 @@ def test_create_requires_name(client):
 
 def test_create_rejects_bad_date(client):
     assert _new_case(client, austritt="2026-99-99").status_code == 400
+    assert _new_case(client, letzter="24.07.2026").status_code == 400
+
+
+def test_create_requires_austrittsdatum(client):
+    # Fixed after creation, so it cannot be added later.
+    assert _new_case(client, austritt="").status_code == 400
+    assert client.post("/api/offboarding", json={"name": "Max Muster"}).status_code == 400
+
+
+def test_letzter_arbeitstag_ist_beim_anlegen_freiwillig(client):
+    assert _entry(_new_case(client).get_json()["id"])["letzter_arbeitstag"] == ""
+    body = _new_case(client, letzter="2026-07-24").get_json()
+    assert _entry(body["id"])["letzter_arbeitstag"] == "2026-07-24"
 
 
 def test_status_auto_from_progress(client):
@@ -94,21 +114,32 @@ def test_patch_keeps_titel_fixed_edits_details(client):
     assert t0["notiz"] == "Notiz gesetzt"     # Detail uebernommen
 
 
-def test_austrittsdatum_laesst_sich_nachtraeglich_aendern(client):
-    body = _new_case(client, name="Datum Korrektur", austritt="2026-08-01").get_json()
-    r = client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "2026-09-15"})
-    assert r.status_code == 200
-    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
-    assert entry["austrittsdatum"] == "2026-09-15"
-    assert entry["name"] == "Datum Korrektur"
+def test_austrittsdatum_steht_nach_dem_anlegen_fest(client):
+    body = _new_case(client, name="Datum Fest", austritt="2026-08-01").get_json()
+    case = f"/api/offboarding/{body['id']}"
+    assert client.patch(case, json={"austrittsdatum": "2026-09-15"}).status_code == 400
+    assert client.patch(case, json={"austrittsdatum": ""}).status_code == 400
+    assert _entry(body["id"])["austrittsdatum"] == "2026-08-01"
+    # Sending the unchanged date along is no change.
+    assert client.patch(case, json={"austrittsdatum": "2026-08-01"}).status_code == 200
 
 
-def test_ungueltiges_austrittsdatum_aendert_nichts(client):
-    body = _new_case(client, austritt="2026-08-01").get_json()
-    r = client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "15.09.2026"})
+def test_letzter_arbeitstag_laesst_sich_aendern_und_leeren(client):
+    body = _new_case(client, name="Datum Korrektur", letzter="2026-07-24").get_json()
+    case = f"/api/offboarding/{body['id']}"
+    assert client.patch(case, json={"letzter_arbeitstag": "2026-07-17"}).status_code == 200
+    entry = _entry(body["id"])
+    assert entry["letzter_arbeitstag"] == "2026-07-17"
+    assert entry["name"] == "Datum Korrektur" and entry["austrittsdatum"] == "2026-08-01"
+    assert client.patch(case, json={"letzter_arbeitstag": ""}).status_code == 200
+    assert _entry(body["id"])["letzter_arbeitstag"] == ""
+
+
+def test_ungueltiger_letzter_arbeitstag_aendert_nichts(client):
+    body = _new_case(client, letzter="2026-07-24").get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"letzter_arbeitstag": "17.07.2026"})
     assert r.status_code == 400
-    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
-    assert entry["austrittsdatum"] == "2026-08-01"
+    assert _entry(body["id"])["letzter_arbeitstag"] == "2026-07-24"
 
 
 def _audit_details(case_id):
@@ -116,17 +147,21 @@ def _audit_details(case_id):
             if e.get("ticket_id") == case_id and e["aktion"] == "Offboarding geändert"]
 
 
-def test_geaendertes_austrittsdatum_steht_im_protokoll(client):
-    body = _new_case(client, name="Protokoll Datum", austritt="2026-08-01").get_json()
-    client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "2026-09-15"})
-    assert any("Austritt 01.08.2026 → 15.09.2026" in d for d in _audit_details(body["id"]))
-
-
-def test_protokoll_nennt_das_austrittsdatum_nur_bei_aenderung(client):
-    body = _new_case(client, name="Protokoll Gleich", austritt="2026-08-01").get_json()
-    client.patch(f"/api/offboarding/{body['id']}", json={"austrittsdatum": "2026-08-01"})
+def test_geaenderter_letzter_arbeitstag_steht_im_protokoll(client):
+    body = _new_case(client, name="Protokoll Datum").get_json()
+    case = f"/api/offboarding/{body['id']}"
+    client.patch(case, json={"letzter_arbeitstag": "2026-07-24"})
+    client.patch(case, json={"letzter_arbeitstag": "2026-07-17"})
     details = _audit_details(body["id"])
-    assert details and not any("Austritt" in d for d in details)
+    assert any("letzter Arbeitstag – → 24.07.2026" in d for d in details)
+    assert any("letzter Arbeitstag 24.07.2026 → 17.07.2026" in d for d in details)
+
+
+def test_protokoll_nennt_den_letzten_arbeitstag_nur_bei_aenderung(client):
+    body = _new_case(client, name="Protokoll Gleich", letzter="2026-07-24").get_json()
+    client.patch(f"/api/offboarding/{body['id']}", json={"letzter_arbeitstag": "2026-07-24"})
+    details = _audit_details(body["id"])
+    assert details and not any("Arbeitstag" in d for d in details)
 
 
 def test_patch_unknown_case_404(client):
@@ -209,9 +244,14 @@ def prod(prod_mode):
 
 
 def test_personalabteilung_verwaltet_faelle_und_vorlage(client, prod):
-    r = client.post("/api/offboarding", json={"name": "Max Muster"}, headers=HR)
+    r = client.post("/api/offboarding", headers=HR,
+                    json={"name": "Max Muster", "austrittsdatum": "2026-08-01"})
     assert r.status_code == 201, r.get_data(as_text=True)
     case = f"/api/offboarding/{r.get_json()['id']}"
+    assert client.patch(case, json={"letzter_arbeitstag": "2026-07-24"},
+                        headers=HR).status_code == 200
+    assert client.patch(case, json={"letzter_arbeitstag": "2026-07-17"},
+                        headers={P: "team@aucom.com"}).status_code == 200
     assert client.get("/api/offboarding", headers=HR).status_code == 200
     assert client.get("/api/offboarding/archiv", headers=HR).status_code == 200
     assert client.patch(case, json={"notiz": "x"}, headers=HR).status_code == 200
@@ -335,14 +375,17 @@ import pytest
 
 @pytest.mark.parametrize("body", [{"name": 5}, {"name": ["x"]},
                                   {"name": "Max", "austrittsdatum": 5},
-                                  {"name": "Max", "notiz": 5}])
+                                  {"name": "Max", "austrittsdatum": "2026-08-01",
+                                   "letzter_arbeitstag": 5},
+                                  {"name": "Max", "austrittsdatum": "2026-08-01", "notiz": 5}])
 def test_offboarding_anlegen_mit_falschem_typ_ergibt_400(client, body):
     assert client.post("/api/offboarding", json=body).status_code == 400
 
 
-@pytest.mark.parametrize("body", [{"name": 5}, {"austrittsdatum": 5}, {"notiz": 5}])
+@pytest.mark.parametrize("body", [{"name": 5}, {"austrittsdatum": 5},
+                                  {"letzter_arbeitstag": 5}, {"notiz": 5}])
 def test_offboarding_aendern_mit_falschem_typ_ergibt_400(client, body):
-    oid = client.post("/api/offboarding", json={"name": "Typ Test"}).get_json()["id"]
+    oid = _new_case(client, name="Typ Test").get_json()["id"]
     assert client.patch(f"/api/offboarding/{oid}", json=body).status_code == 400
 
 
@@ -384,3 +427,162 @@ def test_aufgabenliste_falscher_laenge_bleibt_abgelehnt(client):
     body = _new_case(client).get_json()
     r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": [None]})
     assert r.status_code == 400
+
+
+# --- Erinnerung vor dem letzten Arbeitstag ---
+
+def _fake_teams(monkeypatch, ok=True):
+    sent = []
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
+    monkeypatch.setattr(notify, "_post_teams",
+                        lambda url, payload: sent.append(payload) or ok)
+    return sent
+
+
+def _in_days(n):
+    return (datetime.now().date() + timedelta(days=n)).isoformat()
+
+
+def _case_due_in(client, days):
+    """New case whose last working day is `days` away -> (id, nr). Create it
+    BEFORE the Teams mock: the card for the new case must not count."""
+    body = _new_case(client, name="Erika Erinnerung", letzter=_in_days(days)).get_json()
+    return body["id"], body["nr"]
+
+
+def _card(payload):
+    return payload["attachments"][0]["content"]
+
+
+def _reminders(sent, nr):
+    """Titles of the reminder cards for one case; the test database is shared."""
+    titles = [_card(p)["body"][0]["text"] for p in sent]
+    return [t for t in titles if t.startswith(f"Offboarding #{nr}:")]
+
+
+def test_erinnerung_eine_woche_vor_dem_letzten_arbeitstag(client, monkeypatch):
+    _, nr = _case_due_in(client, 7)
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag in 7 Tagen"]
+    jobs.notify_offboarding_last_day()          # second run: nothing new
+    assert len(_reminders(sent, nr)) == 1
+
+
+def test_erinnerung_einen_tag_vor_dem_letzten_arbeitstag(client, monkeypatch):
+    _, nr = _case_due_in(client, 1)
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    jobs.notify_offboarding_last_day()
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag morgen"]
+
+
+def test_nach_der_wochen_erinnerung_folgt_die_tages_erinnerung(client, monkeypatch):
+    case_id, nr = _case_due_in(client, 1)
+    with core._data_lock:
+        items = db.get_offboardings()
+        next(o for o in items if o["id"] == case_id)["erinnert"] = {"woche": _in_days(1)}
+        db.save_offboardings(items)
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag morgen"]
+    assert _entry(case_id)["erinnert"] == {"woche": _in_days(1), "tag": _in_days(1)}
+
+
+@pytest.mark.parametrize("days", [8, -1])
+def test_keine_erinnerung_ausserhalb_der_fristen(client, monkeypatch, days):
+    _, nr = _case_due_in(client, days)
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    assert _reminders(sent, nr) == []
+
+
+def test_verpasste_erinnerung_wird_nachgeholt(client, monkeypatch):
+    """The job runs on the first request of a day. A day without a request
+    (weekend) must not swallow the reminder."""
+    _, nr = _case_due_in(client, 5)
+    _, nr_heute = _case_due_in(client, 0)
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag in 5 Tagen"]
+    assert _reminders(sent, nr_heute) == [f"Offboarding #{nr_heute}: letzter Arbeitstag heute"]
+
+
+def test_fall_ohne_letzten_arbeitstag_bekommt_keine_erinnerung(client, monkeypatch):
+    nr = _new_case(client).get_json()["nr"]
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    assert _reminders(sent, nr) == []
+
+
+def test_erledigter_fall_bekommt_keine_erinnerung(client, monkeypatch):
+    case_id, nr = _case_due_in(client, 7)
+    _resolve_offboarding_days_ago(case_id, 0)
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    assert _reminders(sent, nr) == []
+
+
+def test_geaenderter_letzter_arbeitstag_erinnert_neu(client, monkeypatch):
+    case_id, nr = _case_due_in(client, 7)
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    client.patch(f"/api/offboarding/{case_id}", json={"letzter_arbeitstag": _in_days(6)})
+    jobs.notify_offboarding_last_day()
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag in 7 Tagen",
+                                    f"Offboarding #{nr}: letzter Arbeitstag in 6 Tagen"]
+
+
+def test_fehlgeschlagene_offboarding_erinnerung_wird_wiederholt(client, monkeypatch):
+    case_id, nr = _case_due_in(client, 7)
+    _fake_teams(monkeypatch, ok=False)
+    jobs.notify_offboarding_last_day()
+    assert "erinnert" not in _entry(case_id)
+    sent = _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    assert len(_reminders(sent, nr)) == 1
+
+
+def test_erinnerung_erwaehnt_team_und_admins(client, monkeypatch):
+    _, nr = _case_due_in(client, 7)
+    sent = _fake_teams(monkeypatch)
+    monkeypatch.setattr(auth, "ASSIGNEES", ["Alex Beispiel", "Moritz Fleuter"])
+    monkeypatch.setattr(auth, "ASSIGNEE_UPN_BY_NAME",
+                        {"alex beispiel": "alex.beispiel@aucom.com",
+                         "moritz fleuter": "moritz.fleuter@aucom.com"})
+    jobs.notify_offboarding_last_day("http://support.test/")
+    card = next(_card(p) for p in sent
+                if _card(p)["body"][0]["text"].startswith(f"Offboarding #{nr}:"))
+    assert {e["mentioned"]["id"] for e in card["msteams"]["entities"]} == {
+        "alex.beispiel@aucom.com", "moritz.fleuter@aucom.com"}
+    facts = next(b for b in card["body"] if b["type"] == "FactSet")["facts"]
+    assert {"title": "Person", "value": "Erika Erinnerung"} in facts
+    assert {"title": "Letzter Arbeitstag",
+            "value": (datetime.now().date() + timedelta(days=7)).strftime("%d.%m.%Y")} in facts
+    assert {"title": "Austritt", "value": "01.08.2026"} in facts
+    assert card["actions"][0]["url"] == "http://support.test/offboarding"
+
+
+def test_ohne_webhook_keine_offboarding_erinnerung(client, monkeypatch):
+    case_id, _ = _case_due_in(client, 7)
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "")
+    assert jobs.notify_offboarding_last_day() == []
+    assert "erinnert" not in _entry(case_id)
+
+
+def test_erinnerung_steht_im_protokoll(client, monkeypatch):
+    _, nr = _case_due_in(client, 7)
+    _fake_teams(monkeypatch)
+    jobs.notify_offboarding_last_day()
+    newest = client.get("/api/audit",
+                        query_string={"aktion": "Offboarding-Erinnerung"}).get_json()[0]
+    assert f"#{nr}" in newest["details"] and newest["benutzer"] == "System"
+
+
+def test_tagesjob_schickt_die_offboarding_erinnerung(monkeypatch):
+    calls = []
+    monkeypatch.setattr(jobs, "notify_offboarding_last_day",
+                        lambda base_url: calls.append(base_url))
+    monkeypatch.setattr(jobs, "run_backup", lambda day: None)
+    jobs._after_sweep("http://support.test/")
+    assert calls == ["http://support.test/"]

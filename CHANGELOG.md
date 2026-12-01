@@ -4,6 +4,42 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [1.5.2] – 2026-12-01
+
+Teams-Direktnachricht an den Melder statt E-Mail, Offboarding mit letztem
+Arbeitstag und Erinnerung an das IT-Team, Austrittsdatum fest nach dem
+Anlegen.
+
+### Hinzugefügt
+- **Offboarding: Feld „Letzter Arbeitstag"** beim Anlegen, direkt unter dem
+  Austrittsdatum. Es ist freiwillig und bleibt im Fall-Dialog änderbar
+  (Personalabteilung, Team, Admins). Das Protokoll nennt bei einer Änderung
+  altes und neues Datum.
+- **Erinnerung vor dem letzten Arbeitstag**: Der tägliche Job schickt eine
+  Woche und einen Tag vorher eine Karte in den IT-Kanal und erwähnt das ganze
+  IT-Team (Team und Admins). Erledigte Fälle bekommen keine Erinnerung. Ändert
+  sich das Datum, wird neu erinnert. Der Job läuft mit dem ersten Aufruf des
+  Tages. An einem Tag ohne Aufruf, etwa am Wochenende, kommt die Erinnerung
+  beim nächsten Aufruf.
+
+### Geändert
+- **Offboarding: Das Austrittsdatum ist Pflicht und steht nach dem Anlegen
+  fest.** Der Fall-Dialog zeigt es nur noch an, die API lehnt eine Änderung
+  ab. Ältere Fälle ohne Austrittsdatum bleiben ohne.
+- Der Melder bekommt statt einer E-Mail eine **Direktnachricht in Teams**:
+  bei einer Antwort der IT, bei einem neuen Haupt-Bearbeiter und bei
+  „Erledigt" (mit Lösung). Die App schickt eine fertige Karte mit dem Hinweis,
+  im Ticketsystem zu antworten, und dem Button „Meine Tickets öffnen". Dafür
+  braucht es einen zweiten Teams-Workflow und das App-Setting
+  `TEAMS_DM_WEBHOOK_URL`, siehe
+  [docs/melder-nachricht-einrichten.md](docs/melder-nachricht-einrichten.md).
+
+### Entfernt
+- E-Mail-Versand über `EMAIL_WEBHOOK_URL` samt Team-Verteiler
+  `SUPPORT_TEAM_EMAIL`. Er war in der Produktion nie eingerichtet. Damit
+  entfallen die Mails an Bearbeiter bei Zuweisung, Erledigt, Melder-Kommentar
+  und On-/Offboarding-Zuweisung. Die Karten im IT-Kanal bleiben.
+
 ## [1.5.1] – 2026-11-26
 
 Erledigte Aufgaben als eigene Ansicht, PDF-Anhänge beim Melden, bewertbare

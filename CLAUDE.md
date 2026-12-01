@@ -37,7 +37,7 @@ es nur auf App Service (`REQUIRE_LOGIN` dort automatisch aktiv).
 | [auth.py](auth.py) | Identität, Rollen, Zugriffs-Decorators, Audit-Protokoll |
 | [notify.py](notify.py) | Teams-Karten und E-Mails über Webhooks |
 | [tickets.py](tickets.py) | Ticket-Logik und -API, Bilder, Meldeformular, „Meine Tickets" |
-| [jobs.py](jobs.py) | Tagesjob: Sweep ins Langzeitarchiv, Aufräumen, Deadline-Erinnerung |
+| [jobs.py](jobs.py) | Tagesjob: Sweep ins Langzeitarchiv, Aufräumen, Deadline- und Offboarding-Erinnerung |
 | [boarding.py](boarding.py) | Onboarding und Offboarding |
 | [wissen.py](wissen.py) | Langzeitarchiv, Wissensdatenbank und erledigte Aufgaben |
 | [db.py](db.py) | Persistenz (SQLAlchemy Core): Tickets, Audit, kv-Store |
@@ -51,9 +51,9 @@ es nur auf App Service (`REQUIRE_LOGIN` dort automatisch aktiv).
 Die Module bauen in dieser Reihenfolge aufeinander auf: `core`, `auth`,
 `notify`, `tickets`, `jobs`, `boarding`, `wissen`. Ein Modul importiert nur
 frühere. Einstellungen und Funktionen, die Tests ersetzen (`REQUIRE_LOGIN`,
-Rollenlisten, `ASSIGNEES`, Webhook-URLs, `notify_email`, `run_sweep`), werden
+Rollenlisten, `ASSIGNEES`, Webhook-URLs, `notify_reporter`, `run_sweep`), werden
 aus anderen Modulen als `modul.NAME` angesprochen und im Test am besitzenden
-Modul gepatcht, zum Beispiel `monkeypatch.setattr(notify, "notify_email", ...)`.
+Modul gepatcht, zum Beispiel `monkeypatch.setattr(notify, "notify_reporter", ...)`.
 
 Rollenmodell: `ADMIN_USERS` (Verwaltung: Backup) und
 `TEAM_USERS` (Dashboard/Archiv/Protokoll) als UPN-Listen in App-Settings;

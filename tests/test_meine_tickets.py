@@ -1,4 +1,6 @@
 """Tests fuer die Melder-Selfservice-Ansicht (/api/meine/*)."""
+import io
+
 import tickets as tickets_mod
 import notify
 import auth
@@ -372,3 +374,97 @@ def test_teammitglied_sieht_eigenen_internen_kommentar_als_intern(client, prod_m
 def test_meine_seite_markiert_interne_kommentare(client):
     html = client.get("/meine").get_data(as_text=True)
     assert "c.extern" in html and "nur für das IT-Team sichtbar" in html
+
+
+# --- Screenshots am Melder-Kommentar ---
+
+def _comment_with_images(client, ticket_id, text="Sieht so aus", n=1,
+                         name="shot.png", data=PNG):
+    return client.post(f"/api/meine/tickets/{ticket_id}/kommentar", data={
+        "text": text, "bilder": [(io.BytesIO(data), name) for _ in range(n)],
+    }, content_type="multipart/form-data")
+
+
+def _comments(ticket_id):
+    return next(t for t in db.get_tickets() if t["id"] == ticket_id)["kommentare"]
+
+
+def test_melder_kommentar_mit_screenshots(client):
+    t = _own(client)
+    assert _comment_with_images(client, t["id"], n=2).status_code == 201
+    c = _comments(t["id"])[-1]
+    assert c["text"] == "Sieht so aus" and c["extern"] is True and c["melder"] is True
+    assert len(c["bilder"]) == 2
+    meta = {a["id"]: a for a in db.get_attachments_meta(t["id"])}
+    assert all(meta[b]["kommentar_id"] == c["id"] for b in c["bilder"])
+    # Reporter and team both see and open them.
+    assert _mine(client)[t["id"]]["kommentare"][-1]["bilder"] == c["bilder"]
+    assert client.get(f"/api/meine/bilder/{c['bilder'][0]}").status_code == 200
+    assert client.get(f"/api/bilder/{c['bilder'][0]}").status_code == 200
+
+
+def test_melder_kommentar_nur_mit_screenshot(client):
+    t = _own(client)
+    assert _comment_with_images(client, t["id"], text="").status_code == 201
+    c = _comments(t["id"])[-1]
+    assert c["text"] == "" and len(c["bilder"]) == 1
+
+
+def test_leerer_melder_kommentar_ohne_bild_bleibt_abgelehnt(client):
+    t = _own(client)
+    r = client.post(f"/api/meine/tickets/{t['id']}/kommentar", data={"text": "  "},
+                    content_type="multipart/form-data")
+    assert r.status_code == 400
+    assert _comments(t["id"]) == []
+
+
+def test_melder_kommentar_lehnt_zu_viele_und_falsche_dateien_ab(client):
+    t = _own(client)
+    zu_viele = tickets_mod.MAX_IMAGES_PER_COMMENT + 1
+    assert _comment_with_images(client, t["id"], n=zu_viele).status_code == 400
+    assert _comment_with_images(client, t["id"], data=b"kein Bild").status_code == 400
+    # PDFs belong to the report form only.
+    assert _comment_with_images(client, t["id"], name="doc.pdf",
+                                data=b"%PDF-1.7 Inhalt").status_code == 400
+    assert _comments(t["id"]) == []
+    assert db.get_attachments_meta(t["id"]) == []
+
+
+def test_fremdes_ticket_nimmt_keinen_screenshot_an(client):
+    other = _foreign()
+    assert _comment_with_images(client, other["id"]).status_code == 404
+    assert db.get_attachments_meta(other["id"]) == []
+
+
+def test_team_speichern_laesst_screenshot_des_melders_stehen(client):
+    t = _own(client)
+    _comment_with_images(client, t["id"])
+    before = _comments(t["id"])
+    r = client.patch(f"/api/tickets/{t['id']}", json={"kommentare": before + [
+        {"id": "antwort-1", "text": "Danke, sehe es", "extern": True}]})
+    assert r.status_code == 200
+    after = _comments(t["id"])
+    assert len(after) == 2 and after[0]["bilder"] == before[0]["bilder"]
+
+
+def test_teams_karte_nennt_die_angehaengten_bilder(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify, "notify_teams_comment",
+                        lambda ticket, text, bilder=0: calls.append((text, bilder)))
+    t = _own(client)
+    _comment_with_images(client, t["id"], n=2)
+    client.post(f"/api/meine/tickets/{t['id']}/kommentar", json={"text": "ohne Bild"})
+    assert calls == [("Sieht so aus", 2), ("ohne Bild", 0)]
+
+    def facts(bilder):
+        body = notify._comment_teams_payload(
+            {"nr": 7, "fehler": "B", "nutzer": "lokal"}, "", None,
+            bilder=bilder)["attachments"][0]["content"]["body"]
+        return next(b for b in body if b["type"] == "FactSet")["facts"]
+    assert {"title": "Anhänge", "value": "2 Bild(er)"} in facts(2)
+    assert "Anhänge" not in [f["title"] for f in facts(0)]
+
+
+def test_meine_seite_hat_die_bildauswahl(client):
+    html = client.get("/meine").get_data(as_text=True)
+    assert 'id="commentFiles"' in html and "Strg+V" in html

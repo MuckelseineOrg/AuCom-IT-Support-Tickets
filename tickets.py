@@ -741,13 +741,28 @@ def api_meine_tickets():
 @app.route('/api/meine/tickets/<ticket_id>/kommentar', methods=['POST'])
 @login_required
 def api_meine_add_comment(ticket_id):
-    """Reporter appends one external comment to their own ticket (text only).
+    """Reporter appends one external comment to their own ticket: text and/or
+    up to MAX_IMAGES_PER_COMMENT screenshots. Accepts JSON (text only) or
+    multipart/form-data with the files in 'bilder'.
     A comment on a resolved ticket ('Erledigt') reopens it: otherwise it is
     gone from the dashboard and nobody sees that the reporter is waiting.
     The solution text stays as a draft for the team."""
-    data = request.get_json(silent=True) or {}
+    images = []
+    if request.content_type and request.content_type.startswith('multipart/'):
+        data = request.form
+        files = [f for f in request.files.getlist('bilder') if f and f.filename]
+        if len(files) > MAX_IMAGES_PER_COMMENT:
+            return jsonify({"error": "Zu viele Bilder je Kommentar "
+                                     f"(max. {MAX_IMAGES_PER_COMMENT})."}), 400
+        for f in files:
+            img, img_err = _read_image_upload(f)
+            if img_err:
+                return jsonify({"error": img_err}), 400
+            images.append(img)
+    else:
+        data = request.get_json(silent=True) or {}
     text = (data.get('text') or '').strip()
-    if not text:
+    if not text and not images:
         return jsonify({"error": "Kommentar darf nicht leer sein."}), 400
     if len(text) > MAX_COMMENT_LEN:
         return jsonify({"error": f"Kommentar zu lang (max. {MAX_COMMENT_LEN})."}), 400
@@ -759,19 +774,24 @@ def api_meine_add_comment(ticket_id):
         normalize_ticket(ticket)
         if len(ticket['kommentare']) >= MAX_COMMENTS:
             return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
+        comment_id = uuid.uuid4().hex
+        now = datetime.now().isoformat()
+        attachments = [dict(img, id=uuid.uuid4().hex, ticket_id=ticket['id'],
+                            kommentar_id=comment_id, zeit=now) for img in images]
         ticket['kommentare'].append({
-            "id": uuid.uuid4().hex, "text": text, "bilder": [],
-            "zeit": datetime.now().isoformat(),
+            "id": comment_id, "text": text,
+            "bilder": [att["id"] for att in attachments], "zeit": now,
             "autor": current_user() or "unbekannt", "extern": True,
             "melder": True})
         reopened = ticket['status'] == "Erledigt"
         if reopened:
             ticket['status'] = DEFAULT_STATUS
             ticket['geloest_am'] = None
-        db.save_tickets(tickets)
+        db.save_tickets(tickets, insert_attachments=attachments)
     audit("Melder-Kommentar",
-          ticket_summary(ticket) + (": wieder geöffnet" if reopened else ""), ticket['id'])
-    notify.notify_teams_comment(ticket, text)
+          ticket_summary(ticket) + (f" ({len(attachments)} Bild(er))" if attachments else "")
+          + (": wieder geöffnet" if reopened else ""), ticket['id'])
+    notify.notify_teams_comment(ticket, text, len(attachments))
     return jsonify({"ok": True}), 201
 
 

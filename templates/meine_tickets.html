@@ -49,6 +49,13 @@
                 border-radius:4px; font-family:inherit; font-size:14px; margin-top:6px; box-sizing:border-box; }
         .send { margin-top:8px; background:var(--aucom-orange); color:#fff; border:none;
                 border-radius:4px; padding:8px 14px; cursor:pointer; font-family:inherit; }
+        .attach { margin:8px 0 0 6px; background:var(--white); color:var(--aucom-grey);
+                  border:1px solid #cfcac3; border-radius:4px; padding:7px 14px; cursor:pointer;
+                  font-family:inherit; }
+        .att-thumb { position:relative; display:inline-block; }
+        .att-thumb button { position:absolute; top:-6px; right:-6px; width:20px; height:20px;
+                            border-radius:50%; border:none; background:var(--aucom-grey); color:#fff;
+                            cursor:pointer; font-size:13px; line-height:20px; padding:0; }
 {% endblock %}
 {% block body %}
     <div class="container">
@@ -81,8 +88,41 @@
                 box.appendChild(row);
             }
         }
+        let pending=[];  // Screenshots zum neuen Kommentar, bis zum Senden
+        function addFiles(list){
+            for(const f of list){
+                if(!f.type.startsWith('image/')) continue;
+                if(pending.length>={{ limits.bilder_kommentar }}){ alert('Maximal {{ limits.bilder_kommentar }} Bilder je Kommentar.'); break; }
+                if(f.size>{{ limits.bild_mb }}*1024*1024){ alert('Bild zu groß (max. {{ limits.bild_mb }} MB).'); continue; }
+                pending.push(f);
+            }
+            renderPending();
+        }
+        function renderPending(){
+            const box=document.getElementById('pendingThumbs'); if(!box) return;
+            box.textContent='';
+            pending.forEach((f,i)=>{
+                const wrap=document.createElement('span'); wrap.className='att-thumb';
+                const img=document.createElement('img');
+                img.src=URL.createObjectURL(f); img.onload=()=>URL.revokeObjectURL(img.src);
+                const del=document.createElement('button'); del.type='button';
+                del.textContent='×'; del.title='Bild entfernen';
+                del.onclick=()=>{ pending.splice(i,1); renderPending(); };
+                wrap.append(img,del); box.appendChild(wrap);
+            });
+        }
+        // Screenshot aus der Zwischenablage (Strg+V), nur bei offenem Ticket.
+        document.addEventListener('paste', ev=>{
+            if(!document.getElementById('overlay').open) return;
+            for(const item of ((ev.clipboardData||{}).items||[])){
+                if(item.type&&item.type.startsWith('image/')){
+                    ev.preventDefault(); addFiles([item.getAsFile()]); return;
+                }
+            }
+        });
         function openDetail(id){
             const t=TICKETS.find(x=>x.id===id); if(!t) return;
+            pending=[];
             const bearb=[t.bearbeiter,...(t.mitbearbeiter||[])].filter(Boolean).join(', ')||'noch offen';
             const bubbles=(t.kommentare||[]).map(c=>{
                 const who = c.mine ? 'Sie' : (escapeHtml(c.autor||'') || 'IT-Support');
@@ -110,7 +150,13 @@
                 <textarea class="cbox" id="newComment" maxlength="{{ limits.kommentar }}"
                           placeholder="Rückmeldung an die IT… (Enter sendet, Shift+Enter = neue Zeile)"
                           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendComment('${escapeHtml(t.id)}');}"></textarea>
-                <button class="send" onclick="sendComment('${escapeHtml(t.id)}')">Senden</button>`;
+                <div id="pendingThumbs" class="att-thumbs"></div>
+                <input type="file" id="commentFiles" multiple style="display:none;"
+                       accept="image/png,image/jpeg,image/webp,image/gif"
+                       onchange="addFiles(this.files); this.value='';">
+                <button class="send" onclick="sendComment('${escapeHtml(t.id)}')">Senden</button>
+                <button type="button" class="attach"
+                        onclick="document.getElementById('commentFiles').click()">📎 Screenshot anhängen (oder Strg+V)</button>`;
             openDialog('overlay');
         }
         function closeDetail(){ closeDialog('overlay'); }
@@ -118,12 +164,14 @@
         let sending=false;  // gehaltene Enter-Taste sendet sonst mehrfach
         async function sendComment(id){
             const el=document.getElementById('newComment');
-            const text=(el.value||'').trim(); if(!text||sending) return;
+            const text=(el.value||'').trim(); if((!text&&!pending.length)||sending) return;
             sending=true;
             try{
+                const fd=new FormData();
+                fd.append('text', text);
+                pending.forEach(f=>fd.append('bilder', f, f.name||'screenshot.png'));
                 const r=await apiFetch('/api/meine/tickets/'+encodeURIComponent(id)+'/kommentar',
-                    {method:'POST', headers:{'Content-Type':'application/json'},
-                     body:JSON.stringify({text})});
+                    {method:'POST', body:fd});
                 if(r.ok){ await load(); openDetail(id); }
                 else {
                     const d=await r.json().catch(()=>({}));

@@ -149,13 +149,16 @@ def notify_teams(ticket):
         _send(TEAMS_WEBHOOK_URL, _teams_payload(ticket, _base_url()))
 
 
-def _comment_teams_payload(ticket, text, base_url):
-    """Card: a reporter added an external comment to their ticket."""
+def _comment_teams_payload(ticket, text, base_url, bilder=0):
+    """Card: a reporter added an external comment (with `bilder` screenshots)
+    to their ticket."""
     nr = ticket.get('nr')
     facts = [
         {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
         {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
     ]
+    if bilder:
+        facts.append({"title": "Anhänge", "value": f"{bilder} Bild(er)"})
     return _card_payload(
         f"💬 Neue Melder-Rückmeldung zu #{nr}" if isinstance(nr, int)
         else "💬 Neue Melder-Rückmeldung",
@@ -163,10 +166,11 @@ def _comment_teams_payload(ticket, text, base_url):
         text=_shorten(text), link=_link(base_url, "/dashboard"))
 
 
-def notify_teams_comment(ticket, text):
+def notify_teams_comment(ticket, text, bilder=0):
     """Sends the reporter-comment card in a background thread. No-op without URL."""
     if TEAMS_WEBHOOK_URL:
-        _send(TEAMS_WEBHOOK_URL, _comment_teams_payload(ticket, text, _base_url()))
+        _send(TEAMS_WEBHOOK_URL,
+              _comment_teams_payload(ticket, text, _base_url(), bilder))
 
 
 def _overdue_teams_payload(ticket, base_url):

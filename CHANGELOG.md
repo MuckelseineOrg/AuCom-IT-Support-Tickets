@@ -6,7 +6,22 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **Offboarding: Feld „Letzter Arbeitstag"** beim Anlegen, direkt unter dem
+  Austrittsdatum. Es ist freiwillig und bleibt im Fall-Dialog änderbar
+  (Personalabteilung, Team, Admins). Das Protokoll nennt bei einer Änderung
+  altes und neues Datum.
+- **Erinnerung vor dem letzten Arbeitstag**: Der tägliche Job schickt eine
+  Woche und einen Tag vorher eine Karte in den IT-Kanal und erwähnt das ganze
+  IT-Team (Team und Admins). Erledigte Fälle bekommen keine Erinnerung. Ändert
+  sich das Datum, wird neu erinnert. Der Job läuft mit dem ersten Aufruf des
+  Tages. An einem Tag ohne Aufruf, etwa am Wochenende, kommt die Erinnerung
+  beim nächsten Aufruf.
+
 ### Geändert
+- **Offboarding: Das Austrittsdatum ist Pflicht und steht nach dem Anlegen
+  fest.** Der Fall-Dialog zeigt es nur noch an, die API lehnt eine Änderung
+  ab. Ältere Fälle ohne Austrittsdatum bleiben ohne.
 - Der Melder bekommt statt einer E-Mail eine **Direktnachricht in Teams**:
   bei einer Antwort der IT, bei einem neuen Haupt-Bearbeiter und bei
   „Erledigt" (mit Lösung). Die App schickt eine fertige Karte mit dem Hinweis,

@@ -187,6 +187,31 @@ def _overdue_teams_payload(ticket, base_url):
         facts, ticket, ", bitte kümmern.", link=_link(base_url, "/dashboard"))
 
 
+def _de_date(iso):
+    """'2026-08-01' -> '01.08.2026'; no date -> '–'."""
+    return ".".join(reversed(iso.split("-"))) if iso else "–"
+
+
+def _offboarding_reminder_payload(entry, days, base_url):
+    """Card: the last working day of an open offboarding case is `days` days
+    away. Tags the whole IT team, like the card for a new case."""
+    when = {0: "heute", 1: "morgen"}.get(days, f"in {days} Tagen")
+    tasks = entry.get('tasks') or []
+    facts = [
+        {"title": "Person", "value": str(entry.get('name') or '')},
+        {"title": "Letzter Arbeitstag", "value": _de_date(entry['letzter_arbeitstag'])},
+        {"title": "Austritt", "value": _de_date(entry.get('austrittsdatum') or '')},
+        {"title": "Aufgaben",
+         "value": f"{sum(1 for t in tasks if t.get('erledigt'))}/{len(tasks)} erledigt"},
+    ]
+    if entry.get('bearbeiter'):
+        facts.append({"title": "Bearbeiter", "value": str(entry['bearbeiter'])})
+    return _card_payload(
+        f"Offboarding #{entry['nr']}: letzter Arbeitstag {when}", facts,
+        {'mitbearbeiter': list(auth.ASSIGNEES)}, ": bitte die offenen Aufgaben prüfen.",
+        link=_link(base_url, "/offboarding"), link_title="Öffnen")
+
+
 # ---------------------------------------------------------------------------
 # Direct message to the reporter (fire-and-forget). The second workflow posts
 # the card as Flow bot into the chat with the account in `empfaenger`.

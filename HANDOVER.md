@@ -9,9 +9,40 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 deployt 26.11.) · `work-in-progress` hat drei Commits mehr (`c5e0a52`,
 `c3938f6`, `1fa16a8`), seit 01.12. gepusht · `Ready-to-publish` enthält
 dieselben drei Commits (Merge-Commit `36b5fc1` vom 01.12., 606 Tests grün,
-gepusht) und liegt damit vor `main` · zuletzt: Moritz (mit Claude)
+gepusht) und liegt damit vor `main` · auf `work-in-progress` liegen darüber
+zwei weitere Commits zum Offboarding (`05c20fd`, `e111597`), am 01.12. nur
+lokal, nicht gepusht · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **01.12.: Offboarding mit letztem Arbeitstag und Erinnerung** (Commits
+  `05c20fd` und `e111597` auf `work-in-progress`, nur lokal, 625 Tests grün,
+  Klicktest im Browser mit 11 Prüfungen grün). Wunsch und Entscheidungen von
+  Moritz:
+  - Das Austrittsdatum ist beim Anlegen Pflicht und steht danach fest. Der
+    Fall-Dialog zeigt es nur an, `api_offboarding_update` lehnt eine Änderung
+    mit 400 ab. Ältere Fälle ohne Austrittsdatum bleiben ohne.
+  - Neues Feld `letzter_arbeitstag`, in der Maske direkt unter dem
+    Austrittsdatum. Freiwillig, im Fall-Dialog änderbar für alle, die den
+    Fall öffnen dürfen (Personalabteilung, Team, Admins). Das Protokoll nennt
+    altes und neues Datum.
+  - Erinnerung: `notify_offboarding_last_day` in `jobs.py` läuft im Tagesjob
+    (`_after_sweep`) und schickt eine Karte in den IT-Kanal
+    (`TEAMS_WEBHOOK_URL`), erwähnt wird das ganze IT-Team wie bei „Neues
+    Offboarding". Schlüssel `woche` ab sieben Tagen vorher, `tag` ab einem
+    Tag vorher, je Datum einmal. Gemerkt wird das im Fall unter `erinnert`
+    als `{Schlüssel: Datum}`, erst nach erfolgreichem Versand. Ein geändertes
+    Datum erinnert neu, erledigte Fälle bekommen nichts.
+  - Der Tagesjob läuft mit dem ersten Aufruf des Tages. Fällt der Stichtag
+    auf einen Tag ohne Aufruf (Wochenende), kommt die Erinnerung beim
+    nächsten Aufruf, die Karte nennt dann die tatsächliche Zahl der Tage oder
+    „heute". Liegt der letzte Arbeitstag an einem Montag, kommt „ein Tag
+    vorher" deshalb erst am Montag selbst.
+  - Ein Fall, der weniger als sieben Tage vor dem letzten Arbeitstag angelegt
+    wird, bekommt die Wochen-Erinnerung beim nächsten Tagesjob.
+  - Der Klicktest meldet zwei Konsolenzeilen, beide ohne Bezug zur Änderung:
+    den absichtlichen 400 beim Absenden ohne Austrittsdatum und einen 404 für
+    `/favicon.ico`, das es in der App nicht gibt.
 
 - **01.12.: Der zweite Teams-Workflow für die Direktnachricht steht.** Er
   heißt „IT-Support-Tickets Direktnachricht", liegt in der Standardumgebung
@@ -419,6 +450,10 @@ hat am 12.11. bestätigt, dass beide stimmen.
    - Die Anleitung nennt die beiden Tenant-Fragen noch als ungeprüft und
      beschreibt den Aufbau von Hand, das ist anzupassen. Die Kopie der
      Anleitung auf `roadmap` hat außerdem noch die alten Titel.
+8. **Offboarding mit letztem Arbeitstag (01.12.):** Die Commits `05c20fd` und
+   `e111597` liegen nur lokal auf `work-in-progress`. Push und Merge nach
+   `Ready-to-publish` brauchen die Freigabe von Moritz. Die Erinnerung nutzt
+   den bestehenden Kanal-Flow, einzurichten ist nichts.
 
 ## Hinweise
 

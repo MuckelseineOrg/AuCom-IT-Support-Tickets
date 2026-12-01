@@ -1046,6 +1046,9 @@ def update_ticket(ticket_id):
                     ticket['geloest_am'] = datetime.now().isoformat()
             else:
                 ticket['geloest_am'] = None
+                # Reopened "Nicht lösbar": back in the dashboard under today.
+                if old_status == "Nicht lösbar":
+                    ticket['datum'] = datetime.now().isoformat()
 
         # Detail fields (v0.1.4): reconcile full value, timestamps server-side
         if 'ruecksprache' in data:

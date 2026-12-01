@@ -169,6 +169,13 @@ def test_melder_karte_verlinkt_direkt_auf_das_ticket():
                                 "url": "http://support.test/dashboard?ticket=abc123"}]
 
 
+def test_melder_karte_hat_ueberschrift_ueber_der_nachricht():
+    ticket = {"nr": 7, "fehler": "B", "nutzer": "lokal"}
+    body = notify._comment_teams_payload(
+        ticket, "neue Info", None)["attachments"][0]["content"]["body"]
+    assert [b["text"] for b in body if b["type"] == "TextBlock"][-2:] == ["Nachricht", "neue Info"]
+
+
 def test_dashboard_und_archiv_oeffnen_das_verlinkte_ticket(client):
     # The link lands on the dashboard; an archived ticket is passed on to /archiv.
     for page in ("/dashboard", "/archiv"):

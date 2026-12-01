@@ -278,17 +278,9 @@ def test_nur_eine_sichtbare_antwort_beendet_das_warten(client):
     assert _board(client)[t["id"]]["melder_wartet"] is False
 
 
-def test_melder_kommentar_benachrichtigt_bearbeiter_per_mail(client, monkeypatch):
+def test_sichtbare_antwort_benachrichtigt_melder_per_direktnachricht(client, monkeypatch):
     calls = []
-    monkeypatch.setattr(notify, "notify_email", lambda ticket, anlass: calls.append(anlass))
-    t = _own(client)
-    _ask(client, t["id"])
-    assert calls == ["melder_kommentar"]
-
-
-def test_sichtbare_antwort_benachrichtigt_melder_per_mail(client, monkeypatch):
-    calls = []
-    monkeypatch.setattr(notify, "notify_email", lambda ticket, anlass: calls.append(anlass))
+    monkeypatch.setattr(notify, "notify_reporter", lambda ticket, anlass: calls.append(anlass))
     t = _own(client)
     _team_comment(client, t["id"], "intern-1", extern=False)
     assert calls == []

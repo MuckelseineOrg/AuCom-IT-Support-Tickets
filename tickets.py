@@ -765,7 +765,6 @@ def api_meine_add_comment(ticket_id):
     audit("Melder-Kommentar",
           ticket_summary(ticket) + (": wieder geöffnet" if reopened else ""), ticket['id'])
     notify.notify_teams_comment(ticket, text)
-    notify.notify_email(ticket, "melder_kommentar")
     return jsonify({"ok": True}), 201
 
 
@@ -922,7 +921,6 @@ def update_ticket(ticket_id):
         replied = False  # a new reporter-visible comment was added
         old_status = ticket.get('status')
         old_bearbeiter = ticket.get('bearbeiter') or ''
-        old_mit = list(ticket.get('mitbearbeiter') or [])
         for field in ('typ', 'status', 'prioritaet', 'bearbeiter'):
             if field in data and ticket.get(field) != data[field]:
                 old = ticket.get(field) or "–"
@@ -1023,12 +1021,9 @@ def update_ticket(ticket_id):
                 and solution_missing(ticket)):
             return jsonify({"error": SOLUTION_REQUIRED}), 400
 
-        # E-Mail-Ausloeser bestimmen (Versand erst nach dem Speichern, ausserhalb
-        # des Locks): neue Zuweisung (Primaer geaendert oder Mitbearbeiter dazu)
-        # bzw. Wechsel auf "Erledigt".
+        # What the reporter gets a direct message for (sent after saving,
+        # outside the lock): a new primary assignee or the switch to "Erledigt".
         primary_assigned = bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter
-        assigned = (primary_assigned
-                    or bool(set(ticket.get('mitbearbeiter') or []) - set(old_mit)))
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
 
         db.save_tickets(tickets)
@@ -1037,14 +1032,11 @@ def update_ticket(ticket_id):
         audit("Ticket geändert",
               f"{ticket_summary(ticket)}: {', '.join(changes)}", ticket_id)
     if resolved:
-        notify.notify_email(ticket, "erledigt")
-        notify.notify_email(ticket, "melder_erledigt")
-    if assigned:
-        notify.notify_email(ticket, "zuweisung")
+        notify.notify_reporter(ticket, "melder_erledigt")
     if primary_assigned:
-        notify.notify_email(ticket, "melder_zuweisung")
+        notify.notify_reporter(ticket, "melder_zuweisung")
     if replied:
-        notify.notify_email(ticket, "antwort")
+        notify.notify_reporter(ticket, "antwort")
     return jsonify(ticket)
 
 @app.route('/api/tickets/<ticket_id>/bilder', methods=['POST'])

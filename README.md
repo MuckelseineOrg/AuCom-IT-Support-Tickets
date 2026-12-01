@@ -52,14 +52,15 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt. Neue
   On- und Offboardings landen im selben Kanal, dort wird das ganze IT-Team
   getaggt.
-- **E-Mail-Benachrichtigung** bei Zuweisung und Erledigt über einen
-  Power-Automate-Webhook (`EMAIL_WEBHOOK_URL`, optional); Empfänger sind die
-  zugewiesenen Bearbeiter und der Team-Verteiler (`SUPPORT_TEAM_EMAIL`).
+- **Direktnachricht an den Melder** in Teams über einen zweiten
+  Workflows-Webhook (`TEAMS_DM_WEBHOOK_URL`, optional): bei einer Antwort der
+  IT, bei einem neuen Haupt-Bearbeiter und bei „Erledigt". Die Karte schickt
+  den Melder mit einem Button auf „Meine Tickets".
 - **Meine Tickets** (`/meine`): Der Melder sieht Stand, Bearbeiter und Verlauf
-  seiner Tickets und kann nachfragen. Sein Kommentar erzeugt eine Teams-Karte,
-  eine Mail an die Bearbeiter und das Kennzeichen „Melder wartet auf Antwort"
+  seiner Tickets und kann nachfragen. Sein Kommentar erzeugt eine Teams-Karte
+  im IT-Kanal und das Kennzeichen „Melder wartet auf Antwort"
   auf der Ticketkarte. Antwortet die IT für den Melder sichtbar, bekommt der
-  Melder eine Mail mit Link auf „Meine Tickets". Kommentiert der Melder ein
+  Melder eine Direktnachricht in Teams. Kommentiert der Melder ein
   erledigtes Ticket, wird es wieder geöffnet und steht erneut im Dashboard.
 - **Fälligkeitsdatum (Deadline)** je Ticket (nur Team): im Detail-Dialog
   setzbar, auf den Karten sichtbar, überfällige hervorgehoben; einmalige
@@ -109,8 +110,8 @@ Kurzfassung:
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
 (Vorlage: `config.example.ini`): `REQUIRE_LOGIN`, `ADMIN_USERS`,
 `TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `HR_USERS`, `DATA_DIR`, `TZ`, optional
-`TEAMS_WEBHOOK_URL`, `ASSIGNEE_UPNS`, `EMAIL_WEBHOOK_URL` und
-`SUPPORT_TEAM_EMAIL`. Auf App Service bricht der Start ab, wenn `DATA_DIR`
+`TEAMS_WEBHOOK_URL`, `ASSIGNEE_UPNS` und `TEAMS_DM_WEBHOOK_URL`. Auf App
+Service bricht der Start ab, wenn `DATA_DIR`
 fehlt oder `REQUIRE_LOGIN` nicht an ist.
 
 ## Voraussetzungen

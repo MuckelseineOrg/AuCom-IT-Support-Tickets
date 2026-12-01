@@ -1,5 +1,6 @@
-"""Teams cards and e-mails. Fire-and-forget through webhooks; a failed
-delivery never fails the action that caused it.
+"""Teams cards for the IT channel and direct messages to the reporter.
+Fire-and-forget through webhooks; a failed delivery never fails the action
+that caused it.
 """
 from flask import request
 import json
@@ -15,8 +16,9 @@ from core import app
 # webhook request is received"). Empty = feature off. The URL is a secret -
 # app setting only, never in the repo.
 TEAMS_WEBHOOK_URL = (os.environ.get("TEAMS_WEBHOOK_URL") or "").strip()
-EMAIL_WEBHOOK_URL = (os.environ.get("EMAIL_WEBHOOK_URL") or "").strip()  # Power-Automate-Flow
-SUPPORT_TEAM_EMAIL = (os.environ.get("SUPPORT_TEAM_EMAIL") or "").strip()  # Team-Verteiler
+# Second Teams workflow: posts a card as direct message to the reporter.
+# Same rules: empty = feature off, the URL is a secret.
+TEAMS_DM_WEBHOOK_URL = (os.environ.get("TEAMS_DM_WEBHOOK_URL") or "").strip()
 
 # ---------------------------------------------------------------------------
 # Teams notification (fire-and-forget; ticket creation never fails on this)
@@ -186,71 +188,57 @@ def _overdue_teams_payload(ticket, base_url):
 
 
 # ---------------------------------------------------------------------------
-# E-Mail notification (fire-and-forget via Power-Automate webhook). Sending is
-# configured in the flow; the app only POSTs recipients + ticket data.
+# Direct message to the reporter (fire-and-forget). The second workflow posts
+# the card as Flow bot into the chat with the account in `empfaenger`.
 # ---------------------------------------------------------------------------
 
-def _email_recipients(ticket):
-    """Empfaenger einer Ticket-Mail: zugewiesene Bearbeiter (Primaer +
-    Mitbearbeiter, per UPN) plus optionaler Team-Verteiler."""
-    emails = []
-    for name in _assigned_names(ticket):
-        upn = _assignee_upn(name)
-        if upn and upn not in emails:
-            emails.append(upn)
-    if SUPPORT_TEAM_EMAIL and SUPPORT_TEAM_EMAIL not in emails:
-        emails.append(SUPPORT_TEAM_EMAIL)
-    return emails
+# Occasion -> (title, text). The bot shows up as "Workflows" in Teams, so
+# every title names the sender. Nobody reads replies to the Flow bot, so every
+# text sends the reporter to the ticket system.
+_REPORTER_CARDS = {
+    "antwort": (
+        "IT-Support: Antwort zu Ihrem Ticket{nr}",
+        "Die IT hat auf Ihr Ticket geantwortet. Bitte im Ticketsystem unter "
+        "„Meine Tickets“ ansehen und dort antworten, nicht in diesem Chat."),
+    "melder_zuweisung": (
+        "IT-Support: Ihr Ticket{nr} wird bearbeitet",
+        "Stand und Rückfragen stehen im Ticketsystem unter „Meine Tickets“. "
+        "Bitte dort antworten, nicht in diesem Chat."),
+    "melder_erledigt": (
+        "IT-Support: Ihr Ticket{nr} ist erledigt",
+        "Besteht das Problem weiter, schreiben Sie bitte im Ticketsystem "
+        "unter „Meine Tickets“ einen Kommentar, nicht in diesem Chat. Das "
+        "Ticket wird dann wieder geöffnet."),
+}
 
 
-# Anlaesse, deren Mail an das Konto des Melders geht (Link auf /meine).
-_REPORTER_ANLAESSE = ("antwort", "melder_zuweisung", "melder_erledigt")
-
-
-def _email_payload(ticket, anlass, empfaenger, base_url):
+def _reporter_payload(ticket, anlass, base_url):
+    """Card for the reporter, plus the account the workflow sends it to."""
     nr = ticket.get('nr')
-    titel = {"zuweisung": "Ticket zugewiesen",
-             "erledigt": "Ticket erledigt",
-             "melder_kommentar": "Neue Rückmeldung vom Melder",
-             "antwort": "Neue Antwort der IT",
-             "melder_zuweisung": "Ihr Ticket wird bearbeitet",
-             "melder_erledigt": "Ihr Ticket ist erledigt"}.get(anlass, "Ticket-Update")
-    page = "/meine" if anlass in _REPORTER_ANLAESSE else "/dashboard"
-    nr_str = f" #{nr}" if isinstance(nr, int) else ""
-    payload = {
-        "empfaenger": empfaenger,
-        "betreff": f"[Support{nr_str}] {titel}: {ticket.get('fehler', '')}",
-        "anlass": anlass,
-        "ticket": {
-            "nr": nr,
-            "betreff": ticket.get('fehler', ''),
-            "melder": ticket.get('nutzer', ''),
-            "status": ticket.get('status', ''),
-            "bearbeiter": ticket.get('bearbeiter', ''),
-            "mitbearbeiter": ticket.get('mitbearbeiter', []),
-            "link": _link(base_url, page),
-        },
-    }
-    if anlass == "melder_erledigt":
-        payload["ticket"]["loesung"] = ticket.get('loesung', '')
+    title, text = _REPORTER_CARDS[anlass]
+    facts = [
+        {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
+        {"title": "Status", "value": str(ticket.get('status') or '')},
+    ]
+    if anlass == "melder_zuweisung":
+        facts.append({"title": "Bearbeiter", "value": str(ticket.get('bearbeiter') or '')})
+    if anlass == "melder_erledigt" and ticket.get('loesung'):
+        facts.append({"title": "Lösung", "value": _shorten(str(ticket['loesung']))})
+    # No ticket for the mentions: an @mention would ping the assignee.
+    payload = _card_payload(
+        title.format(nr=f" #{nr}" if isinstance(nr, int) else ""), facts, {}, "",
+        text=text, link=_link(base_url, "/meine"), link_title="Meine Tickets öffnen")
+    payload["empfaenger"] = ticket['nutzer_upn']
     return payload
 
 
-def notify_email(ticket, anlass):
-    """Fire-and-forget E-Mail ueber den Power-Automate-Webhook (EMAIL_WEBHOOK_URL).
-    No-op ohne URL oder ohne Empfaenger. anlass: 'zuweisung' | 'erledigt' |
-    'melder_kommentar' go to the assignees; 'antwort' | 'melder_zuweisung' |
-    'melder_erledigt' go to the reporter's account (tickets without a stored
-    UPN get no mail)."""
-    if not EMAIL_WEBHOOK_URL:
-        return
-    if anlass in _REPORTER_ANLAESSE:
-        empfaenger = [ticket['nutzer_upn']] if ticket.get('nutzer_upn') else []
-    else:
-        empfaenger = _email_recipients(ticket)
-    if empfaenger:
-        _send(EMAIL_WEBHOOK_URL,
-              _email_payload(ticket, anlass, empfaenger, _base_url()))
+def notify_reporter(ticket, anlass):
+    """Sends the card for the reporter in a background thread. anlass:
+    'antwort' | 'melder_zuweisung' | 'melder_erledigt'. No-op without URL;
+    tickets without a stored UPN (entered by the team, or reported before
+    v1.5.0) get no message."""
+    if TEAMS_DM_WEBHOOK_URL and ticket.get('nutzer_upn'):
+        _send(TEAMS_DM_WEBHOOK_URL, _reporter_payload(ticket, anlass, _base_url()))
 
 
 def notify_boarding_new(art, entry, person, link_path):
@@ -270,41 +258,17 @@ def notify_boarding_new(art, entry, person, link_path):
 
 
 def notify_boarding_assigned(art, entry, person, link_path):
-    """Teams-Karte + E-Mail bei Zuweisung eines On-/Offboarding-Vorgangs
+    """Teams-Karte bei Zuweisung eines On-/Offboarding-Vorgangs
     (fire-and-forget wie bei Tickets). art: 'Onboarding' | 'Offboarding';
-    person ist der Name der betroffenen Person. No-op ohne Bearbeiter/URLs."""
+    person ist der Name der betroffenen Person. No-op ohne Bearbeiter/URL."""
     bearbeiter = (entry.get('bearbeiter') or '').strip()
     if not bearbeiter:
         return
     nr = entry.get('nr')
-    link = _link(_base_url(), link_path)
     if TEAMS_WEBHOOK_URL:
         _send(TEAMS_WEBHOOK_URL, _card_payload(
             f"{art} #{nr} zugewiesen" if isinstance(nr, int) else f"{art} zugewiesen",
             [{"title": "Person", "value": person},
              {"title": "Bearbeiter", "value": bearbeiter}],
             {'bearbeiter': bearbeiter}, " ist zuständig.",
-            link=link, link_title="Öffnen"))
-    if EMAIL_WEBHOOK_URL:
-        empfaenger = _email_recipients({'bearbeiter': bearbeiter,
-                                        'mitbearbeiter': []})
-        if empfaenger:
-            nr_str = f" #{nr}" if isinstance(nr, int) else ""
-            payload = {
-                "empfaenger": empfaenger,
-                "betreff": f"[{art}{nr_str}] Zugewiesen: {person}",
-                "anlass": "zuweisung",
-                # Same shape as the ticket mails so the Power-Automate flow
-                # parses it unchanged.
-                "ticket": {
-                    "nr": nr,
-                    "betreff": f"{art}: {person}",
-                    "melder": entry.get('eingereicht_von')
-                              or entry.get('erstellt_von') or '',
-                    "status": entry.get('status', ''),
-                    "bearbeiter": bearbeiter,
-                    "mitbearbeiter": [],
-                    "link": link,
-                },
-            }
-            _send(EMAIL_WEBHOOK_URL, payload)
+            link=_link(_base_url(), link_path), link_title="Öffnen"))

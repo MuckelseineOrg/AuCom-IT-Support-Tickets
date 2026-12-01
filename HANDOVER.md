@@ -6,17 +6,27 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-12-01 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
-deployt 26.11.) · `work-in-progress` hat drei Commits mehr (`c5e0a52`,
-`c3938f6`, `1fa16a8`), seit 01.12. gepusht · `Ready-to-publish` enthält
-dieselben drei Commits (Merge-Commit `36b5fc1` vom 01.12., 606 Tests grün,
-gepusht) und liegt damit vor `main` · auf `work-in-progress` liegen darüber
-zwei weitere Commits zum Offboarding (`05c20fd`, `e111597`), am 01.12. nur
-lokal, nicht gepusht · zuletzt: Moritz (mit Claude)
+deployt 26.11.) · `work-in-progress` hat fünf Commits mehr (`c5e0a52`,
+`c3938f6`, `1fa16a8`, `05c20fd`, `e111597`), alle gepusht ·
+`Ready-to-publish` enthält dieselben fünf (Merge-Commits `36b5fc1` und
+`4f0d993` vom 01.12., 625 Tests grün, gepusht) und liegt damit vor `main` ·
+zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
+- **01.12.: Rückmeldung von Jonathan** (Nachricht an Moritz, er arbeitete
+  noch nach dem gelöschten `AUFTRAG-JONATHAN.md` vom 25.11.). Erledigt:
+  `HR_USERS` mit vier Konten gesetzt. Drei davon sind der
+  Unternehmensanwendung noch nicht zugewiesen und kommen deshalb nicht in
+  die App, das macht Jonathan. Bewusst nicht gemacht: keine Gruppe für alle
+  Mitarbeiter zugewiesen (vorgesehen ist später die Gruppe des
+  organisationsweiten Teams), `TZ` nicht gesetzt (Grund siehe „Als
+  Nächstes" Punkt 9). Er wollte als Nächstes einen Mail-Flow bauen. Der ist
+  seit 27.11. überholt: Die App schickt dem Melder eine Teams-Direktnachricht,
+  `EMAIL_WEBHOOK_URL` darf nicht gesetzt werden, solange `main` noch 1.5.1
+  ist, sonst verschickt die Produktion Mails.
 - **01.12.: Offboarding mit letztem Arbeitstag und Erinnerung** (Commits
-  `05c20fd` und `e111597` auf `work-in-progress`, nur lokal, 625 Tests grün,
+  `05c20fd` und `e111597`, seit 01.12. auf `Ready-to-publish`, 625 Tests grün,
   Klicktest im Browser mit 11 Prüfungen grün). Wunsch und Entscheidungen von
   Moritz:
   - Das Austrittsdatum ist beim Anlegen Pflicht und steht danach fest. Der
@@ -450,10 +460,19 @@ hat am 12.11. bestätigt, dass beide stimmen.
    - Die Anleitung nennt die beiden Tenant-Fragen noch als ungeprüft und
      beschreibt den Aufbau von Hand, das ist anzupassen. Die Kopie der
      Anleitung auf `roadmap` hat außerdem noch die alten Titel.
-8. **Offboarding mit letztem Arbeitstag (01.12.):** Die Commits `05c20fd` und
-   `e111597` liegen nur lokal auf `work-in-progress`. Push und Merge nach
-   `Ready-to-publish` brauchen die Freigabe von Moritz. Die Erinnerung nutzt
-   den bestehenden Kanal-Flow, einzurichten ist nichts.
+8. **Offboarding mit letztem Arbeitstag (01.12.):** liegt auf
+   `Ready-to-publish` (Merge-Commit `4f0d993`) und kommt mit dem nächsten
+   Release nach `main`. Die Erinnerung nutzt den bestehenden Kanal-Flow,
+   einzurichten ist nichts.
+9. **Zeitzonen (Wunsch Jonathan, 01.12.):** Kollegen aus anderen Zeitzonen
+   (etwa Dubai) kommen dazu, Uhrzeiten sollen sich nach dem Betrachter
+   richten. Jonathans Vorschlag: Zeitstempel mit Zone speichern, alte ohne
+   Zone als UTC lesen, Europe/Berlin nur fest im Code für die Tagesjobs.
+   Seine Notiz `HINWEIS-ZEITZONE.md` ist nicht auf GitHub, er wollte sie auf
+   `roadmap` legen. Heute speichert der Code alle Zeitstempel ohne Zone
+   (`datetime.now()`), auf App Service ist das UTC. Auch der Tagesjob rechnet
+   „heute" in UTC, der Tag wechselt also um 1 oder 2 Uhr deutscher Zeit.
+   Noch nicht begonnen.
 
 ## Hinweise
 

@@ -37,7 +37,7 @@ es nur auf App Service (`REQUIRE_LOGIN` dort automatisch aktiv).
 | [auth.py](auth.py) | Identität, Rollen, Zugriffs-Decorators, Audit-Protokoll |
 | [notify.py](notify.py) | Teams-Karten und E-Mails über Webhooks |
 | [tickets.py](tickets.py) | Ticket-Logik und -API, Bilder, Meldeformular, „Meine Tickets" |
-| [jobs.py](jobs.py) | Tagesjob: Sweep ins Langzeitarchiv, Aufräumen, Deadline-Erinnerung |
+| [jobs.py](jobs.py) | Tagesjob: Sweep ins Langzeitarchiv, Aufräumen, Deadline- und Offboarding-Erinnerung |
 | [boarding.py](boarding.py) | Onboarding und Offboarding |
 | [wissen.py](wissen.py) | Langzeitarchiv, Wissensdatenbank und erledigte Aufgaben |
 | [db.py](db.py) | Persistenz (SQLAlchemy Core): Tickets, Audit, kv-Store |

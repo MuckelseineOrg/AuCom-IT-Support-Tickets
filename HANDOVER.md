@@ -7,8 +7,9 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 
 **Stand:** 2026-12-01 · `main` = v1.5.1 (PR #20, Merge-Commit `1b4d56f`,
 deployt 26.11.) · `work-in-progress` hat drei Commits mehr (`c5e0a52`,
-`c3938f6`, `1fa16a8`), am 01.12. nur lokal, nicht gepusht · `Ready-to-publish` enthält
-nichts, was nicht in `main` ist · zuletzt: Moritz (mit Claude)
+`c3938f6`, `1fa16a8`), seit 01.12. gepusht · `Ready-to-publish` enthält
+dieselben drei Commits (Merge-Commit `36b5fc1` vom 01.12., 606 Tests grün,
+gepusht) und liegt damit vor `main` · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
@@ -405,8 +406,10 @@ hat am 12.11. bestätigt, dass beide stimmen.
    Reihenfolge:
    - Moritz sieht sich die Testkarte vom 01.12. mit dem neuen Titel an und
      gibt die Überschrift frei oder nennt einen anderen Wortlaut.
-   - Die Commits vom 27.11. und 01.12. nach `main` bringen (über
-     `Ready-to-publish`).
+   - Von `Ready-to-publish` nach `main` (Pull Request, nur auf Ansage von
+     Moritz). Die Commits vom 27.11. und 01.12. liegen seit 01.12. auf
+     `Ready-to-publish`. Die Version ist noch 1.5.1, der Changelog-Eintrag
+     steht unter „Unreleased".
    - `TEAMS_DM_WEBHOOK_URL` im Portal setzen. Die URL steht im Trigger des
      Flows in Power Automate.
    - Schritt 6 der Anleitung

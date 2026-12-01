@@ -120,9 +120,25 @@
                 }
             }
         });
+        // Reaktion setzen, wechseln oder zurücknehmen. Nur die Leiste des
+        // Kommentars wird neu gezeichnet, getippter Text bleibt stehen.
+        let openId=null;
+        async function reactTo(commentId, key){
+            const t=TICKETS.find(x=>x.id===openId); if(!t) return;
+            try{
+                const r=await apiFetch('/api/meine/tickets/'+encodeURIComponent(t.id)+'/kommentare/'
+                        +encodeURIComponent(commentId)+'/reaktion',
+                    {method:'POST', headers:{'Content-Type':'application/json'},
+                     body:JSON.stringify({reaktion:key})});
+                if(!r.ok){ alert('Reaktion konnte nicht gespeichert werden.'); return; }
+                const c=t.kommentare.find(x=>x.id===commentId);
+                c.reaktionen=await r.json();
+                document.getElementById('rx-'+commentId).innerHTML=reactionsHtml(c.reaktionen, commentId, true);
+            } catch(e){ alert('Reaktion konnte nicht gespeichert werden. Bitte Verbindung prüfen.'); }
+        }
         function openDetail(id){
             const t=TICKETS.find(x=>x.id===id); if(!t) return;
-            pending=[];
+            pending=[]; openId=id;
             const bearb=[t.bearbeiter,...(t.mitbearbeiter||[])].filter(Boolean).join(', ')||'noch offen';
             const bubbles=(t.kommentare||[]).map(c=>{
                 const who = c.mine ? 'Sie' : (escapeHtml(c.autor||'') || 'IT-Support');
@@ -134,7 +150,8 @@
                 return `<div class="${cls}">
                     ${intern}<div class="who">${who}</div>
                     <div class="txt">${escapeHtml(c.text||'')}</div>${thumbs(c.bilder)}
-                    <div class="meta">${c.zeit?escapeHtml(fmtStamp(c.zeit)):''}</div></div>`;}).join('');
+                    <div class="meta">${c.zeit?escapeHtml(fmtStamp(c.zeit)):''}</div>
+                    <div class="reactions" id="rx-${escapeHtml(c.id)}">${reactionsHtml(c.reaktionen, c.id, true)}</div></div>`;}).join('');
             const comments = bubbles
                 ? `<div class="verlauf">${bubbles}</div>`
                 : '<div class="meta">Noch keine Rückmeldungen.</div>';

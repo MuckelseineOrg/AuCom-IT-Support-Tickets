@@ -688,6 +688,75 @@ _REPORTER_FIELDS = ("id", "nr", "fehler", "nachricht", "status", "loesung",
                     "bearbeiter", "mitbearbeiter", "datum", "bilder")
 
 
+# Reactions on comments. Stored per comment as {key: [accounts]}; the pages
+# know the emoji that belongs to each key (REACTIONS in common.js).
+REACTIONS = ("daumen_hoch", "daumen_runter", "lachen", "weinen", "herz")
+
+
+def _project_reactions(comment, me):
+    """Reactions of one comment as the pages render them: {key: {anzahl,
+    mine, namen}} for every key somebody chose. Accounts become display names."""
+    return {key: {"anzahl": len(users), "mine": me in users,
+                  "namen": [display_name(u) for u in users]}
+            for key, users in (comment.get('reaktionen') or {}).items() if users}
+
+
+def _with_reaction_view(ticket):
+    """Swaps the stored reactions of every comment for the rendered form.
+    For responses to the dashboard only, never before saving."""
+    me = current_user() or "unbekannt"
+    for c in ticket.get('kommentare') or []:
+        if isinstance(c, dict):
+            c['reaktionen'] = _project_reactions(c, me)
+    return ticket
+
+
+def _react(ticket_id, comment_id, may_react):
+    """Sets, replaces or takes back the reaction of the signed-in account on
+    one comment: one reaction per account and comment, the same one again
+    removes it. may_react(ticket, comment) decides whether this account may
+    see the comment at all; otherwise it does not exist for them (404).
+    Nobody is notified and the waiting state of the ticket does not change."""
+    data = request.get_json(silent=True)
+    key = data.get('reaktion') if isinstance(data, dict) else None
+    if key not in REACTIONS:
+        return jsonify({"error": "Unbekannte Reaktion."}), 400
+    me = current_user() or "unbekannt"
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        comment = next((c for c in (ticket.get('kommentare') or [])
+                        if isinstance(c, dict) and c.get('id') == comment_id),
+                       None) if ticket else None
+        if comment is None or not may_react(ticket, comment):
+            return jsonify({"error": "Kommentar nicht gefunden"}), 404
+        reactions = comment.get('reaktionen') or {}
+        had = me in reactions.get(key, [])
+        reactions = {k: [u for u in users if u != me] for k, users in reactions.items()}
+        if not had:
+            reactions.setdefault(key, []).append(me)
+        comment['reaktionen'] = {k: users for k, users in reactions.items() if users}
+        db.save_tickets(tickets)
+    return jsonify(_project_reactions(comment, me))
+
+
+@app.route('/api/tickets/<ticket_id>/kommentare/<comment_id>/reaktion', methods=['POST'])
+@team_required
+def api_react(ticket_id, comment_id):
+    """Team: reaction on any comment of a ticket."""
+    return _react(ticket_id, comment_id, lambda ticket, comment: True)
+
+
+@app.route('/api/meine/tickets/<ticket_id>/kommentare/<comment_id>/reaktion',
+           methods=['POST'])
+@login_required
+def api_meine_react(ticket_id, comment_id):
+    """Reporter: reaction on a comment they see on their own ticket."""
+    me = current_user()
+    return _react(ticket_id, comment_id,
+                  lambda ticket, comment: _reporter_owns(ticket) and _reporter_sees(comment, me))
+
+
 def _reporter_sees(comment, me):
     """External comments reach the reporter. An internal one never leaves the
     team: it shows here only for its own author, and only while that account
@@ -712,7 +781,8 @@ def _project_ticket_for_reporter(ticket):
                          "zeit": c.get('zeit'),
                          "autor": display_name(c.get('autor') or ''),
                          "extern": bool(c.get('extern')),
-                         "mine": c.get('autor') == me})
+                         "mine": c.get('autor') == me,
+                         "reaktionen": _project_reactions(c, me)})
     out["kommentare"] = komm
     return out
 
@@ -816,6 +886,7 @@ def get_tickets():
         if ticket['status'] not in allowed:
             continue
         ticket['melder_wartet'] = _reporter_waiting(ticket)
+        _with_reaction_view(ticket)
         date = ticket['datum'].split('T')[0]
         if date not in grouped:
             grouped[date] = []
@@ -1064,7 +1135,7 @@ def update_ticket(ticket_id):
         notify.notify_reporter(ticket, "melder_zuweisung")
     if replied:
         notify.notify_reporter(ticket, "antwort")
-    return jsonify(ticket)
+    return jsonify(_with_reaction_view(ticket))
 
 @app.route('/api/tickets/<ticket_id>/bilder', methods=['POST'])
 @team_required

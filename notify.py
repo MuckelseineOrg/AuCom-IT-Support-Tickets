@@ -70,7 +70,7 @@ def _assignee_mentions(ticket):
 
 
 def _card_payload(title, facts, ticket, mention_suffix, text=None, link="",
-                  link_title="Im Dashboard öffnen"):
+                  link_title="Im Dashboard öffnen", text_title=None):
     """Adaptive Card in the Bot-Framework envelope the Teams workflow template
     expects: title, facts, an optional text block and a button. Assignees
     whose UPN we know are @mentioned (`mention_suffix` ends that sentence);
@@ -79,6 +79,8 @@ def _card_payload(title, facts, ticket, mention_suffix, text=None, link="",
     body = [{"type": "TextBlock", "weight": "Bolder", "size": "Medium", "text": title},
             {"type": "FactSet", "facts": facts}]
     if text is not None:
+        if text_title:
+            body.append({"type": "TextBlock", "weight": "Bolder", "text": text_title})
         body.append({"type": "TextBlock", "wrap": True, "text": text})
     card = {"type": "AdaptiveCard",
             "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
@@ -149,24 +151,30 @@ def notify_teams(ticket):
         _send(TEAMS_WEBHOOK_URL, _teams_payload(ticket, _base_url()))
 
 
-def _comment_teams_payload(ticket, text, base_url):
-    """Card: a reporter added an external comment to their ticket."""
+def _comment_teams_payload(ticket, text, base_url, bilder=0):
+    """Card: a reporter added an external comment (with `bilder` screenshots)
+    to their ticket."""
     nr = ticket.get('nr')
     facts = [
         {"title": "Betreff", "value": str(ticket.get('fehler') or '')},
         {"title": "Melder", "value": str(ticket.get('nutzer') or '')},
     ]
+    if bilder:
+        facts.append({"title": "Anhänge", "value": f"{bilder} Bild(er)"})
+    # The button opens the ticket's dialog right away (?ticket=, see dashboard.html).
     return _card_payload(
         f"💬 Neue Melder-Rückmeldung zu #{nr}" if isinstance(nr, int)
         else "💬 Neue Melder-Rückmeldung",
         facts, ticket, ", bitte antworten.",
-        text=_shorten(text), link=_link(base_url, "/dashboard"))
+        text=_shorten(text), text_title="Nachricht",
+        link=_link(base_url, f"/dashboard?ticket={ticket.get('id', '')}"))
 
 
-def notify_teams_comment(ticket, text):
+def notify_teams_comment(ticket, text, bilder=0):
     """Sends the reporter-comment card in a background thread. No-op without URL."""
     if TEAMS_WEBHOOK_URL:
-        _send(TEAMS_WEBHOOK_URL, _comment_teams_payload(ticket, text, _base_url()))
+        _send(TEAMS_WEBHOOK_URL,
+              _comment_teams_payload(ticket, text, _base_url(), bilder))
 
 
 def _overdue_teams_payload(ticket, base_url):

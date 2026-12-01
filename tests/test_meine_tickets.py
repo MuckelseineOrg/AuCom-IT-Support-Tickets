@@ -1,4 +1,6 @@
 """Tests fuer die Melder-Selfservice-Ansicht (/api/meine/*)."""
+import io
+
 import tickets as tickets_mod
 import notify
 import auth
@@ -157,6 +159,29 @@ def test_comment_payload_mentions_assignee(monkeypatch):
     payload = notify._comment_teams_payload(ticket, "neue Info", None)
     entities = payload["attachments"][0]["content"].get("msteams", {}).get("entities", [])
     assert {e["mentioned"]["name"] for e in entities} == {"Moritz"}
+
+
+def test_melder_karte_verlinkt_direkt_auf_das_ticket():
+    ticket = {"id": "abc123", "nr": 7, "fehler": "B", "nutzer": "lokal"}
+    card = notify._comment_teams_payload(
+        ticket, "neue Info", "http://support.test/")["attachments"][0]["content"]
+    assert card["actions"] == [{"type": "Action.OpenUrl", "title": "Im Dashboard öffnen",
+                                "url": "http://support.test/dashboard?ticket=abc123"}]
+
+
+def test_melder_karte_hat_ueberschrift_ueber_der_nachricht():
+    ticket = {"nr": 7, "fehler": "B", "nutzer": "lokal"}
+    body = notify._comment_teams_payload(
+        ticket, "neue Info", None)["attachments"][0]["content"]["body"]
+    assert [b["text"] for b in body if b["type"] == "TextBlock"][-2:] == ["Nachricht", "neue Info"]
+
+
+def test_dashboard_und_archiv_oeffnen_das_verlinkte_ticket(client):
+    # The link lands on the dashboard; an archived ticket is passed on to /archiv.
+    for page in ("/dashboard", "/archiv"):
+        r = client.get(page + "?ticket=abc123")
+        assert r.status_code == 200
+        assert "openLinkedTicket" in r.get_data(as_text=True)
 
 
 # --- Besitz ueber das Konto (UPN), nicht ueber den Anzeigenamen (I1) ---
@@ -325,3 +350,144 @@ def test_melder_kommentar_oeffnet_nicht_loesbares_ticket_nicht(client):
 
 def test_bestaetigung_verweist_auf_meine_tickets(client):
     assert b'href="/meine"' in client.get("/mitarbeiter").data
+
+
+# --- Interne Kommentare bleiben im Team ---
+
+def _report_with_own_internal_comment(client, upn):
+    """Ticket reported by `upn` carrying an internal comment (with image) by
+    the same account - possible only for someone who is or was in the team -
+    and an external one from the team. Returns (ticket id, headers)."""
+    headers = _hdr(upn)
+    tid = _report(client, headers)
+    _set(tid, kommentare=[
+        {"id": "own-int", "text": "nur fürs Team", "bilder": [f"att-{tid}"],
+         "zeit": "z", "autor": upn, "extern": False},
+        {"id": "ext", "text": "für den Melder", "bilder": [], "zeit": "z",
+         "autor": "team@aucom.com", "extern": True}])
+    db.insert_attachment({"id": f"att-{tid}", "ticket_id": tid,
+                          "kommentar_id": "own-int", "filename": "i.png",
+                          "mime": "image/png", "size": 3,
+                          "zeit": "2026-01-01T10:00:00", "data": PNG})
+    return tid, headers
+
+
+def test_interner_kommentar_erreicht_niemanden_ausserhalb_des_teams(client, prod_mode):
+    """Not even the author sees an internal comment under 'Meine Tickets'
+    while they are not (or no longer) in the team."""
+    prod_mode(team=["team@aucom.com"], admins=["admin@aucom.com"])
+    tid, headers = _report_with_own_internal_comment(client, "ehemals.team@aucom.com")
+    texte = [c["text"] for c in _mine(client, headers)[tid]["kommentare"]]
+    assert texte == ["für den Melder"]
+    assert client.get(f"/api/meine/bilder/att-{tid}", headers=headers).status_code == 404
+
+
+def test_teammitglied_sieht_eigenen_internen_kommentar_als_intern(client, prod_mode):
+    """Team member or admin who reported the ticket themselves: the own
+    internal comment stays visible and is flagged, so the page can mark it."""
+    prod_mode(team=["team@aucom.com"], admins=["admin@aucom.com"])
+    for upn in ("team@aucom.com", "admin@aucom.com"):
+        tid, headers = _report_with_own_internal_comment(client, upn)
+        by_text = {c["text"]: c for c in _mine(client, headers)[tid]["kommentare"]}
+        assert by_text["nur fürs Team"]["extern"] is False
+        assert by_text["für den Melder"]["extern"] is True
+        assert client.get(f"/api/meine/bilder/att-{tid}", headers=headers).status_code == 200
+
+
+def test_meine_seite_markiert_interne_kommentare(client):
+    html = client.get("/meine").get_data(as_text=True)
+    assert "c.extern" in html and "nur für das IT-Team sichtbar" in html
+
+
+# --- Screenshots am Melder-Kommentar ---
+
+def _comment_with_images(client, ticket_id, text="Sieht so aus", n=1,
+                         name="shot.png", data=PNG):
+    return client.post(f"/api/meine/tickets/{ticket_id}/kommentar", data={
+        "text": text, "bilder": [(io.BytesIO(data), name) for _ in range(n)],
+    }, content_type="multipart/form-data")
+
+
+def _comments(ticket_id):
+    return next(t for t in db.get_tickets() if t["id"] == ticket_id)["kommentare"]
+
+
+def test_melder_kommentar_mit_screenshots(client):
+    t = _own(client)
+    assert _comment_with_images(client, t["id"], n=2).status_code == 201
+    c = _comments(t["id"])[-1]
+    assert c["text"] == "Sieht so aus" and c["extern"] is True and c["melder"] is True
+    assert len(c["bilder"]) == 2
+    meta = {a["id"]: a for a in db.get_attachments_meta(t["id"])}
+    assert all(meta[b]["kommentar_id"] == c["id"] for b in c["bilder"])
+    # Reporter and team both see and open them.
+    assert _mine(client)[t["id"]]["kommentare"][-1]["bilder"] == c["bilder"]
+    assert client.get(f"/api/meine/bilder/{c['bilder'][0]}").status_code == 200
+    assert client.get(f"/api/bilder/{c['bilder'][0]}").status_code == 200
+
+
+def test_melder_kommentar_nur_mit_screenshot(client):
+    t = _own(client)
+    assert _comment_with_images(client, t["id"], text="").status_code == 201
+    c = _comments(t["id"])[-1]
+    assert c["text"] == "" and len(c["bilder"]) == 1
+
+
+def test_leerer_melder_kommentar_ohne_bild_bleibt_abgelehnt(client):
+    t = _own(client)
+    r = client.post(f"/api/meine/tickets/{t['id']}/kommentar", data={"text": "  "},
+                    content_type="multipart/form-data")
+    assert r.status_code == 400
+    assert _comments(t["id"]) == []
+
+
+def test_melder_kommentar_lehnt_zu_viele_und_falsche_dateien_ab(client):
+    t = _own(client)
+    zu_viele = tickets_mod.MAX_IMAGES_PER_COMMENT + 1
+    assert _comment_with_images(client, t["id"], n=zu_viele).status_code == 400
+    assert _comment_with_images(client, t["id"], data=b"kein Bild").status_code == 400
+    # PDFs belong to the report form only.
+    assert _comment_with_images(client, t["id"], name="doc.pdf",
+                                data=b"%PDF-1.7 Inhalt").status_code == 400
+    assert _comments(t["id"]) == []
+    assert db.get_attachments_meta(t["id"]) == []
+
+
+def test_fremdes_ticket_nimmt_keinen_screenshot_an(client):
+    other = _foreign()
+    assert _comment_with_images(client, other["id"]).status_code == 404
+    assert db.get_attachments_meta(other["id"]) == []
+
+
+def test_team_speichern_laesst_screenshot_des_melders_stehen(client):
+    t = _own(client)
+    _comment_with_images(client, t["id"])
+    before = _comments(t["id"])
+    r = client.patch(f"/api/tickets/{t['id']}", json={"kommentare": before + [
+        {"id": "antwort-1", "text": "Danke, sehe es", "extern": True}]})
+    assert r.status_code == 200
+    after = _comments(t["id"])
+    assert len(after) == 2 and after[0]["bilder"] == before[0]["bilder"]
+
+
+def test_teams_karte_nennt_die_angehaengten_bilder(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(notify, "notify_teams_comment",
+                        lambda ticket, text, bilder=0: calls.append((text, bilder)))
+    t = _own(client)
+    _comment_with_images(client, t["id"], n=2)
+    client.post(f"/api/meine/tickets/{t['id']}/kommentar", json={"text": "ohne Bild"})
+    assert calls == [("Sieht so aus", 2), ("ohne Bild", 0)]
+
+    def facts(bilder):
+        body = notify._comment_teams_payload(
+            {"nr": 7, "fehler": "B", "nutzer": "lokal"}, "", None,
+            bilder=bilder)["attachments"][0]["content"]["body"]
+        return next(b for b in body if b["type"] == "FactSet")["facts"]
+    assert {"title": "Anhänge", "value": "2 Bild(er)"} in facts(2)
+    assert "Anhänge" not in [f["title"] for f in facts(0)]
+
+
+def test_meine_seite_hat_die_bildauswahl(client):
+    html = client.get("/meine").get_data(as_text=True)
+    assert 'id="commentFiles"' in html and "Strg+V" in html

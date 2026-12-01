@@ -36,6 +36,10 @@
         .msg-bubble .meta { color:var(--aucom-grey); font-size:11px; margin-top:4px; }
         .msg-bubble.it { background:#fdf1e9; border-left:4px solid var(--aucom-orange); align-self:flex-start; }
         .msg-bubble.mine { background:#ebe8e4; border-left:4px solid var(--aucom-grey); align-self:flex-end; }
+        .msg-bubble.intern { background:#f4f3f1; border:1px dashed #a39d95; }
+        .msg-bubble .intern-tag { display:inline-block; background:#d9d5cf; color:var(--aucom-grey);
+                                  border-radius:3px; padding:1px 6px; font-size:11px; font-weight:700;
+                                  margin-bottom:4px; }
         .att-thumbs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
         .att-thumbs img { width:72px; height:72px; object-fit:cover; border-radius:4px;
                           border:1px solid #cfcac3; cursor:pointer; }
@@ -45,6 +49,13 @@
                 border-radius:4px; font-family:inherit; font-size:14px; margin-top:6px; box-sizing:border-box; }
         .send { margin-top:8px; background:var(--aucom-orange); color:#fff; border:none;
                 border-radius:4px; padding:8px 14px; cursor:pointer; font-family:inherit; }
+        .attach { margin:8px 0 0 6px; background:var(--white); color:var(--aucom-grey);
+                  border:1px solid #cfcac3; border-radius:4px; padding:7px 14px; cursor:pointer;
+                  font-family:inherit; }
+        .att-thumb { position:relative; display:inline-block; }
+        .att-thumb button { position:absolute; top:-6px; right:-6px; width:20px; height:20px;
+                            border-radius:50%; border:none; background:var(--aucom-grey); color:#fff;
+                            cursor:pointer; font-size:13px; line-height:20px; padding:0; }
 {% endblock %}
 {% block body %}
     <div class="container">
@@ -77,16 +88,70 @@
                 box.appendChild(row);
             }
         }
+        let pending=[];  // Screenshots zum neuen Kommentar, bis zum Senden
+        function addFiles(list){
+            for(const f of list){
+                if(!f.type.startsWith('image/')) continue;
+                if(pending.length>={{ limits.bilder_kommentar }}){ alert('Maximal {{ limits.bilder_kommentar }} Bilder je Kommentar.'); break; }
+                if(f.size>{{ limits.bild_mb }}*1024*1024){ alert('Bild zu groß (max. {{ limits.bild_mb }} MB).'); continue; }
+                pending.push(f);
+            }
+            renderPending();
+        }
+        function renderPending(){
+            const box=document.getElementById('pendingThumbs'); if(!box) return;
+            box.textContent='';
+            pending.forEach((f,i)=>{
+                const wrap=document.createElement('span'); wrap.className='att-thumb';
+                const img=document.createElement('img');
+                img.src=URL.createObjectURL(f); img.onload=()=>URL.revokeObjectURL(img.src);
+                const del=document.createElement('button'); del.type='button';
+                del.textContent='×'; del.title='Bild entfernen';
+                del.onclick=()=>{ pending.splice(i,1); renderPending(); };
+                wrap.append(img,del); box.appendChild(wrap);
+            });
+        }
+        // Screenshot aus der Zwischenablage (Strg+V), nur bei offenem Ticket.
+        document.addEventListener('paste', ev=>{
+            if(!document.getElementById('overlay').open) return;
+            for(const item of ((ev.clipboardData||{}).items||[])){
+                if(item.type&&item.type.startsWith('image/')){
+                    ev.preventDefault(); addFiles([item.getAsFile()]); return;
+                }
+            }
+        });
+        // Reaktion setzen, wechseln oder zurücknehmen. Nur die Leiste des
+        // Kommentars wird neu gezeichnet, getippter Text bleibt stehen.
+        let openId=null;
+        async function reactTo(commentId, key){
+            const t=TICKETS.find(x=>x.id===openId); if(!t) return;
+            try{
+                const r=await apiFetch('/api/meine/tickets/'+encodeURIComponent(t.id)+'/kommentare/'
+                        +encodeURIComponent(commentId)+'/reaktion',
+                    {method:'POST', headers:{'Content-Type':'application/json'},
+                     body:JSON.stringify({reaktion:key})});
+                if(!r.ok){ alert('Reaktion konnte nicht gespeichert werden.'); return; }
+                const c=t.kommentare.find(x=>x.id===commentId);
+                c.reaktionen=await r.json();
+                document.getElementById('rx-'+commentId).innerHTML=reactionsHtml(c.reaktionen, commentId, true);
+            } catch(e){ alert('Reaktion konnte nicht gespeichert werden. Bitte Verbindung prüfen.'); }
+        }
         function openDetail(id){
             const t=TICKETS.find(x=>x.id===id); if(!t) return;
+            pending=[]; openId=id;
             const bearb=[t.bearbeiter,...(t.mitbearbeiter||[])].filter(Boolean).join(', ')||'noch offen';
             const bubbles=(t.kommentare||[]).map(c=>{
                 const who = c.mine ? 'Sie' : (escapeHtml(c.autor||'') || 'IT-Support');
-                const cls = c.mine ? 'msg-bubble mine' : 'msg-bubble it';
+                // Interne Kommentare kommen nur bei Team-Mitgliedern an, die ihr
+                // eigenes Ticket ansehen. Sie sind hier deutlich markiert.
+                const cls = (c.mine ? 'msg-bubble mine' : 'msg-bubble it') + (c.extern ? '' : ' intern');
+                const intern = c.extern ? ''
+                    : '<div class="intern-tag">🔒 Intern · nur für das IT-Team sichtbar</div>';
                 return `<div class="${cls}">
-                    <div class="who">${who}</div>
+                    ${intern}<div class="who">${who}</div>
                     <div class="txt">${escapeHtml(c.text||'')}</div>${thumbs(c.bilder)}
-                    <div class="meta">${c.zeit?escapeHtml(fmtStamp(c.zeit)):''}</div></div>`;}).join('');
+                    <div class="meta">${c.zeit?escapeHtml(fmtStamp(c.zeit)):''}</div>
+                    <div class="reactions" id="rx-${escapeHtml(c.id)}">${reactionsHtml(c.reaktionen, c.id, true)}</div></div>`;}).join('');
             const comments = bubbles
                 ? `<div class="verlauf">${bubbles}</div>`
                 : '<div class="meta">Noch keine Rückmeldungen.</div>';
@@ -102,7 +167,13 @@
                 <textarea class="cbox" id="newComment" maxlength="{{ limits.kommentar }}"
                           placeholder="Rückmeldung an die IT… (Enter sendet, Shift+Enter = neue Zeile)"
                           onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendComment('${escapeHtml(t.id)}');}"></textarea>
-                <button class="send" onclick="sendComment('${escapeHtml(t.id)}')">Senden</button>`;
+                <div id="pendingThumbs" class="att-thumbs"></div>
+                <input type="file" id="commentFiles" multiple style="display:none;"
+                       accept="image/png,image/jpeg,image/webp,image/gif"
+                       onchange="addFiles(this.files); this.value='';">
+                <button class="send" onclick="sendComment('${escapeHtml(t.id)}')">Senden</button>
+                <button type="button" class="attach"
+                        onclick="document.getElementById('commentFiles').click()">📎 Screenshot anhängen (oder Strg+V)</button>`;
             openDialog('overlay');
         }
         function closeDetail(){ closeDialog('overlay'); }
@@ -110,12 +181,14 @@
         let sending=false;  // gehaltene Enter-Taste sendet sonst mehrfach
         async function sendComment(id){
             const el=document.getElementById('newComment');
-            const text=(el.value||'').trim(); if(!text||sending) return;
+            const text=(el.value||'').trim(); if((!text&&!pending.length)||sending) return;
             sending=true;
             try{
+                const fd=new FormData();
+                fd.append('text', text);
+                pending.forEach(f=>fd.append('bilder', f, f.name||'screenshot.png'));
                 const r=await apiFetch('/api/meine/tickets/'+encodeURIComponent(id)+'/kommentar',
-                    {method:'POST', headers:{'Content-Type':'application/json'},
-                     body:JSON.stringify({text})});
+                    {method:'POST', body:fd});
                 if(r.ok){ await load(); openDetail(id); }
                 else {
                     const d=await r.json().catch(()=>({}));

@@ -6,12 +6,37 @@ kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
 **Stand:** 2026-12-01 · `main` = v1.5.2 (PR #21, Merge-Commit `0eabe14`,
-deployt 01.12.) · `work-in-progress` hat zwei Commits mehr (`33a543d`
+deployt 01.12.) · `work-in-progress` hat drei Commits mehr (`33a543d`
 interne Kommentare unter „Meine Tickets", `ae49d8b` Screenshots am
-Melder-Kommentar), am 01.12. nur lokal, nicht gepusht · `Ready-to-publish`
-enthält nichts, was nicht in `main` ist · zuletzt: Moritz (mit Claude)
+Melder-Kommentar, `2108322` Teams-Karte öffnet das Ticket), am 01.12. nur
+lokal, nicht gepusht · `Ready-to-publish` enthält nichts, was nicht in
+`main` ist · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **01.12.: Teams-Karte zur Melder-Rückmeldung öffnet direkt das Ticket**
+  (Commit `2108322` auf `work-in-progress`, nur lokal, 638 Tests grün,
+  Klicktest im Browser mit 8 Prüfungen grün). Wunsch Moritz. Der Button „Im
+  Dashboard öffnen" der Karte „Neue Melder-Rückmeldung" verlinkt auf
+  `/dashboard?ticket=<id>` (`_comment_teams_payload` in `notify.py`).
+  `openLinkedTicket` in `templates/dashboard.html` öffnet den Dialog nach dem
+  ersten Laden und nimmt den Parameter aus der Adresse. Ein Ticket, das nicht
+  mehr offen ist, wird unter `/archiv` gesucht, sonst kommt ein Hinweis. Die
+  Karten für neue und überfällige Tickets verlinken weiter auf das Dashboard
+  ohne Ticket. Nicht geprüft: ob Easy Auth den Parameter über eine
+  Anmeldung hinweg behält, wenn die Sitzung abgelaufen ist.
+- **01.12.: Rückmeldung einer Testerin in der Produktion** (aus ihrem
+  Kommentar an Ticket #79, von Moritz als Bildschirmfoto geteilt). Zwei
+  Punkte, beide offen:
+  - Sie hat keine Teams-Direktnachricht bekommen. Ob `TEAMS_DM_WEBHOOK_URL`
+    da schon gesetzt war und ob der Flow für ihr Konto lief, ist nicht
+    geprüft. Das ist die offene Frage, ob der Flow-Bot fremde Konten
+    anschreiben darf (siehe „Als Nächstes" Punkt 7). Der Verlauf des Flows in
+    Power Automate zeigt es.
+  - Unter „Meine Tickets" bleibt der orange Hinweis „Antwort der IT" stehen,
+    auch nachdem sie das Ticket geöffnet hat. Das ist so gebaut: Der Hinweis
+    steht, solange die letzte Nachricht von der IT kommt. Ein „gelesen" gibt
+    es nicht.
 
 - **01.12.: Screenshots am Melder-Kommentar** (Commit `ae49d8b` auf
   `work-in-progress`, nur lokal, 636 Tests grün, Klicktest im Browser mit 10

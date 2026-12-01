@@ -94,7 +94,7 @@
                         <span class="status-badge ${statusClass(o.status)}">${escapeHtml(o.status)}</span>
                         <span class="progress">${progress(o)} erledigt</span>
                     </div>
-                    <div class="meta">Austritt: ${escapeHtml(fmtDate(o.austrittsdatum))} · angelegt von ${escapeHtml(o.erstellt_von || '')}</div>
+                    <div class="meta">Austritt: ${escapeHtml(fmtDate(o.austrittsdatum))}${o.letzter_arbeitstag ? ' · Letzter Arbeitstag: ' + escapeHtml(fmtDate(o.letzter_arbeitstag)) : ''} · angelegt von ${escapeHtml(o.erstellt_von || '')}</div>
                     ${bearbRow}
                 </div>`;
             }).join('');
@@ -141,11 +141,15 @@
             const groups = [...BUCKETS, ...extra, ''];
             let html = o.zuweisung_info
                 ? `<div class="savehint" style="margin-bottom:12px;">${escapeHtml(o.zuweisung_info)}</div>` : '';
-            if (!showArchive) {
-                html += `<div class="bucket"><h3>Austrittsdatum</h3>
-                    <div class="task"><input type="date" id="austritt" style="max-width:190px;"
-                        value="${escapeHtml(o.austrittsdatum || '')}"></div></div>`;
-            }
+            // Austrittsdatum steht seit dem Anlegen fest, der letzte Arbeitstag
+            // bleibt änderbar (im Archiv nur Anzeige).
+            const dateText = iso => `<div class="steps" style="margin-left:0;">${escapeHtml(fmtDate(iso) || '–')}</div>`;
+            html += `<div class="bucket"><h3>Austrittsdatum</h3>
+                <div class="task">${dateText(o.austrittsdatum)}</div></div>
+                <div class="bucket"><h3>Letzter Arbeitstag</h3>
+                <div class="task">${showArchive ? dateText(o.letzter_arbeitstag)
+                    : `<input type="date" id="letzterArbeitstag" style="max-width:190px;"
+                        value="${escapeHtml(o.letzter_arbeitstag || '')}">`}</div></div>`;
             if (o.notiz) {
                 html += `<div class="bucket"><h3>Notiz zum Fall</h3>
                     <div class="task"><div class="steps" style="margin-left:0;">${escapeHtml(o.notiz)}</div></div></div>`;
@@ -185,8 +189,8 @@
             const body = {};
             const tasks = collectTasks();
             if (tasks.some(t => t !== null)) body.tasks = tasks;
-            const austritt = document.getElementById('austritt').value;
-            if (austritt !== (current.austrittsdatum || '')) body.austrittsdatum = austritt;
+            const letzter = document.getElementById('letzterArbeitstag').value;
+            if (letzter !== (current.letzter_arbeitstag || '')) body.letzter_arbeitstag = letzter;
             if (!Object.keys(body).length) { closeModal(); return; }  // nichts geändert
             try {
                 const resp = await apiFetch(`/api/offboarding/${current.id}`, {

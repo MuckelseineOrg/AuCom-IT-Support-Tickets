@@ -1,8 +1,9 @@
 """The daily job: sweep into the long-term archive, cleanup of orphaned
-images, reminders for overdue deadlines.
+images, reminders for overdue deadlines and for the last working day of
+offboarding cases.
 """
 from flask import request
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 import threading
 
 import config
@@ -10,7 +11,7 @@ import db
 import notify
 from core import app, _data_lock
 from auth import audit
-from notify import _base_url, _overdue_teams_payload
+from notify import _base_url, _offboarding_reminder_payload, _overdue_teams_payload
 from tickets import ARCHIVE_STATUS, normalize_ticket
 
 
@@ -132,11 +133,15 @@ def run_backup(day):
 
 def _after_sweep(base_url):
     """Thread target of the daily background work: reminders for overdue
-    deadlines, then the backup. Never raises."""
+    deadlines and for offboarding cases, then the backup. Never raises."""
     try:
         notify_overdue(base_url)
     except Exception:
         app.logger.exception("Deadline-Erinnerung fehlgeschlagen")
+    try:
+        notify_offboarding_last_day(base_url)
+    except Exception:
+        app.logger.exception("Offboarding-Erinnerung fehlgeschlagen")
     try:
         run_backup(datetime.now().date().isoformat())
     except Exception:
@@ -212,5 +217,56 @@ def notify_overdue(base_url=None):
         nrs = ", ".join(f"#{t['nr']}" for t in sent if isinstance(t.get('nr'), int))
         audit("Deadline überschritten",
               f"{len(sent)} überfällige(s) Ticket(s)" + (f" ({nrs})" if nrs else ""),
+              actor="System")
+    return sent
+
+
+def _offboarding_reminder_due(entry, today):
+    """(key, days) of the reminder that is due for this open case, else None.
+    'woche' from seven days before the last working day, 'tag' from one day
+    before, each once per date. Not only on the exact day: the job runs on
+    the first request of a day, and a weekend may bring none."""
+    day = entry.get('letzter_arbeitstag')
+    if not day or entry.get('status') == "Erledigt":
+        return None
+    days = (date.fromisoformat(day) - today).days
+    if not 0 <= days <= 7:
+        return None
+    key = "tag" if days <= 1 else "woche"
+    if (entry.get('erinnert') or {}).get(key) == day:
+        return None
+    return key, days
+
+
+def notify_offboarding_last_day(base_url=None):
+    """Daily job: Teams reminders for open offboarding cases, one week and
+    one day before the last working day. A case is flagged (erinnert, with
+    the date) only AFTER its reminder went through, so a failed delivery is
+    retried and a changed date is reminded again. No-op without a webhook
+    URL. Returns the cases a reminder was sent for."""
+    if not notify.TEAMS_WEBHOOK_URL:
+        return []
+    today = datetime.now().date()
+    if base_url is None:
+        base_url = _base_url()
+    with _data_lock:
+        items = db.get_offboardings()
+    sent, delivered = [], {}
+    for o in items:
+        due = _offboarding_reminder_due(o, today)
+        if due and notify._post_teams(notify.TEAMS_WEBHOOK_URL,
+                                      _offboarding_reminder_payload(o, due[1], base_url)):
+            sent.append(o)
+            delivered[o['id']] = (due[0], o['letzter_arbeitstag'])
+    if sent:
+        with _data_lock:
+            items = db.get_offboardings()
+            for o in items:
+                key, day = delivered.get(o['id'], (None, None))
+                if key and o.get('letzter_arbeitstag') == day:
+                    o.setdefault('erinnert', {})[key] = day
+            db.save_offboardings(items)
+        nrs = ", ".join(f"#{o['nr']}" for o in sent)
+        audit("Offboarding-Erinnerung", f"{len(sent)} Erinnerung(en) ({nrs})",
               actor="System")
     return sent

@@ -13,6 +13,7 @@ from core import app, _data_lock
 from auth import (admin_required, audit, current_user, hr_or, login_required,
                   reporter_name, team_required, _upn_titlecase,
                   user_can_onboard, user_in_team, user_is_admin, user_is_hr)
+from notify import _de_date
 from tickets import UNASSIGNED, _valid_date
 
 
@@ -445,13 +446,14 @@ def _offboarding_status(tasks):
     return "In Bearbeitung"
 
 
-def add_offboarding(name, austrittsdatum, notiz):
+def add_offboarding(name, austrittsdatum, letzter_arbeitstag, notiz):
     vorlage = get_offboarding_vorlage()
     entry = {
         "id": uuid.uuid4().hex,
         "datum": datetime.now().isoformat(),
         "erstellt_von": reporter_name(),
-        "name": name, "austrittsdatum": austrittsdatum, "notiz": notiz,
+        "name": name, "austrittsdatum": austrittsdatum,
+        "letzter_arbeitstag": letzter_arbeitstag, "notiz": notiz,
         "tasks": _instantiate_tasks(vorlage),
         "geloest_am": None,
     }
@@ -467,26 +469,39 @@ def add_offboarding(name, austrittsdatum, notiz):
 
 
 def _offboarding_text_ok(data):
-    """name/austrittsdatum/notiz must be text (or absent/null); any other JSON
-    type would crash on .strip()."""
+    """The header fields must be text (or absent/null); any other JSON type
+    would crash on .strip()."""
     return all(isinstance(data.get(k), (str, type(None)))
-               for k in ("name", "austrittsdatum", "notiz"))
+               for k in ("name", "austrittsdatum", "letzter_arbeitstag", "notiz"))
 
 
-def _de_date(iso):
-    """'2026-08-01' -> '01.08.2026'; no date -> '–'."""
-    return ".".join(reversed(iso.split("-"))) if iso else "–"
-
-
-def _valid_offboarding_case(name, austrittsdatum):
-    """Returns an error string or None for the case header fields."""
+def _valid_offboarding_name(name):
+    """Returns an error string or None."""
     if not name or not name.strip():
         return "Name ist erforderlich."
     if len(name) > MAX_OFFBOARDING_NAME:
         return "Name zu lang."
-    if austrittsdatum and not _valid_date(austrittsdatum):
-        return "Austrittsdatum muss ein Datum sein (JJJJ-MM-TT)."
     return None
+
+
+def _valid_last_day(letzter_arbeitstag):
+    """Returns an error string or None. The last working day may stay empty."""
+    if letzter_arbeitstag and not _valid_date(letzter_arbeitstag):
+        return "Letzter Arbeitstag muss ein Datum sein (JJJJ-MM-TT)."
+    return None
+
+
+def _valid_offboarding_case(name, austrittsdatum, letzter_arbeitstag):
+    """Returns an error string or None for the header fields of a new case.
+    The leaving date is required: it is fixed once the case exists."""
+    if not austrittsdatum:
+        austritt_err = "Austrittsdatum ist erforderlich."
+    elif not _valid_date(austrittsdatum):
+        austritt_err = "Austrittsdatum muss ein Datum sein (JJJJ-MM-TT)."
+    else:
+        austritt_err = None
+    return (_valid_offboarding_name(name) or austritt_err
+            or _valid_last_day(letzter_arbeitstag))
 
 
 @app.route('/offboarding')
@@ -515,14 +530,15 @@ def api_offboarding_create():
     if not isinstance(data, dict):
         return jsonify({"error": "Ungültiger JSON-Body"}), 400
     if not _offboarding_text_ok(data):
-        return jsonify({"error": "Name, Austrittsdatum und Notiz müssen Text sein."}), 400
+        return jsonify({"error": "Name, Datumsfelder und Notiz müssen Text sein."}), 400
     name = (data.get("name") or "").strip()
     austrittsdatum = (data.get("austrittsdatum") or "").strip()
+    letzter_arbeitstag = (data.get("letzter_arbeitstag") or "").strip()
     notiz = (data.get("notiz") or "").strip()[:MAX_OFFBOARDING_TEXT]
-    err = _valid_offboarding_case(name, austrittsdatum)
+    err = _valid_offboarding_case(name, austrittsdatum, letzter_arbeitstag)
     if err:
         return jsonify({"error": err}), 400
-    entry = add_offboarding(name, austrittsdatum, notiz)
+    entry = add_offboarding(name, austrittsdatum, letzter_arbeitstag, notiz)
     return jsonify({"ok": True, "id": entry["id"], "nr": entry["nr"]}), 201
 
 
@@ -541,8 +557,10 @@ def api_offboarding_archive():
 @app.route('/api/offboarding/<offboarding_id>', methods=['PATCH'])
 @hr_or(team_required)
 def api_offboarding_update(offboarding_id):
-    """Update case header and/or task details. titel/bucket/arbeitsschritte stay
-    fixed (from the snapshot); only erledigt/notiz are taken from the client.
+    """Update case header and/or task details. The leaving date is fixed once
+    the case exists; the last working day stays editable. titel/bucket/
+    arbeitsschritte stay fixed (from the snapshot); only erledigt/notiz are
+    taken from the client.
     'tasks' has one entry per task: null (or a key left out) means unchanged,
     so two people working on the same case do not overwrite each other.
     Status + geloest_am are recomputed server-side."""
@@ -553,24 +571,32 @@ def api_offboarding_update(offboarding_id):
             and data['bearbeiter'] != UNASSIGNED):
         return jsonify({"error": "Unbekannter Bearbeiter"}), 400
     if not _offboarding_text_ok(data):
-        return jsonify({"error": "Name, Austrittsdatum und Notiz müssen Text sein."}), 400
+        return jsonify({"error": "Name, Datumsfelder und Notiz müssen Text sein."}), 400
     with _data_lock:
         items = db.get_offboardings()
         entry = next((o for o in items if str(o['id']) == offboarding_id), None)
         if entry is None:
             return jsonify({"error": "Offboarding nicht gefunden"}), 404
-        date_change = ""  # for the log: a corrected leaving date must be traceable
-        if 'name' in data or 'austrittsdatum' in data:
-            name = (data.get('name', entry['name']) or "").strip()
-            austritt = (data.get('austrittsdatum', entry.get('austrittsdatum', '')) or "").strip()
-            err = _valid_offboarding_case(name, austritt)
+        if ('austrittsdatum' in data and (data['austrittsdatum'] or "").strip()
+                != (entry.get('austrittsdatum') or "")):
+            return jsonify({"error": "Das Austrittsdatum steht nach dem Anlegen fest."}), 400
+        date_change = ""  # for the log: a moved last working day must be traceable
+        if 'name' in data:
+            name = (data['name'] or "").strip()
+            err = _valid_offboarding_name(name)
             if err:
                 return jsonify({"error": err}), 400
-            old_austritt = entry.get('austrittsdatum') or ""
-            if austritt != old_austritt:
-                date_change = f", Austritt {_de_date(old_austritt)} → {_de_date(austritt)}"
             entry['name'] = name
-            entry['austrittsdatum'] = austritt
+        if 'letzter_arbeitstag' in data:
+            letzter = (data['letzter_arbeitstag'] or "").strip()
+            err = _valid_last_day(letzter)
+            if err:
+                return jsonify({"error": err}), 400
+            old_letzter = entry.get('letzter_arbeitstag') or ""
+            if letzter != old_letzter:
+                date_change = (f", letzter Arbeitstag {_de_date(old_letzter)}"
+                               f" → {_de_date(letzter)}")
+            entry['letzter_arbeitstag'] = letzter
         if 'notiz' in data:
             entry['notiz'] = (data.get('notiz') or "").strip()[:MAX_OFFBOARDING_TEXT]
         if 'tasks' in data:

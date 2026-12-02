@@ -308,6 +308,28 @@ def test_nur_eine_sichtbare_antwort_beendet_das_warten(client):
     assert _board(client)[t["id"]]["melder_wartet"] is False
 
 
+def test_quittieren_beendet_das_warten_bis_zur_naechsten_rueckmeldung(client):
+    t = _own(client)
+    _ask(client, t["id"])
+    assert client.post(f"/api/tickets/{t['id']}/quittieren").status_code == 200
+    assert _board(client)[t["id"]]["melder_wartet"] is False
+    assert any(e["aktion"] == "Rückmeldung quittiert" and e.get("ticket_id") == t["id"]
+               for e in db.get_audit())
+    _ask(client, t["id"])
+    assert _board(client)[t["id"]]["melder_wartet"] is True
+
+
+def test_quittieren_unbekanntes_ticket(client):
+    assert client.post("/api/tickets/gibtsnicht/quittieren").status_code == 404
+
+
+def test_quittieren_nur_fuers_team(client, prod_mode):
+    prod_mode(team=["team@aucom.com"])
+    t = _own(client)
+    r = client.post(f"/api/tickets/{t['id']}/quittieren", headers=_hdr("melder@aucom.com"))
+    assert r.status_code == 403
+
+
 def test_sichtbare_antwort_benachrichtigt_melder_per_direktnachricht(client, monkeypatch):
     calls = []
     monkeypatch.setattr(notify, "notify_reporter", lambda ticket, anlass: calls.append(anlass))

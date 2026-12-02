@@ -176,3 +176,24 @@ def test_seiten_bieten_die_reaktionen_an(client):
         assert key in js
     for page in ("/dashboard", "/mytickets"):
         assert "function reactTo" in client.get(page).get_data(as_text=True)
+
+
+# --- Eine Reaktion aus dem Team quittiert die Rueckmeldung des Melders ---
+
+def _wartet(client, tid):
+    board = client.get("/api/tickets", headers=TEAM).get_json()
+    return next(t for day in board.values() for t in day if t["id"] == tid)["melder_wartet"]
+
+
+def test_team_reaktion_auf_melder_kommentar_beendet_das_warten(client, prod):
+    tid = _reported(client)
+    r = client.post(f"/api/meine/tickets/{tid}/kommentar", headers=MELDER,
+                    json={"text": "Danke, passt"})
+    assert r.status_code == 201
+    cid = next(x for x in db.get_tickets() if x["id"] == tid)["kommentare"][-1]["id"]
+    assert _melder(client, tid, cid, "herz", MELDER).status_code == 200
+    assert _wartet(client, tid) is True  # own reaction does not count
+    assert _team(client, tid, cid, "daumen_hoch", TEAM).status_code == 200
+    assert _wartet(client, tid) is False
+    _team(client, tid, cid, "daumen_hoch", TEAM)  # taken back
+    assert _wartet(client, tid) is True

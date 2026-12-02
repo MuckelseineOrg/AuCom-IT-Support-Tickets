@@ -716,7 +716,8 @@ def _react(ticket_id, comment_id, may_react):
     one comment: one reaction per account and comment, the same one again
     removes it. may_react(ticket, comment) decides whether this account may
     see the comment at all; otherwise it does not exist for them (404).
-    Nobody is notified and the waiting state of the ticket does not change."""
+    Nobody is notified. A team reaction on the reporter's latest comment ends
+    'Melder wartet auf Antwort' (see _reporter_waiting)."""
     data = request.get_json(silent=True)
     key = data.get('reaktion') if isinstance(data, dict) else None
     if key not in REACTIONS:
@@ -871,12 +872,41 @@ def api_meine_add_comment(ticket_id):
     return jsonify({"ok": True}), 201
 
 
-def _reporter_waiting(ticket):
-    """True while the latest reporter-visible comment was written by the
-    reporter - nobody has answered yet. Derived, never stored."""
+def _last_reporter_comment(ticket):
+    """The latest reporter-visible comment if the reporter wrote it, else None."""
     visible = [c for c in (ticket.get('kommentare') or [])
                if isinstance(c, dict) and c.get('extern')]
-    return bool(visible) and bool(visible[-1].get('melder'))
+    return visible[-1] if visible and visible[-1].get('melder') else None
+
+
+def _reporter_waiting(ticket):
+    """True while the latest reporter-visible comment was written by the
+    reporter and the team has neither answered it visibly, reacted to it nor
+    acknowledged it on the dashboard (wartet_quittiert = its comment id)."""
+    last = _last_reporter_comment(ticket)
+    if last is None or ticket.get('wartet_quittiert') == last.get('id'):
+        return False
+    return not any(u != last.get('autor')
+                   for users in (last.get('reaktionen') or {}).values() for u in users)
+
+
+@app.route('/api/tickets/<ticket_id>/quittieren', methods=['POST'])
+@team_required
+def api_acknowledge_reporter(ticket_id):
+    """Team: ends 'Melder wartet auf Antwort' without an answer, until the
+    reporter writes again."""
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        if ticket is None:
+            return jsonify({"error": "Ticket nicht gefunden"}), 404
+        waiting = _reporter_waiting(ticket)
+        if waiting:
+            ticket['wartet_quittiert'] = _last_reporter_comment(ticket)['id']
+            db.save_tickets(tickets)
+    if waiting:
+        audit("Rückmeldung quittiert", ticket_summary(ticket), ticket['id'])
+    return jsonify({"ok": True})
 
 
 @app.route('/api/tickets')

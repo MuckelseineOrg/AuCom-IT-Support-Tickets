@@ -6,6 +6,14 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **„Melder wartet auf Antwort" ohne Antwort beenden.** Das Kennzeichen auf
+  der Ticketkarte hat ein ×, ein Klick quittiert die Rückmeldung (Protokoll:
+  „Rückmeldung quittiert"). Auch eine Reaktion aus dem Team auf den letzten
+  Kommentar des Melders beendet es, der Melder sieht die Reaktion unter
+  „Meine Tickets". Schreibt der Melder erneut, erscheint das Kennzeichen
+  wieder. Im Archiv gibt es das × nicht.
+
 ### Geändert
 - **„Meine Tickets" liegt jetzt unter `/mytickets`.** Die alte Adresse `/meine`
   leitet dauerhaft dorthin um, Lesezeichen und bereits gesendete Teams-Karten

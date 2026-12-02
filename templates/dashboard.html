@@ -632,6 +632,8 @@
         .mb-chip button { background: none; border: none; cursor: pointer; color: var(--aucom-grey);
                           font-size: 14px; line-height: 1; padding: 0 4px; }
         .mb-chip button:hover { color: var(--aucom-orange); }
+        .ticket-melder button { background: none; border: none; cursor: pointer; color: inherit;
+                                font-size: 14px; line-height: 1; padding: 0 0 0 8px; }
 
         /* Rücksprache */
         .ruecksprache-row {
@@ -1230,7 +1232,7 @@
                                 <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
                                 ${deadlineBadge(ticket)}
-                                ${ticket.melder_wartet ? '<div class="ticket-melder">Melder wartet auf Antwort</div>' : ''}
+                                ${ticket.melder_wartet ? `<div class="ticket-melder">Melder wartet auf Antwort${READONLY ? '' : `<button type="button" title="Ohne Antwort quittieren" aria-label="Kennzeichen „Melder wartet auf Antwort“ entfernen" onclick="acknowledgeReporter('${ticket.id}')">×</button>`}</div>` : ''}
                             </div>
                             <div class="ticket-actions">${renderActions(ticket)}</div>
                         </div>
@@ -1387,6 +1389,15 @@
 
         // Enter/Space auf einer Ticketkarte oeffnet das Detail-Modal – aber nur,
         // wenn die Karte selbst den Fokus hat (nicht ein inneres Bedienelement).
+        // Beendet „Melder wartet auf Antwort“ ohne Antwort, bis der Melder neu schreibt.
+        async function acknowledgeReporter(id) {
+            try {
+                const r = await apiFetch(`${API_BASE}/tickets/${id}/quittieren`, { method: 'POST' });
+                if (!r.ok) throw new Error();
+                loadTickets();
+            } catch (e) { showToast('Konnte nicht quittiert werden.', { error: true }); }
+        }
+
         function cardKey(e, id) {
             if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
                 e.preventDefault();
@@ -1617,7 +1628,7 @@
 
         function openTicketModal(id, ev) {
             // Klicks auf die Inline-Bedienelemente (Buttons/Dropdowns) nicht abfangen
-            if (ev && ev.target.closest('.ticket-actions, .ticket-controls')) return;
+            if (ev && ev.target.closest('.ticket-actions, .ticket-controls, .ticket-melder button')) return;
             const ticket = findTicket(id);
             if (!ticket) return;
             const rs = ticket.ruecksprache || {};
@@ -2021,7 +2032,7 @@
                     { method: 'POST', headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ reaktion: key }) });
                 saveSeq++;
-                if (r.ok) showReactions(commentId, await r.json());
+                if (r.ok) { showReactions(commentId, await r.json()); loadTickets(); }
                 else showToast('Reaktion konnte nicht gespeichert werden.', { error: true });
             } catch (e) { showToast('Reaktion konnte nicht gespeichert werden.', { error: true }); }
         }

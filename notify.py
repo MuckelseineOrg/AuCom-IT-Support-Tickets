@@ -260,7 +260,7 @@ def _reporter_payload(ticket, anlass, base_url):
     # No ticket for the mentions: an @mention would ping the assignee.
     payload = _card_payload(
         title.format(nr=f" #{nr}" if isinstance(nr, int) else ""), facts, {}, "",
-        text=text, link=_link(base_url, "/meine"), link_title="Meine Tickets öffnen")
+        text=text, link=_link(base_url, "/mytickets"), link_title="Meine Tickets öffnen")
     payload["empfaenger"] = ticket['nutzer_upn']
     return payload
 

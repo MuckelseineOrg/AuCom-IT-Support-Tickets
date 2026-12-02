@@ -7,6 +7,25 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **„Melder wartet auf Antwort" ohne Antwort beenden.** Das Kennzeichen auf
+  der Ticketkarte hat ein ×, ein Klick quittiert die Rückmeldung (Protokoll:
+  „Rückmeldung quittiert"). Auch eine Reaktion aus dem Team auf den letzten
+  Kommentar des Melders beendet es, der Melder sieht die Reaktion unter
+  „Meine Tickets". Schreibt der Melder erneut, erscheint das Kennzeichen
+  wieder. Im Archiv gibt es das × nicht.
+
+### Geändert
+- **„Meine Tickets" liegt jetzt unter `/mytickets`.** Die alte Adresse `/meine`
+  leitet dauerhaft dorthin um, Lesezeichen und bereits gesendete Teams-Karten
+  funktionieren weiter. Die Schnittstelle `/api/meine/*` bleibt unverändert.
+
+## [1.5.3] – 2026-12-01
+
+Screenshots und Reaktionen bei Kommentaren, Teams-Karte der Melder-Rückmeldung
+mit Direktlink und Überschrift, wieder geöffnete nicht lösbare Tickets unter
+dem heutigen Datum.
+
+### Hinzugefügt
 - **Meine Tickets: Screenshots am Kommentar.** Der Melder kann seinem
   Kommentar bis zu drei Bilder mitgeben (PNG, JPEG, WebP, GIF, je 5 MB), per
   Auswahl oder mit Strg+V aus der Zwischenablage. Ein Kommentar darf auch nur
@@ -20,6 +39,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   steht nicht im Protokoll. Im Archiv werden Reaktionen nur angezeigt.
 
 ### Geändert
+- **Nicht lösbares Ticket wieder öffnen**: Das Datum des Tickets wird auf den
+  Zeitpunkt des Wiederöffnens gesetzt, das Ticket erscheint im Dashboard unter
+  dem heutigen Tag. Ein wieder geöffnetes erledigtes Ticket behält sein Datum.
+- **Teams-Karte „Neue Melder-Rückmeldung"**: Der Text der Rückmeldung steht
+  unter der Überschrift „Nachricht".
 - **Teams-Karte „Neue Melder-Rückmeldung"**: Der Button „Im Dashboard öffnen"
   öffnet jetzt direkt den Dialog des Tickets (`/dashboard?ticket=<id>`). Ein
   nicht lösbares Ticket öffnet sich im Archiv. Für ein erledigtes Ticket

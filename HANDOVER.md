@@ -5,15 +5,36 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-01 · `main` = v1.5.2 (PR #21, Merge-Commit `0eabe14`,
-deployt 01.12.) · `work-in-progress` hat vier Commits mehr (`33a543d`
-interne Kommentare unter „Meine Tickets", `ae49d8b` Screenshots am
-Melder-Kommentar, `2108322` Teams-Karte öffnet das Ticket, `4a4a455`
-Reaktionen auf Kommentare), am 01.12. nur lokal, nicht gepusht ·
-`Ready-to-publish` enthält nichts, was nicht in `main` ist · zuletzt: Moritz
-(mit Claude)
+**Stand:** 2026-12-02 · `main` = v1.5.3 (PR #22, Merge-Commit `52d4efe`,
+01.12.) · `Ready-to-publish` auf GitHub (`7365ecc`) hat zwei Commits mehr
+als `main`: `d067745` „Meine Tickets" unter `/mytickets` und `03e80dc`
+„Melder wartet auf Antwort" quittierbar · lokal liegt auf `Ready-to-publish`
+zusätzlich `283dfaf` „Create AGENTS.md" (02.12., nicht gepusht) ·
+`work-in-progress` auf GitHub steht noch auf `67d163b`, lokal auf `03e80dc`
+· zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **02.12.: „Melder wartet auf Antwort" ohne Antwort beenden** (Commit
+  `03e80dc`, 660 Tests grün, von Moritz lokal im Browser geprüft, in
+  `Ready-to-publish`). Wunsch Moritz: Sonst müsste die IT auf jedes „Danke"
+  antworten. Moritz hat die Kombination aus zwei Vorschlägen gewählt:
+  - × am Kennzeichen auf der Ticketkarte. Ein Klick ruft
+    `POST /api/tickets/<id>/quittieren` (Team) auf. Das speichert die ID des
+    letzten Melder-Kommentars als `wartet_quittiert` am Ticket und schreibt
+    „Rückmeldung quittiert" ins Protokoll. Im Archiv gibt es das × nicht.
+  - Eine Reaktion aus dem Team auf den letzten Melder-Kommentar beendet das
+    Kennzeichen ebenfalls, der Melder sieht sie unter „Meine Tickets". Die
+    Reaktion des Melders auf den eigenen Kommentar zählt nicht. Wird die
+    Reaktion zurückgenommen, steht das Kennzeichen wieder. Damit gilt die
+    Regel vom 01.12. „Reaktion ändert den Wartestatus nicht" nicht mehr.
+  - Schreibt der Melder erneut, erscheint das Kennzeichen wieder.
+
+  Technik: `_reporter_waiting` und `_last_reporter_comment` in `tickets.py`,
+  das × und `acknowledgeReporter` in `templates/dashboard.html`. Nach einer
+  Reaktion lädt das Dashboard die Ticketliste sofort neu. Lokal im Dev-Modus
+  wirkt die Reaktion nicht, weil das Konto `lokal` dort Melder und Team
+  zugleich ist.
 
 - **01.12.: Reaktionen auf Kommentare** (Commit `4a4a455` auf
   `work-in-progress`, nur lokal, 653 Tests grün, Klicktest im Browser mit 12

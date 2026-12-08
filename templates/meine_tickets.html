@@ -13,10 +13,12 @@
         .btn-nav:hover { border-color:var(--aucom-orange); color:var(--aucom-orange); }
         .row { background:var(--white); border-left:3px solid var(--aucom-orange);
                border-radius:4px; padding:12px 14px; margin-bottom:8px; cursor:pointer; }
+        .row.erledigt { border-left-color:#2e7d32; }
+        .row.nichtloesbar { border-left-color:#c62828; }
         .row:hover { border-left-color:var(--aucom-grey); }
         .row .betreff { font-weight:700; }
         .row .meta { color:var(--aucom-grey); font-size:12px; margin-top:3px; }
-        .row .antwort { color:var(--aucom-orange); font-weight:700; }
+        .row .antwort { font-weight:700; }
         .empty { color:var(--aucom-grey); text-align:center; padding:40px 0; }
         .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.45);
                    display:none; align-items:center; justify-content:center; padding:20px; }
@@ -77,7 +79,8 @@
             const box=document.getElementById('list'); box.textContent='';
             if(!TICKETS.length){ box.innerHTML='<div class="empty">Noch keine eigenen Tickets.</div>'; return; }
             for(const t of TICKETS){
-                const row=document.createElement('div'); row.className='row';
+                const row=document.createElement('div'); row.className='row'
+                    +({'Erledigt':' erledigt','Nicht lösbar':' nichtloesbar'}[t.status]||'');
                 row.onclick=()=>openDetail(t.id);
                 // Letzte Nachricht im Verlauf stammt von der IT: der Melder ist dran.
                 const last=(t.kommentare||[]).slice(-1)[0];

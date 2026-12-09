@@ -279,6 +279,8 @@ def normalize_ticket(ticket):
     ticket.setdefault("bearbeiter", UNASSIGNED)
     ticket.setdefault("status", DEFAULT_STATUS)
     ticket.setdefault("ansprechpartner", "")  # v0.10.0
+    ticket.setdefault("geraet", "")                 # v1.6.0, Angabe des Melders
+    ticket.setdefault("dringlichkeit_melder", "")   # v1.6.0, Angabe des Melders
     ticket.setdefault("loesung", "")  # v1.0.0
     # Detail fields (v0.1.4) - backward compatible defaults for older tickets
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
@@ -318,7 +320,7 @@ def extract_keywords(text):
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner="",
-               reporter_upn=None):
+               reporter_upn=None, geraet="", dringlichkeit_melder=""):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -337,6 +339,10 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         # Tickets" is decided by this, not by the display name.
         "nutzer_upn": (reporter_upn or "").casefold() or None,
         "ansprechpartner": ansprechpartner,
+        # What the reporter said about the device and how urgent it is for
+        # them. Information only - the team sets "prioritaet".
+        "geraet": geraet,
+        "dringlichkeit_melder": dringlichkeit_melder,
         "typ": type_value,
         "fehler": subject,
         "nachricht": message,
@@ -382,15 +388,21 @@ def _parse_ticket_input(data, *, allow_typ):
     error = (data.get('fehler') or '').strip()
     assignee = (data.get('bearbeiter') or '').strip()
     ansprechpartner = (data.get('ansprechpartner') or '').strip()
+    geraet = (data.get('geraet') or '').strip()
+    dringlichkeit_melder = (data.get('dringlichkeit_melder') or '').strip()
     if not user or not message:
         return None, (jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400)
     if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
-            or len(error) > MAX_USER_LEN or len(ansprechpartner) > MAX_USER_LEN):
+            or len(error) > MAX_USER_LEN or len(ansprechpartner) > MAX_USER_LEN
+            or len(geraet) > MAX_USER_LEN):
         return None, (jsonify({"error": "Eingabe zu lang"}), 400)
     if assignee and assignee not in auth.ASSIGNEES:
         return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
+    if dringlichkeit_melder and dringlichkeit_melder not in PRIORITIES:
+        return None, (jsonify({"error": "Ungültige Dringlichkeit"}), 400)
     fields = {"user": user, "message": message, "error": error,
-              "assignee": assignee, "ansprechpartner": ansprechpartner}
+              "assignee": assignee, "ansprechpartner": ansprechpartner,
+              "geraet": geraet, "dringlichkeit_melder": dringlichkeit_melder}
     if allow_typ:
         ticket_type = (data.get('typ') or '').strip()
         if ticket_type and ticket_type not in TYPES:
@@ -582,7 +594,8 @@ def mitarbeiter():
     """Self-service ticket form for every signed-in tenant user - Easy Auth has
     already authenticated them, so there is no password. The reporter name is
     fixed to the identity."""
-    return render_template('mitarbeiter_ticket.html', melder=reporter_name())
+    return render_template('mitarbeiter_ticket.html', melder=reporter_name(),
+                           prioritaeten=PRIORITIES)
 
 @app.route('/api/mitarbeiter/tickets', methods=['POST'])
 @login_required
@@ -620,7 +633,9 @@ def api_mitarbeiter_create_ticket():
                         error=fields["error"] or None, source="mitarbeiter",
                         images=images,
                         ansprechpartner=fields["ansprechpartner"],
-                        reporter_upn=current_user())
+                        reporter_upn=current_user(),
+                        geraet=fields["geraet"],
+                        dringlichkeit_melder=fields["dringlichkeit_melder"])
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 

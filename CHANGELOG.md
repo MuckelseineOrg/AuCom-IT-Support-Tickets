@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Gerätename und Dringlichkeit im Meldeformular.** Unter „Ihr Anliegen"
+  stehen zwei optionale Felder: der Gerätename und eine Dringlichkeit aus
+  derselben Liste wie im Dashboard (Niedrig bis Dringend). Beides ist eine
+  Angabe des Melders und steht im Ticket-Dialog unter dem Ansprechpartner;
+  die Einstufung der Priorität bleibt beim IT-Team.
 - **Checkliste vor dem Ticket.** Beim Öffnen von „Ticket erstellen" legt sich
   ein Fenster über das Formular: was in ein gutes Ticket gehört (was ist
   passiert, seit wann, Screenshot statt abgetipptem Fehlertext, Gerät,

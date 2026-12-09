@@ -157,6 +157,10 @@ SEVERITY_KEYWORDS = [
     "login nicht möglich", "daten weg", "dateien weg", "sofort",
 ]
 
+# How much the reporter is held up - asked in the self-service form,
+# information for the team (the team sets "prioritaet").
+IMPAIRMENTS = ["Nein", "Das Problem behindert mich", "Die Arbeit steht still"]
+
 # Ticket type
 TYPES = ["Fehler", "Aufgabe"]
 DEFAULT_TYPE = "Fehler"
@@ -280,7 +284,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("status", DEFAULT_STATUS)
     ticket.setdefault("ansprechpartner", "")  # v0.10.0
     ticket.setdefault("geraet", "")                 # v1.6.0, Angabe des Melders
-    ticket.setdefault("dringlichkeit_melder", "")   # v1.6.0, Angabe des Melders
+    ticket.setdefault("einschraenkung", "")         # v1.6.0, Angabe des Melders
     ticket.setdefault("loesung", "")  # v1.0.0
     # Detail fields (v0.1.4) - backward compatible defaults for older tickets
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
@@ -320,7 +324,7 @@ def extract_keywords(text):
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner="",
-               reporter_upn=None, geraet="", dringlichkeit_melder=""):
+               reporter_upn=None, geraet="", einschraenkung=""):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -339,10 +343,10 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         # Tickets" is decided by this, not by the display name.
         "nutzer_upn": (reporter_upn or "").casefold() or None,
         "ansprechpartner": ansprechpartner,
-        # What the reporter said about the device and how urgent it is for
-        # them. Information only - the team sets "prioritaet".
+        # What the reporter said about the device and how much the problem
+        # holds them up. Information only - the team sets "prioritaet".
         "geraet": geraet,
-        "dringlichkeit_melder": dringlichkeit_melder,
+        "einschraenkung": einschraenkung,
         "typ": type_value,
         "fehler": subject,
         "nachricht": message,
@@ -389,7 +393,7 @@ def _parse_ticket_input(data, *, allow_typ):
     assignee = (data.get('bearbeiter') or '').strip()
     ansprechpartner = (data.get('ansprechpartner') or '').strip()
     geraet = (data.get('geraet') or '').strip()
-    dringlichkeit_melder = (data.get('dringlichkeit_melder') or '').strip()
+    einschraenkung = (data.get('einschraenkung') or '').strip()
     if not user or not message:
         return None, (jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400)
     if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
@@ -398,11 +402,11 @@ def _parse_ticket_input(data, *, allow_typ):
         return None, (jsonify({"error": "Eingabe zu lang"}), 400)
     if assignee and assignee not in auth.ASSIGNEES:
         return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
-    if dringlichkeit_melder and dringlichkeit_melder not in PRIORITIES:
-        return None, (jsonify({"error": "Ungültige Dringlichkeit"}), 400)
+    if einschraenkung and einschraenkung not in IMPAIRMENTS:
+        return None, (jsonify({"error": "Ungültige Angabe zur Einschränkung"}), 400)
     fields = {"user": user, "message": message, "error": error,
               "assignee": assignee, "ansprechpartner": ansprechpartner,
-              "geraet": geraet, "dringlichkeit_melder": dringlichkeit_melder}
+              "geraet": geraet, "einschraenkung": einschraenkung}
     if allow_typ:
         ticket_type = (data.get('typ') or '').strip()
         if ticket_type and ticket_type not in TYPES:
@@ -595,7 +599,7 @@ def mitarbeiter():
     already authenticated them, so there is no password. The reporter name is
     fixed to the identity."""
     return render_template('mitarbeiter_ticket.html', melder=reporter_name(),
-                           prioritaeten=PRIORITIES)
+                           einschraenkungen=IMPAIRMENTS)
 
 @app.route('/api/mitarbeiter/tickets', methods=['POST'])
 @login_required
@@ -635,7 +639,7 @@ def api_mitarbeiter_create_ticket():
                         ansprechpartner=fields["ansprechpartner"],
                         reporter_upn=current_user(),
                         geraet=fields["geraet"],
-                        dringlichkeit_melder=fields["dringlichkeit_melder"])
+                        einschraenkung=fields["einschraenkung"])
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 

@@ -191,10 +191,9 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                        maxlength="{{ limits.betreff }}">
             </div>
             <div class="form-group">
-                <label for="dringlichkeit">Dringlichkeit (optional)</label>
-                <select id="dringlichkeit">
-                    <option value="">Keine Angabe</option>
-                    {% for p in prioritaeten %}<option value="{{ p }}">{{ p }}</option>
+                <label for="einschraenkung">Bin ich in meiner Arbeit eingeschränkt?</label>
+                <select id="einschraenkung">
+                    {% for e in einschraenkungen %}<option value="{{ e }}">{{ e }}</option>
                     {% endfor %}
                 </select>
                 <p class="feldhinweis">Eine Einschätzung – die endgültige
@@ -317,7 +316,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             const fehler = document.getElementById('fehler').value.trim();
             const message = document.getElementById('message').value.trim();
             const geraet = document.getElementById('geraet').value.trim();
-            const dringlichkeit = document.getElementById('dringlichkeit').value;
+            const einschraenkung = document.getElementById('einschraenkung').value;
 
             if (!message) {
                 showError('Bitte Ihr Anliegen ausfüllen.');
@@ -332,7 +331,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                 fd.append('fehler', fehler);
                 fd.append('ansprechpartner', ansprechpartner);
                 fd.append('geraet', geraet);
-                fd.append('dringlichkeit_melder', dringlichkeit);
+                fd.append('einschraenkung', einschraenkung);
                 pendingImages.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
                 const response = await fetch('/api/mitarbeiter/tickets', {
                     method: 'POST',
@@ -372,7 +371,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             document.getElementById('fehler').value = '';
             document.getElementById('message').value = '';
             document.getElementById('geraet').value = '';
-            document.getElementById('dringlichkeit').value = '';
+            document.getElementById('einschraenkung').selectedIndex = 0;
             pendingImages = [];
             renderImageList();
             hideError();

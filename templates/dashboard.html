@@ -1706,7 +1706,7 @@
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
                     ${t.ansprechpartner ? `<div class="modal-meta">Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
                     ${t.geraet ? `<div class="modal-meta">Gerät: ${escapeHtml(t.geraet)}</div>` : ''}
-                    ${t.dringlichkeit_melder ? `<div class="modal-meta">Dringlichkeit laut Melder: ${escapeHtml(t.dringlichkeit_melder)}</div>` : ''}
+                    ${t.einschraenkung ? `<div class="modal-meta">Melder eingeschränkt: ${escapeHtml(t.einschraenkung)}</div>` : ''}
                 </div>
                 <button class="modal-close" onclick="closeModal()" title="Schließen" aria-label="Dialog schließen">×</button>`;
 

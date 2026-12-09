@@ -50,7 +50,8 @@
             background: var(--white);
         }
 
-        .form-group textarea { min-height: 120px; resize: vertical; }
+        .form-group textarea { min-height: 170px; resize: vertical; }
+        .form-group textarea::placeholder { color: #a39c94; line-height: 1.5; }
 
         .btn {
             width: 100%;
@@ -172,8 +173,14 @@
             </div>
             <div class="form-group">
                 <label for="message">Ihr Anliegen</label>
-                <textarea id="message" placeholder="z.B. Der Drucker im 1. OG reagiert nicht mehr…"
-                          maxlength="{{ limits.nachricht }}"></textarea>
+                <textarea id="message" maxlength="{{ limits.nachricht }}"
+placeholder="Was ist passiert? Konkret, z.B. „Outlook startet nicht“ statt „PC spinnt“
+Seit wann? Gab es vorher eine Änderung?
+Was wurde schon probiert, z.B. Neustart?
+Betrifft es nur Sie oder auch andere?
+Welches Gerät? Gerätename angeben
+Wie dringend ist es?
+Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             </div>
             <div class="form-group">
                 <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB)</label>
@@ -209,14 +216,19 @@
     </div>
 
     <script>
-        // Checkliste beim Öffnen des Formulars; nur der Knopf schließt sie,
-        // Escape und Klick auf den Hintergrund lassen sie stehen.
+        // Checkliste beim Öffnen des Formulars: einmal im Monat je Anmeldung.
+        // Nur der Knopf schließt sie, Escape und Klick auf den Hintergrund nicht.
+        const hinweisKey = 'ticketHinweis:' + {{ melder|tojson }};
+        const hinweisMonat = new Date().toISOString().slice(0, 7);
         initDialog('hinweisDialog', () => {});
         document.getElementById('hinweisOk').onclick = () => {
+            try { localStorage.setItem(hinweisKey, hinweisMonat); } catch (e) {}
             closeDialog('hinweisDialog');
             document.getElementById('fehler').focus();
         };
-        openDialog('hinweisDialog');
+        let hinweisGesehen = null;
+        try { hinweisGesehen = localStorage.getItem(hinweisKey); } catch (e) {}
+        if (hinweisGesehen !== hinweisMonat) openDialog('hinweisDialog');
 
         function showError(text) {
             const el = document.getElementById('errorBox');

@@ -1,21 +1,22 @@
-/* Pop-up bei neu erstellten Tickets (egal ob manuell oder automatisch angelegt).
+/* Pop-up bei neuen Vorgängen: Tickets, Onboardings und Offboardings (egal ob
+   manuell oder automatisch angelegt).
    Eigenständiges Modul – wird per
      <script src="/static/js/ticket-notify.js" data-current-user="..."></script>
-   in alle angemeldeten Seiten eingebunden und pollt die Ticket-Liste selbst.
+   in alle angemeldeten Seiten eingebunden und pollt die Listen selbst.
 
-   Gemeldet wird ein Ticket nur, wenn
-     1. es NEU erstellt wurde: unbekannte ID über ALLE Buckets hinweg – ein aus
-        dem Archiv wieder geöffnetes Ticket ist also kein "neues" Ticket – und
+   Gemeldet wird ein Vorgang nur, wenn
+     1. er NEU erstellt wurde: unbekannte ID über ALLE Buckets hinweg – ein aus
+        dem Archiv wieder geöffnetes Ticket ist also kein "neuer" Vorgang – und
      2. der Bearbeiter "Nicht zugewiesen" (leer) ist ODER dem angemeldeten
         Benutzer entspricht (Vergleich wie der Login: ohne Groß-/Kleinschreibung).
 
-   Die gesehenen Ticket-IDs werden in localStorage gehalten. Dadurch löst ein
-   Ticket, das bei GESCHLOSSENEM Browser erstellt wurde, beim nächsten Aufruf
-   ein Pop-up aus (wichtig für automatisch erstellte Tickets, z.B. nachts) – und
+   Die gesehenen IDs werden in localStorage gehalten. Dadurch löst ein Vorgang,
+   der bei GESCHLOSSENEM Browser entstanden ist, beim nächsten Aufruf ein
+   Pop-up aus (wichtig für automatisch erstellte Tickets, z.B. nachts) – und
    ein bloßer Seitenwechsel verschluckt nichts. Nur beim ALLERERSTEN Aufruf
    (noch kein gespeicherter Stand) gilt der Bestand als bekannt und löst keine
-   Pop-ups aus. Sämtliche Ticket-Inhalte werden ausschließlich per textContent
-   in die Seite geschrieben (kein HTML aus Ticket-Texten). */
+   Pop-ups aus. Sämtliche Inhalte werden ausschließlich per textContent in die
+   Seite geschrieben (kein HTML aus fremden Texten). */
 (function () {
     'use strict';
 
@@ -25,16 +26,69 @@
         document.currentScript.getAttribute('data-current-user')) || '').trim();
     const CURRENT_USER = CURRENT_USER_RAW.toLowerCase();
     const POLL_MS = 5000;
-    const STORE_KEY = 'tn_seen_ids_v1';
+    // v2: die gemerkten IDs tragen seit den Boarding-Quellen ein Präfix
+    // ("ticket:", "onboarding:", "offboarding:").
+    const STORE_KEY = 'tn_seen_ids_v2';
     // Obergrenze gegen unbegrenztes Wachsen (bucket=alle enthält auch das
     // Archiv). Bei normalem Ticket-Aufkommen über Jahre nicht erreicht;
     // älteste Einträge fallen zuerst heraus.
     const MAX_SEEN = 5000;
 
+    // Datum aus "JJJJ-MM-TT" für die Anzeige
+    function fmtDate(iso) {
+        const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso));
+        return parts ? parts[3] + '.' + parts[2] + '.' + parts[1] : String(iso || '');
+    }
+
+    // Die drei Quellen: `list` holt die Einträge aus der Antwort, `view` baut
+    // daraus die Anzeige, `patch` ist der Endpunkt zum Übernehmen.
+    const SOURCES = [
+        {
+            kind: 'ticket', label: 'Support-Ticket', plural: 'Support-Tickets',
+            url: '/api/tickets?bucket=alle', patch: '/api/tickets/',
+            list: grouped => Object.keys(grouped).reduce(
+                (all, date) => all.concat(grouped[date]), []),
+            view: t => ({
+                typ: (t.typ === 'Aufgabe' ? '🗒️ ' : '⚠️ ') + (t.typ || 'Fehler'),
+                betreff: t.fehler || '',
+                person: t.nutzer || '?',
+                text: t.nachricht || ''
+            })
+        },
+        {
+            kind: 'onboarding', label: 'Onboarding', plural: 'Onboardings',
+            url: '/api/onboarding', patch: '/api/onboarding/',
+            list: items => items,
+            view: o => {
+                const answers = o.antworten || {};
+                return {
+                    typ: 'Onboarding',
+                    betreff: ((answers.vorname || '') + ' ' +
+                              (answers.nachname || '')).trim(),
+                    person: o.eingereicht_von || '?',
+                    text: [answers.startdatum ? 'Start: ' + fmtDate(answers.startdatum) : '',
+                           answers.abteilung || ''].filter(Boolean).join(' · ')
+                };
+            }
+        },
+        {
+            kind: 'offboarding', label: 'Offboarding', plural: 'Offboardings',
+            url: '/api/offboarding', patch: '/api/offboarding/',
+            list: items => items,
+            view: o => ({
+                typ: 'Offboarding',
+                betreff: o.name || '',
+                person: o.erstellt_von || '?',
+                text: o.letzter_arbeitstag
+                    ? 'Letzter Arbeitstag: ' + fmtDate(o.letzter_arbeitstag) : ''
+            })
+        }
+    ];
+
     let knownIds = loadSeen();  // Set oder null (= noch nie ein Bestand gespeichert)
     let stopped = false;   // 401 -> Polling beenden (Anmeldung abgelaufen)
     let polling = false;   // verhindert überlappende Abrufe bei langsamem Netz
-    let queue = [];        // gemeldete, noch nicht bestätigte Tickets
+    let queue = [];        // gemeldete, noch nicht bestätigte Vorgänge
     let lastFocus = null;  // Fokus nach dem Schließen wiederherstellen
 
     // ---- Persistenz der gesehenen IDs (localStorage) -----------------------
@@ -71,63 +125,79 @@
 
     // ---- Erkennung ---------------------------------------------------------
 
-    function isRelevant(ticket) {
-        const bearbeiter = String(ticket.bearbeiter == null ? '' : ticket.bearbeiter)
+    function isRelevant(item) {
+        const bearbeiter = String(item.bearbeiter == null ? '' : item.bearbeiter)
             .trim().toLowerCase();
         return bearbeiter === '' ||
             (CURRENT_USER !== '' && bearbeiter === CURRENT_USER);
+    }
+
+    // Ein Eintrag im Pop-up: { source, raw }
+    function keyOf(entry) {
+        return entry.source.kind + ':' + entry.raw.id;
+    }
+
+    async function fetchList(source) {
+        let response;
+        try {
+            response = await fetch(source.url, {
+                headers: { 'Accept': 'application/json',
+                           'X-Requested-With': 'XMLHttpRequest' },
+                redirect: 'manual'  // Login-Umleitung nicht verfolgen
+            });
+        } catch (error) {
+            return null;  // Netzwerkfehler – nächstes Intervall versucht es erneut
+        }
+        // Anmeldung abgelaufen (401 oder Umleitung zum Login)
+        if (response.status === 401 || response.type === 'opaqueredirect') {
+            stopped = true;
+            return null;
+        }
+        if (!response.ok) return null;
+        try {
+            const list = source.list(await response.json());
+            return Array.isArray(list) ? list : null;
+        } catch (error) {
+            return null;
+        }
     }
 
     async function poll() {
         if (stopped || polling) return;
         polling = true;
         try {
-            let response;
-            try {
-                response = await fetch('/api/tickets?bucket=alle', {
-                    headers: { 'Accept': 'application/json',
-                               'X-Requested-With': 'XMLHttpRequest' },
-                    redirect: 'manual'  // Login-Umleitung nicht verfolgen
-                });
-            } catch (error) {
-                return;  // Netzwerkfehler – nächstes Intervall versucht es erneut
-            }
-            // Anmeldung abgelaufen (401 oder Umleitung zum Login)
-            if (response.status === 401 || response.type === 'opaqueredirect') { stopped = true; return; }
-            if (!response.ok) return;
+            const lists = await Promise.all(SOURCES.map(fetchList));
+            if (stopped) return;
 
-            let grouped;
-            try {
-                grouped = await response.json();
-            } catch (error) {
-                return;
-            }
-
-            const tickets = [];
-            for (const date of Object.keys(grouped)) {
-                for (const ticket of grouped[date]) tickets.push(ticket);
-            }
+            const entries = [];
+            lists.forEach((list, i) => {
+                if (list) {
+                    for (const raw of list) entries.push({ source: SOURCES[i], raw });
+                }
+            });
 
             if (knownIds === null) {
                 // Allererster Aufruf (kein gespeicherter Stand) = Bestand
-                // aufnehmen, keine Pop-ups
-                knownIds = new Set(tickets.map(t => String(t.id)));
+                // aufnehmen, keine Pop-ups. Fehlt eine Quelle, wird nichts
+                // gemerkt – sonst gälte ihr Bestand beim nächsten Abruf als neu.
+                if (lists.some(list => list === null)) return;
+                knownIds = new Set(entries.map(keyOf));
                 saveSeen(knownIds);
                 return;
             }
 
             const fresh = [];
             let changed = false;
-            for (const ticket of tickets) {
-                const id = String(ticket.id);
-                if (knownIds.has(id)) continue;
-                knownIds.add(id);
+            for (const entry of entries) {
+                const key = keyOf(entry);
+                if (knownIds.has(key)) continue;
+                knownIds.add(key);
                 changed = true;
-                if (isRelevant(ticket)) fresh.push(ticket);
+                if (isRelevant(entry.raw)) fresh.push(entry);
             }
             if (changed) saveSeen(knownIds);
             // Neueste zuerst anzeigen
-            fresh.sort((a, b) => String(b.datum).localeCompare(String(a.datum)));
+            fresh.sort((a, b) => String(b.raw.datum).localeCompare(String(a.raw.datum)));
             if (fresh.length) showPopup(fresh);
         } finally {
             polling = false;
@@ -277,7 +347,8 @@
             : date.toLocaleDateString('de-DE') + ', ' + time;
     }
 
-    function entryNode(ticket) {
+    function entryNode(entry) {
+        const view = entry.source.view(entry.raw);
         const item = document.createElement('div');
         item.className = 'tn-ticket';
 
@@ -286,28 +357,27 @@
 
         const typ = document.createElement('span');
         typ.className = 'tn-typ';
-        typ.textContent = (ticket.typ === 'Aufgabe' ? '🗒️ ' : '⚠️ ') +
-            (ticket.typ || 'Fehler');
+        typ.textContent = view.typ;
 
         const betreff = document.createElement('span');
         betreff.className = 'tn-betreff';
-        betreff.textContent = ticket.fehler || '';
+        betreff.textContent = view.betreff;
 
         head.appendChild(typ);
         head.appendChild(betreff);
 
-        const bearbeiter = String(ticket.bearbeiter || '').trim();
+        const bearbeiter = String(entry.raw.bearbeiter || '').trim();
         const meta = document.createElement('div');
         meta.className = 'tn-meta';
-        meta.textContent = '👤 ' + (ticket.nutzer || '?') +
-            ' · ' + formatWhen(ticket.datum) +
+        meta.textContent = '👤 ' + view.person +
+            ' · ' + formatWhen(entry.raw.datum) +
             ' · ' + (bearbeiter === ''
                 ? 'Nicht zugewiesen'
                 : 'Ihnen zugewiesen (' + bearbeiter + ')');
 
         const message = document.createElement('div');
         message.className = 'tn-message';
-        message.textContent = ticket.nachricht || '';
+        message.textContent = view.text;
 
         item.appendChild(head);
         item.appendChild(meta);
@@ -319,19 +389,19 @@
             claim.type = 'button';
             claim.className = 'tn-claim';
             claim.textContent = '👤 Übernehmen';
-            claim.addEventListener('click', () => claimTicket(ticket, claim));
+            claim.addEventListener('click', () => claimEntry(entry, claim));
             item.appendChild(claim);
         }
         return item;
     }
 
-    async function claimTicket(ticket, button) {
+    async function claimEntry(entry, button) {
         button.disabled = true;
         button.textContent = 'Übernehme…';
         let failure = 'Übernehmen fehlgeschlagen – erneut versuchen';
         try {
-            const response = await fetch('/api/tickets/' +
-                    encodeURIComponent(String(ticket.id)), {
+            const response = await fetch(entry.source.patch +
+                    encodeURIComponent(String(entry.raw.id)), {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ bearbeiter: CURRENT_USER_RAW })
@@ -354,14 +424,16 @@
 
     function showPopup(fresh) {
         ensurePopup();
-        // Kommen weitere Tickets an, solange das Pop-up offen ist, werden sie
+        // Kommen weitere Vorgänge an, solange das Pop-up offen ist, werden sie
         // in dasselbe Fenster aufgenommen (kein Stapel von Dialogen)
         queue = fresh.concat(queue);
+        const kinds = new Set(queue.map(entry => entry.source.kind));
         titleEl.textContent = queue.length === 1
-            ? '🔔 Neues Support-Ticket'
-            : '🔔 ' + queue.length + ' neue Support-Tickets';
+            ? '🔔 Neues ' + queue[0].source.label
+            : '🔔 ' + queue.length + ' neue ' +
+              (kinds.size === 1 ? queue[0].source.plural : 'Vorgänge');
         listEl.textContent = '';
-        for (const ticket of queue) listEl.appendChild(entryNode(ticket));
+        for (const entry of queue) listEl.appendChild(entryNode(entry));
         if (!overlay.open) {
             lastFocus = document.activeElement;
             openDialog('tn-overlay');

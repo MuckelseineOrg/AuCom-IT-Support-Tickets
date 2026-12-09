@@ -7,6 +7,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Pop-up auch bei neuem On- und Offboarding.** Das Pop-up für neue
+  Support-Tickets meldet jetzt ebenso neu eingereichte Onboardings und neu
+  angelegte Offboardings – in einem gemeinsamen Fenster, mit Person,
+  Einreicher, Startdatum bzw. letztem Arbeitstag und dem Knopf
+  „Übernehmen". Es gilt dieselbe Regel wie bei Tickets: gemeldet wird nur,
+  was nicht zugewiesen oder einem selbst zugewiesen ist, und der Bestand beim
+  allerersten Aufruf löst nichts aus.
 - **„Melder wartet auf Antwort" ohne Antwort beenden.** Das Kennzeichen auf
   der Ticketkarte hat ein ×, ein Klick quittiert die Rückmeldung (Protokoll:
   „Rückmeldung quittiert"). Auch eine Reaktion aus dem Team auf den letzten

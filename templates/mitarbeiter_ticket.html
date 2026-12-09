@@ -85,6 +85,30 @@
             font-size: 15px;
         }
 
+        /* Checkliste vor dem Ausfüllen: deckt das Formular ab, bis bestätigt. */
+        dialog.overlay { position: fixed; inset: 0; background: rgba(40,36,32,0.55);
+            align-items: center; justify-content: center; padding: 20px; }
+        .hinweis {
+            background: var(--white);
+            border-radius: 4px;
+            padding: 32px;
+            width: 100%;
+            max-width: 560px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .hinweis h2 { color: var(--aucom-grey); font-size: 20px; margin-bottom: 6px; }
+        .hinweis .kurz {
+            color: var(--aucom-grey); font-size: 14px; font-weight: 700;
+            margin-bottom: 18px;
+        }
+        .hinweis ul { list-style: none; margin-bottom: 24px; }
+        .hinweis li {
+            font-size: 14px; color: var(--black); line-height: 1.5;
+            padding-left: 16px; text-indent: -16px; margin-bottom: 10px;
+        }
+        .hinweis li::before { content: "– "; color: var(--aucom-orange); font-weight: 700; }
+
         .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
         .att-thumb { position: relative; }
         .att-thumb img {
@@ -100,6 +124,27 @@
 
 {% endblock %}
 {% block body %}
+    <dialog class="overlay" id="hinweisDialog" aria-label="Checkliste: Was gehört in ein Ticket?">
+        <div class="hinweis">
+            <h2>Checkliste: Was gehört in ein Ticket?</h2>
+            <p class="kurz">Ein gutes Ticket beantwortet: Was ist passiert, seit wann,
+               wen betrifft es und wie dringend ist es?</p>
+            <ul>
+                <li>Was ist passiert? Konkret beschreiben, z.&nbsp;B. „Outlook startet nicht"
+                    statt „PC spinnt".</li>
+                <li>Seit wann? Hat es vorher funktioniert, gab es eine Änderung?</li>
+                <li>Fehlermeldung als Screenshot anhängen, nicht abtippen.</li>
+                <li>Was wurde schon probiert, z.&nbsp;B. Neustart?</li>
+                <li>Betrifft es nur mich oder auch andere?</li>
+                <li>Welches Gerät ist betroffen? Gerätename angeben.</li>
+                <li>Wie dringend ist es? Kann ich gar nicht arbeiten oder ist es nur lästig?</li>
+                <li>Bei Anforderungen (Software, Zugang, Hardware): wofür, ab wann, wer genehmigt?</li>
+                <li>Ein Anliegen pro Ticket. Zwei Probleme bedeuten zwei Tickets.</li>
+            </ul>
+            <button class="btn" id="hinweisOk" style="margin-top:0;">Alles verstanden!</button>
+        </div>
+    </dialog>
+
     <div class="card">
         <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
 
@@ -164,6 +209,15 @@
     </div>
 
     <script>
+        // Checkliste beim Öffnen des Formulars; nur der Knopf schließt sie,
+        // Escape und Klick auf den Hintergrund lassen sie stehen.
+        initDialog('hinweisDialog', () => {});
+        document.getElementById('hinweisOk').onclick = () => {
+            closeDialog('hinweisDialog');
+            document.getElementById('fehler').focus();
+        };
+        openDialog('hinweisDialog');
+
         function showError(text) {
             const el = document.getElementById('errorBox');
             el.textContent = text;

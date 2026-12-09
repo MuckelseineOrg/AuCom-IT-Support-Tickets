@@ -7,6 +7,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Checkliste vor dem Ticket.** Beim Öffnen von „Ticket erstellen" legt sich
+  ein Fenster über das Formular: was in ein gutes Ticket gehört (was ist
+  passiert, seit wann, Screenshot statt abgetipptem Fehlertext, Gerät,
+  Dringlichkeit, ein Anliegen pro Ticket). Weiter geht es erst über den Knopf
+  „Alles verstanden!".
 - **Pop-up auch bei neuem On- und Offboarding.** Das Pop-up für neue
   Support-Tickets meldet jetzt ebenso neu eingereichte Onboardings und neu
   angelegte Offboardings – in einem gemeinsamen Fenster, mit Person,

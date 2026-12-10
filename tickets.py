@@ -157,6 +157,17 @@ SEVERITY_KEYWORDS = [
     "login nicht möglich", "daten weg", "dateien weg", "sofort",
 ]
 
+# How much the reporter is held up - asked in the self-service form. The
+# answer sets the priority the ticket starts with (an emergency found in the
+# text still wins); the team changes it in the dashboard when they look at
+# the ticket.
+IMPAIRMENT_PRIORITY = {
+    "Nein": "Mittel",
+    "Das Problem behindert mich": "Hoch",
+    "Die Arbeit steht still": "Dringend",
+}
+IMPAIRMENTS = list(IMPAIRMENT_PRIORITY)
+
 # Ticket type
 TYPES = ["Fehler", "Aufgabe"]
 DEFAULT_TYPE = "Fehler"
@@ -279,6 +290,8 @@ def normalize_ticket(ticket):
     ticket.setdefault("bearbeiter", UNASSIGNED)
     ticket.setdefault("status", DEFAULT_STATUS)
     ticket.setdefault("ansprechpartner", "")  # v0.10.0
+    ticket.setdefault("geraet", "")                 # v1.6.0, Angabe des Melders
+    ticket.setdefault("einschraenkung", "")         # v1.6.0, Angabe des Melders
     ticket.setdefault("loesung", "")  # v1.0.0
     # Detail fields (v0.1.4) - backward compatible defaults for older tickets
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
@@ -292,6 +305,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
     ticket.setdefault("deadline_notified", False)  # Dedup fuer die Ueberfaellig-Erinnerung
     ticket.setdefault("mitbearbeiter", [])         # zusaetzliche Bearbeiter (Primaer: bearbeiter)
+    ticket.setdefault("geaendert_am", None)        # last team edit; age hint counts from here
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
@@ -318,7 +332,7 @@ def extract_keywords(text):
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner="",
-               reporter_upn=None):
+               reporter_upn=None, geraet="", einschraenkung=""):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -329,6 +343,11 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
     else:
         subject = first_sentence(message) or (
             "Allgemeine Aufgabe" if type_value == "Aufgabe" else "Unbekannter Fehler")
+    # The reporter's answer decides how urgent the ticket starts out. Only a
+    # clear emergency in the text ("Dringend") overrides it.
+    auto_priority = classify_priority(f"{subject}\n{message}", type_value)
+    priority = (auto_priority if auto_priority == "Dringend"
+                else IMPAIRMENT_PRIORITY.get(einschraenkung) or auto_priority)
     ticket = {
         "id": uuid.uuid4().hex,
         "datum": datetime.now().isoformat(),
@@ -337,11 +356,15 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         # Tickets" is decided by this, not by the display name.
         "nutzer_upn": (reporter_upn or "").casefold() or None,
         "ansprechpartner": ansprechpartner,
+        # What the reporter said about the device and how much the problem
+        # holds them up. Information only - the team sets "prioritaet".
+        "geraet": geraet,
+        "einschraenkung": einschraenkung,
         "typ": type_value,
         "fehler": subject,
         "nachricht": message,
         "keywords": keywords,
-        "prioritaet": classify_priority(f"{subject}\n{message}", type_value),
+        "prioritaet": priority,
         "bearbeiter": assignee if assignee in auth.ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
         "loesung": "",
@@ -382,15 +405,21 @@ def _parse_ticket_input(data, *, allow_typ):
     error = (data.get('fehler') or '').strip()
     assignee = (data.get('bearbeiter') or '').strip()
     ansprechpartner = (data.get('ansprechpartner') or '').strip()
+    geraet = (data.get('geraet') or '').strip()
+    einschraenkung = (data.get('einschraenkung') or '').strip()
     if not user or not message:
         return None, (jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400)
     if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
-            or len(error) > MAX_USER_LEN or len(ansprechpartner) > MAX_USER_LEN):
+            or len(error) > MAX_USER_LEN or len(ansprechpartner) > MAX_USER_LEN
+            or len(geraet) > MAX_USER_LEN):
         return None, (jsonify({"error": "Eingabe zu lang"}), 400)
     if assignee and assignee not in auth.ASSIGNEES:
         return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
+    if einschraenkung and einschraenkung not in IMPAIRMENTS:
+        return None, (jsonify({"error": "Ungültige Angabe zur Einschränkung"}), 400)
     fields = {"user": user, "message": message, "error": error,
-              "assignee": assignee, "ansprechpartner": ansprechpartner}
+              "assignee": assignee, "ansprechpartner": ansprechpartner,
+              "geraet": geraet, "einschraenkung": einschraenkung}
     if allow_typ:
         ticket_type = (data.get('typ') or '').strip()
         if ticket_type and ticket_type not in TYPES:
@@ -582,7 +611,8 @@ def mitarbeiter():
     """Self-service ticket form for every signed-in tenant user - Easy Auth has
     already authenticated them, so there is no password. The reporter name is
     fixed to the identity."""
-    return render_template('mitarbeiter_ticket.html', melder=reporter_name())
+    return render_template('mitarbeiter_ticket.html', melder=reporter_name(),
+                           einschraenkungen=IMPAIRMENTS)
 
 @app.route('/api/mitarbeiter/tickets', methods=['POST'])
 @login_required
@@ -612,15 +642,19 @@ def api_mitarbeiter_create_ticket():
         payload['user'] = reporter_name()
         payload.pop('bearbeiter', None)
 
-    # Type is detected automatically - reporters do not choose a type (allow_typ=False).
-    fields, err = _parse_ticket_input(payload, allow_typ=False)
+    # The form's "Anfrage" is sent as type "Aufgabe"; without a type it is
+    # detected automatically.
+    fields, err = _parse_ticket_input(payload, allow_typ=True)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None, source="mitarbeiter",
+                        ticket_type=fields["ticket_type"] or None,
                         images=images,
                         ansprechpartner=fields["ansprechpartner"],
-                        reporter_upn=current_user())
+                        reporter_upn=current_user(),
+                        geraet=fields["geraet"],
+                        einschraenkung=fields["einschraenkung"])
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 
@@ -1162,6 +1196,9 @@ def update_ticket(ticket_id):
         # outside the lock): a new primary assignee or the switch to "Erledigt".
         primary_assigned = bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
+
+        if changes:
+            ticket['geaendert_am'] = datetime.now().isoformat()
 
         db.save_tickets(tickets)
 

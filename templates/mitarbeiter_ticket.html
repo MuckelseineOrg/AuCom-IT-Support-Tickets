@@ -40,6 +40,7 @@
         }
 
         .form-group input,
+        .form-group select,
         .form-group textarea {
             width: 100%;
             padding: 10px;
@@ -50,7 +51,54 @@
             background: var(--white);
         }
 
-        .form-group textarea { min-height: 120px; resize: vertical; }
+        .form-group textarea { min-height: 170px; resize: vertical; }
+        .form-group select { height: 40px; }
+        .feldhinweis { color: var(--aucom-grey); font-size: 12px; margin-top: 5px; }
+
+        /* Fragezeichen neben dem Feldnamen, Erklärung bei Maus oder Tastatur. */
+        .hilfe {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px; height: 16px;
+            margin-left: 6px;
+            border: 1px solid var(--aucom-grey);
+            border-radius: 50%;
+            font-size: 11px;
+            line-height: 1;
+            color: var(--aucom-grey);
+            cursor: help;
+            vertical-align: middle;
+        }
+        .hilfe:hover, .hilfe:focus {
+            background: var(--aucom-orange);
+            border-color: var(--aucom-orange);
+            color: var(--white);
+            outline: none;
+        }
+        .hilfe .tipp {
+            display: none;
+            position: absolute;
+            left: 50%;
+            top: 24px;
+            transform: translateX(-50%);
+            width: 260px;
+            padding: 10px 12px;
+            background: var(--white);
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            color: var(--black);
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 1.45;
+            text-align: left;
+            cursor: auto;
+            z-index: 10;
+        }
+        .hilfe:hover .tipp, .hilfe:focus .tipp { display: block; }
+        .form-group textarea::placeholder { color: #a39c94; line-height: 1.5; }
 
         .btn {
             width: 100%;
@@ -85,6 +133,30 @@
             font-size: 15px;
         }
 
+        /* Checkliste vor dem Ausfüllen: deckt das Formular ab, bis bestätigt. */
+        dialog.overlay { position: fixed; inset: 0; background: rgba(40,36,32,0.55);
+            align-items: center; justify-content: center; padding: 20px; }
+        .hinweis {
+            background: var(--white);
+            border-radius: 4px;
+            padding: 32px;
+            width: 100%;
+            max-width: 560px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .hinweis h2 { color: var(--aucom-grey); font-size: 20px; margin-bottom: 6px; }
+        .hinweis .kurz {
+            color: var(--aucom-grey); font-size: 14px; font-weight: 700;
+            margin-bottom: 18px;
+        }
+        .hinweis ul { list-style: none; margin-bottom: 24px; }
+        .hinweis li {
+            font-size: 14px; color: var(--black); line-height: 1.5;
+            padding-left: 16px; text-indent: -16px; margin-bottom: 10px;
+        }
+        .hinweis li::before { content: "– "; color: var(--aucom-orange); font-weight: 700; }
+
         .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
         .att-thumb { position: relative; }
         .att-thumb img {
@@ -100,6 +172,27 @@
 
 {% endblock %}
 {% block body %}
+    <dialog class="overlay" id="hinweisDialog" aria-label="Checkliste: Was gehört in ein Ticket?">
+        <div class="hinweis">
+            <h2>Checkliste: Was gehört in ein Ticket?</h2>
+            <p class="kurz">Ein gutes Ticket beantwortet: Was ist passiert, seit wann,
+               wen betrifft es und wie dringend ist es?</p>
+            <ul>
+                <li>Was ist passiert? Konkret beschreiben, z.&nbsp;B. „Outlook startet nicht"
+                    statt „PC spinnt".</li>
+                <li>Seit wann? Hat es vorher funktioniert, gab es eine Änderung?</li>
+                <li>Fehlermeldung als Screenshot anhängen, nicht abtippen.</li>
+                <li>Was wurde schon probiert, z.&nbsp;B. Neustart?</li>
+                <li>Betrifft es nur mich oder auch andere?</li>
+                <li>Welches Gerät ist betroffen? Gerätename angeben.</li>
+                <li>Wie dringend ist es? Kann ich gar nicht arbeiten oder ist es nur lästig?</li>
+                <li>Bei Anforderungen (Software, Zugang, Hardware): wofür, ab wann, wer genehmigt?</li>
+                <li>Ein Anliegen pro Ticket. Zwei Probleme bedeuten zwei Tickets.</li>
+            </ul>
+            <button class="btn" id="hinweisOk" style="margin-top:0;">Alles verstanden!</button>
+        </div>
+    </dialog>
+
     <div class="card">
         <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
 
@@ -111,27 +204,54 @@
             <div id="errorBox" class="error"></div>
 
             <div class="form-group">
-                <label>Angemeldet als</label>
+                <label>Angemeldet als <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Kommt aus Ihrer Anmeldung und lässt sich nicht ändern. Unter diesem Namen läuft das Ticket, Rückfragen und die Antwort der IT erreichen Sie unter „Meine Tickets“.</span></span></label>
                 <input type="text" value="{{ melder }}" disabled>
             </div>
             <div class="form-group">
-                <label for="ansprechpartner">Ansprechpartner (optional)</label>
+                <label for="ansprechpartner">Ansprechpartner (optional) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Nur nötig, wenn jemand anders Auskunft geben kann oder Sie das Ticket für eine andere Person melden. Name und Abteilung genügen.</span></span></label>
                 <input type="text" id="ansprechpartner"
-                       placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung / Telefon"
+                       placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung"
                        maxlength="{{ limits.betreff }}">
             </div>
             <div class="form-group">
-                <label for="fehler">Betreff (optional)</label>
+                <label for="fehler">Betreff (optional) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Eine Zeile, die das Anliegen benennt, zum Beispiel „Outlook startet nicht“. Bleibt das Feld leer, nimmt das System den ersten Satz Ihres Anliegens.</span></span></label>
                 <input type="text" id="fehler" placeholder="z.B. Drucker offline"
                        maxlength="{{ limits.betreff }}" autofocus>
             </div>
             <div class="form-group">
-                <label for="message">Ihr Anliegen</label>
-                <textarea id="message" placeholder="z.B. Der Drucker im 1. OG reagiert nicht mehr…"
-                          maxlength="{{ limits.nachricht }}"></textarea>
+                <label for="message">Ihr Anliegen <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Pflichtfeld. Was ist passiert, seit wann, was haben Sie schon probiert, betrifft es nur Sie oder auch andere. Ein Anliegen pro Ticket: zwei Probleme bitte zweimal melden.</span></span></label>
+                <textarea id="message" maxlength="{{ limits.nachricht }}"
+placeholder="Was ist passiert? Konkret, z.B. „Outlook startet nicht“ statt „PC spinnt“
+Seit wann? Gab es vorher eine Änderung?
+Was wurde schon probiert, z.B. Neustart?
+Betrifft es nur Sie oder auch andere?
+Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             </div>
             <div class="form-group">
-                <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB)</label>
+                <label for="geraet">Gerätename (optional) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Das betroffene Gerät: Seriennummer beziehungsweise PC-Name, sonst die Nummer vom Aufkleber am Gerät. Geht es um mehrere Geräte, nennen Sie das, an dem der Fehler auftritt.</span></span></label>
+                <input type="text" id="geraet"
+                       placeholder="z.B. Seriennummer (PC-Name) oder Aufkleber auf dem Gerät"
+                       maxlength="{{ limits.betreff }}">
+            </div>
+            <div class="form-group">
+                <label for="typ">Art des Anliegens</label>
+                <select id="typ">
+                    <option value="">Bitte wählen</option>
+                    <option value="Fehler">Support</option>
+                    <option value="Aufgabe">Anfrage</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="einschraenkung">Bin ich in meiner Arbeit eingeschränkt? <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Ihre Einschätzung hilft uns beim Sortieren. Die IT sieht sich jedes Ticket schnellstmöglich an und stuft es richtig ein.</span></span></label>
+                <select id="einschraenkung">
+                    {% for e in einschraenkungen %}<option value="{{ e }}">{{ e }}</option>
+                    {% endfor %}
+                </select>
+                <p class="feldhinweis">Eine Einschätzung – die endgültige
+                   Einstufung nimmt die IT vor.</p>
+            </div>
+            <div class="form-group">
+                <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Fehlermeldungen als Bild anhängen statt abzutippen. Erlaubt sind PNG, JPG, WebP, GIF und PDF, bis zu {{ limits.bilder_meldung }} Dateien mit je {{ limits.bild_mb }} MB. Einen Screenshot aus der Zwischenablage fügen Sie mit Strg+V direkt ein.</span></span></label>
                 <button type="button" class="btn-secondary" style="width:100%;"
                         onclick="document.getElementById('bilder').click()">
                     📎 Bild oder PDF auswählen – oder Screenshot mit Strg+V einfügen
@@ -164,6 +284,20 @@
     </div>
 
     <script>
+        // Checkliste beim Öffnen des Formulars: einmal im Monat je Anmeldung.
+        // Nur der Knopf schließt sie, Escape und Klick auf den Hintergrund nicht.
+        const hinweisKey = 'ticketHinweis:' + {{ melder|tojson }};
+        const hinweisMonat = new Date().toISOString().slice(0, 7);
+        initDialog('hinweisDialog', () => {});
+        document.getElementById('hinweisOk').onclick = () => {
+            try { localStorage.setItem(hinweisKey, hinweisMonat); } catch (e) {}
+            closeDialog('hinweisDialog');
+            document.getElementById('fehler').focus();
+        };
+        let hinweisGesehen = null;
+        try { hinweisGesehen = localStorage.getItem(hinweisKey); } catch (e) {}
+        if (hinweisGesehen !== hinweisMonat) openDialog('hinweisDialog');
+
         function showError(text) {
             const el = document.getElementById('errorBox');
             el.textContent = text;
@@ -232,9 +366,16 @@
             const ansprechpartner = document.getElementById('ansprechpartner').value.trim();
             const fehler = document.getElementById('fehler').value.trim();
             const message = document.getElementById('message').value.trim();
+            const geraet = document.getElementById('geraet').value.trim();
+            const einschraenkung = document.getElementById('einschraenkung').value;
+            const typ = document.getElementById('typ').value;
 
             if (!message) {
                 showError('Bitte Ihr Anliegen ausfüllen.');
+                return;
+            }
+            if (!typ) {
+                showError('Bitte die Art des Anliegens wählen.');
                 return;
             }
 
@@ -245,6 +386,9 @@
                 fd.append('message', message);
                 fd.append('fehler', fehler);
                 fd.append('ansprechpartner', ansprechpartner);
+                fd.append('geraet', geraet);
+                fd.append('einschraenkung', einschraenkung);
+                fd.append('typ', typ);
                 pendingImages.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
                 const response = await fetch('/api/mitarbeiter/tickets', {
                     method: 'POST',
@@ -283,6 +427,9 @@
             document.getElementById('ansprechpartner').value = '';
             document.getElementById('fehler').value = '';
             document.getElementById('message').value = '';
+            document.getElementById('geraet').value = '';
+            document.getElementById('typ').selectedIndex = 0;
+            document.getElementById('einschraenkung').selectedIndex = 0;
             pendingImages = [];
             renderImageList();
             hideError();

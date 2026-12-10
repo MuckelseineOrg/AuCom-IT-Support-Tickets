@@ -209,8 +209,8 @@
         }
 
         .ticket-user {
-            font-weight: 700;
             color: var(--aucom-grey);
+            font-size: 12px;
         }
 
         .ticket-time {
@@ -219,19 +219,22 @@
         }
 
         .ticket-subject {
-            display: inline-block;
-            background: var(--aucom-grey);
-            color: var(--white);
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            margin-bottom: 8px;
+            color: var(--black);
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.3;
+            margin-bottom: 4px;
         }
 
+        /* Short form only; the full message is in the detail dialog. */
         .ticket-message {
-            color: var(--black);
+            color: var(--aucom-grey);
             font-size: 14px;
             line-height: 1.5;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
         }
 
         /* Art-Badge je Ticket */
@@ -632,6 +635,8 @@
         .mb-chip button { background: none; border: none; cursor: pointer; color: var(--aucom-grey);
                           font-size: 14px; line-height: 1; padding: 0 4px; }
         .mb-chip button:hover { color: var(--aucom-orange); }
+        .ticket-melder button { background: none; border: none; cursor: pointer; color: inherit;
+                                font-size: 14px; line-height: 1; padding: 0 0 0 8px; }
 
         /* Rücksprache */
         .ruecksprache-row {
@@ -1184,21 +1189,22 @@
             container.innerHTML = html;
         }
 
-        // Kalendertage seit Erstellung (0 = heute erstellt)
+        // Volle 24-Stunden-Tage seit dem Zeitpunkt (0 = juenger als 24 h)
         const AGE_HIGHLIGHT_DAYS = 7;
         function ticketAgeDays(iso) {
-            const created = new Date(iso);
-            if (isNaN(created)) return 0;
-            const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-            return Math.round((day(new Date()) - day(created)) / 86400000);
+            const since = new Date(iso);
+            if (isNaN(since)) return 0;
+            return Math.floor((Date.now() - since) / 86400000);
         }
 
+        // Ab 24 h ohne Aenderung: unbearbeitet ab Erstellung, sonst ab letzter Aenderung
         function renderAge(ticket) {
             if (PAGE === 'archiv') return '';
-            const days = ticketAgeDays(ticket.datum);
+            const days = ticketAgeDays(ticket.geaendert_am || ticket.datum);
             if (days < 1) return '';
             const old = days >= AGE_HIGHLIGHT_DAYS;
-            return ` · <span class="ticket-age${old ? ' old' : ''}">${old ? '⏰ ' : ''}offen seit ${days} Tag${days === 1 ? '' : 'en'}</span>`;
+            const label = ticket.geaendert_am ? 'unverändert' : 'offen';
+            return ` · <span class="ticket-age${old ? ' old' : ''}">${old ? '⏰ ' : ''}${label} seit ${days} Tag${days === 1 ? '' : 'en'}</span>`;
         }
 
         // Eine Ticketkarte. withDate: Datum statt nur Uhrzeit anzeigen
@@ -1227,10 +1233,10 @@
                                 ${nrBadge}
                                 ${PAGE === 'archiv' ? '' : `<span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>`}
                                 ${statusBadge}
-                                <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
+                                <div class="ticket-user">Angemeldet als: <strong>${escapeHtml(ticket.nutzer)}</strong>${ticket.ansprechpartner ? ` · Ansprechpartner: <strong>${escapeHtml(ticket.ansprechpartner)}</strong>` : ''}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
                                 ${deadlineBadge(ticket)}
-                                ${ticket.melder_wartet ? '<div class="ticket-melder">Melder wartet auf Antwort</div>' : ''}
+                                ${ticket.melder_wartet ? `<div class="ticket-melder">Melder wartet auf Antwort${READONLY ? '' : `<button type="button" title="Ohne Antwort quittieren" aria-label="Kennzeichen „Melder wartet auf Antwort“ entfernen" onclick="acknowledgeReporter('${ticket.id}')">×</button>`}</div>` : ''}
                             </div>
                             <div class="ticket-actions">${renderActions(ticket)}</div>
                         </div>
@@ -1387,6 +1393,15 @@
 
         // Enter/Space auf einer Ticketkarte oeffnet das Detail-Modal – aber nur,
         // wenn die Karte selbst den Fokus hat (nicht ein inneres Bedienelement).
+        // Beendet „Melder wartet auf Antwort“ ohne Antwort, bis der Melder neu schreibt.
+        async function acknowledgeReporter(id) {
+            try {
+                const r = await apiFetch(`${API_BASE}/tickets/${id}/quittieren`, { method: 'POST' });
+                if (!r.ok) throw new Error();
+                loadTickets();
+            } catch (e) { showToast('Konnte nicht quittiert werden.', { error: true }); }
+        }
+
         function cardKey(e, id) {
             if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
                 e.preventDefault();
@@ -1617,7 +1632,7 @@
 
         function openTicketModal(id, ev) {
             // Klicks auf die Inline-Bedienelemente (Buttons/Dropdowns) nicht abfangen
-            if (ev && ev.target.closest('.ticket-actions, .ticket-controls')) return;
+            if (ev && ev.target.closest('.ticket-actions, .ticket-controls, .ticket-melder button')) return;
             const ticket = findTicket(id);
             if (!ticket) return;
             const rs = ticket.ruecksprache || {};
@@ -1694,6 +1709,8 @@
                             oninput="modalState.fehler = this.value" onchange="saveModal()">`}
                     <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
                     ${t.ansprechpartner ? `<div class="modal-meta">Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
+                    ${t.geraet ? `<div class="modal-meta">Gerät: ${escapeHtml(t.geraet)}</div>` : ''}
+                    ${t.einschraenkung ? `<div class="modal-meta">Melder eingeschränkt: ${escapeHtml(t.einschraenkung)}</div>` : ''}
                 </div>
                 <button class="modal-close" onclick="closeModal()" title="Schließen" aria-label="Dialog schließen">×</button>`;
 
@@ -2021,7 +2038,7 @@
                     { method: 'POST', headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({ reaktion: key }) });
                 saveSeq++;
-                if (r.ok) showReactions(commentId, await r.json());
+                if (r.ok) { showReactions(commentId, await r.json()); loadTickets(); }
                 else showToast('Reaktion konnte nicht gespeichert werden.', { error: true });
             } catch (e) { showToast('Reaktion konnte nicht gespeichert werden.', { error: true }); }
         }

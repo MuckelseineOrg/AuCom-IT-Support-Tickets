@@ -1,7 +1,7 @@
 """Tickets: classification, validation, images, the report form, the
 reporter's own view and the ticket API.
 """
-from flask import jsonify, render_template, request
+from flask import jsonify, redirect, render_template, request
 from datetime import datetime
 from werkzeug.utils import secure_filename
 import re
@@ -157,6 +157,17 @@ SEVERITY_KEYWORDS = [
     "login nicht möglich", "daten weg", "dateien weg", "sofort",
 ]
 
+# How much the reporter is held up - asked in the self-service form. The
+# answer sets the priority the ticket starts with (an emergency found in the
+# text still wins); the team changes it in the dashboard when they look at
+# the ticket.
+IMPAIRMENT_PRIORITY = {
+    "Nein": "Mittel",
+    "Das Problem behindert mich": "Hoch",
+    "Die Arbeit steht still": "Dringend",
+}
+IMPAIRMENTS = list(IMPAIRMENT_PRIORITY)
+
 # Ticket type
 TYPES = ["Fehler", "Aufgabe"]
 DEFAULT_TYPE = "Fehler"
@@ -279,6 +290,8 @@ def normalize_ticket(ticket):
     ticket.setdefault("bearbeiter", UNASSIGNED)
     ticket.setdefault("status", DEFAULT_STATUS)
     ticket.setdefault("ansprechpartner", "")  # v0.10.0
+    ticket.setdefault("geraet", "")                 # v1.6.0, Angabe des Melders
+    ticket.setdefault("einschraenkung", "")         # v1.6.0, Angabe des Melders
     ticket.setdefault("loesung", "")  # v1.0.0
     # Detail fields (v0.1.4) - backward compatible defaults for older tickets
     ticket.setdefault("ruecksprache", {"done": False, "zeit": None, "autor": None, "notiz": ""})
@@ -292,6 +305,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
     ticket.setdefault("deadline_notified", False)  # Dedup fuer die Ueberfaellig-Erinnerung
     ticket.setdefault("mitbearbeiter", [])         # zusaetzliche Bearbeiter (Primaer: bearbeiter)
+    ticket.setdefault("geaendert_am", None)        # last team edit; age hint counts from here
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
@@ -318,7 +332,7 @@ def extract_keywords(text):
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner="",
-               reporter_upn=None):
+               reporter_upn=None, geraet="", einschraenkung=""):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -329,6 +343,11 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
     else:
         subject = first_sentence(message) or (
             "Allgemeine Aufgabe" if type_value == "Aufgabe" else "Unbekannter Fehler")
+    # The reporter's answer decides how urgent the ticket starts out. Only a
+    # clear emergency in the text ("Dringend") overrides it.
+    auto_priority = classify_priority(f"{subject}\n{message}", type_value)
+    priority = (auto_priority if auto_priority == "Dringend"
+                else IMPAIRMENT_PRIORITY.get(einschraenkung) or auto_priority)
     ticket = {
         "id": uuid.uuid4().hex,
         "datum": datetime.now().isoformat(),
@@ -337,11 +356,15 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         # Tickets" is decided by this, not by the display name.
         "nutzer_upn": (reporter_upn or "").casefold() or None,
         "ansprechpartner": ansprechpartner,
+        # What the reporter said about the device and how much the problem
+        # holds them up. Information only - the team sets "prioritaet".
+        "geraet": geraet,
+        "einschraenkung": einschraenkung,
         "typ": type_value,
         "fehler": subject,
         "nachricht": message,
         "keywords": keywords,
-        "prioritaet": classify_priority(f"{subject}\n{message}", type_value),
+        "prioritaet": priority,
         "bearbeiter": assignee if assignee in auth.ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
         "loesung": "",
@@ -382,15 +405,21 @@ def _parse_ticket_input(data, *, allow_typ):
     error = (data.get('fehler') or '').strip()
     assignee = (data.get('bearbeiter') or '').strip()
     ansprechpartner = (data.get('ansprechpartner') or '').strip()
+    geraet = (data.get('geraet') or '').strip()
+    einschraenkung = (data.get('einschraenkung') or '').strip()
     if not user or not message:
         return None, (jsonify({"error": "Felder 'user' und 'message' sind erforderlich"}), 400)
     if (len(user) > MAX_USER_LEN or len(message) > MAX_MESSAGE_LEN
-            or len(error) > MAX_USER_LEN or len(ansprechpartner) > MAX_USER_LEN):
+            or len(error) > MAX_USER_LEN or len(ansprechpartner) > MAX_USER_LEN
+            or len(geraet) > MAX_USER_LEN):
         return None, (jsonify({"error": "Eingabe zu lang"}), 400)
     if assignee and assignee not in auth.ASSIGNEES:
         return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
+    if einschraenkung and einschraenkung not in IMPAIRMENTS:
+        return None, (jsonify({"error": "Ungültige Angabe zur Einschränkung"}), 400)
     fields = {"user": user, "message": message, "error": error,
-              "assignee": assignee, "ansprechpartner": ansprechpartner}
+              "assignee": assignee, "ansprechpartner": ansprechpartner,
+              "geraet": geraet, "einschraenkung": einschraenkung}
     if allow_typ:
         ticket_type = (data.get('typ') or '').strip()
         if ticket_type and ticket_type not in TYPES:
@@ -582,7 +611,8 @@ def mitarbeiter():
     """Self-service ticket form for every signed-in tenant user - Easy Auth has
     already authenticated them, so there is no password. The reporter name is
     fixed to the identity."""
-    return render_template('mitarbeiter_ticket.html', melder=reporter_name())
+    return render_template('mitarbeiter_ticket.html', melder=reporter_name(),
+                           einschraenkungen=IMPAIRMENTS)
 
 @app.route('/api/mitarbeiter/tickets', methods=['POST'])
 @login_required
@@ -612,15 +642,19 @@ def api_mitarbeiter_create_ticket():
         payload['user'] = reporter_name()
         payload.pop('bearbeiter', None)
 
-    # Type is detected automatically - reporters do not choose a type (allow_typ=False).
-    fields, err = _parse_ticket_input(payload, allow_typ=False)
+    # The form's "Anfrage" is sent as type "Aufgabe"; without a type it is
+    # detected automatically.
+    fields, err = _parse_ticket_input(payload, allow_typ=True)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None, source="mitarbeiter",
+                        ticket_type=fields["ticket_type"] or None,
                         images=images,
                         ansprechpartner=fields["ansprechpartner"],
-                        reporter_upn=current_user())
+                        reporter_upn=current_user(),
+                        geraet=fields["geraet"],
+                        einschraenkung=fields["einschraenkung"])
     return jsonify({"ok": True, "id": ticket["id"], "nr": ticket["nr"]}), 201
 
 
@@ -716,7 +750,8 @@ def _react(ticket_id, comment_id, may_react):
     one comment: one reaction per account and comment, the same one again
     removes it. may_react(ticket, comment) decides whether this account may
     see the comment at all; otherwise it does not exist for them (404).
-    Nobody is notified and the waiting state of the ticket does not change."""
+    Nobody is notified. A team reaction on the reporter's latest comment ends
+    'Melder wartet auf Antwort' (see _reporter_waiting)."""
     data = request.get_json(silent=True)
     key = data.get('reaktion') if isinstance(data, dict) else None
     if key not in REACTIONS:
@@ -787,10 +822,16 @@ def _project_ticket_for_reporter(ticket):
     return out
 
 
-@app.route('/meine')
+@app.route('/mytickets')
 @login_required
 def meine_tickets():
     return render_template('meine_tickets.html')
+
+
+@app.route('/meine')
+def meine_tickets_alt():
+    # Old URL (bookmarks, Teams cards already sent).
+    return redirect('/mytickets', code=301)
 
 
 @app.route('/api/meine/tickets')
@@ -865,12 +906,41 @@ def api_meine_add_comment(ticket_id):
     return jsonify({"ok": True}), 201
 
 
-def _reporter_waiting(ticket):
-    """True while the latest reporter-visible comment was written by the
-    reporter - nobody has answered yet. Derived, never stored."""
+def _last_reporter_comment(ticket):
+    """The latest reporter-visible comment if the reporter wrote it, else None."""
     visible = [c for c in (ticket.get('kommentare') or [])
                if isinstance(c, dict) and c.get('extern')]
-    return bool(visible) and bool(visible[-1].get('melder'))
+    return visible[-1] if visible and visible[-1].get('melder') else None
+
+
+def _reporter_waiting(ticket):
+    """True while the latest reporter-visible comment was written by the
+    reporter and the team has neither answered it visibly, reacted to it nor
+    acknowledged it on the dashboard (wartet_quittiert = its comment id)."""
+    last = _last_reporter_comment(ticket)
+    if last is None or ticket.get('wartet_quittiert') == last.get('id'):
+        return False
+    return not any(u != last.get('autor')
+                   for users in (last.get('reaktionen') or {}).values() for u in users)
+
+
+@app.route('/api/tickets/<ticket_id>/quittieren', methods=['POST'])
+@team_required
+def api_acknowledge_reporter(ticket_id):
+    """Team: ends 'Melder wartet auf Antwort' without an answer, until the
+    reporter writes again."""
+    with _data_lock:
+        tickets = db.get_tickets()
+        ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
+        if ticket is None:
+            return jsonify({"error": "Ticket nicht gefunden"}), 404
+        waiting = _reporter_waiting(ticket)
+        if waiting:
+            ticket['wartet_quittiert'] = _last_reporter_comment(ticket)['id']
+            db.save_tickets(tickets)
+    if waiting:
+        audit("Rückmeldung quittiert", ticket_summary(ticket), ticket['id'])
+    return jsonify({"ok": True})
 
 
 @app.route('/api/tickets')
@@ -1126,6 +1196,9 @@ def update_ticket(ticket_id):
         # outside the lock): a new primary assignee or the switch to "Erledigt".
         primary_assigned = bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
+
+        if changes:
+            ticket['geaendert_am'] = datetime.now().isoformat()
 
         db.save_tickets(tickets)
 

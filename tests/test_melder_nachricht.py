@@ -55,7 +55,7 @@ def test_karte_schickt_den_melder_ins_ticketsystem(monkeypatch):
         assert "Meine Tickets" in text and "nicht in diesem Chat" in text
         assert card["actions"] == [{"type": "Action.OpenUrl",
                                     "title": "Meine Tickets öffnen",
-                                    "url": "http://support.test/meine"}]
+                                    "url": "http://support.test/mytickets"}]
 
 
 def test_karte_erwaehnt_den_bearbeiter_nicht(monkeypatch):

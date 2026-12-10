@@ -1189,21 +1189,22 @@
             container.innerHTML = html;
         }
 
-        // Kalendertage seit Erstellung (0 = heute erstellt)
+        // Volle 24-Stunden-Tage seit dem Zeitpunkt (0 = juenger als 24 h)
         const AGE_HIGHLIGHT_DAYS = 7;
         function ticketAgeDays(iso) {
-            const created = new Date(iso);
-            if (isNaN(created)) return 0;
-            const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-            return Math.round((day(new Date()) - day(created)) / 86400000);
+            const since = new Date(iso);
+            if (isNaN(since)) return 0;
+            return Math.floor((Date.now() - since) / 86400000);
         }
 
+        // Ab 24 h ohne Aenderung: unbearbeitet ab Erstellung, sonst ab letzter Aenderung
         function renderAge(ticket) {
-            if (PAGE === 'archiv' || ticket.bearbeitet) return '';
-            const days = ticketAgeDays(ticket.datum);
+            if (PAGE === 'archiv') return '';
+            const days = ticketAgeDays(ticket.geaendert_am || ticket.datum);
             if (days < 1) return '';
             const old = days >= AGE_HIGHLIGHT_DAYS;
-            return ` · <span class="ticket-age${old ? ' old' : ''}">${old ? '⏰ ' : ''}offen seit ${days} Tag${days === 1 ? '' : 'en'}</span>`;
+            const label = ticket.geaendert_am ? 'unverändert' : 'offen';
+            return ` · <span class="ticket-age${old ? ' old' : ''}">${old ? '⏰ ' : ''}${label} seit ${days} Tag${days === 1 ? '' : 'en'}</span>`;
         }
 
         // Eine Ticketkarte. withDate: Datum statt nur Uhrzeit anzeigen

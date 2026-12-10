@@ -1,5 +1,5 @@
-"""Tests fuer das Kennzeichen 'bearbeitet': nur unbearbeitete Tickets zeigen
-im Dashboard "offen seit X Tagen"."""
+"""Tests fuer 'geaendert_am': das Dashboard zaehlt "offen/unveraendert seit
+X Tagen" ab der letzten Aenderung durch das Team."""
 
 
 def _create(client):
@@ -8,20 +8,24 @@ def _create(client):
     return r.get_json()
 
 
-def test_new_ticket_not_edited(client):
+def test_new_ticket_has_no_change_stamp(client):
     t = _create(client)
     grouped = client.get("/api/tickets").get_json()
     alle = [x for tag in grouped.values() for x in tag]
-    assert next(x for x in alle if x["id"] == t["id"])["bearbeitet"] is False
+    assert next(x for x in alle if x["id"] == t["id"])["geaendert_am"] is None
 
 
-def test_any_change_marks_ticket_edited(client):
+def test_each_change_updates_stamp(client):
     t = _create(client)
-    r = client.patch(f"/api/tickets/{t['id']}", json={"prioritaet": "Hoch"})
-    assert r.get_json()["bearbeitet"] is True
+    first = client.patch(f"/api/tickets/{t['id']}",
+                         json={"prioritaet": "Hoch"}).get_json()["geaendert_am"]
+    assert first
+    second = client.patch(f"/api/tickets/{t['id']}",
+                          json={"prioritaet": "Niedrig"}).get_json()["geaendert_am"]
+    assert second >= first
 
 
-def test_patch_without_change_keeps_flag(client):
+def test_patch_without_change_keeps_stamp(client):
     t = _create(client)
     r = client.patch(f"/api/tickets/{t['id']}", json={"nachricht": "Liegt rum"})
-    assert r.get_json()["bearbeitet"] is False
+    assert r.get_json()["geaendert_am"] is None

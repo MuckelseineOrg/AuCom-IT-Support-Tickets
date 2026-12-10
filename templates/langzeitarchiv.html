@@ -17,7 +17,7 @@
             <p>Automatisch ausgelagerte Tickets (90 Tage nach Lösung). Löschen können nur Admins.</p>
             <a href="/archiv" class="btn-nav">← Zurück zu „Nicht lösbar"</a>
         </header>
-        <input class="search" id="search" placeholder="Suche nach Nr., Betreff, Melder, Text, Lösung…"
+        <input class="search" id="search" placeholder="Suche nach Nr., Betreff, Ticketersteller, Text, Lösung…"
                oninput="renderList()">
         <div id="list"><div class="empty">Lade…</div></div>
     </div>
@@ -33,7 +33,7 @@
 
         function matches(t, q) {
             if (!q) return true;
-            const hay = [t.nr, t.fehler, t.nutzer, t.nachricht, t.loesung, t.status]
+            const hay = [t.nr, t.fehler, t.nutzer, t.ansprechpartner, t.nachricht, t.loesung, t.status]
                 .map(x => String(x == null ? '' : x).toLowerCase()).join(' ');
             return hay.includes(q);
         }

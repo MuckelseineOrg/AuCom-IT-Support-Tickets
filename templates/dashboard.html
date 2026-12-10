@@ -761,10 +761,6 @@
                     <summary class="filter-summary">Neues Ticket erstellen</summary>
                     <div class="add-ticket-form">
                     <div class="form-group">
-                        <label>Nutzer</label>
-                        <input type="text" id="testUser" placeholder="z.B. Max Mustermann">
-                    </div>
-                    <div class="form-group">
                         <label>Ansprechpartner (optional)</label>
                         <input type="text" id="testAnsprechpartner" placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung / Telefon">
                     </div>
@@ -796,7 +792,7 @@
                 <div class="filter-section">
                     <h3>Suche</h3>
                     <input type="text" id="ticketSearch" class="search-input"
-                           placeholder="Stichwort, Nutzer, Betreff, Nachricht…"
+                           placeholder="Stichwort, Ticketersteller, Betreff, Nachricht…"
                            oninput="setSearch(this.value)">
                 </div>
 
@@ -830,7 +826,7 @@
                 </details>
 
                 <details class="filter-section">
-                    <summary class="filter-summary">Nach Nutzer</summary>
+                    <summary class="filter-summary">Nach Ticketersteller</summary>
                     <div id="userFilters"></div>
                 </details>
 
@@ -1134,7 +1130,7 @@
             document.getElementById('errorFilters').innerHTML =
                 buildFilter('error', summary.by_error) || '<p style="color: var(--aucom-grey); font-size: 12px;">Kein Betreff</p>';
             document.getElementById('userFilters').innerHTML =
-                buildFilter('user', summary.by_user) || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Nutzer</p>';
+                buildFilter('user', summary.by_user) || '<p style="color: var(--aucom-grey); font-size: 12px;">Keine Ticketersteller</p>';
 
             // Bearbeiter-Filter aus der festen Bearbeiter-Liste + "Nicht zugewiesen"
             const byBearb = summary.by_bearbeiter || {};
@@ -1162,7 +1158,7 @@
             let searchOk = true;
             if (searchQuery) {
                 const haystack = [
-                    ticket.nutzer, ticket.fehler, ticket.nachricht, ticket.typ,
+                    ticket.nutzer, ticket.ansprechpartner, ticket.fehler, ticket.nachricht, ticket.typ,
                     ticket.bearbeiter, ...(ticket.keywords || [])
                 ].join(' ').toLowerCase();
                 searchOk = haystack.includes(searchQuery);
@@ -1233,7 +1229,7 @@
                                 ${nrBadge}
                                 ${PAGE === 'archiv' ? '' : `<span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>`}
                                 ${statusBadge}
-                                <div class="ticket-user">Angemeldet als: <strong>${escapeHtml(ticket.nutzer)}</strong>${ticket.ansprechpartner ? ` · Ansprechpartner: <strong>${escapeHtml(ticket.ansprechpartner)}</strong>` : ''}</div>
+                                <div class="ticket-user">Ticketersteller: <strong>${escapeHtml(ticket.nutzer)}</strong>${ticket.ansprechpartner ? ` · Ansprechpartner: <strong>${escapeHtml(ticket.ansprechpartner)}</strong>` : ''}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
                                 ${deadlineBadge(ticket)}
                                 ${ticket.melder_wartet ? `<div class="ticket-melder">Melder wartet auf Antwort${READONLY ? '' : `<button type="button" title="Ohne Antwort quittieren" aria-label="Kennzeichen „Melder wartet auf Antwort“ entfernen" onclick="acknowledgeReporter('${ticket.id}')">×</button>`}</div>` : ''}
@@ -1474,15 +1470,14 @@
         let creating = false;  // Schutz vor Doppelklick auf „Ticket hinzufügen"
         async function addTestTicket() {
             if (creating) return;
-            const user = document.getElementById('testUser').value.trim();
             const message = document.getElementById('testMessage').value.trim();
             const fehler = document.getElementById('testFehler').value.trim();
             const typ = document.getElementById('testTyp').value;
             const bearbeiter = document.getElementById('testBearbeiter').value;
             const ansprechpartner = document.getElementById('testAnsprechpartner').value.trim();
 
-            if (!user || !message) {
-                alert('Bitte Nutzer und Nachricht eingeben');
+            if (!message) {
+                alert('Bitte Nachricht eingeben');
                 return;
             }
 
@@ -1491,11 +1486,10 @@
                 const response = await apiFetch(`${API_BASE}/tickets`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ user, message, fehler, typ, bearbeiter, ansprechpartner })
+                    body: JSON.stringify({ message, fehler, typ, bearbeiter, ansprechpartner })
                 });
 
                 if (response.ok) {
-                    document.getElementById('testUser').value = '';
                     document.getElementById('testAnsprechpartner').value = '';
                     document.getElementById('testFehler').value = '';
                     document.getElementById('testMessage').value = '';

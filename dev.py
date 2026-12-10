@@ -26,6 +26,8 @@ from auth import (admin_required, assignee_name, audit, _audit_lock,
                   team_required, user_in_team, user_is_admin,
                   user_is_department_head, user_is_hr)
 
+tickets.migrate_team_reporters()
+
 
 @app.context_processor
 def _inject_limits():

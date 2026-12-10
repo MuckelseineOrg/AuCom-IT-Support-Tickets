@@ -86,6 +86,7 @@ def wissen_entries(select=is_wissen_entry):
             entries.append({
                 "id": t.get('id'), "nr": t.get('nr'), "typ": t.get('typ'),
                 "fehler": t.get('fehler'), "nutzer": t.get('nutzer'),
+                "ansprechpartner": t.get('ansprechpartner') or '',
                 "loesung": (t.get('loesung') or '').strip(), "datum": t.get('datum'),
                 "geloest_am": t.get('geloest_am'),
                 "nachricht": t.get('nachricht') or '',
@@ -119,7 +120,8 @@ def _wissen_score(entry, terms):
     nr = str(entry.get('nr'))
     strong = _fold(f"{entry.get('fehler') or ''} {entry['loesung']}")
     weak = _fold(" ".join(
-        [entry['nachricht'], str(entry.get('nutzer') or ''), entry['bearbeiter']]
+        [entry['nachricht'], str(entry.get('nutzer') or ''),
+         entry['ansprechpartner'], entry['bearbeiter']]
         + [str(m) for m in entry['mitbearbeiter']]
         + [str(x.get('text') or '') for x in entry['schritte'] + entry['kommentare']
            if isinstance(x, dict)]))

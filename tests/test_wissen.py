@@ -79,8 +79,8 @@ def test_wissen_durchsucht_langzeitarchiv(client):
     assert any(h["id"] == "arch-wissen-1" for h in hits)
 
 
-def test_wissen_findet_per_melder(client):
-    t = _create(client, user="Sondermelder", message="Drucker klemmt")
+def test_wissen_findet_per_ansprechpartner(client):
+    t = _create(client, ansprechpartner="Sondermelder", message="Drucker klemmt")
     client.patch(f"/api/tickets/{t['id']}",
                  json={"status": "Erledigt", "loesung": "Papierstau entfernt."})
     hits = client.get("/api/wissen?q=Sondermelder").get_json()

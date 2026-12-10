@@ -5,13 +5,44 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-10 · `main` = v1.5.4 (PR #25, Merge-Commit `b6dade5`,
-deployt) · `Ready-to-publish` (`fab44af`, PR #24) und `work-in-progress`
-(`f3171ef`, Tag `v1.5.4`) inhaltlich gleich mit `main` · `AGENTS.md` liegt
-im Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
-`283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
+**Stand:** 2026-12-10 · `main` = v1.5.4 plus „Ticketersteller" (PR #27,
+Merge-Commit `05c7b4b`, deployt, kein Versionssprung) · `Ready-to-publish`
+(PR #26) und `work-in-progress` (`9b63e79`) inhaltlich gleich mit `main` ·
+`AGENTS.md` liegt im Arbeitsordner von `work-in-progress` ungetrackt (auf
+`main` ist sie seit `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **10.12.: Ticketersteller bei intern angelegten Tickets** (Commit
+  `9b63e79`, PR #26 nach `Ready-to-publish`, PR #27 nach `main`, Deploy
+  grün, 676 Tests). Fehler: Im Dashboard-Formular „Neues Ticket erstellen"
+  landete der eingetippte Name als `nutzer` und stand auf der Karte als
+  „Angemeldet als", der Ersteller fehlte. Entscheidungen Moritz:
+  - Legt ein Team-Mitglied ein Ticket an, ist es selbst `nutzer`
+    (`reporter_name()` in `create_ticket`, `tickets.py`). Das Feld „Nutzer"
+    im Formular ist weg, der Ansprechpartner bleibt optional und wörtlich.
+    Neu am Ticket: `ersteller` (Konto des Team-Mitglieds, sonst `None`).
+    `nutzer_upn` bleibt bei diesen Tickets leer, sie erscheinen also nicht
+    unter „Meine Tickets" des Erstellers.
+  - Altbestand: `migrate_team_reporters` in `tickets.py` läuft bei jedem
+    Start (Aufruf in `dev.py`) und fasst nur Tickets mit `source` „manual"
+    ohne `ersteller` an. Der eingetippte Name wandert zum Ansprechpartner
+    (ein vorhandener wird mit Komma angehängt), der Ersteller kommt aus dem
+    Protokolleintrag „Ticket erstellt". Das Protokoll vermerkt „Ersteller
+    nachgetragen" mit der Anzahl. Tickets ohne Protokolleintrag (Protokoll
+    ist auf 5000 Einträge begrenzt) und Tickets im Langzeitarchiv bleiben
+    unverändert. Geprüft an einer Kopie der lokalen Daten, in der Produktion
+    hat das Ergebnis noch niemand angesehen.
+  - „Angemeldet als" heißt auf Ticketkarte, Filter und Suchfeldern
+    „Ticketersteller". Geblieben sind „Angemeldet als" in der Kopfzeile und
+    im Meldeformular (eigenes Konto), alle „Melder"-Begriffe (Dialog mit dem
+    Melder aus dem Meldeformular), „Rücksprache mit Nutzer" und die
+    Teams-Karten (dort weiter „Melder"). Ob die Teams-Karten auch
+    „Ticketersteller" sagen sollen, ist offen.
+  - Die Suche im Dashboard, im Langzeitarchiv und in der Wissensdatenbank
+    findet zusätzlich den Ansprechpartner.
+  - Der Changelog-Eintrag steht unter „Unreleased", die Version blieb bei
+    1.5.4 (ein Versionssprung je Sitzung).
 
 - **10.12.: v1.5.4 ist in `main` und deployt.** Release-Commit `f3171ef` auf
   `work-in-progress` (Tag `v1.5.4`, gepusht), Merge nach `Ready-to-publish`
@@ -539,7 +570,9 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 **Zuerst (Stand 10.12.):** Die App in der Produktion öffnen und prüfen, dass
 sie startet, unten 1.5.4 steht und das Meldeformular die Art des Anliegens
-zeigt.
+zeigt. Im Dashboard nachsehen, ob #103 und #104 jetzt den Ersteller als
+Ticketersteller und den eingetippten Namen als Ansprechpartner zeigen, und
+ob im Protokoll „Ersteller nachgetragen" steht.
 
 0. **Nach dem Release v1.5.1 (26.11.):** Die App in der Produktion öffnen
    und prüfen, dass sie startet, unten auf der Startseite 1.5.1 steht und die

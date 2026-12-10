@@ -234,6 +234,14 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                        maxlength="{{ limits.betreff }}">
             </div>
             <div class="form-group">
+                <label for="typ">Art des Anliegens</label>
+                <select id="typ">
+                    <option value="">Bitte wählen</option>
+                    <option value="Fehler">Fehler</option>
+                    <option value="Aufgabe">Anfrage</option>
+                </select>
+            </div>
+            <div class="form-group">
                 <label for="einschraenkung">Bin ich in meiner Arbeit eingeschränkt? <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Ihre Einschätzung hilft uns beim Sortieren. Die IT sieht sich jedes Ticket schnellstmöglich an und stuft es richtig ein.</span></span></label>
                 <select id="einschraenkung">
                     {% for e in einschraenkungen %}<option value="{{ e }}">{{ e }}</option>
@@ -360,9 +368,14 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             const message = document.getElementById('message').value.trim();
             const geraet = document.getElementById('geraet').value.trim();
             const einschraenkung = document.getElementById('einschraenkung').value;
+            const typ = document.getElementById('typ').value;
 
             if (!message) {
                 showError('Bitte Ihr Anliegen ausfüllen.');
+                return;
+            }
+            if (!typ) {
+                showError('Bitte die Art des Anliegens wählen.');
                 return;
             }
 
@@ -375,6 +388,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                 fd.append('ansprechpartner', ansprechpartner);
                 fd.append('geraet', geraet);
                 fd.append('einschraenkung', einschraenkung);
+                fd.append('typ', typ);
                 pendingImages.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
                 const response = await fetch('/api/mitarbeiter/tickets', {
                     method: 'POST',
@@ -414,6 +428,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             document.getElementById('fehler').value = '';
             document.getElementById('message').value = '';
             document.getElementById('geraet').value = '';
+            document.getElementById('typ').selectedIndex = 0;
             document.getElementById('einschraenkung').selectedIndex = 0;
             pendingImages = [];
             renderImageList();

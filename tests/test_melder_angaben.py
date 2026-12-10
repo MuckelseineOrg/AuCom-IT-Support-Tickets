@@ -53,6 +53,22 @@ def test_ohne_einschraenkung_stuft_der_text_ein(client):
     assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Dringend"
 
 
+def test_art_aus_dem_formular_setzt_den_typ(client):
+    # "Anfrage" im Formular ist intern der Typ "Aufgabe".
+    for typ in ("Fehler", "Aufgabe"):
+        r = client.post("/api/mitarbeiter/tickets", json={
+            "message": "Bitte neuen Monitor bestellen?" if typ == "Fehler"
+                       else "Outlook stürzt ab", "typ": typ})
+        assert r.status_code == 201
+        assert _board(client)[r.get_json()["id"]]["typ"] == typ
+
+
+def test_unbekannte_art_abgelehnt(client):
+    r = client.post("/api/mitarbeiter/tickets", json={
+        "message": "Test", "typ": "Anfrage"})
+    assert r.status_code == 400
+
+
 def test_unbekannte_einschraenkung_abgelehnt(client):
     r = client.post("/api/mitarbeiter/tickets", json={
         "message": "Test", "einschraenkung": "Dringend"})

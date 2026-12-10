@@ -642,12 +642,14 @@ def api_mitarbeiter_create_ticket():
         payload['user'] = reporter_name()
         payload.pop('bearbeiter', None)
 
-    # Type is detected automatically - reporters do not choose a type (allow_typ=False).
-    fields, err = _parse_ticket_input(payload, allow_typ=False)
+    # The form's "Anfrage" is sent as type "Aufgabe"; without a type it is
+    # detected automatically.
+    fields, err = _parse_ticket_input(payload, allow_typ=True)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None, source="mitarbeiter",
+                        ticket_type=fields["ticket_type"] or None,
                         images=images,
                         ansprechpartner=fields["ansprechpartner"],
                         reporter_upn=current_user(),

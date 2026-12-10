@@ -6,6 +6,12 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.5.4] – 2026-12-10
+
+Meldeformular mit Checkliste, Gerätename, Einschränkung und Art des
+Anliegens, „Melder wartet auf Antwort" quittierbar, Pop-up auch für On- und
+Offboarding, neue Ticketkarten im Dashboard.
+
 ### Hinzugefügt
 - **Gerätename und Einschränkung im Meldeformular.** Unter „Ihr Anliegen"
   stehen zwei weitere Felder: der Gerätename (optional) und die Frage „Bin
@@ -16,6 +22,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   die automatische Einstufung aus dem Text. Nur ein erkannter Notfall im Text
   („Produktion steht", „Sicherheitsvorfall" und ähnliche) setzt weiter auf
   „Dringend". Das Team ändert die Priorität beim Durchsehen im Dashboard.
+- **Art des Anliegens im Meldeformular.** Über der Frage zur Einschränkung
+  wählt der Melder „Support" oder „Anfrage", ohne Auswahl lässt sich das
+  Formular nicht absenden. Im Dashboard erscheint die Wahl als Typ: Support
+  als „Fehler", Anfrage als „Aufgabe". Bisher hat das System den Typ nur aus
+  dem Text erraten, das gilt weiter für Tickets ohne Angabe.
 - **Fragezeichen an jedem Feld im Meldeformular.** Neben jedem Feldnamen
   steht ein eingekreistes „?". Maus darüber oder Tabulator darauf zeigt, was
   in das Feld gehört: Pflicht oder optional, erlaubte Dateitypen und was die

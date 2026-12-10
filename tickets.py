@@ -305,6 +305,7 @@ def normalize_ticket(ticket):
     ticket.setdefault("deadline", "")              # v1.2.0 (Faelligkeitsdatum, nur Team)
     ticket.setdefault("deadline_notified", False)  # Dedup fuer die Ueberfaellig-Erinnerung
     ticket.setdefault("mitbearbeiter", [])         # zusaetzliche Bearbeiter (Primaer: bearbeiter)
+    ticket.setdefault("bearbeitet", False)         # set on first team edit; hides the age hint
     if "typ" not in ticket:
         ticket["typ"] = classify_type(ticket.get("nachricht", ""), ticket.get("keywords", []))
     return ticket
@@ -1193,6 +1194,9 @@ def update_ticket(ticket_id):
         # outside the lock): a new primary assignee or the switch to "Erledigt".
         primary_assigned = bool(ticket.get('bearbeiter')) and ticket['bearbeiter'] != old_bearbeiter
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
+
+        if changes:
+            ticket['bearbeitet'] = True
 
         db.save_tickets(tickets)
 

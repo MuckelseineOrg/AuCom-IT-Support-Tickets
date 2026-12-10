@@ -1199,7 +1199,7 @@
         }
 
         function renderAge(ticket) {
-            if (PAGE === 'archiv') return '';
+            if (PAGE === 'archiv' || ticket.bearbeitet) return '';
             const days = ticketAgeDays(ticket.datum);
             if (days < 1) return '';
             const old = days >= AGE_HIGHLIGHT_DAYS;

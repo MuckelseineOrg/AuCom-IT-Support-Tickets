@@ -5,15 +5,40 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-02 · `main` = v1.5.3 (PR #22, Merge-Commit `52d4efe`,
-01.12.) · `Ready-to-publish` auf GitHub (`7365ecc`) hat zwei Commits mehr
-als `main`: `d067745` „Meine Tickets" unter `/mytickets` und `03e80dc`
-„Melder wartet auf Antwort" quittierbar · lokal liegt auf `Ready-to-publish`
-zusätzlich `283dfaf` „Create AGENTS.md" (02.12., nicht gepusht) ·
-`work-in-progress` auf GitHub steht noch auf `67d163b`, lokal auf `03e80dc`
-· zuletzt: Moritz (mit Claude)
+**Stand:** 2026-12-10 · `main` = v1.5.3 (PR #22, Merge-Commit `52d4efe`,
+01.12.) · `Ready-to-publish` (`366783a`, PR #23) enthält alles von
+`work-in-progress` und liegt vor `main`, noch ohne Versionssprung ·
+`work-in-progress` auf GitHub auf `abdb662` · `AGENTS.md` liegt im
+Arbeitsordner von `work-in-progress` ungetrackt (auf `Ready-to-publish` ist
+sie seit `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **10.12.: Pull Request #23 nach `Ready-to-publish` gemergt** (Merge-Commit
+  `366783a`, CI grün, 673 Tests). Er bringt 20 Commits vom 09. und 10.12.
+  aus `work-in-progress`: Checkliste als Pop-up vor dem Melden (einmal im
+  Monat), Gerätename und „Bin ich in meiner Arbeit eingeschränkt?" im
+  Meldeformular (die Antwort setzt die Startpriorität, nur ein Notfall im
+  Text sticht), Fragezeichen mit Feldhinweis an jedem Feld, Ticketkarte mit
+  Betreff als Überschrift und fetten Namen, „offen seit" nur bei
+  unbearbeiteten Tickets, Liegezeit ab 24 h gezählt ab der letzten Änderung.
+  Davor auf `Ready-to-publish`, ebenfalls noch nicht auf `main`: „Meine
+  Tickets" unter `/mytickets`, „Melder wartet auf Antwort" quittierbar,
+  Balkenfarbe nach Status unter „Meine Tickets", Pop-up meldet auch neue
+  On- und Offboardings. Einzelheiten stehen im Changelog unter
+  „Unreleased".
+- **10.12.: Art des Anliegens im Meldeformular** (Commits `3af3620` und
+  `abdb662`). Wunsch Moritz: Dropdown über der Frage zur Einschränkung mit
+  „Bitte wählen" (Pflicht), „Support" und „Anfrage". Zuordnung von Moritz
+  entschieden: Support wird als Typ „Fehler" gespeichert, Anfrage als
+  „Aufgabe". Damit erscheint die Wahl im Dashboard wie bisher als Typ.
+  Technik: `api_mitarbeiter_create_ticket` in `tickets.py` nimmt jetzt `typ`
+  an (`allow_typ=True`), erlaubt sind nur `TYPES`. Die Pflicht prüft nur das
+  Formular. Kommt ein Ticket über die API ohne `typ`, rät der Server den Typ
+  wie bisher aus dem Text. Tests in `tests/test_melder_angaben.py`. Im
+  Changelog unter „Unreleased" fehlt der Eintrag dazu noch.
+- **Lokaler Dev-Server:** `python dev.py` läuft mit `debug=False`, lädt also
+  weder Code noch Templates neu. Nach Änderungen neu starten.
 
 - **02.12.: „Melder wartet auf Antwort" ohne Antwort beenden** (Commit
   `03e80dc`, 660 Tests grün, von Moritz lokal im Browser geprüft, in
@@ -505,6 +530,10 @@ hat am 12.11. bestätigt, dass beide stimmen.
     kommen zusätzlich über die Rollenlisten in den App-Settings.
 
 ## Als Nächstes
+
+**Zuerst (Stand 10.12.):** Release aus `Ready-to-publish`. Changelog-Eintrag
+zur Art des Anliegens ergänzen, dann Version (Patch oder Minor, siehe
+CLAUDE.md) und Pull Request nach `main`, wenn Moritz es ansagt.
 
 0. **Nach dem Release v1.5.1 (26.11.):** Die App in der Produktion öffnen
    und prüfen, dass sie startet, unten auf der Startseite 1.5.1 steht und die

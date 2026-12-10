@@ -3,13 +3,13 @@ images, reminders for overdue deadlines and for the last working day of
 offboarding cases.
 """
 from flask import request
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 import threading
 
 import config
 import db
 import notify
-from core import app, _data_lock
+from core import app, _data_lock, berlin_now
 from auth import audit
 from notify import _base_url, _offboarding_reminder_payload, _overdue_teams_payload
 from tickets import ARCHIVE_STATUS, normalize_ticket
@@ -41,7 +41,8 @@ def _cleanup_orphan_attachments(tickets):
         for c in (t.get("kommentare") or []):
             if isinstance(c, dict):
                 referenced.update(c.get("bilder") or [])
-    grace = (datetime.now() - timedelta(hours=ORPHAN_ATTACHMENT_HOURS)).isoformat()
+    grace = (datetime.now(timezone.utc)
+             - timedelta(hours=ORPHAN_ATTACHMENT_HOURS)).isoformat()
     doomed = []
     for att in db.get_attachments_index():
         if att["id"] in referenced:
@@ -58,7 +59,8 @@ def _cleanup_orphan_attachments(tickets):
 def _sweep_records(get_live, save_live, copy_fn, label):
     """Move resolved onboarding/offboarding records older than SWEEP_AFTER_DAYS
     into the archive (no attachments). Copy-then-delete, like tickets."""
-    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    cutoff = (datetime.now(timezone.utc)
+              - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
     with _data_lock:
         items = get_live()
         keep, move = [], []
@@ -78,7 +80,8 @@ def _sweep_records(get_live, save_live, copy_fn, label):
 def run_sweep():
     """Moves resolved tickets older than SWEEP_AFTER_DAYS into the long-term
     archive and cleans up orphaned attachments."""
-    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    cutoff = (datetime.now(timezone.utc)
+              - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
     with _data_lock:
         tickets = db.get_tickets()
         keep, move = [], []
@@ -143,7 +146,7 @@ def _after_sweep(base_url):
     except Exception:
         app.logger.exception("Offboarding-Erinnerung fehlgeschlagen")
     try:
-        run_backup(datetime.now().date().isoformat())
+        run_backup(berlin_now().date().isoformat())
     except Exception:
         app.logger.exception("Tagessicherung fehlgeschlagen")
         audit("Sicherung", "Tagessicherung fehlgeschlagen", actor="System")
@@ -152,7 +155,7 @@ def _after_sweep(base_url):
 @app.before_request
 def _daily_sweep():
     global _last_sweep_date, _sweep_retry_at
-    now = datetime.now()
+    now = berlin_now()
     today = now.date().isoformat()
 
     def nothing_to_do():
@@ -192,7 +195,7 @@ def notify_overdue(base_url=None):
     without a webhook URL. Returns the tickets that were newly flagged."""
     if not notify.TEAMS_WEBHOOK_URL:
         return []
-    today = datetime.now().date().isoformat()
+    today = berlin_now().date().isoformat()
     if base_url is None:
         base_url = _base_url()
     with _data_lock:
@@ -246,7 +249,7 @@ def notify_offboarding_last_day(base_url=None):
     URL. Returns the cases a reminder was sent for."""
     if not notify.TEAMS_WEBHOOK_URL:
         return []
-    today = datetime.now().date()
+    today = berlin_now().date()
     if base_url is None:
         base_url = _base_url()
     with _data_lock:

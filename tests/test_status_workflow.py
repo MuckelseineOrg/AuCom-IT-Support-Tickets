@@ -6,7 +6,7 @@ auf "In Arbeit" weist das Ticket automatisch dem handelnden Supporter zu,
 wenn noch kein Bearbeiter gesetzt ist und sein Anzeigename in der
 Bearbeiter-Liste steht.
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pytest
 
@@ -111,7 +111,7 @@ def test_reopen_nicht_loesbar_setzt_datum_auf_heute(client):
         x["datum"] = "2020-01-01T10:00:00"
     db.save_tickets(tickets)
     updated = patch_ticket(client, t["id"], {"status": "Offen"})
-    assert updated["datum"][:10] == datetime.now().date().isoformat()
+    assert updated["datum"][:10] == datetime.now(timezone.utc).date().isoformat()
 
 
 # ---------------------------------------------------------------------------

@@ -5,8 +5,10 @@ from flask import Flask, jsonify, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 import os
 import threading
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 from dotenv import load_dotenv
 
 import db
@@ -34,6 +36,20 @@ if ON_APP_SERVICE and not os.environ.get("DATA_DIR"):
 
 # Create tables (idempotent).
 db.init_db()
+
+# Where no viewer is involved (daily job, backup names, notes) the calendar
+# day is the German one. Fixed in code, independent of the server's TZ.
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+def utc_stamp():
+    """Timestamp for storage: UTC with offset ('...+00:00'). The browser turns
+    it into the viewer's local time."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def berlin_now():
+    return datetime.now(BERLIN)
 
 def env_bool(name, default=False):
     val = os.environ.get(name)

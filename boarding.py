@@ -2,14 +2,13 @@
 API.
 """
 from flask import jsonify, redirect, render_template, request, url_for
-from datetime import datetime
 import re
 import uuid
 
 import db
 import auth
 import notify
-from core import app, _data_lock
+from core import app, _data_lock, berlin_now, utc_stamp
 from auth import (admin_required, audit, current_user, hr_or, login_required,
                   reporter_name, team_required, _upn_titlecase,
                   user_can_onboard, user_in_team, user_is_admin, user_is_hr)
@@ -148,7 +147,7 @@ def add_onboarding(answers):
     form = get_onboarding_form()
     entry = {
         "id": uuid.uuid4().hex,
-        "datum": datetime.now().isoformat(),
+        "datum": utc_stamp(),
         "eingereicht_von": reporter_name(),
         "status": ONBOARDING_STATUS[0],
         "geloest_am": None,
@@ -226,7 +225,7 @@ def _apply_boarding_assignment(entry, new_bearbeiter, changes):
         actor = _upn_titlecase(current_user() or '')
         entry['zuweisung_info'] = (
             f"Zugewiesen an {new_bearbeiter} am "
-            f"{datetime.now().strftime('%d.%m.%Y')} durch {actor}")
+            f"{berlin_now().strftime('%d.%m.%Y')} durch {actor}")
         changes.append(f"Bearbeiter: {new_bearbeiter}")
         return True
     entry['zuweisung_info'] = ""
@@ -257,7 +256,7 @@ def api_onboarding_update(onboarding_id):
         if 'status' in data and entry.get('status') != data['status']:
             entry['status'] = data['status']
             changes.append(f"Status: {data['status']}")
-            entry['geloest_am'] = (datetime.now().isoformat()
+            entry['geloest_am'] = (utc_stamp()
                                    if data['status'] == "Erledigt" else None)
         if 'bearbeiter' in data:
             assigned = _apply_boarding_assignment(entry, data['bearbeiter'],
@@ -450,7 +449,7 @@ def add_offboarding(name, austrittsdatum, letzter_arbeitstag, notiz):
     vorlage = get_offboarding_vorlage()
     entry = {
         "id": uuid.uuid4().hex,
-        "datum": datetime.now().isoformat(),
+        "datum": utc_stamp(),
         "erstellt_von": reporter_name(),
         "name": name, "austrittsdatum": austrittsdatum,
         "letzter_arbeitstag": letzter_arbeitstag, "notiz": notiz,
@@ -615,7 +614,7 @@ def api_offboarding_update(offboarding_id):
             assigned = _apply_boarding_assignment(entry, data['bearbeiter'], [])
         new_status = _offboarding_status(entry['tasks'])
         if new_status == "Erledigt" and not entry.get('geloest_am'):
-            entry['geloest_am'] = datetime.now().isoformat()
+            entry['geloest_am'] = utc_stamp()
         elif new_status != "Erledigt":
             entry['geloest_am'] = None
         entry['status'] = new_status

@@ -440,7 +440,7 @@ def _fake_teams(monkeypatch, ok=True):
 
 
 def _in_days(n):
-    return (datetime.now().date() + timedelta(days=n)).isoformat()
+    return (core.berlin_now().date() + timedelta(days=n)).isoformat()
 
 
 def _case_due_in(client, days):
@@ -558,7 +558,7 @@ def test_erinnerung_erwaehnt_team_und_admins(client, monkeypatch):
     facts = next(b for b in card["body"] if b["type"] == "FactSet")["facts"]
     assert {"title": "Person", "value": "Erika Erinnerung"} in facts
     assert {"title": "Letzter Arbeitstag",
-            "value": (datetime.now().date() + timedelta(days=7)).strftime("%d.%m.%Y")} in facts
+            "value": (core.berlin_now().date() + timedelta(days=7)).strftime("%d.%m.%Y")} in facts
     assert {"title": "Austritt", "value": "01.08.2026"} in facts
     assert card["actions"][0]["url"] == "http://support.test/offboarding"
 

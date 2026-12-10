@@ -126,6 +126,19 @@ function fmtStamp(iso) {
            d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 }
 
+/* Regroups tickets by the viewer's local calendar day of 'datum'. The server
+   groups by the UTC day, which is the wrong day around midnight. */
+function groupByLocalDay(grouped) {
+    const p = n => String(n).padStart(2, '0');
+    const out = {};
+    for (const t of Object.values(grouped).flat()) {
+        const d = new Date(t.datum);
+        const day = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+        (out[day] = out[day] || []).push(t);
+    }
+    return out;
+}
+
 /* Dialogs are native <dialog> elements styled as a full-screen overlay
    (class overlay or modal-overlay, see aucom.css). showModal() keeps the
    focus inside and makes the page behind inert. Escape and a click on the

@@ -10,7 +10,7 @@ import uuid
 import db
 import auth
 import notify
-from core import app, _data_lock
+from core import app, _data_lock, utc_stamp
 from auth import (assignee_name, audit, current_user, display_name,
                   login_required, reporter_name, team_required,
                   _upn_titlecase, user_in_team, user_is_admin)
@@ -350,7 +350,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                 else IMPAIRMENT_PRIORITY.get(einschraenkung) or auto_priority)
     ticket = {
         "id": uuid.uuid4().hex,
-        "datum": datetime.now().isoformat(),
+        "datum": utc_stamp(),
         "nutzer": user,
         # Account of the reporter (self-service only): ownership in "Meine
         # Tickets" is decided by this, not by the display name.
@@ -384,7 +384,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
             att = dict(img)
             att.update({"id": uuid.uuid4().hex, "ticket_id": ticket["id"],
                         "kommentar_id": None,
-                        "zeit": datetime.now().isoformat()})
+                        "zeit": utc_stamp()})
             attachments.append(att)
             ticket["bilder"].append(att["id"])
         tickets.append(ticket)
@@ -467,7 +467,7 @@ def reconcile_steps(old_steps, incoming):
         if done:
             step["erledigt_zeit"] = (
                 prev.get("erledigt_zeit") if prev and prev.get("done") else None
-            ) or datetime.now().isoformat()
+            ) or utc_stamp()
         else:
             step["erledigt_zeit"] = None
         result.append(step)
@@ -501,7 +501,7 @@ def reconcile_comments(old_comments, incoming, valid_attachment_ids):
         if not text and not bilder:
             continue
         result.append({"id": cid, "text": text, "bilder": bilder,
-                       "zeit": datetime.now().isoformat(), "autor": actor,
+                       "zeit": utc_stamp(), "autor": actor,
                        "extern": bool(item.get("extern"))})
         seen.add(cid)
     return result
@@ -514,7 +514,7 @@ def reconcile_ruecksprache(old, incoming):
     notiz = (incoming.get("notiz") or "").strip()[:MAX_NOTE_LEN]
     result = {"done": done, "notiz": notiz}
     if done:
-        result["zeit"] = old.get("zeit") or datetime.now().isoformat()
+        result["zeit"] = old.get("zeit") or utc_stamp()
         result["autor"] = old.get("autor") or current_user() or "unbekannt"
     else:
         result["zeit"] = None
@@ -888,7 +888,7 @@ def api_meine_add_comment(ticket_id):
         if len(ticket['kommentare']) >= MAX_COMMENTS:
             return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
         comment_id = uuid.uuid4().hex
-        now = datetime.now().isoformat()
+        now = utc_stamp()
         attachments = [dict(img, id=uuid.uuid4().hex, ticket_id=ticket['id'],
                             kommentar_id=comment_id, zeit=now) for img in images]
         ticket['kommentare'].append({
@@ -1148,12 +1148,12 @@ def update_ticket(ticket_id):
         if 'status' in data:
             if data['status'] in ARCHIVE_STATUS:
                 if not ticket.get('geloest_am'):
-                    ticket['geloest_am'] = datetime.now().isoformat()
+                    ticket['geloest_am'] = utc_stamp()
             else:
                 ticket['geloest_am'] = None
                 # Reopened "Nicht lösbar": back in the dashboard under today.
                 if old_status == "Nicht lösbar":
-                    ticket['datum'] = datetime.now().isoformat()
+                    ticket['datum'] = utc_stamp()
 
         # Detail fields (v0.1.4): reconcile full value, timestamps server-side
         if 'ruecksprache' in data:
@@ -1233,7 +1233,7 @@ def update_ticket(ticket_id):
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
 
         if changes:
-            ticket['geaendert_am'] = datetime.now().isoformat()
+            ticket['geaendert_am'] = utc_stamp()
 
         db.save_tickets(tickets)
 
@@ -1276,7 +1276,7 @@ def api_upload_ticket_image(ticket_id):
 
     att.update({"id": uuid.uuid4().hex, "ticket_id": str(ticket_id),
                 "kommentar_id": kommentar_id,
-                "zeit": datetime.now().isoformat()})
+                "zeit": utc_stamp()})
     db.insert_attachment(att)
     audit("Bild hochgeladen",
           f"{ticket_summary(ticket)}: {att['filename']} ({att['size']} Bytes)",

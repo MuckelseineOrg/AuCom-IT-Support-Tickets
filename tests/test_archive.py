@@ -146,7 +146,7 @@ def test_daily_sweep_runs_once_per_day(client, monkeypatch):
     client.get("/")
 
     assert len(calls) == 1
-    assert db.get_kv("last_sweep") == datetime.now().date().isoformat()
+    assert db.get_kv("last_sweep") == core.berlin_now().date().isoformat()
 
 
 def test_archiv_bucket_zeigt_nur_nicht_loesbar(client):

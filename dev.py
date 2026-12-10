@@ -4,7 +4,6 @@ the action log, the backup download and the configuration endpoint.
 """
 from flask import (jsonify, redirect, render_template, request, send_file,
                    url_for)
-from datetime import datetime
 import io
 import os
 import tempfile
@@ -27,6 +26,11 @@ from auth import (admin_required, assignee_name, audit, _audit_lock,
                   user_is_department_head, user_is_hr)
 
 tickets.migrate_team_reporters()
+_stamped = db.migrate_naive_stamps()
+if _stamped:
+    audit("Zeitstempel umgestellt",
+          f"{_stamped} Einträge von Serverzeit auf UTC mit Zone",
+          actor="System")
 
 
 @app.context_processor
@@ -148,7 +152,7 @@ def api_backup():
             tmp.unlink()
         except OSError:
             pass
-    stamp = datetime.now().strftime("%Y%m%d-%H%M")
+    stamp = core.berlin_now().strftime("%Y%m%d-%H%M")
     name = "langzeitarchiv-backup" if want_archive else "tickets-backup"
     audit("Backup", ("Langzeitarchiv" if want_archive else "Datenbank")
           + "-Backup heruntergeladen")

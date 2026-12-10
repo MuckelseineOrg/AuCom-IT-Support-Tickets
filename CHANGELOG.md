@@ -16,6 +16,10 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   die automatische Einstufung aus dem Text. Nur ein erkannter Notfall im Text
   („Produktion steht", „Sicherheitsvorfall" und ähnliche) setzt weiter auf
   „Dringend". Das Team ändert die Priorität beim Durchsehen im Dashboard.
+- **Fragezeichen an jedem Feld im Meldeformular.** Neben jedem Feldnamen
+  steht ein eingekreistes „?". Maus darüber oder Tabulator darauf zeigt, was
+  in das Feld gehört: Pflicht oder optional, Zeichengrenzen, erlaubte
+  Dateitypen und was die Auswahl zur Einschränkung bewirkt.
 - **Checkliste vor dem Ticket.** Beim Öffnen von „Ticket erstellen" legt sich
   ein Fenster über das Formular: was in ein gutes Ticket gehört (was ist
   passiert, seit wann, Screenshot statt abgetipptem Fehlertext, Gerät,

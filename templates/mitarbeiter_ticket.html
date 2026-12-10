@@ -54,6 +54,50 @@
         .form-group textarea { min-height: 170px; resize: vertical; }
         .form-group select { height: 40px; }
         .feldhinweis { color: var(--aucom-grey); font-size: 12px; margin-top: 5px; }
+
+        /* Fragezeichen neben dem Feldnamen, Erklärung bei Maus oder Tastatur. */
+        .hilfe {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 16px; height: 16px;
+            margin-left: 6px;
+            border: 1px solid var(--aucom-grey);
+            border-radius: 50%;
+            font-size: 11px;
+            line-height: 1;
+            color: var(--aucom-grey);
+            cursor: help;
+            vertical-align: middle;
+        }
+        .hilfe:hover, .hilfe:focus {
+            background: var(--aucom-orange);
+            border-color: var(--aucom-orange);
+            color: var(--white);
+            outline: none;
+        }
+        .hilfe .tipp {
+            display: none;
+            position: absolute;
+            left: 50%;
+            top: 24px;
+            transform: translateX(-50%);
+            width: 260px;
+            padding: 10px 12px;
+            background: var(--white);
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            color: var(--black);
+            font-size: 12px;
+            font-weight: 400;
+            line-height: 1.45;
+            text-align: left;
+            cursor: auto;
+            z-index: 10;
+        }
+        .hilfe:hover .tipp, .hilfe:focus .tipp { display: block; }
         .form-group textarea::placeholder { color: #a39c94; line-height: 1.5; }
 
         .btn {
@@ -160,22 +204,22 @@
             <div id="errorBox" class="error"></div>
 
             <div class="form-group">
-                <label>Angemeldet als</label>
+                <label>Angemeldet als <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Kommt aus Ihrer Anmeldung und lässt sich nicht ändern. Unter diesem Namen läuft das Ticket, Rückfragen und die Antwort der IT erreichen Sie unter „Meine Tickets“.</span></span></label>
                 <input type="text" value="{{ melder }}" disabled>
             </div>
             <div class="form-group">
-                <label for="ansprechpartner">Ansprechpartner (optional)</label>
+                <label for="ansprechpartner">Ansprechpartner (optional) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Nur nötig, wenn jemand anders Auskunft geben kann oder Sie das Ticket für eine andere Person melden. Name und Abteilung genügen, höchstens {{ limits.betreff }} Zeichen.</span></span></label>
                 <input type="text" id="ansprechpartner"
                        placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung"
                        maxlength="{{ limits.betreff }}">
             </div>
             <div class="form-group">
-                <label for="fehler">Betreff (optional)</label>
+                <label for="fehler">Betreff (optional) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Eine Zeile, die das Anliegen benennt, zum Beispiel „Outlook startet nicht“. Bleibt das Feld leer, nimmt das System den ersten Satz Ihres Anliegens. Höchstens {{ limits.betreff }} Zeichen.</span></span></label>
                 <input type="text" id="fehler" placeholder="z.B. Drucker offline"
                        maxlength="{{ limits.betreff }}" autofocus>
             </div>
             <div class="form-group">
-                <label for="message">Ihr Anliegen</label>
+                <label for="message">Ihr Anliegen <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Pflichtfeld. Was ist passiert, seit wann, was haben Sie schon probiert, betrifft es nur Sie oder auch andere. Ein Anliegen pro Ticket: zwei Probleme bitte zweimal melden. Höchstens {{ limits.nachricht }} Zeichen.</span></span></label>
                 <textarea id="message" maxlength="{{ limits.nachricht }}"
 placeholder="Was ist passiert? Konkret, z.B. „Outlook startet nicht“ statt „PC spinnt“
 Seit wann? Gab es vorher eine Änderung?
@@ -184,13 +228,13 @@ Betrifft es nur Sie oder auch andere?
 Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             </div>
             <div class="form-group">
-                <label for="geraet">Gerätename (optional)</label>
+                <label for="geraet">Gerätename (optional) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Das betroffene Gerät: Seriennummer beziehungsweise PC-Name, sonst die Nummer vom Aufkleber am Gerät. Geht es um mehrere Geräte, nennen Sie das, an dem der Fehler auftritt.</span></span></label>
                 <input type="text" id="geraet"
                        placeholder="z.B. Seriennummer (PC-Name) oder Aufkleber auf dem Gerät"
                        maxlength="{{ limits.betreff }}">
             </div>
             <div class="form-group">
-                <label for="einschraenkung">Bin ich in meiner Arbeit eingeschränkt?</label>
+                <label for="einschraenkung">Bin ich in meiner Arbeit eingeschränkt? <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Ihre Antwort legt fest, mit welcher Priorität das Ticket startet: Nein wird Mittel, „Das Problem behindert mich“ wird Hoch, „Die Arbeit steht still“ wird Dringend. Die IT sieht sich die Einstufung an und ändert sie bei Bedarf.</span></span></label>
                 <select id="einschraenkung">
                     {% for e in einschraenkungen %}<option value="{{ e }}">{{ e }}</option>
                     {% endfor %}
@@ -199,7 +243,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                    Einstufung nimmt die IT vor.</p>
             </div>
             <div class="form-group">
-                <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB)</label>
+                <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Fehlermeldungen als Bild anhängen statt abzutippen. Erlaubt sind PNG, JPG, WebP, GIF und PDF, bis zu {{ limits.bilder_meldung }} Dateien mit je {{ limits.bild_mb }} MB. Einen Screenshot aus der Zwischenablage fügen Sie mit Strg+V direkt ein.</span></span></label>
                 <button type="button" class="btn-secondary" style="width:100%;"
                         onclick="document.getElementById('bilder').click()">
                     📎 Bild oder PDF auswählen – oder Screenshot mit Strg+V einfügen

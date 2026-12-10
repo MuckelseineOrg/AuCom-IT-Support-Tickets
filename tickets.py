@@ -157,9 +157,15 @@ SEVERITY_KEYWORDS = [
     "login nicht möglich", "daten weg", "dateien weg", "sofort",
 ]
 
-# How much the reporter is held up - asked in the self-service form,
-# information for the team (the team sets "prioritaet").
-IMPAIRMENTS = ["Nein", "Das Problem behindert mich", "Die Arbeit steht still"]
+# How much the reporter is held up - asked in the self-service form. The
+# answer sets the priority the ticket starts with; the team changes it in the
+# dashboard when they look at the ticket.
+IMPAIRMENT_PRIORITY = {
+    "Nein": "Mittel",
+    "Das Problem behindert mich": "Hoch",
+    "Die Arbeit steht still": "Dringend",
+}
+IMPAIRMENTS = list(IMPAIRMENT_PRIORITY)
 
 # Ticket type
 TYPES = ["Fehler", "Aufgabe"]
@@ -351,7 +357,9 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         "fehler": subject,
         "nachricht": message,
         "keywords": keywords,
-        "prioritaet": classify_priority(f"{subject}\n{message}", type_value),
+        # The reporter's answer decides, otherwise the text is classified.
+        "prioritaet": (IMPAIRMENT_PRIORITY.get(einschraenkung)
+                       or classify_priority(f"{subject}\n{message}", type_value)),
         "bearbeiter": assignee if assignee in auth.ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
         "loesung": "",

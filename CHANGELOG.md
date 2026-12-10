@@ -10,9 +10,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - **Gerätename und Einschränkung im Meldeformular.** Unter „Ihr Anliegen"
   stehen zwei weitere Felder: der Gerätename (optional) und die Frage „Bin
   ich in meiner Arbeit eingeschränkt?" mit „Nein" (Vorgabe), „Das Problem
-  behindert mich" und „Die Arbeit steht still". Beides ist eine Angabe des
-  Melders und steht im Ticket-Dialog unter dem Ansprechpartner; die
-  Einstufung der Priorität bleibt beim IT-Team.
+  behindert mich" und „Die Arbeit steht still". Beides steht im Ticket-Dialog
+  unter dem Ansprechpartner. Die Antwort setzt die Startpriorität des Tickets
+  (Nein = Mittel, behindert = Hoch, steht still = Dringend) und ersetzt dort
+  die automatische Einstufung aus dem Text; das Team ändert sie beim
+  Durchsehen im Dashboard.
 - **Checkliste vor dem Ticket.** Beim Öffnen von „Ticket erstellen" legt sich
   ein Fenster über das Formular: was in ein gutes Ticket gehört (was ist
   passiert, seit wann, Screenshot statt abgetipptem Fehlertext, Gerät,

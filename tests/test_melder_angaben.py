@@ -19,9 +19,6 @@ def test_angaben_landen_am_ticket(client):
     t = _board(client)[r.get_json()["id"]]
     assert t["geraet"] == "NB-AC-0815"
     assert t["einschraenkung"] == "Die Arbeit steht still"
-    # Die Einstufung bleibt die des Systems, nicht die des Melders.
-    assert t["prioritaet"] == tickets.classify_priority(
-        f"{t['fehler']}\n{t['nachricht']}", t["typ"])
 
 
 def test_ohne_angaben_leer(client):
@@ -30,6 +27,18 @@ def test_ohne_angaben_leer(client):
     t = _board(client)[r.get_json()["id"]]
     assert t["geraet"] == ""
     assert t["einschraenkung"] == ""
+
+
+def test_einschraenkung_setzt_die_startprioritaet(client):
+    for antwort, prio in tickets.IMPAIRMENT_PRIORITY.items():
+        r = client.post("/api/mitarbeiter/tickets", json={
+            "message": "Es hakt", "einschraenkung": antwort})
+        assert _board(client)[r.get_json()["id"]]["prioritaet"] == prio
+
+
+def test_ohne_einschraenkung_stuft_der_text_ein(client):
+    r = client.post("/api/mitarbeiter/tickets", json={"message": "Notfall, es brennt"})
+    assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Dringend"
 
 
 def test_unbekannte_einschraenkung_abgelehnt(client):

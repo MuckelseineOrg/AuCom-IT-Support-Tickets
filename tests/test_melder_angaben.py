@@ -36,6 +36,18 @@ def test_einschraenkung_setzt_die_startprioritaet(client):
         assert _board(client)[r.get_json()["id"]]["prioritaet"] == prio
 
 
+def test_notfall_im_text_schlaegt_die_auswahl(client):
+    r = client.post("/api/mitarbeiter/tickets", json={
+        "message": "Notfall, die Produktion steht", "einschraenkung": "Nein"})
+    assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Dringend"
+
+
+def test_text_unterhalb_des_notfalls_aendert_nichts(client):
+    r = client.post("/api/mitarbeiter/tickets", json={
+        "message": "Das ist dringend und eilig", "einschraenkung": "Nein"})
+    assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Mittel"
+
+
 def test_ohne_einschraenkung_stuft_der_text_ein(client):
     r = client.post("/api/mitarbeiter/tickets", json={"message": "Notfall, es brennt"})
     assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Dringend"

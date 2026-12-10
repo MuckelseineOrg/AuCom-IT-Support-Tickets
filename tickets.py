@@ -158,8 +158,9 @@ SEVERITY_KEYWORDS = [
 ]
 
 # How much the reporter is held up - asked in the self-service form. The
-# answer sets the priority the ticket starts with; the team changes it in the
-# dashboard when they look at the ticket.
+# answer sets the priority the ticket starts with (an emergency found in the
+# text still wins); the team changes it in the dashboard when they look at
+# the ticket.
 IMPAIRMENT_PRIORITY = {
     "Nein": "Mittel",
     "Das Problem behindert mich": "Hoch",
@@ -341,6 +342,11 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
     else:
         subject = first_sentence(message) or (
             "Allgemeine Aufgabe" if type_value == "Aufgabe" else "Unbekannter Fehler")
+    # The reporter's answer decides how urgent the ticket starts out. Only a
+    # clear emergency in the text ("Dringend") overrides it.
+    auto_priority = classify_priority(f"{subject}\n{message}", type_value)
+    priority = (auto_priority if auto_priority == "Dringend"
+                else IMPAIRMENT_PRIORITY.get(einschraenkung) or auto_priority)
     ticket = {
         "id": uuid.uuid4().hex,
         "datum": datetime.now().isoformat(),
@@ -357,9 +363,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         "fehler": subject,
         "nachricht": message,
         "keywords": keywords,
-        # The reporter's answer decides, otherwise the text is classified.
-        "prioritaet": (IMPAIRMENT_PRIORITY.get(einschraenkung)
-                       or classify_priority(f"{subject}\n{message}", type_value)),
+        "prioritaet": priority,
         "bearbeiter": assignee if assignee in auth.ASSIGNEES else UNASSIGNED,
         "status": DEFAULT_STATUS,
         "loesung": "",

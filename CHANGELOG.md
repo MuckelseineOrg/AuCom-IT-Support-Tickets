@@ -13,8 +13,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   behindert mich" und „Die Arbeit steht still". Beides steht im Ticket-Dialog
   unter dem Ansprechpartner. Die Antwort setzt die Startpriorität des Tickets
   (Nein = Mittel, behindert = Hoch, steht still = Dringend) und ersetzt dort
-  die automatische Einstufung aus dem Text; das Team ändert sie beim
-  Durchsehen im Dashboard.
+  die automatische Einstufung aus dem Text. Nur ein erkannter Notfall im Text
+  („Produktion steht", „Sicherheitsvorfall" und ähnliche) setzt weiter auf
+  „Dringend". Das Team ändert die Priorität beim Durchsehen im Dashboard.
 - **Checkliste vor dem Ticket.** Beim Öffnen von „Ticket erstellen" legt sich
   ein Fenster über das Formular: was in ein gutes Ticket gehört (was ist
   passiert, seit wann, Screenshot statt abgetipptem Fehlertext, Gerät,

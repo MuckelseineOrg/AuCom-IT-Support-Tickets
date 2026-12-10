@@ -7,11 +7,42 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 
 **Stand:** 2026-12-10 · `main` = v1.5.4 plus „Ticketersteller" (PR #27,
 Merge-Commit `05c7b4b`, deployt, kein Versionssprung) · `Ready-to-publish`
-(PR #26) und `work-in-progress` (`9b63e79`) inhaltlich gleich mit `main` ·
+(PR #26) inhaltlich gleich mit `main` · `work-in-progress` einen Commit
+voraus (`dd70a9a`, Zeitzonen, nur lokal, nicht gepusht) ·
 `AGENTS.md` liegt im Arbeitsordner von `work-in-progress` ungetrackt (auf
 `main` ist sie seit `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **10.12.: Zeitzonen umgesetzt** (Commit `dd70a9a` auf `work-in-progress`,
+  nur lokal, 682 Tests grün, im Browser noch nicht geprüft). Grundlage ist
+  Jonathans Notiz `HINWEIS-ZEITZONE.md` auf `roadmap`.
+  - Neue Zeitstempel entstehen über `utc_stamp()` in `core.py` als UTC mit
+    Zone (`...+00:00`). Der Browser rechnet sie in die Ortszeit des
+    Betrachters um.
+  - Altbestand: `migrate_naive_stamps()` in `db.py` läuft bei jedem Start
+    (Aufruf in `dev.py`) und hängt `+00:00` an Zeitstempel ohne Zone in
+    `app.db` und `archive.db` (Tickets, On- und Offboarding, Protokoll).
+    Das Protokoll vermerkt „Zeitstempel umgestellt" mit der Anzahl, ein
+    zweiter Start ändert nichts. Die Wahl Migration statt Fallback beim
+    Ausliefern hat Claude getroffen, der Hinweis ließ beides offen. In der
+    Produktion lässt sie sich nur über die Tagessicherung zurückdrehen.
+    Lokale Dev-Daten waren deutsche Zeit und stehen nach der Migration ein
+    bis zwei Stunden daneben. Die Zeitstempel der Dateianhänge bleiben ohne
+    Zone, sie werden nie angezeigt.
+  - Feste Tage rechnen über `berlin_now()` in `Europe/Berlin`: Tagesjob,
+    Tagessicherung, Überfällig- und Offboarding-Erinnerung, Zuweisungsnotiz
+    und Backup-Dateiname. Im Dashboard gilt eine Deadline ab Mitternacht
+    deutscher Zeit als überfällig. Die 90-Tage-Grenze und die Karenz für
+    lose Anhänge bleiben verstrichene Zeit in UTC.
+  - Dashboard und Langzeitarchiv bilden die Tagesgruppen jetzt im Browser
+    nach dem Tag des Betrachters (`groupByLocalDay` in `common.js`). Die
+    API gruppiert weiter nach UTC-Tag.
+  - `TZ` ist aus `provision.ps1`, `DEPLOY-AZURE.md`, `README.md` und
+    `config.example.ini` entfernt. Neu in `requirements.txt` ist
+    `tzdata==2026.2`, ohne das Paket findet Windows `Europe/Berlin` nicht.
+  - Der Changelog-Eintrag steht unter „Unreleased", die Version blieb bei
+    1.5.4.
 
 - **10.12.: Ticketersteller bei intern angelegten Tickets** (Commit
   `9b63e79`, PR #26 nach `Ready-to-publish`, PR #27 nach `main`, Deploy
@@ -642,15 +673,14 @@ ob im Protokoll „Ersteller nachgetragen" steht.
 8. **Offboarding mit letztem Arbeitstag (01.12.):** seit v1.5.2 in der
    Produktion. Die Erinnerung nutzt den bestehenden Kanal-Flow, einzurichten
    ist nichts. Nach dem ersten echten Fall prüfen, ob die Karten kommen.
-9. **Zeitzonen (Wunsch Jonathan, 01.12.):** Kollegen aus anderen Zeitzonen
-   (etwa Dubai) kommen dazu, Uhrzeiten sollen sich nach dem Betrachter
-   richten. Jonathans Vorschlag: Zeitstempel mit Zone speichern, alte ohne
-   Zone als UTC lesen, Europe/Berlin nur fest im Code für die Tagesjobs.
-   Seine Notiz `HINWEIS-ZEITZONE.md` ist nicht auf GitHub, er wollte sie auf
-   `roadmap` legen. Heute speichert der Code alle Zeitstempel ohne Zone
-   (`datetime.now()`), auf App Service ist das UTC. Auch der Tagesjob rechnet
-   „heute" in UTC, der Tag wechselt also um 1 oder 2 Uhr deutscher Zeit.
-   Noch nicht begonnen.
+9. **Zeitzonen (Wunsch Jonathan, 01.12.):** umgesetzt am 10.12. auf
+   `work-in-progress` (`dd70a9a`, siehe „Aktueller Stand"). Offen: Push,
+   ein Blick im Browser (Uhrzeiten, Tagesgruppen, überfällige Deadline) und
+   der Weg über `Ready-to-publish` nach `main`. Nach dem Deploy im Protokoll
+   nachsehen, ob „Zeitstempel umgestellt" steht und alte Tickets die
+   richtige Uhrzeit zeigen. **Jonathan:** `TZ` bleibt in der Produktion
+   ungesetzt. `HINWEIS-ZEITZONE.md` liegt noch auf `roadmap` und kann weg,
+   sobald die Änderung deployt ist.
 
 ## Hinweise
 

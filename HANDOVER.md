@@ -5,14 +5,21 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-10 · `main` = v1.5.3 (PR #22, Merge-Commit `52d4efe`,
-01.12.) · `Ready-to-publish` (`366783a`, PR #23) enthält alles von
-`work-in-progress` und liegt vor `main`, noch ohne Versionssprung ·
-`work-in-progress` auf GitHub auf `abdb662` · `AGENTS.md` liegt im
-Arbeitsordner von `work-in-progress` ungetrackt (auf `Ready-to-publish` ist
-sie seit `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
+**Stand:** 2026-12-10 · `main` = v1.5.4 (PR #25, Merge-Commit `b6dade5`,
+deployt) · `Ready-to-publish` (`fab44af`, PR #24) und `work-in-progress`
+(`f3171ef`, Tag `v1.5.4`) inhaltlich gleich mit `main` · `AGENTS.md` liegt
+im Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
+`283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **10.12.: v1.5.4 ist in `main` und deployt.** Release-Commit `f3171ef` auf
+  `work-in-progress` (Tag `v1.5.4`, gepusht), Merge nach `Ready-to-publish`
+  über PR #24, Pull Request #25 nach `main` als Merge-Commit `b6dade5`.
+  Checks und Deploy-Workflow grün, 673 Tests. Enthalten ist alles, was unten
+  unter dem 02.12. und 10.12. steht. Ob die App in der Produktion startet
+  und unten 1.5.4 zeigt, hat noch niemand im Browser geprüft. Im Changelog
+  beginnt der nächste Eintrag wieder unter „Unreleased".
 
 - **10.12.: Pull Request #23 nach `Ready-to-publish` gemergt** (Merge-Commit
   `366783a`, CI grün, 673 Tests). Er bringt 20 Commits vom 09. und 10.12.
@@ -35,8 +42,7 @@ sie seit `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
   Technik: `api_mitarbeiter_create_ticket` in `tickets.py` nimmt jetzt `typ`
   an (`allow_typ=True`), erlaubt sind nur `TYPES`. Die Pflicht prüft nur das
   Formular. Kommt ein Ticket über die API ohne `typ`, rät der Server den Typ
-  wie bisher aus dem Text. Tests in `tests/test_melder_angaben.py`. Im
-  Changelog unter „Unreleased" fehlt der Eintrag dazu noch.
+  wie bisher aus dem Text. Tests in `tests/test_melder_angaben.py`.
 - **Lokaler Dev-Server:** `python dev.py` läuft mit `debug=False`, lädt also
   weder Code noch Templates neu. Nach Änderungen neu starten.
 
@@ -531,9 +537,9 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-**Zuerst (Stand 10.12.):** Release aus `Ready-to-publish`. Changelog-Eintrag
-zur Art des Anliegens ergänzen, dann Version (Patch oder Minor, siehe
-CLAUDE.md) und Pull Request nach `main`, wenn Moritz es ansagt.
+**Zuerst (Stand 10.12.):** Die App in der Produktion öffnen und prüfen, dass
+sie startet, unten 1.5.4 steht und das Meldeformular die Art des Anliegens
+zeigt.
 
 0. **Nach dem Release v1.5.1 (26.11.):** Die App in der Produktion öffnen
    und prüfen, dass sie startet, unten auf der Startseite 1.5.1 steht und die

@@ -6,6 +6,12 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.5.4] – 2026-12-10
+
+Meldeformular mit Checkliste, Gerätename, Einschränkung und Art des
+Anliegens, „Melder wartet auf Antwort" quittierbar, Pop-up auch für On- und
+Offboarding, neue Ticketkarten im Dashboard.
+
 ### Hinzugefügt
 - **Gerätename und Einschränkung im Meldeformular.** Unter „Ihr Anliegen"
   stehen zwei weitere Felder: der Gerätename (optional) und die Frage „Bin

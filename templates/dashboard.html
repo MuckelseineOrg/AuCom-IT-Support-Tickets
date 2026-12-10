@@ -209,8 +209,8 @@
         }
 
         .ticket-user {
-            font-weight: 700;
             color: var(--aucom-grey);
+            font-size: 12px;
         }
 
         .ticket-time {
@@ -219,19 +219,22 @@
         }
 
         .ticket-subject {
-            display: inline-block;
-            background: var(--aucom-grey);
-            color: var(--white);
-            padding: 4px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            margin-bottom: 8px;
+            color: var(--black);
+            font-size: 16px;
+            font-weight: 700;
+            line-height: 1.3;
+            margin-bottom: 4px;
         }
 
+        /* Short form only; the full message is in the detail dialog. */
         .ticket-message {
-            color: var(--black);
+            color: var(--aucom-grey);
             font-size: 14px;
             line-height: 1.5;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
         }
 
         /* Art-Badge je Ticket */
@@ -1229,7 +1232,7 @@
                                 ${nrBadge}
                                 ${PAGE === 'archiv' ? '' : `<span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>`}
                                 ${statusBadge}
-                                <div class="ticket-user">👤 ${escapeHtml(ticket.nutzer)}</div>
+                                <div class="ticket-user">Angemeldet als: ${escapeHtml(ticket.nutzer)}${ticket.ansprechpartner ? ` · Ansprechpartner: ${escapeHtml(ticket.ansprechpartner)}` : ''}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
                                 ${deadlineBadge(ticket)}
                                 ${ticket.melder_wartet ? `<div class="ticket-melder">Melder wartet auf Antwort${READONLY ? '' : `<button type="button" title="Ohne Antwort quittieren" aria-label="Kennzeichen „Melder wartet auf Antwort“ entfernen" onclick="acknowledgeReporter('${ticket.id}')">×</button>`}</div>` : ''}

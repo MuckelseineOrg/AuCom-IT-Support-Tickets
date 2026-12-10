@@ -44,9 +44,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - **„Meine Tickets" liegt jetzt unter `/mytickets`.** Die alte Adresse `/meine`
   leitet dauerhaft dorthin um, Lesezeichen und bereits gesendete Teams-Karten
   funktionieren weiter. Die Schnittstelle `/api/meine/*` bleibt unverändert.
-- **Ticketkarten im Dashboard.** Statt des großen Namens steht klein und fett
-  „Angemeldet als: …" und, falls angegeben, daneben „Ansprechpartner: …".
-  Der Betreff ist die Überschrift der Karte, die Nachricht erscheint auf zwei
+- **Ticketkarten im Dashboard.** Statt des großen Namens steht klein
+  „Angemeldet als: …" und, falls angegeben, daneben „Ansprechpartner: …",
+  die Namen fett. Der Betreff ist die Überschrift der Karte, die Nachricht erscheint auf zwei
   Zeilen gekürzt. Den vollen Text zeigt der Dialog beim Öffnen des Tickets.
 
 ## [1.5.3] – 2026-12-01

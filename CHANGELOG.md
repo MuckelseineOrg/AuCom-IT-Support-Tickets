@@ -6,6 +6,22 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Geändert
+- **Vom Team angelegte Tickets nennen den Ticketersteller.** Legt ein
+  Team-Mitglied im Dashboard ein Ticket an, steht es selbst als
+  Ticketersteller am Ticket. Das Feld „Nutzer" im Formular „Neues Ticket
+  erstellen" entfällt, der eingetippte Ansprechpartner bleibt wörtlich
+  Ansprechpartner. Bisher stand der eingetippte Name als „Angemeldet als" auf
+  der Karte und der Ersteller fehlte. Bestehende Tickets werden beim ersten
+  Start einmalig berichtigt: Der eingetippte Name wandert zum
+  Ansprechpartner, der Ersteller kommt aus dem Protokoll. Tickets ohne
+  Protokolleintrag und Tickets im Langzeitarchiv bleiben unverändert.
+- **„Ticketersteller" statt „Angemeldet als" im Dashboard.** Die Ticketkarte,
+  der Filter (bisher „Nach Nutzer") und die Suchfelder im Dashboard und im
+  Langzeitarchiv nennen die Person jetzt Ticketersteller. Die Suche im
+  Dashboard, im Langzeitarchiv und in der Wissensdatenbank findet zusätzlich
+  den Ansprechpartner.
+
 ## [1.5.4] – 2026-12-10
 
 Meldeformular mit Checkliste, Gerätename, Einschränkung und Art des

@@ -332,7 +332,7 @@ def extract_keywords(text):
 
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner="",
-               reporter_upn=None, geraet="", einschraenkung=""):
+               reporter_upn=None, geraet="", einschraenkung="", creator=None):
     keywords = extract_keywords(message)
     # Type: manual entry takes precedence, otherwise classify automatically
     type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
@@ -355,6 +355,8 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
         # Account of the reporter (self-service only): ownership in "Meine
         # Tickets" is decided by this, not by the display name.
         "nutzer_upn": (reporter_upn or "").casefold() or None,
+        # Account of the team member who created the ticket in the dashboard.
+        "ersteller": creator,
         "ansprechpartner": ansprechpartner,
         # What the reporter said about the device and how much the problem
         # holds them up. Information only - the team sets "prioritaet".
@@ -1006,15 +1008,48 @@ def get_summary():
 @app.route('/api/tickets', methods=['POST'])
 @team_required
 def create_ticket():
-    fields, err = _parse_ticket_input(request.get_json(silent=True), allow_typ=True)
+    # 'nutzer' is the team member who creates the ticket, not a typed name.
+    # Whoever the ticket is about goes into 'ansprechpartner'.
+    payload = request.get_json(silent=True)
+    if isinstance(payload, dict):
+        payload['user'] = reporter_name()
+    fields, err = _parse_ticket_input(payload, allow_typ=True)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
                         error=fields["error"] or None,
                         ticket_type=fields["ticket_type"] or None,
                         assignee=fields["assignee"],
-                        ansprechpartner=fields["ansprechpartner"])
+                        ansprechpartner=fields["ansprechpartner"],
+                        creator=current_user())
     return jsonify(ticket), 201
+
+
+def migrate_team_reporters():
+    """One-off fix for tickets the team created before 'ersteller' existed:
+    their 'nutzer' held the name typed into the form. That name moves to 'ansprechpartner',
+    the creator from the audit log becomes 'nutzer'. 'ersteller' marks a
+    ticket as done, so a second run changes nothing."""
+    creators = {e.get("ticket_id"): e.get("benutzer") for e in db.get_audit()
+                if e.get("aktion") == "Ticket erstellt"}
+    with _data_lock:
+        tickets = db.get_tickets()
+        fixed = 0
+        for ticket in tickets:
+            upn = creators.get(ticket.get("id"))
+            if (ticket.get("source") != "manual" or ticket.get("ersteller")
+                    or not upn or upn == "unbekannt"):
+                continue
+            typed = [ticket.get("nutzer"), ticket.get("ansprechpartner")]
+            ticket["ansprechpartner"] = ", ".join(t for t in typed if t)
+            ticket["nutzer"] = auth._upn_titlecase(upn)
+            ticket["ersteller"] = upn
+            fixed += 1
+        if fixed:
+            db.save_tickets(tickets)
+    if fixed:
+        audit("Ersteller nachgetragen", f"{fixed} vom Team angelegte Tickets",
+              actor="System")
 
 def _valid_date(value):
     """True if value is a valid ISO date (YYYY-MM-DD)."""

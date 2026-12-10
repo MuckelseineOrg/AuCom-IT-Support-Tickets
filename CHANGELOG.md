@@ -7,6 +7,37 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Hinzugefügt
+- **Gerätename und Einschränkung im Meldeformular.** Unter „Ihr Anliegen"
+  stehen zwei weitere Felder: der Gerätename (optional) und die Frage „Bin
+  ich in meiner Arbeit eingeschränkt?" mit „Nein" (Vorgabe), „Das Problem
+  behindert mich" und „Die Arbeit steht still". Beides steht im Ticket-Dialog
+  unter dem Ansprechpartner. Die Antwort setzt die Startpriorität des Tickets
+  (Nein = Mittel, behindert = Hoch, steht still = Dringend) und ersetzt dort
+  die automatische Einstufung aus dem Text. Nur ein erkannter Notfall im Text
+  („Produktion steht", „Sicherheitsvorfall" und ähnliche) setzt weiter auf
+  „Dringend". Das Team ändert die Priorität beim Durchsehen im Dashboard.
+- **Art des Anliegens im Meldeformular.** Über der Frage zur Einschränkung
+  wählt der Melder „Support" oder „Anfrage", ohne Auswahl lässt sich das
+  Formular nicht absenden. Im Dashboard erscheint die Wahl als Typ: Support
+  als „Fehler", Anfrage als „Aufgabe". Bisher hat das System den Typ nur aus
+  dem Text erraten, das gilt weiter für Tickets ohne Angabe.
+- **Fragezeichen an jedem Feld im Meldeformular.** Neben jedem Feldnamen
+  steht ein eingekreistes „?". Maus darüber oder Tabulator darauf zeigt, was
+  in das Feld gehört: Pflicht oder optional, erlaubte Dateitypen und was die
+  Auswahl zur Einschränkung bewirkt.
+- **Checkliste vor dem Ticket.** Beim Öffnen von „Ticket erstellen" legt sich
+  ein Fenster über das Formular: was in ein gutes Ticket gehört (was ist
+  passiert, seit wann, Screenshot statt abgetipptem Fehlertext, Gerät,
+  Dringlichkeit, ein Anliegen pro Ticket). Weiter geht es erst über den Knopf
+  „Alles verstanden!". Das Fenster kommt einmal im Monat je Anmeldung, die
+  Kurzfassung steht dauerhaft als Hinweistext im Feld „Ihr Anliegen".
+- **Pop-up auch bei neuem On- und Offboarding.** Das Pop-up für neue
+  Support-Tickets meldet jetzt ebenso neu eingereichte Onboardings und neu
+  angelegte Offboardings – in einem gemeinsamen Fenster, mit Person,
+  Einreicher, Startdatum bzw. letztem Arbeitstag und dem Knopf
+  „Übernehmen". Es gilt dieselbe Regel wie bei Tickets: gemeldet wird nur,
+  was nicht zugewiesen oder einem selbst zugewiesen ist, und der Bestand beim
+  allerersten Aufruf löst nichts aus.
 - **„Melder wartet auf Antwort" ohne Antwort beenden.** Das Kennzeichen auf
   der Ticketkarte hat ein ×, ein Klick quittiert die Rückmeldung (Protokoll:
   „Rückmeldung quittiert"). Auch eine Reaktion aus dem Team auf den letzten
@@ -18,6 +49,10 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - **„Meine Tickets" liegt jetzt unter `/mytickets`.** Die alte Adresse `/meine`
   leitet dauerhaft dorthin um, Lesezeichen und bereits gesendete Teams-Karten
   funktionieren weiter. Die Schnittstelle `/api/meine/*` bleibt unverändert.
+- **Ticketkarten im Dashboard.** Statt des großen Namens steht klein
+  „Angemeldet als: …" und, falls angegeben, daneben „Ansprechpartner: …",
+  die Namen fett. Der Betreff ist die Überschrift der Karte, die Nachricht erscheint auf zwei
+  Zeilen gekürzt. Den vollen Text zeigt der Dialog beim Öffnen des Tickets.
 
 ## [1.5.3] – 2026-12-01
 

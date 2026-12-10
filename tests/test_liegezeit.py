@@ -29,3 +29,27 @@ def test_patch_without_change_keeps_stamp(client):
     t = _create(client)
     r = client.patch(f"/api/tickets/{t['id']}", json={"nachricht": "Liegt rum"})
     assert r.get_json()["geaendert_am"] is None
+
+
+def test_resaving_unchanged_details_keeps_stamp(client):
+    t = _create(client)
+    body = client.patch(f"/api/tickets/{t['id']}", json={
+        "deadline": "2030-01-01",
+        "loesung": "Neu gestartet",
+        "ruecksprache": {"done": True, "notiz": "Telefon"},
+        "schritte": [{"id": "s1", "text": "Pruefen", "done": True}],
+        "kommentare": [{"id": "k1", "text": "Hallo", "bilder": [], "extern": False}],
+    }).get_json()
+    stamp = body["geaendert_am"]
+    assert stamp
+
+    # Dialog without edits saved again with its full state: no change
+    again = client.patch(f"/api/tickets/{t['id']}", json={
+        "fehler": body["fehler"], "nachricht": body["nachricht"],
+        "deadline": body["deadline"], "loesung": body["loesung"],
+        "mitbearbeiter": body["mitbearbeiter"],
+        "ruecksprache": {"done": True, "notiz": "Telefon"},
+        "schritte": [{"id": "s1", "text": "Pruefen", "done": True}],
+        "kommentare": [{"id": "k1", "text": "Hallo", "bilder": [], "extern": False}],
+    }).get_json()
+    assert again["geaendert_am"] == stamp

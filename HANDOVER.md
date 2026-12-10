@@ -8,14 +8,14 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 **Stand:** 2026-12-10 · `main` = v1.5.4 plus „Ticketersteller" (PR #27,
 Merge-Commit `05c7b4b`, deployt, kein Versionssprung) · `Ready-to-publish`
 (PR #26) inhaltlich gleich mit `main` · `work-in-progress` einen Commit
-voraus (`dd70a9a`, Zeitzonen, nur lokal, nicht gepusht) ·
+voraus (`dd70a9a`, Zeitzonen, gepusht) ·
 `AGENTS.md` liegt im Arbeitsordner von `work-in-progress` ungetrackt (auf
 `main` ist sie seit `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
 - **10.12.: Zeitzonen umgesetzt** (Commit `dd70a9a` auf `work-in-progress`,
-  nur lokal, 682 Tests grün, im Browser noch nicht geprüft). Grundlage ist
+  gepusht, 682 Tests grün, im Browser noch nicht geprüft). Grundlage ist
   Jonathans Notiz `HINWEIS-ZEITZONE.md` auf `roadmap`.
   - Neue Zeitstempel entstehen über `utc_stamp()` in `core.py` als UTC mit
     Zone (`...+00:00`). Der Browser rechnet sie in die Ortszeit des
@@ -674,7 +674,7 @@ ob im Protokoll „Ersteller nachgetragen" steht.
    Produktion. Die Erinnerung nutzt den bestehenden Kanal-Flow, einzurichten
    ist nichts. Nach dem ersten echten Fall prüfen, ob die Karten kommen.
 9. **Zeitzonen (Wunsch Jonathan, 01.12.):** umgesetzt am 10.12. auf
-   `work-in-progress` (`dd70a9a`, siehe „Aktueller Stand"). Offen: Push,
+   `work-in-progress` (`dd70a9a`, gepusht, siehe „Aktueller Stand"). Offen:
    ein Blick im Browser (Uhrzeiten, Tagesgruppen, überfällige Deadline) und
    der Weg über `Ready-to-publish` nach `main`. Nach dem Deploy im Protokoll
    nachsehen, ob „Zeitstempel umgestellt" steht und alte Tickets die

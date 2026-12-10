@@ -234,7 +234,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                        maxlength="{{ limits.betreff }}">
             </div>
             <div class="form-group">
-                <label for="einschraenkung">Bin ich in meiner Arbeit eingeschränkt? <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Ihre Antwort legt fest, mit welcher Priorität das Ticket startet: Nein wird Mittel, „Das Problem behindert mich“ wird Hoch, „Die Arbeit steht still“ wird Dringend. Die IT sieht sich die Einstufung an und ändert sie bei Bedarf.</span></span></label>
+                <label for="einschraenkung">Bin ich in meiner Arbeit eingeschränkt? <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Ihre Einschätzung hilft uns beim Sortieren. Die IT sieht sich jedes Ticket schnellstmöglich an und stuft es richtig ein.</span></span></label>
                 <select id="einschraenkung">
                     {% for e in einschraenkungen %}<option value="{{ e }}">{{ e }}</option>
                     {% endfor %}

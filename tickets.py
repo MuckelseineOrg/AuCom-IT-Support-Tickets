@@ -486,11 +486,14 @@ def reconcile_steps(old_steps, incoming):
         result.append(step)
     return result
 
-def reconcile_comments(old_comments, incoming, valid_attachment_ids):
+def reconcile_comments(old_comments, incoming, attachment_comment):
     """Append-only (v1.4.1): existing comments are immutable (text, images,
     timestamp, author, extern kept from storage) and cannot be removed; only
     unknown ids are appended. New comments capture author + extern flag.
-    Comments without text AND images are dropped only when new."""
+    Comments without text AND images are dropped only when new.
+    attachment_comment maps each attachment id of the ticket to the comment
+    box it was uploaded for: a new comment keeps only its own images, so an
+    image of an internal comment never shows up in an external one."""
     actor = current_user() or "unbekannt"
     result = []
     seen = set()
@@ -510,7 +513,8 @@ def reconcile_comments(old_comments, incoming, valid_attachment_ids):
             continue  # existing -> immutable, ignore incoming changes
         text = (item.get("text") or "").strip()[:MAX_COMMENT_LEN]
         bilder = [b for b in (item.get("bilder") or [])
-                  if isinstance(b, str) and b in valid_attachment_ids]
+                  if isinstance(b, str) and b in attachment_comment
+                  and attachment_comment[b] == cid]
         if not text and not bilder:
             continue
         result.append({"id": cid, "text": text, "bilder": bilder,
@@ -1191,10 +1195,15 @@ def update_ticket(ticket_id):
                 ticket['schritte'] = new_steps
                 changes.append(f"Schritte aktualisiert ({done_n}/{len(new_steps)} erledigt)")
         if 'kommentare' in data:
-            valid_ids = {a["id"] for a in db.get_attachments_meta(ticket_id)}
+            att_comment = {a["id"]: a["kommentar_id"]
+                           for a in db.get_attachments_meta(ticket_id)}
             old_comments = ticket.get('kommentare') or []
             new_comments = reconcile_comments(old_comments, data['kommentare'],
-                                              valid_ids)
+                                              att_comment)
+            # The limit holds for the merged list: stored comments the
+            # request did not send still count.
+            if len(new_comments) > MAX_COMMENTS:
+                return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
             if new_comments != old_comments:
                 old_ids = {c.get("id") for c in old_comments
                            if isinstance(c, dict)}

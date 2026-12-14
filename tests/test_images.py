@@ -177,3 +177,38 @@ def test_mitarbeiter_multipart_accepts_pdf(client):
 def test_comment_upload_still_rejects_pdf(client):
     t = _make_ticket()
     assert _upload(client, t["id"], data=PDF, name="x.pdf").status_code == 400
+
+
+# --- Bildreferenzen je Kommentar (R14) und Kommentarlimit (R13) ---
+
+def test_bild_eines_internen_kommentars_nicht_im_externen(client):
+    """R14: Ein externer Kommentar darf nur seine eigenen Bilder tragen, auch
+    wenn ein Aufruf die ID eines Bildes aus einem internen Kommentar nennt."""
+    t = _make_ticket()
+    intern_bild = _upload(client, t["id"], kommentar_id="intern1").get_json()["id"]
+    client.patch(f"/api/tickets/{t['id']}", json={"kommentare": [
+        {"id": "intern1", "text": "intern", "bilder": [intern_bild], "extern": False}]})
+    eigen_bild = _upload(client, t["id"], kommentar_id="extern1").get_json()["id"]
+    r = client.patch(f"/api/tickets/{t['id']}", json={"kommentare": [
+        {"id": "intern1", "text": "intern", "bilder": [intern_bild], "extern": False},
+        {"id": "extern1", "text": "für den Melder", "bilder": [intern_bild, eigen_bild],
+         "extern": True}]})
+    by_id = {c["id"]: c for c in r.get_json()["kommentare"]}
+    assert by_id["intern1"]["bilder"] == [intern_bild]
+    assert by_id["extern1"]["bilder"] == [eigen_bild]
+
+
+def test_kommentarlimit_gilt_nach_dem_zusammenfuehren(client):
+    """R13: Eine Teilliste kann die gespeicherten Kommentare nicht über das
+    Limit heben."""
+    t = _make_ticket()
+    voll = [{"id": f"k{i}", "text": f"Kommentar {i}", "bilder": [], "extern": False}
+            for i in range(tickets.MAX_COMMENTS)]
+    assert client.patch(f"/api/tickets/{t['id']}",
+                        json={"kommentare": voll}).status_code == 200
+    r = client.patch(f"/api/tickets/{t['id']}", json={"kommentare": [
+        {"id": "neu", "text": "einer zu viel", "bilder": [], "extern": False}]})
+    assert r.status_code == 400
+    with core._data_lock:
+        gespeichert = next(x for x in db.get_tickets() if x["id"] == t["id"])
+    assert len(gespeichert["kommentare"]) == tickets.MAX_COMMENTS

@@ -32,7 +32,11 @@ angegeben), Entra-App-Registrierung "AuCom IT-Support-Tickets" (Single Tenant)
 und Easy Auth mit "Require authentication". Andere Namen: Parameter des Skripts.
 
 **Hinweis:** Der Easy-Auth-Client-Secret ist 2 Jahre gültig. Vor Ablauf das
-Skript erneut ausführen — es rotiert das Secret und setzt es sofort neu.
+Skript erneut ausführen, jetzt mit `-EntraAppId <App-ID>` (steht in Entra
+unter App-Registrierungen). Ohne App-ID bricht das Skript ab, sobald eine App
+mit dem Namen existiert. Es legt ein neues Secret neben den vorhandenen an,
+setzt es in Easy Auth und löscht danach nur die älteren `easyauth`-Secrets
+dieser App. Andere Secrets der Registrierung bleiben erhalten.
 
 **Zeitzone:** Das App-Setting `TZ` wird nicht gesetzt. Die App speichert
 alle Zeitstempel in UTC mit Zone (`...+00:00`), der Browser zeigt sie in der

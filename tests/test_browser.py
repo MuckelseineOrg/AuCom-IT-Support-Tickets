@@ -105,20 +105,76 @@ def test_dialog_ueberschreibt_keine_parallelen_aenderungen(base_url, page):
     assert [s["text"] for s in after["schritte"]] == ["Schritt von A"]
 
 
-def test_meldeformular_vorschau_entspricht_dem_versand(base_url, page):
+def _meldeformular(base_url, page):
     page.add_init_script("localStorage.setItem('ticketHinweis:lokal',"
                          " new Date().toISOString().slice(0, 7))")
     page.goto(base_url + "/mitarbeiter")
     page.evaluate("closeDialog('hinweisDialog')")
+
+
+def test_meldeformular_vorschau_entspricht_dem_versand(base_url, page):
+    _meldeformular(base_url, page)
     files = [{"name": f"b{i}.png", "mimeType": "image/png", "buffer": PNG} for i in range(6)]
     page.set_input_files("#bilder", files)
-    assert page.locator("#bildListe .att-thumb").count() == page.evaluate("pendingImages.length") == 5
+    assert page.locator("#message .att-thumb").count() == page.evaluate("editorContent().files.length") == 5
     assert page.is_visible("#errorBox")
 
-    page.evaluate("pendingImages = []; renderImageList()")
+    page.evaluate("editor.textContent = ''")
     big = {"name": "gross.png", "mimeType": "image/png", "buffer": PNG + b"0" * (5 * 1024 * 1024)}
     page.set_input_files("#bilder", [files[0], big, files[1]])
-    assert page.locator("#bildListe .att-thumb").count() == page.evaluate("pendingImages.length") == 2
+    assert page.locator("#message .att-thumb").count() == page.evaluate("editorContent().files.length") == 2
+
+
+def test_meldeformular_bild_an_der_textstelle(base_url, page):
+    _meldeformular(base_url, page)
+    page.click("#message")
+    page.keyboard.type("Outlook startet nicht")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(100)  # selectionchange runs async
+    page.set_input_files("#bilder", [{"name": "a.png", "mimeType": "image/png", "buffer": PNG}])
+    page.keyboard.type("Danach diese Meldung")
+    page.click("#message .att-thumb button")  # removed again ...
+    page.click("#message")
+    page.keyboard.press("End")
+    page.wait_for_timeout(100)
+    page.set_input_files("#bilder", [{"name": "b.png", "mimeType": "image/png", "buffer": PNG}])
+    assert page.evaluate("editorContent().text") == "Outlook startet nicht\nDanach diese Meldung[Bild 1]"
+
+    page.select_option("#typ", "Fehler")
+    page.click("#submitBtn")
+    page.wait_for_selector("#successView:not(.hidden)")
+    t = max((x for day in _api(base_url, "GET", "/api/tickets").values() for x in day),
+            key=lambda x: x["nr"])
+    # multipart sends line breaks as CRLF, as with the former textarea
+    assert t["nachricht"].replace("\r\n", "\n") == "Outlook startet nicht\nDanach diese Meldung[Bild 1]"
+    assert len(t["bilder"]) == 1 and t["fehler"] == "Outlook startet nicht"
+
+
+def test_nachricht_zeigt_bilder_an_ihrer_stelle(base_url, page):
+    page.goto(base_url + "/mitarbeiter")
+    html = page.evaluate("messageWithImages('a [Bild 1] <b> [Bild 3]', ['x1'], '/api/bilder/')")
+    assert html.count("<img") == 1 and 'src="/api/bilder/x1"' in html
+    assert "[Bild 3]" in html and "&lt;b&gt;" in html
+    assert page.evaluate("unplacedImages('[Bild 2] und [Bild 2]', ['a', 'b', 'c'])") == ["a", "c"]
+    assert page.evaluate("unplacedImages('', ['a'])") == ["a"]
+
+
+def test_anhang_oeffnet_als_popup(base_url, page):
+    _meldeformular(base_url, page)
+    # An existing image, and a missing file whose thumbnail falls back to the PDF icon.
+    page.evaluate("document.body.insertAdjacentHTML('beforeend',"
+                  " attThumbs(['Logo_Primary_Light.png', 'fehlt.png'], '/static/img/'))")
+    page.wait_for_function("document.querySelectorAll('.att-thumbs img')[1].src.endsWith('pdf.svg')")
+    page.locator(".att-thumbs img").nth(0).click()
+    assert page.is_visible("#attViewer img[src='/static/img/Logo_Primary_Light.png']")
+    assert len(page.context.pages) == 1
+    page.keyboard.press("Escape")
+    assert not page.is_visible("#attViewer")
+
+    page.locator(".att-thumbs img").nth(1).click()
+    assert page.is_visible("#attViewer iframe[src='/static/img/fehlt.png']")
+    page.mouse.click(5, 5)  # beside the attachment
+    assert not page.is_visible("#attViewer")
 
 
 def test_popup_und_zaehler_melden_neuen_fall_ohne_neuladen(base_url, page):

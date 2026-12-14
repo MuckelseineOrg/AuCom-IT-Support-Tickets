@@ -88,8 +88,8 @@
                     ${escapeHtml(t.status || '')} · erstellt ${escapeHtml(fmtStamp(t.datum))} ·
                     gelöst ${escapeHtml(fmtStamp(t.geloest_am))}</div>
                 <h3>Nachricht</h3>
-                <div class="msg">${escapeHtml(t.nachricht || '')}</div>
-                ${thumbs(t.bilder)}
+                <div class="msg">${messageWithImages(t.nachricht || '', t.bilder, '/api/archiv/bilder/')}</div>
+                ${thumbs(unplacedImages(t.nachricht, t.bilder))}
                 ${t.loesung ? `<h3>Lösung</h3><div class="msg">${escapeHtml(t.loesung)}</div>` : ''}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}
                 ${comments ? `<h3>Kommentare</h3>${comments}` : ''}

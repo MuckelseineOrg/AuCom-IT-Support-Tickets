@@ -20,8 +20,51 @@ function attThumbs(ids, base) {
     if (!ids || !ids.length) return '';
     return '<div class="att-thumbs">' + ids.map(id =>
         `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
-              onclick="window.open('${base}${escapeHtml(id)}', '_blank')">`
+              onclick="openAttachment(this, '${base}${escapeHtml(id)}')">`
     ).join('') + '</div>';
+}
+
+/* Attachment in a pop-up above the page instead of a new tab: an image as
+   such, a PDF (its thumbnail fell back to the PDF icon) in the browser's
+   viewer. Escape, the close button or a click beside it closes the pop-up. */
+function openAttachment(thumb, url) {
+    let dlg = document.getElementById('attViewer');
+    if (!dlg) {
+        dlg = document.createElement('dialog');
+        dlg.id = 'attViewer';
+        dlg.className = 'att-viewer';
+        dlg.setAttribute('aria-label', 'Anhang');
+        dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+        document.body.appendChild(dlg);
+    }
+    url = escapeHtml(url);
+    const pdf = thumb.src.endsWith('/static/img/pdf.svg');
+    dlg.innerHTML = `<button class="att-viewer-close" title="Schließen" onclick="this.closest('dialog').close()">×</button>
+        ${pdf ? `<iframe src="${url}" title="Anhang"></iframe>` : `<img src="${url}" alt="Anhang">`}
+        <a href="${url}" target="_blank" rel="noopener">In neuem Tab öffnen</a>`;
+    dlg.showModal();
+}
+
+/* Message text with screenshots at their place: "[Bild 2]" stands for the
+   second id in `ids` (report form, IMAGE_MARK_RE in tickets.py). Marks
+   without a file stay text. */
+const IMAGE_MARK = /\[Bild (\d+)\]/;
+
+function messageWithImages(text, ids, base) {
+    ids = ids || [];
+    return escapeHtml(text).replace(new RegExp(IMAGE_MARK, 'g'), (mark, n) => {
+        const id = ids[n - 1];
+        return id ? `<img class="att-inline" src="${base}${escapeHtml(id)}" alt="${mark}" title="${mark}" loading="lazy"
+                          onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
+                          onclick="openAttachment(this, '${base}${escapeHtml(id)}')">` : mark;
+    });
+}
+
+/* The ids of `ids` that no mark in `text` places: they keep the row of
+   thumbnails below the text. */
+function unplacedImages(text, ids) {
+    const placed = new Set([...String(text || '').matchAll(new RegExp(IMAGE_MARK, 'g'))].map(m => Number(m[1]) - 1));
+    return (ids || []).filter((id, i) => !placed.has(i));
 }
 
 /* Reactions on comments (dashboard and "Meine Tickets"). The keys are what

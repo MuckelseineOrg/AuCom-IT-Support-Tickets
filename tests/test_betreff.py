@@ -45,3 +45,16 @@ def test_leerer_betreff_wird_abgelehnt(client):
     board = {x["id"]: x for day in client.get("/api/tickets").get_json().values()
              for x in day}
     assert board[t["id"]]["fehler"] == "Bleibt"
+
+
+def test_bildmarke_zaehlt_nicht_als_text(client):
+    # A screenshot placed before the text: the subject is the first line of
+    # text, the mark stays in the message for the pages.
+    t = client.post("/api/mitarbeiter/tickets", json={
+        "message": "[Bild 1]\nOutlook startet nicht [Bild 2]"}).get_json()
+    board = {x["id"]: x for day in client.get("/api/tickets").get_json().values()
+             for x in day}
+    stored = board[t["id"]]
+    assert stored["fehler"] == "Outlook startet nicht"
+    assert stored["nachricht"] == "[Bild 1]\nOutlook startet nicht [Bild 2]"
+    assert "bild" not in [k.casefold() for k in stored["keywords"]]

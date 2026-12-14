@@ -212,3 +212,26 @@ def test_kommentarlimit_gilt_nach_dem_zusammenfuehren(client):
     with core._data_lock:
         gespeichert = next(x for x in db.get_tickets() if x["id"] == t["id"])
     assert len(gespeichert["kommentare"]) == tickets.MAX_COMMENTS
+
+
+# --- Beschädigte Dateien (R15) ---
+
+def test_beschaedigte_dateien_werden_nur_als_bild_ausgeliefert(client):
+    """R15: Geprüft werden Größe und Dateisignatur, nicht der Inhalt. Eine
+    Datei mit gültiger Signatur und kaputtem Rest wird angenommen, aber nur
+    mit dem erkannten Bildtyp und nosniff ausgeliefert. Der Browser zeigt
+    sie als (kaputtes) Bild, führt nichts aus."""
+    t = _make_ticket()
+    kaputt = b"\x89PNG\r\n\x1a\n<script>alert(1)</script>" + b"\x00" * 20
+    att = _upload(client, t["id"], data=kaputt, name="kaputt.html").get_json()["id"]
+    img = client.get(f"/api/bilder/{att}")
+    assert img.mimetype == "image/png"
+    assert img.headers["X-Content-Type-Options"] == "nosniff"
+    assert img.headers["Content-Disposition"].startswith("inline")
+
+
+def test_html_mit_bildendung_wird_abgelehnt(client):
+    t = _make_ticket()
+    r = _upload(client, t["id"], data=b"<html><script>alert(1)</script></html>",
+                name="bild.png")
+    assert r.status_code == 400

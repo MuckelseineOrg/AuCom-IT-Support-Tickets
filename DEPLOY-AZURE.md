@@ -125,6 +125,19 @@ Der Ablauf ist als Test hinterlegt
    Offboarding-Vorlage. Ein Konto kann in mehreren Listen stehen, die Rechte
    addieren sich. Änderungen wirken nach dem Neustart der App (App-Settings-Änderung
    startet die App automatisch neu).
+
+   Rollen und „Meine Tickets“ hängen am Anmeldenamen (UPN), nicht an der
+   Entra-Object-ID. Daraus folgt:
+   - **UPN geändert** (z. B. Namenswechsel): Das Konto verliert seine Rolle,
+     bis der neue UPN in der Rollenliste steht. Seine bisher gemeldeten
+     Tickets sieht es unter „Meine Tickets“ nicht mehr; das Team sieht sie
+     weiter im Dashboard.
+   - **Adresse neu vergeben**: Wer eine frei gewordene Adresse bekommt, erbt
+     Rolle und gemeldete Tickets des Vorbesitzers. Beim Austritt den UPN
+     deshalb aus allen Rollenlisten entfernen und Adressen nicht kurzfristig
+     neu vergeben.
+
+   Die Tests in `tests/test_upn_wechsel.py` halten dieses Verhalten fest.
 3. **Alle übrigen Tenant-Konten** sehen nur die Startseite und können dort
    direkt über ihre Identität Tickets erstellen — kein Passwort.
 4. **Abmelden** führt auf `/.auth/logout` (beendet die Entra-Sitzung der App).

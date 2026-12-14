@@ -1009,7 +1009,8 @@ def get_summary():
         summary['by_user'][user] = summary['by_user'].get(user, 0) + 1
         summary['by_bearbeiter'][assignee] = summary['by_bearbeiter'].get(assignee, 0) + 1
         for co in (ticket.get('mitbearbeiter') or []):
-            summary['by_bearbeiter'][co] = summary['by_bearbeiter'].get(co, 0) + 1
+            if co != assignee:  # older tickets may still list the primary twice
+                summary['by_bearbeiter'][co] = summary['by_bearbeiter'].get(co, 0) + 1
         summary['by_date'][date] = summary['by_date'].get(date, 0) + 1
 
     return jsonify(summary)
@@ -1228,6 +1229,12 @@ def update_ticket(ticket_id):
             if cleaned != (ticket.get('mitbearbeiter') or []):
                 ticket['mitbearbeiter'] = cleaned
                 changes.append("Mitbearbeiter aktualisiert")
+        # A co-worker who becomes the primary assignee (also by the automatic
+        # claim on "In Arbeit") leaves the co-worker list.
+        primary = ticket.get('bearbeiter') or ''
+        if primary and primary in (ticket.get('mitbearbeiter') or []):
+            ticket['mitbearbeiter'] = [m for m in ticket['mitbearbeiter'] if m != primary]
+            changes.append("Mitbearbeiter aktualisiert")
 
         # Knowledge base (v1.0.0): a resolved error carries a solution text.
         # Checked against the RESULTING state whenever the request touches

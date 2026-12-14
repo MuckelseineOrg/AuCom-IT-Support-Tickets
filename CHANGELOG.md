@@ -18,6 +18,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   um den Fehlertext oder Fehlercode als Text.
 - Anhänge öffnen sich als Pop-up über der Seite statt in einem neuen Tab,
   PDFs im Browser-Viewer. „In neuem Tab öffnen“ bleibt als Link im Pop-up.
+- Meldeformular: Der graue Hinweistext eines Feldes steht, sobald man darin
+  schreibt, als Pop-up neben dem Feld, bis man das Feld verlässt. Bei
+  schmalem Fenster erscheint er über dem Feld.
 
 ## [1.5.5] – 2026-12-14
 

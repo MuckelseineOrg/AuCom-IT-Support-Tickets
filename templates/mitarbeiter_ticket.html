@@ -104,6 +104,23 @@
         }
         .hilfe:hover .tipp, .hilfe:focus .tipp { display: block; }
 
+        /* Grey hint of the field being typed in, beside it (updateFeldHinweis). */
+        .feldpopup {
+            position: absolute;
+            max-width: 260px;
+            padding: 10px 12px;
+            background: var(--white);
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            color: #8a837b;
+            font-size: 12px;
+            line-height: 1.45;
+            white-space: pre-line;
+            pointer-events: none;
+            z-index: 10;
+        }
+
         .btn {
             width: 100%;
             background: var(--aucom-orange);
@@ -286,6 +303,7 @@ Fehlermeldung als Screenshot einfügen, Fehlertext oder -code zusätzlich als Te
             </div>
         </div>
     </div>
+    <div id="feldHinweis" class="feldpopup" hidden></div>
 
     <script>
         // Checkliste beim Öffnen des Formulars: einmal im Monat je Anmeldung.
@@ -387,6 +405,7 @@ Fehlermeldung als Screenshot einfügen, Fehlertext oder -code zusätzlich als Te
                 insertNode(imageNode(file));
             }
             if (error) showError(error);
+            updateFeldHinweis();  // a pasted screenshot fills the field too
         }
 
         // Text with marks and the files in the order of the marks.
@@ -411,6 +430,27 @@ Fehlermeldung als Screenshot einfügen, Fehlertext oder -code zusätzlich als Te
             })(editor);
             return { text: text.replace(/\u00a0/g, ' ').trim(), files };
         }
+
+        // Grey hint of a field: inside it while it is empty, beside it as a
+        // pop-up once something is typed, until the field loses focus. Without
+        // room on the right (narrow window) the pop-up sits above the field.
+        const feldHinweis = document.getElementById('feldHinweis');
+        function updateFeldHinweis() {
+            const f = document.activeElement;
+            const text = f && (f.getAttribute('placeholder') || f.dataset.placeholder);
+            const filled = f === editor ? !editor.matches(':empty') : f && f.value;
+            if (!text || !filled) { feldHinweis.hidden = true; return; }
+            feldHinweis.textContent = text;
+            feldHinweis.hidden = false;
+            const r = f.getBoundingClientRect();
+            const right = r.right + 12 + feldHinweis.offsetWidth <= document.documentElement.clientWidth;
+            feldHinweis.style.left = (right ? r.right + 12 : r.left) + scrollX + 'px';
+            feldHinweis.style.top = (right ? r.top : r.top - feldHinweis.offsetHeight - 6) + scrollY + 'px';
+        }
+        document.addEventListener('focusin', updateFeldHinweis);
+        document.addEventListener('focusout', updateFeldHinweis);
+        document.addEventListener('input', updateFeldHinweis);
+        addEventListener('resize', updateFeldHinweis);
 
         editor.addEventListener('input', tidyEditor);
         editor.addEventListener('keydown', (ev) => {

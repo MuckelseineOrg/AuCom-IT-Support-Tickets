@@ -9,11 +9,43 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 Merge-Commit `05c7b4b`, deployt, kein Versionssprung) · `Ready-to-publish`
 drei Commits vor `main` (Merge-Commit `a70f36a`, gepusht: Zeitzonen
 `dd70a9a`, Dashboard `e107438`, Offboarding-Schritte `6413910`) ·
-`work-in-progress` gleich mit `Ready-to-publish` (bis auf den Merge-Commit) ·
-`AGENTS.md` liegt im Arbeitsordner von `work-in-progress` ungetrackt (auf
-`main` ist sie seit `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
+`work-in-progress` bei `1067df8` = v1.5.5 (Tag `v1.5.5`), 39 Commits vor
+`Ready-to-publish`, **nur lokal, nicht gepusht** · `AGENTS.md` liegt im
+Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
+`283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **14.12.: Code-Review umgesetzt, Release v1.5.5** (lokal auf
+  `work-in-progress`, Commits `45aef98` bis `1067df8`, Tag `v1.5.5`, nicht
+  gepusht). 753 Tests grün, einer übersprungen (Browsertests ohne
+  Playwright). Mit Playwright laufen die sechs Browsertests grün. Je Punkt
+  stehen Commit oder Messergebnis in
+  [TODO.md](TODO.md#code-review-vom-14122026).
+  - Entscheidungen Moritz: Onboarding mit eigener Aufgaben-Vorlage, Status
+    aus den Haken (Dropdown entfällt). R18 nur warnen. B07 bei „Nein“
+    entscheidet der Text. R35 Format `05.03.2026, 09:05`. R06 nur Tests und
+    Doku, R24 über den UPN eindeutig. R01 über feste App-ID mit `--append`.
+  - **Onboarding-Checkliste** (`61b183e`): Vorlage unter `/onboarding/vorlage`
+    (nur Admins), Editor geteilt mit dem Offboarding
+    (`templates/aufgaben_vorlage.html`, vorher `offboarding_vorlage.html`).
+    Beim Start bekommen bestehende Onboardings die Aufgaben der Vorlage,
+    erledigte Fälle mit allen Haken (Protokoll „Onboarding-Checkliste
+    nachgetragen“). PATCH mit `status` gibt jetzt 400. Gemeinsamer Code der
+    Boarding-Übersichten in `static/js/boarding.js` und
+    `static/css/boarding.css` (R36). **Die Standardvorlage mit fünf Aufgaben
+    hat Claude als Vorschlag geschrieben, bitte prüfen.**
+  - Neu in den Tests: Jeder Test beginnt mit leerer Datenbank (B09),
+    Webhooks sind in Tests immer abgefangen (R23), `tests/test_browser.py`
+    mit Playwright (B10, ohne Playwright übersprungen).
+  - Teams-Versand (R32): ein Sender-Thread, Warteschlange bis 200,
+    Wiederholung nach 2 und 10 s.
+  - `deploy/provision.ps1` (R01/R02) braucht jetzt die App-ID der
+    Registrierung als Parameter. Live nicht ausprobiert.
+  - Nur gemessen, kein Code: R27 bis R30. Ein Versuch zu R28 (Lesen ohne
+    Sperre) machte das Schreiben langsamer und wurde verworfen.
+  - Offen: R42 (Umfang entscheidet Moritz), R22, B01 und der
+    Infrastruktur-Teil von R15 (Fragen an Jonathan).
 
 - **14.12.: Code-Review-Punkte geprüft** (nur Prüfung, kein Code geändert,
   kein Commit auf einem Code-Branch). Claude hat alle 42 Prüfpunkte und zehn
@@ -642,6 +674,14 @@ hat am 12.11. bestätigt, dass beide stimmen.
     kommen zusätzlich über die Rollenlisten in den App-Settings.
 
 ## Als Nächstes
+
+**Zuerst (Stand 14.12.):** `work-in-progress` mit Tag `v1.5.5` pushen (nach
+Freigabe durch Moritz), danach über `Ready-to-publish` nach `main`. Vorher
+die Standardvorlage des Onboardings prüfen und über R42 entscheiden.
+**Jonathan:** R22 (überschreibt App Service einen vom Client gesetzten
+`X-Forwarded-Host`?), B01 (gibt es Sicherungen außerhalb des
+App-Service-Speichers?), R15 (prüft Azure hochgeladene Dateien?) und die
+App-ID der Registrierung für den nächsten Lauf von `provision.ps1`.
 
 **Zuerst (Stand 10.12.):** Die App in der Produktion öffnen und prüfen, dass
 sie startet, unten 1.5.4 steht und das Meldeformular die Art des Anliegens

@@ -419,16 +419,25 @@ def get_offboarding_vorlage():
     return DEFAULT_OFFBOARDING_VORLAGE
 
 
+def _task_steps(task):
+    """Work steps of a task: one per non-empty line of arbeitsschritte,
+    without the leading bullet. Must match stepsOf() in offboarding.html."""
+    lines = (l.strip().lstrip("•-").strip()
+             for l in (task.get("arbeitsschritte") or "").split("\n"))
+    return [l for l in lines if l]
+
+
 def _instantiate_tasks(vorlage):
     """Snapshot the template into per-case tasks (titel/bucket/arbeitsschritte
-    stay fixed; erledigt is added, notiz starts from the template and stays
-    editable per case)."""
+    stay fixed; erledigt and one tick per work step are added, notiz starts
+    from the template and stays editable per case)."""
     out = []
     for t in vorlage:
         out.append({
             "bucket": t.get("bucket", ""), "titel": t.get("titel", ""),
             "arbeitsschritte": t.get("arbeitsschritte", ""),
-            "erledigt": False, "notiz": t.get("notiz", ""),
+            "erledigt": False, "schritte": [False] * len(_task_steps(t)),
+            "notiz": t.get("notiz", ""),
         })
     return out
 
@@ -558,8 +567,9 @@ def api_offboarding_archive():
 def api_offboarding_update(offboarding_id):
     """Update case header and/or task details. The leaving date is fixed once
     the case exists; the last working day stays editable. titel/bucket/
-    arbeitsschritte stay fixed (from the snapshot); only erledigt/notiz are
-    taken from the client.
+    arbeitsschritte stay fixed (from the snapshot); only erledigt/schritte/
+    notiz are taken from the client. A task with work steps is done exactly
+    when all its steps are ticked.
     'tasks' has one entry per task: null (or a key left out) means unchanged,
     so two people working on the same case do not overwrite each other.
     Status + geloest_am are recomputed server-side."""
@@ -605,7 +615,25 @@ def api_offboarding_update(offboarding_id):
             for task, up in zip(entry['tasks'], incoming):
                 if not isinstance(up, dict):
                     continue
-                if 'erledigt' in up:
+                n = len(_task_steps(task))
+                if n:
+                    # Cases from before step ticks: derive them from erledigt.
+                    steps = task.get('schritte')
+                    if not isinstance(steps, list) or len(steps) != n:
+                        steps = [bool(task.get('erledigt'))] * n
+                    if 'schritte' in up:
+                        incoming_steps = up['schritte']
+                        if not isinstance(incoming_steps, list) or len(incoming_steps) != n:
+                            return jsonify({"error": "Arbeitsschritte passen nicht zur Aufgabe."}), 400
+                        # Per step: null means unchanged, like the task list.
+                        steps = [cur if s is None else bool(s)
+                                 for cur, s in zip(steps, incoming_steps)]
+                    # Ticking the task itself ticks (or clears) all its steps.
+                    if 'erledigt' in up and bool(up['erledigt']) != all(steps):
+                        steps = [bool(up['erledigt'])] * n
+                    task['schritte'] = steps
+                    task['erledigt'] = all(steps)
+                elif 'erledigt' in up:
                     task['erledigt'] = bool(up['erledigt'])
                 if 'notiz' in up:
                     task['notiz'] = (str(up['notiz'] or "")).strip()[:MAX_OFFBOARDING_TEXT]

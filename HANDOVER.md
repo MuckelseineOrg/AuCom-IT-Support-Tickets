@@ -14,6 +14,11 @@ voraus (`dd70a9a`, Zeitzonen, gepusht) ·
 
 ## Aktueller Stand
 
+- **14.12.2026 – Code-Review dokumentiert.** [TODO.md](TODO.md#code-review-vom-14122026)
+  enthält 42 Prüfpunkte und zehn ergänzende Beobachtungen zu `work-in-progress`
+  (`e107438` mit lokaler Änderung in `templates/offboarding.html`).
+  Alle Punkte sind offen. Zuerst die Risiken unter P1 prüfen. Der Code blieb unverändert.
+
 - **10.12.: Zeitzonen umgesetzt** (Commit `dd70a9a` auf `work-in-progress`,
   gepusht, 682 Tests grün, im Browser noch nicht geprüft). Grundlage ist
   Jonathans Notiz `HINWEIS-ZEITZONE.md` auf `roadmap`.

@@ -191,3 +191,10 @@ print("WIEDERHERGESTELLT")
     res = subprocess.run([sys.executable, "-c", script], cwd=root, env=env,
                          capture_output=True, text=True)
     assert "WIEDERHERGESTELLT" in res.stdout, res.stderr[-2000:]
+
+def test_backup_archive_to_ohne_archiv_meldet_fehlend(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setattr(db, "archive_db_path", lambda: tmp_path / "fehlt.db")
+    with pytest.raises(FileNotFoundError):
+        db.backup_archive_to(tmp_path / "snap.db")
+    assert not (tmp_path / "fehlt.db").exists()  # no empty archive created

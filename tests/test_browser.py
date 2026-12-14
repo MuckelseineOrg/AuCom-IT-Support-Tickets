@@ -1,0 +1,157 @@
+"""Browser tests for flows a request test cannot see: parallel edits in the
+ticket dialog, the image preview of the report form, the pop-up for new
+cases and conditional fields in the onboarding form.
+
+Optional: they run only where Playwright and a browser are installed and
+are skipped otherwise (CI included). Locally:
+
+    pip install playwright && python -m playwright install chromium
+    python -m pytest tests/test_browser.py
+
+PLAYWRIGHT_CHANNEL=msedge uses the installed Edge instead.
+"""
+import json
+import os
+import threading
+import time
+import urllib.request
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+from werkzeug.serving import make_server  # noqa: E402
+
+import core  # noqa: E402
+
+# Taken at import: the conftest guard against real webhooks patches urlopen
+# per test, but these calls only reach the local test server.
+_urlopen = urllib.request.urlopen
+
+PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+                    "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082")
+
+
+@pytest.fixture(scope="module")
+def base_url():
+    """The app on a free local port, in this process and on its test DB."""
+    server = make_server("127.0.0.1", 0, core.app, threaded=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch(channel=os.environ.get("PLAYWRIGHT_CHANNEL") or None)
+        except Exception as exc:  # no browser installed
+            pytest.skip(f"Kein Browser für Playwright: {exc}")
+        yield b
+        b.close()
+
+
+@pytest.fixture()
+def page(browser):
+    page = browser.new_page()
+    yield page
+    page.close()
+
+
+def _api(base_url, method, path, body=None):
+    req = urllib.request.Request(
+        base_url + path, method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"Content-Type": "application/json"})
+    with _urlopen(req) as r:
+        return json.loads(r.read() or b"null")
+
+
+def _ticket(base_url, ticket_id):
+    for day in _api(base_url, "GET", "/api/tickets").values():
+        for t in day:
+            if t["id"] == ticket_id:
+                return t
+    return None
+
+
+def _until(condition, timeout=5.0):
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "Bedingung nicht erreicht"
+        time.sleep(0.1)
+
+
+def test_dialog_ueberschreibt_keine_parallelen_aenderungen(base_url, page):
+    t = _api(base_url, "POST", "/api/tickets", {"message": "Parallel", "error": "Parallel"})
+    page.goto(base_url + "/dashboard")
+    page.wait_for_function(f"!!findTicket('{t['id']}')")
+    page.evaluate(f"openTicketModal('{t['id']}')")
+    page.wait_for_selector("#sec-deadline input")
+    # Someone else saves solution and steps while the dialog is open.
+    _api(base_url, "PATCH", f"/api/tickets/{t['id']}", {
+        "loesung": "Lösung von A",
+        "schritte": [{"id": "a1", "text": "Schritt von A", "done": False}]})
+    page.fill("#sec-deadline input", "2027-01-15")
+    page.dispatch_event("#sec-deadline input", "change")
+    _until(lambda: _ticket(base_url, t["id"]).get("deadline") == "2027-01-15")
+    page.evaluate("closeModal()")
+    page.wait_for_timeout(500)
+
+    after = _ticket(base_url, t["id"])
+    assert after["loesung"] == "Lösung von A"
+    assert [s["text"] for s in after["schritte"]] == ["Schritt von A"]
+
+
+def test_meldeformular_vorschau_entspricht_dem_versand(base_url, page):
+    page.add_init_script("localStorage.setItem('ticketHinweis:lokal',"
+                         " new Date().toISOString().slice(0, 7))")
+    page.goto(base_url + "/mitarbeiter")
+    page.evaluate("closeDialog('hinweisDialog')")
+    files = [{"name": f"b{i}.png", "mimeType": "image/png", "buffer": PNG} for i in range(6)]
+    page.set_input_files("#bilder", files)
+    assert page.locator("#bildListe .att-thumb").count() == page.evaluate("pendingImages.length") == 5
+    assert page.is_visible("#errorBox")
+
+    page.evaluate("pendingImages = []; renderImageList()")
+    big = {"name": "gross.png", "mimeType": "image/png", "buffer": PNG + b"0" * (5 * 1024 * 1024)}
+    page.set_input_files("#bilder", [files[0], big, files[1]])
+    assert page.locator("#bildListe .att-thumb").count() == page.evaluate("pendingImages.length") == 2
+
+
+def test_popup_und_zaehler_melden_neuen_fall_ohne_neuladen(base_url, page):
+    page.goto(base_url + "/dashboard")
+    page.wait_for_function("/^\\d+$/.test(document.getElementById('count-offboarding').textContent)")
+    before = int(page.inner_text("#count-offboarding"))
+    _api(base_url, "POST", "/api/offboarding", {"name": "Popup Test", "austrittsdatum": "2027-01-01"})
+    page.wait_for_function("document.getElementById('count-offboarding').textContent"
+                           f" === '{before + 1}'", timeout=15000)
+    page.wait_for_selector("#tn-overlay[open]", timeout=15000)
+    assert "Popup Test" in page.inner_text("#tn-overlay")
+
+
+def test_onboarding_bedingte_felder(base_url, page):
+    sel = lambda fid: f'.form-group[data-fid="{fid}"]'  # noqa: E731
+    form = _api(base_url, "GET", "/api/onboarding/form")
+    form.append({"id": "zub_was", "label": "Welches Zubehör?", "typ": "text", "pflicht": True,
+                 "optionen": [], "bedingung": {"feld": "zubehoer", "wert": "Sonstiges"}})
+    form.append({"id": "akku", "label": "Ersatzakku?", "typ": "text", "pflicht": False,
+                 "optionen": [], "bedingung": {"feld": "headset_typ", "wert": "In Ear - Kabellos"}})
+    _api(base_url, "PUT", "/api/onboarding/form", {"felder": form})
+
+    page.goto(base_url + "/onboarding/neu")
+    assert not page.is_visible(sel("headset_typ"))
+    page.check(sel("headset") + ' input[value="Ja"]')
+    assert page.is_visible(sel("headset_typ"))
+    # behind a multi-select
+    assert not page.is_visible(sel("zub_was"))
+    page.check(sel("zubehoer") + ' input[value="Maus"]')
+    page.check(sel("zubehoer") + ' input[value="Sonstiges"]')
+    assert page.is_visible(sel("zub_was"))
+    # a chain disappears with its hidden trigger
+    page.check(sel("headset_typ") + ' input[value="In Ear - Kabellos"]')
+    assert page.is_visible(sel("akku"))
+    page.check(sel("headset") + ' input[value="Nein"]')
+    assert not page.is_visible(sel("akku"))

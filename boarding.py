@@ -470,6 +470,27 @@ def _instantiate_tasks(vorlage):
     return out
 
 
+def _task_changes(tasks, before):
+    """Log lines for the ticks and notes that changed, compared with
+    `before` (erledigt, schritte, notiz per task). A whole task that flips is
+    one line, otherwise one line per step. Note texts are never copied."""
+    lines = []
+    for task, (was_done, was_steps, was_notiz) in zip(tasks, before):
+        titel = task.get('titel') or "Aufgabe"
+        steps = _task_steps(task)
+        # Cases from before step ticks: their old step state follows erledigt.
+        old = was_steps if len(was_steps) == len(steps) else [bool(was_done)] * len(steps)
+        now = task.get('schritte') or old
+        if bool(task.get('erledigt')) != bool(was_done):
+            lines.append(f"„{titel}“ " + ("erledigt" if task.get('erledigt') else "wieder offen"))
+        else:
+            lines += [f"„{titel}“: „{s}“ " + ("erledigt" if b else "wieder offen")
+                      for s, a, b in zip(steps, old, now) if a != b]
+        if (task.get('notiz') or "") != (was_notiz or ""):
+            lines.append(f"Notiz an „{titel}“ geändert")
+    return lines
+
+
 def _offboarding_status(tasks):
     """Derive the overall status from task progress."""
     if not tasks:
@@ -620,12 +641,16 @@ def api_offboarding_update(offboarding_id):
         if ('austrittsdatum' in data and (data['austrittsdatum'] or "").strip()
                 != (entry.get('austrittsdatum') or "")):
             return jsonify({"error": "Das Austrittsdatum steht nach dem Anlegen fest."}), 400
-        date_change = ""  # for the log: a moved last working day must be traceable
+        # For the log: what changed, so ticks and assignments can be traced.
+        # Notes are named, never copied (they can hold confidential text).
+        changes = []
         if 'name' in data:
             name = (data['name'] or "").strip()
             err = _valid_offboarding_name(name)
             if err:
                 return jsonify({"error": err}), 400
+            if name != entry.get('name'):
+                changes.append("Name geändert")
             entry['name'] = name
         if 'letzter_arbeitstag' in data:
             letzter = (data['letzter_arbeitstag'] or "").strip()
@@ -634,11 +659,16 @@ def api_offboarding_update(offboarding_id):
                 return jsonify({"error": err}), 400
             old_letzter = entry.get('letzter_arbeitstag') or ""
             if letzter != old_letzter:
-                date_change = (f", letzter Arbeitstag {_de_date(old_letzter)}"
+                changes.append(f"letzter Arbeitstag {_de_date(old_letzter)}"
                                f" → {_de_date(letzter)}")
             entry['letzter_arbeitstag'] = letzter
         if 'notiz' in data:
-            entry['notiz'] = (data.get('notiz') or "").strip()[:MAX_OFFBOARDING_TEXT]
+            notiz = (data.get('notiz') or "").strip()[:MAX_OFFBOARDING_TEXT]
+            if notiz != (entry.get('notiz') or ""):
+                changes.append("Notiz zum Fall geändert")
+            entry['notiz'] = notiz
+        before = [(t.get('erledigt'), list(t.get('schritte') or []), t.get('notiz'))
+                  for t in entry['tasks']]
         if 'tasks' in data:
             incoming = data['tasks']
             if not isinstance(incoming, list) or len(incoming) != len(entry['tasks']):
@@ -668,10 +698,15 @@ def api_offboarding_update(offboarding_id):
                     task['erledigt'] = bool(up['erledigt'])
                 if 'notiz' in up:
                     task['notiz'] = (str(up['notiz'] or "")).strip()[:MAX_OFFBOARDING_TEXT]
+        changes += _task_changes(entry['tasks'], before)
         assigned = False
         if 'bearbeiter' in data:
-            assigned = _apply_boarding_assignment(entry, data['bearbeiter'], [])
+            assigned = _apply_boarding_assignment(entry, data['bearbeiter'], changes)
+        if not changes:
+            return jsonify(entry)  # nothing changed: no save, no log entry
         new_status = _offboarding_status(entry['tasks'])
+        if new_status != entry.get('status'):
+            changes.append(f"Status: {new_status}")
         if new_status == "Erledigt" and not entry.get('geloest_am'):
             entry['geloest_am'] = utc_stamp()
         elif new_status != "Erledigt":
@@ -679,7 +714,7 @@ def api_offboarding_update(offboarding_id):
         entry['status'] = new_status
         db.save_offboardings(items)
     audit("Offboarding geändert",
-          f"#{entry.get('nr')} {entry['name']}: {entry['status']}{date_change}",
+          f"#{entry.get('nr')} {entry['name']}: {', '.join(changes)}",
           offboarding_id)
     if assigned:
         notify.notify_boarding_assigned("Offboarding", entry, entry.get('name', ''),

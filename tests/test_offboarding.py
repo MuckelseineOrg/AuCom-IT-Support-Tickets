@@ -213,7 +213,8 @@ def test_geaenderter_letzter_arbeitstag_steht_im_protokoll(client):
 
 def test_protokoll_nennt_den_letzten_arbeitstag_nur_bei_aenderung(client):
     body = _new_case(client, name="Protokoll Gleich", letzter="2026-07-24").get_json()
-    client.patch(f"/api/offboarding/{body['id']}", json={"letzter_arbeitstag": "2026-07-24"})
+    client.patch(f"/api/offboarding/{body['id']}",
+                 json={"letzter_arbeitstag": "2026-07-24", "notiz": "geändert"})
     details = _audit_details(body["id"])
     assert details and not any("Arbeitstag" in d for d in details)
 
@@ -640,3 +641,32 @@ def test_tagesjob_schickt_die_offboarding_erinnerung(monkeypatch):
     monkeypatch.setattr(jobs, "run_backup", lambda day: None)
     jobs._run_daily_jobs("http://support.test/", "2000-01-01", ["offboarding"])
     assert calls == ["http://support.test/"]
+
+
+# --- Nachvollziehbares Protokoll (B05) ---
+
+def test_protokoll_nennt_haken_und_bearbeiter_ohne_notiztext(client, monkeypatch):
+    monkeypatch.setattr(dev.notify, "notify_boarding_assigned", lambda *a, **k: None)
+    body = _new_case(client, name="Protokoll Haken").get_json()
+    case = f"/api/offboarding/{body['id']}"
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    n = len(entry["tasks"])
+    tasks = [None] * n
+    tasks[1] = {"erledigt": True}                                 # ganze Aufgabe
+    tasks[2] = {"schritte": [True, None], "notiz": "Passwort ist geheim123"}
+    client.patch(case, json={"tasks": tasks, "bearbeiter": "Moritz"})
+    details = _audit_details(body["id"])[-1]
+    assert f"„{entry['tasks'][1]['titel']}“ erledigt" in details
+    assert "„Postfach umwandeln“ erledigt" in details
+    assert f"Notiz an „{entry['tasks'][2]['titel']}“ geändert" in details
+    assert "Bearbeiter: Moritz" in details and "Status: In Bearbeitung" in details
+    assert "geheim123" not in details
+
+
+def test_ohne_aenderung_kein_protokolleintrag(client):
+    body = _new_case(client, name="Protokoll Nichts").get_json()
+    vorher = len(_audit_details(body["id"]))
+    n = len(body.get("tasks") or next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])["tasks"])
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": [None] * n})
+    assert r.status_code == 200
+    assert len(_audit_details(body["id"])) == vorher

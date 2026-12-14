@@ -1318,6 +1318,26 @@ def api_upload_ticket_image(ticket_id):
     return jsonify({"id": att["id"], "filename": att["filename"]}), 201
 
 
+@app.route('/api/tickets/<ticket_id>/bilder/<att_id>', methods=['DELETE'])
+@team_required
+def api_delete_draft_image(ticket_id, att_id):
+    """Deletes an image taken out of a comment draft before sending, so it
+    no longer counts towards the limit of its comment box. Images of the
+    report or of a sent comment stay (comments are append-only)."""
+    with _data_lock:
+        ticket = next((t for t in db.get_tickets() if str(t['id']) == ticket_id), None)
+        att = next((a for a in db.get_attachments_meta(ticket_id) if a["id"] == att_id), None)
+        if ticket is None or att is None or att["kommentar_id"] is None:
+            return jsonify({"error": "Bild nicht gefunden"}), 404
+        sent = [c for c in (ticket.get('kommentare') or []) if isinstance(c, dict)]
+        if att_id in (ticket.get('bilder') or []) or any(
+                att_id in (c.get('bilder') or []) for c in sent):
+            return jsonify({"error": "Das Bild gehört zu einem gesendeten Kommentar."}), 409
+        db.delete_attachments([att_id])
+    audit("Bild entfernt", f"{ticket_summary(ticket)}: {att['filename']}", ticket_id)
+    return jsonify({"ok": True})
+
+
 @app.route('/api/bilder/<att_id>')
 @team_required
 def api_get_image(att_id):

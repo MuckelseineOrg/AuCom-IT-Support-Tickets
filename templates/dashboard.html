@@ -2114,7 +2114,12 @@
             if (!c) return;
             c.bilder = (c.bilder || []).filter(b => b !== attId);
             fillComments();
-            await saveModal();  // Server löscht das Attachment (Referenz-Diff)
+            // Delete the upload on the server: otherwise it keeps counting
+            // towards the image limit of this comment box.
+            try {
+                await apiFetch(`${API_BASE}/tickets/${modalState.id}/bilder/${encodeURIComponent(attId)}`,
+                               { method: 'DELETE' });
+            } catch (e) { /* the daily cleanup removes it after 24 hours */ }
         }
 
         function setCommentText(id, val) {

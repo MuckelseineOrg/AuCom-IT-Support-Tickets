@@ -235,3 +235,25 @@ def test_html_mit_bildendung_wird_abgelehnt(client):
     r = _upload(client, t["id"], data=b"<html><script>alert(1)</script></html>",
                 name="bild.png")
     assert r.status_code == 400
+
+
+# --- Entfernte Entwurfsbilder (R16) ---
+
+def test_entferntes_entwurfsbild_macht_platz_fuer_ein_neues(client):
+    t = _make_ticket()
+    ids = [_upload(client, t["id"], kommentar_id="box1").get_json()["id"] for _ in range(3)]
+    assert _upload(client, t["id"], kommentar_id="box1").status_code == 400
+    assert client.delete(f"/api/tickets/{t['id']}/bilder/{ids[0]}").status_code == 200
+    assert db.get_attachment(ids[0]) is None
+    assert _upload(client, t["id"], kommentar_id="box1").status_code == 201
+
+
+def test_bild_eines_gesendeten_kommentars_bleibt(client):
+    t = _make_ticket()
+    att = _upload(client, t["id"], kommentar_id="box2").get_json()["id"]
+    client.patch(f"/api/tickets/{t['id']}", json={"kommentare": [
+        {"id": "box2", "text": "gesendet", "bilder": [att], "extern": False}]})
+    assert client.delete(f"/api/tickets/{t['id']}/bilder/{att}").status_code == 409
+    meldung = _upload(client, t["id"]).get_json()["id"]       # ohne Kommentar-Box
+    assert client.delete(f"/api/tickets/{t['id']}/bilder/{meldung}").status_code == 404
+    assert db.get_attachment(att) is not None and db.get_attachment(meldung) is not None

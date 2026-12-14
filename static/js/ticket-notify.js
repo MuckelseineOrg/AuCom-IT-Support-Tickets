@@ -29,10 +29,6 @@
     // v2: die gemerkten IDs tragen seit den Boarding-Quellen ein Präfix
     // ("ticket:", "onboarding:", "offboarding:").
     const STORE_KEY = 'tn_seen_ids_v2';
-    // Obergrenze gegen unbegrenztes Wachsen (bucket=alle enthält auch das
-    // Archiv). Bei normalem Ticket-Aufkommen über Jahre nicht erreicht;
-    // älteste Einträge fallen zuerst heraus.
-    const MAX_SEEN = 5000;
 
     // Datum aus "JJJJ-MM-TT" für die Anzeige
     function fmtDate(iso) {
@@ -104,16 +100,6 @@
     }
 
     function saveSeen(set) {
-        // Cap the in-memory Set ITSELF (not just the persisted copy) so memory
-        // and localStorage stay identical. Set preserves insertion order ->
-        // newest last; drop the oldest at the front. Otherwise, after >MAX_SEEN
-        // IDs, a reload would restore only the last MAX_SEEN and a still-present
-        // (archived) ticket whose ID was trimmed would re-trigger a pop-up.
-        if (set.size > MAX_SEEN) {
-            const keep = Array.from(set).slice(set.size - MAX_SEEN);
-            set.clear();
-            keep.forEach(id => set.add(id));
-        }
         try {
             window.localStorage.setItem(STORE_KEY, JSON.stringify(Array.from(set)));
         } catch (error) {
@@ -191,15 +177,16 @@
                 return;
             }
 
-            const fresh = [];
-            let changed = false;
-            for (const entry of entries) {
-                const key = keyOf(entry);
-                if (knownIds.has(key)) continue;
-                knownIds.add(key);
-                changed = true;
-                if (isRelevant(entry.raw)) fresh.push(entry);
-            }
+            const fresh = entries.filter(e => !knownIds.has(keyOf(e)) && isRelevant(e.raw));
+            // Remember exactly the cases loaded now: the list stays as large
+            // as the live stock and never forgets a case that is still there,
+            // so an unchanged stock announces nothing, however big (no cap).
+            // A case that left the stock (archived) does not come back. If a
+            // source failed, only add: its cases must not count as new later.
+            const current = new Set(entries.map(keyOf));
+            const changed = current.size !== knownIds.size || entries.some(e => !knownIds.has(keyOf(e)));
+            if (lists.every(list => list !== null)) knownIds = current;
+            else current.forEach(key => knownIds.add(key));
             if (changed) saveSeen(knownIds);
             // Neueste zuerst anzeigen
             fresh.sort((a, b) => String(b.raw.datum).localeCompare(String(a.raw.datum)));

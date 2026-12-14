@@ -188,3 +188,23 @@ def test_onboarding_checkliste_abarbeiten(base_url, page):
 
 def _onboarding(base_url, nid):
     return next(o for o in _api(base_url, "GET", "/api/onboarding") if o["id"] == nid)
+
+def test_popup_bleibt_bei_grossem_unveraendertem_bestand_still(base_url, page):
+    # B02: more than 5,000 cases; repeated polls of the same stock must not
+    # announce any of them again.
+    stock = {"ticket": [{"id": f"t{i}", "datum": "2026-12-01T08:00:00+00:00", "bearbeiter": "",
+                         "typ": "Fehler", "fehler": f"F{i}", "nutzer": "x", "nachricht": ""}
+                        for i in range(5001)],
+             "onboarding": [], "offboarding": []}
+    page.route("**/api/vorgaenge/kurz", lambda r: r.fulfill(
+        status=200, content_type="application/json", body=json.dumps(stock)))
+    page.goto(base_url + "/benutzer")
+    page.wait_for_function("localStorage.getItem('tn_seen_ids_v2') !== null")
+    page.wait_for_timeout(11000)  # two more polls
+    assert not page.locator("#tn-overlay[open]").count()
+
+    stock["ticket"].append({"id": "neu", "datum": "2026-12-02T08:00:00+00:00", "bearbeiter": "",
+                            "typ": "Fehler", "fehler": "Ganz neu", "nutzer": "x", "nachricht": ""})
+    page.wait_for_selector("#tn-overlay[open]", timeout=12000)
+    text = page.inner_text("#tn-overlay")
+    assert "Ganz neu" in text and "F0" not in text

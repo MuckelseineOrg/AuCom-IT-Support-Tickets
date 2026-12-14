@@ -349,7 +349,8 @@
         const heute = new Date();
         return date.toDateString() === heute.toDateString()
             ? time
-            : date.toLocaleDateString('de-DE') + ', ' + time;
+            : date.toLocaleDateString('de-DE',
+                { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' + time;
     }
 
     function entryNode(entry) {

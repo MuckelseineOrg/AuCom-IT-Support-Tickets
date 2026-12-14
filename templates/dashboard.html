@@ -1556,14 +1556,6 @@
             return null;
         }
 
-        // Overrides fmtStamp from common.js: zero-padded date ('02.01.2026').
-        function fmtStamp(iso) {
-            if (!iso) return '';
-            const d = new Date(iso);
-            return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
-                   ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        }
-
         // Today in Germany ('YYYY-MM-DD'): a deadline is overdue from midnight
         // German time, the same day the reminder job counts with.
         function todayISO() {

@@ -116,13 +116,14 @@ function fmtDate(iso) {
     return (d && m && y) ? `${d}.${m}.${y}` : iso;
 }
 
-/* ISO timestamp -> local German date and time ('2.1.2026 14:05'). */
+/* ISO timestamp -> date and time in the viewer's local time, zero-padded
+   ('02.01.2026, 09:05'). The one format for timestamps on every page. */
 function fmtStamp(iso) {
     if (!iso) return '';
     const d = new Date(iso);
     if (isNaN(d)) return '';
-    return d.toLocaleDateString('de-DE') + ' ' +
-           d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+           ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 }
 
 /* Regroups tickets by the viewer's local calendar day of 'datum'. The server

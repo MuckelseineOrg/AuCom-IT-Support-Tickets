@@ -156,12 +156,6 @@
         }
 
         // Maskiert auch " und ', da Werte in Attribute (option value="...") fließen
-        function formatZeit(isoStr) {
-            const d = new Date(isoStr);
-            return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
-                + ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        }
-
         // Die Auswahlwerte kommen aus allen gespeicherten Einträgen, nicht
         // nur aus den gerade angezeigten.
         async function loadFilterValues() {
@@ -212,7 +206,7 @@
 
         function renderLog(entries, total) {
             let rows = entries.map(e => `<tr>
-                    <td class="zeit">${formatZeit(e.zeit)}</td>
+                    <td class="zeit">${fmtStamp(e.zeit)}</td>
                     <td class="benutzer">${escapeHtml(e.benutzer)}</td>
                     <td><span class="aktion-badge ${aktionClass(e.aktion)}">${escapeHtml(e.aktion)}</span></td>
                     <td>${escapeHtml(e.details || '')}</td>

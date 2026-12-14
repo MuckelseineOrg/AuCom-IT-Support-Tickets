@@ -51,15 +51,26 @@ Workflow: `.github/workflows/deploy-azure.yml` — läuft bei Push auf `main`
 und per "Run workflow". Er führt erst die Tests aus und deployt dann per
 Zip-Deploy; den pip-Build macht App Service (Oryx).
 
-Einmalig das Publish-Profil als Repo-Secret hinterlegen:
+Die Anmeldung bei Azure läuft über OIDC (Workload Identity Federation). Es
+gibt kein Publish-Profil und kein dauerhaftes Secret im Repo. Einmalig
+einrichten (Rechte in Entra und auf der Subscription nötig):
 
-```powershell
-az webapp deployment list-publishing-profiles `
-  -g rg-aucom-it-tickets -n aucom-it-tickets --xml
-```
+1. In Entra eine eigene App-Registrierung für den Deploy anlegen, getrennt
+   von der Easy-Auth-App aus Abschnitt 1.
+2. Dort unter *Zertifikate & Geheimnisse → Verbundanmeldeinformationen* eine
+   Anmeldeinformation für GitHub Actions anlegen: Repository
+   `MuckelseineOrg/AuCom-IT-Support-Tickets`, Entität *Branch* `main`. Das
+   ergibt den Subject
+   `repo:MuckelseineOrg/AuCom-IT-Support-Tickets:ref:refs/heads/main`.
+3. Dem Dienstprinzipal dieser App auf der Web App `aucom-it-tickets` die
+   Rolle **Website Contributor** geben.
+4. In GitHub unter *Settings → Secrets and variables → Actions* im Reiter
+   **Variables** (nicht Secrets) anlegen: **`AZURE_CLIENT_ID`** (App-ID der
+   Deploy-Registrierung), **`AZURE_TENANT_ID`** und
+   **`AZURE_SUBSCRIPTION_ID`**.
 
-Ausgabe (komplettes XML) in GitHub unter *Settings → Secrets and variables →
-Actions* als Secret **`AZURE_WEBAPP_PUBLISH_PROFILE`** speichern.
+Der Workflow deployt nur von `main`: Ein anderer Branch bekommt wegen des
+Subjects kein Token.
 
 ## 3. Erster Start
 

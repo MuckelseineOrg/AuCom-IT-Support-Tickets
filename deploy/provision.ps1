@@ -10,7 +10,7 @@ Voraussetzungen:
 
 Aufruf mit Standard-Namen:   .\deploy\provision.ps1
 Wiederholter Lauf (Secret-Rotation): zusaetzlich -EntraAppId <App-ID>.
-Danach (einmalig): Publish-Profil als GitHub-Secret hinterlegen, siehe
+Danach (einmalig): OIDC-Deploy fuer GitHub Actions einrichten, siehe
 DEPLOY-AZURE.md Abschnitt "Deploy per GitHub Actions".
 #>
 param(

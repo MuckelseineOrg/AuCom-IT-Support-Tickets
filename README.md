@@ -104,8 +104,8 @@ Kurzfassung:
   AuCom-Konten erreichen die App. Rollen per
   `-AdminUsers`/`-TeamUsers` mitgeben.
 - **Deploy:** GitHub Actions (`.github/workflows/deploy-azure.yml`) testet und
-  deployt bei jedem Push auf `main`; einmalig das Publish-Profil als Secret
-  hinterlegen.
+  deployt bei jedem Push auf `main`. Die Anmeldung bei Azure läuft über
+  OIDC, einmalig die Deploy-App in Entra und drei Repo-Variablen einrichten.
 - **Daten:** SQLite unter `DATA_DIR=/home/data` (persistent). Nur
   **1 Instanz / 1 Worker**. **Backup:** Verwaltung → „Datensicherung".
 
@@ -125,4 +125,5 @@ Python 3.11+, Abhängigkeiten siehe [`requirements.txt`](requirements.txt)
 
 ## Versionierung
 
-SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.8.0**.
+SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Die aktuelle Version steht in
+[`version.py`](version.py).

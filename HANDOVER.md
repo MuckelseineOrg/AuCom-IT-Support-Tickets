@@ -5,10 +5,9 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-14 · `main` = v1.5.4 plus „Ticketersteller" (PR #27,
-Merge-Commit `05c7b4b`, deployt, kein Versionssprung) · `Ready-to-publish`
-bei `7e7ea36` = v1.5.5 plus vier Änderungen (Merge von `work-in-progress`,
-gepusht, noch nicht in `main`) ·
+**Stand:** 2026-12-14 · `main` = v1.5.5 plus vier Änderungen (PR #28,
+Merge-Commit `1929c24`, deployt, Deploy-Lauf grün) · `Ready-to-publish`
+bei `7e7ea36` (gleicher Inhalt wie `main`) ·
 `work-in-progress` bei `f2f3d59` (gepusht) · `AGENTS.md` liegt im
 Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
 `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
@@ -16,7 +15,7 @@ Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
 ## Aktueller Stand
 
 - **14.12., nach v1.5.5** (Commits `dd38a09`, `3ab1408`, `d6eb396`, `f2f3d59`, gepusht,
-  über `7e7ea36` in `Ready-to-publish`, noch nicht in `main`, Version noch
+  über `7e7ea36` in `Ready-to-publish`, über PR #28 in `main` und deployt, Version noch
   nicht erhöht, CHANGELOG unter „Unreleased“):
   - Meldeformular: Screenshots stehen im Feld „Ihr Anliegen“ an der Stelle,
     an der sie eingefügt wurden (Marke `[Bild n]` im Text; das Feld ist jetzt
@@ -30,7 +29,7 @@ Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
   - 754 Tests grün, einer übersprungen; Browsertests (10) in Edge grün.
 - **14.12.: Code-Review umgesetzt, Release v1.5.5** (auf
   `work-in-progress`, Commits `45aef98` bis `1067df8`, Tag `v1.5.5`, gepusht,
-  über `257781d` in `Ready-to-publish`, noch nicht in `main`). 753 Tests grün, einer übersprungen (Browsertests ohne
+  über `257781d` in `Ready-to-publish`, über PR #28 in `main` und deployt). 753 Tests grün, einer übersprungen (Browsertests ohne
   Playwright). Mit Playwright laufen die sechs Browsertests grün. Je Punkt
   stehen Commit oder Messergebnis in
   [TODO.md](TODO.md#code-review-vom-14122026).
@@ -80,7 +79,7 @@ Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
 
 - **14.12.: Offboarding-Arbeitsschritte einzeln abhaken** (Commit `6413910`,
   686 Tests grün, Klicktest im Browser ok, über `a70f36a` in
-  `Ready-to-publish`, noch nicht in `main`).
+  `Ready-to-publish`, über PR #28 in `main` und deployt).
   - Jede nicht leere Zeile der Arbeitsschritte (ohne führendes `•`/`-`) ist
     ein Schritt mit eigenem Haken, gespeichert als `schritte` (Liste von
     bool) an der Aufgabe. Zerlegung: `_task_steps()` in `boarding.py` und

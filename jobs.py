@@ -3,7 +3,7 @@ images, reminders for overdue deadlines and for the last working day of
 offboarding cases.
 """
 from flask import request
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 import threading
 
 import config
@@ -217,6 +217,16 @@ def _daily_sweep():
     return None
 
 
+def _parse_day(value):
+    """A stored date as date, or None. Lenient with older values without
+    leading zeros ('2026-9-1'); an unreadable value only skips its own
+    record instead of stopping the reminders for all others."""
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
 def notify_overdue(base_url=None):
     """Daily job: sends ONE Teams reminder per open ticket whose deadline has
     passed. A ticket is flagged (deadline_notified) only AFTER its reminder
@@ -224,7 +234,7 @@ def notify_overdue(base_url=None):
     without a webhook URL. Returns the tickets that were newly flagged."""
     if not notify.TEAMS_WEBHOOK_URL:
         return []
-    today = berlin_now().date().isoformat()
+    today = berlin_now().date()
     if base_url is None:
         base_url = _base_url()
     with _data_lock:
@@ -232,7 +242,7 @@ def notify_overdue(base_url=None):
     due = [t for t in map(normalize_ticket, tickets)
            if (t.get('status') not in ARCHIVE_STATUS
                and (t.get('deadline') or '')
-               and t['deadline'] < today
+               and (_parse_day(t['deadline']) or today) < today
                and not t.get('deadline_notified'))]
     sent = [t for t in due
             if notify._post_teams(notify.TEAMS_WEBHOOK_URL, _overdue_teams_payload(t, base_url))]
@@ -261,7 +271,10 @@ def _offboarding_reminder_due(entry, today):
     day = entry.get('letzter_arbeitstag')
     if not day or entry.get('status') == "Erledigt":
         return None
-    days = (date.fromisoformat(day) - today).days
+    parsed = _parse_day(day)
+    if parsed is None:
+        return None
+    days = (parsed - today).days
     if not 0 <= days <= 7:
         return None
     key = "tag" if days <= 1 else "woche"

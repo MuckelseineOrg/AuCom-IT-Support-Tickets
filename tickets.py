@@ -1071,8 +1071,14 @@ def migrate_team_reporters():
         audit("Ersteller nachgetragen", f"{fixed} vom Team angelegte Tickets",
               actor="System")
 
+_ISO_DATE_RE = re.compile(r'\A\d{4}-\d{2}-\d{2}\Z')
+
+
 def _valid_date(value):
-    """True if value is a valid ISO date (YYYY-MM-DD)."""
+    """True if value is a valid ISO date (YYYY-MM-DD). Two-digit month and
+    day are required: the daily jobs compare and parse the stored text."""
+    if not _ISO_DATE_RE.match(value):
+        return False
     try:
         datetime.strptime(value, "%Y-%m-%d")
         return True

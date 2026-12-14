@@ -1381,6 +1381,23 @@ def api_meine_image(att_id):
     return _image_response(db.get_attachment(att_id))
 
 
+# Votes of the team on knowledge-base suggestions (see wissen.py), kept in
+# the kv table: {entry id: {ticket id: 1 | -1}}.
+VOTES_KEY = "vorschlag_bewertungen"
+
+
+def forget_votes(ticket_id):
+    """Drop the votes on `ticket_id` as an entry and the votes cast from it.
+    Only for a ticket that is gone from both live data and archive; the
+    caller holds _data_lock (the lock every vote write takes)."""
+    votes = db.get_kv(VOTES_KEY) or {}
+    changed = votes.pop(ticket_id, None) is not None
+    for by_ticket in votes.values():
+        changed |= by_ticket.pop(ticket_id, None) is not None
+    if changed:
+        db.set_kv(VOTES_KEY, votes)
+
+
 @app.route('/api/tickets/<ticket_id>', methods=['DELETE'])
 @team_required
 def delete_ticket(ticket_id):
@@ -1397,5 +1414,7 @@ def delete_ticket(ticket_id):
                                      "werden (Erledigt/Nicht lösbar)."}), 409
         tickets.remove(deleted)
         db.save_tickets(tickets, delete_attachments_of=[deleted['id']])
+        if not any(str(t.get('id')) == ticket_id for t in db.get_archive_tickets()):
+            forget_votes(ticket_id)
     audit("Ticket gelöscht", ticket_summary(deleted), ticket_id)
     return '', 204

@@ -258,3 +258,49 @@ def test_bewertung_nur_fuer_das_team(client, prod_mode):
                  headers={PRINCIPAL: "melder@aucom.com"}).status_code == 403
     assert _vote(client, offen["id"], geloest["id"], 1,
                  headers={PRINCIPAL: "team@aucom.com"}).status_code == 200
+
+
+# --- Bewertungen verschwinden mit dem geloeschten Ticket (B06) ---
+
+def _votes():
+    return db.get_kv("vorschlag_bewertungen") or {}
+
+
+def test_geloeschtes_ticket_nimmt_seine_bewertungen_mit(client):
+    eintrag = _solved(client, "Achatdrucker faltet Papier", "Walze getauscht")
+    offen = _open(client, "Achatdrucker faltet Papier")
+    _vote(client, offen["id"], eintrag["id"], 1)
+    _set(offen["id"], status="Erledigt")
+
+    assert client.delete(f"/api/tickets/{offen['id']}").status_code == 204
+    assert offen["id"] not in _votes().get(eintrag["id"], {})
+
+    assert client.delete(f"/api/tickets/{eintrag['id']}").status_code == 204
+    assert eintrag["id"] not in _votes()
+
+
+def test_geloeschter_archiveintrag_nimmt_seine_bewertungen_mit(client):
+    eintrag = _solved(client, "Jaspisscanner piept", "Sensor gereinigt")
+    offen = _open(client, "Jaspisscanner piept")
+    _vote(client, offen["id"], eintrag["id"], -1)
+    with core._data_lock:
+        live = db.get_tickets()
+        moved = next(t for t in live if t["id"] == eintrag["id"])
+        db.copy_to_archive([moved])
+        db.save_tickets([t for t in live if t is not moved])
+    assert _votes()[eintrag["id"]] == {offen["id"]: -1}  # archiving keeps it
+
+    assert client.delete(f"/api/archiv/tickets/{eintrag['id']}").status_code == 204
+    assert eintrag["id"] not in _votes()
+
+
+def test_bewertung_bleibt_solange_eine_kopie_existiert(client):
+    # A reopened ticket lives on in the archive: its votes still count.
+    eintrag = _solved(client, "Opalmonitor blinkt", "Kabel getauscht")
+    offen = _open(client, "Opalmonitor blinkt")
+    _vote(client, offen["id"], eintrag["id"], 1)
+    with core._data_lock:
+        db.copy_to_archive([next(t for t in db.get_tickets() if t["id"] == eintrag["id"])])
+
+    assert client.delete(f"/api/tickets/{eintrag['id']}").status_code == 204
+    assert _votes()[eintrag["id"]] == {offen["id"]: 1}

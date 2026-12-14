@@ -30,6 +30,7 @@ for _var in ("TEAMS_WEBHOOK_URL", "TEAMS_DM_WEBHOOK_URL"):
 import dev  # noqa: E402,F401  # laedt die App samt allen Routen, erst NACH dem Setzen von DATA_DIR
 import auth
 import core
+import db
 import notify
 
 
@@ -41,6 +42,19 @@ def _keine_echten_webhooks(monkeypatch):
     def gesperrt(*args, **kwargs):
         raise OSError("Netzwerkzugriff im Test gesperrt")
     monkeypatch.setattr(notify.urllib.request, "urlopen", gesperrt)
+
+
+@pytest.fixture(autouse=True)
+def _leere_datenbank():
+    """Jeder Test beginnt mit leeren Tabellen in Datenbank und Archiv, damit
+    das Ergebnis nicht von Reihenfolge oder Nachbartests abhaengt. Die
+    Dateien bleiben bestehen; der Prozess-Cache des Tagesjobs auch, sonst
+    liefe der Sweep vor jedem Test erneut."""
+    for engine, meta in ((db.engine(), db.metadata),
+                         (db.archive_engine(), db.archive_metadata)):
+        with engine.begin() as conn:
+            for table in meta.sorted_tables:
+                conn.execute(table.delete())
 
 
 @pytest.fixture()

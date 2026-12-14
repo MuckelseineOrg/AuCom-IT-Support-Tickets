@@ -246,6 +246,7 @@ def test_daily_sweep_fehler_wird_protokolliert_und_wiederholt(client, monkeypatc
     monkeypatch.setattr(jobs, "run_sweep", kaputt)
     monkeypatch.setattr(jobs, "_last_sweep_date", None)
     monkeypatch.setattr(jobs, "_sweep_retry_at", None)
+    monkeypatch.setattr(jobs, "_jobs_thread", None)  # Thread früherer Tests
     db.set_kv("last_sweep", "2000-01-01")
 
     assert client.get("/").status_code == 200        # Request scheitert nicht

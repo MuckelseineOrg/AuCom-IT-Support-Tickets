@@ -14,6 +14,10 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Vorschläge im Dashboard zeigen das Bild an dieser Stelle. Im bearbeitbaren
   Ticketdialog steht die Marke im Text, die Miniaturen darunter tragen
   „Bild 1“, „Bild 2“. Betreff und Stichwörter ignorieren die Marken.
+- Meldeformular: Checkliste und Platzhalter bitten neben dem Screenshot auch
+  um den Fehlertext oder Fehlercode als Text.
+- Anhänge öffnen sich als Pop-up über der Seite statt in einem neuen Tab,
+  PDFs im Browser-Viewer. „In neuem Tab öffnen“ bleibt als Link im Pop-up.
 
 ## [1.5.5] – 2026-12-14
 

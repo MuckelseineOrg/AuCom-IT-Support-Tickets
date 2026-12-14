@@ -1992,7 +1992,7 @@
             const items = ids.map((attId, i) => `
                 <span class="att-thumb">
                     <img src="${base}${escapeHtml(attId)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
-                         onclick="window.open('${base}${escapeHtml(attId)}', '_blank')">
+                         onclick="openAttachment(this, '${base}${escapeHtml(attId)}')">
                     ${del(attId)}
                     ${numbered ? `<span class="att-label">Bild ${i + 1}</span>` : ''}
                 </span>`).join('');

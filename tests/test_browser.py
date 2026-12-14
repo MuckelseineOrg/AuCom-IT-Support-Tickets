@@ -159,6 +159,24 @@ def test_nachricht_zeigt_bilder_an_ihrer_stelle(base_url, page):
     assert page.evaluate("unplacedImages('', ['a'])") == ["a"]
 
 
+def test_anhang_oeffnet_als_popup(base_url, page):
+    _meldeformular(base_url, page)
+    # An existing image, and a missing file whose thumbnail falls back to the PDF icon.
+    page.evaluate("document.body.insertAdjacentHTML('beforeend',"
+                  " attThumbs(['Logo_Primary_Light.png', 'fehlt.png'], '/static/img/'))")
+    page.wait_for_function("document.querySelectorAll('.att-thumbs img')[1].src.endsWith('pdf.svg')")
+    page.locator(".att-thumbs img").nth(0).click()
+    assert page.is_visible("#attViewer img[src='/static/img/Logo_Primary_Light.png']")
+    assert len(page.context.pages) == 1
+    page.keyboard.press("Escape")
+    assert not page.is_visible("#attViewer")
+
+    page.locator(".att-thumbs img").nth(1).click()
+    assert page.is_visible("#attViewer iframe[src='/static/img/fehlt.png']")
+    page.mouse.click(5, 5)  # beside the attachment
+    assert not page.is_visible("#attViewer")
+
+
 def test_popup_und_zaehler_melden_neuen_fall_ohne_neuladen(base_url, page):
     page.goto(base_url + "/dashboard")
     page.wait_for_function("/^\\d+$/.test(document.getElementById('count-offboarding').textContent)")

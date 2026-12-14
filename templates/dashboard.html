@@ -684,6 +684,9 @@
         .comment-ro-box.melder { border-left: 4px solid var(--aucom-grey);
                                  background: #ebe8e4; }
         .comment-meta.top { margin-top: 0; margin-bottom: 4px; }
+        /* Eingabezeile: Haken links, Bild anhängen mittig, Senden rechts */
+        .comment-meta.compose { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+        .comment-meta.compose > :last-child { justify-self: end; }
         .cbadge { background: var(--aucom-orange); color: var(--white);
                   border-radius: 3px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
         .cbadge.mel { background: var(--aucom-grey); }
@@ -2050,7 +2053,8 @@
                 if (READONLY) return '';
                 const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
                 const toggle = `<label class="ext-toggle"><input type="checkbox" ${c.extern ? 'checked' : ''}
-                                 onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar</label>`;
+                                 onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar
+                                 (${modalState.ticket.nutzer_upn ? escapeHtml(modalState.ticket.nutzer_upn) : 'kein Melder-Konto hinterlegt'})</label>`;
                 const send = `<button class="c-send" onclick="sendComment('${idE}')">Senden</button>`;
                 return `<div class="comment-box">
                     <textarea class="comment-text" maxlength="{{ limits.kommentar }}" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
@@ -2058,7 +2062,7 @@
                               onkeydown="commentKey(event, '${idE}')"
                               onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
                     ${renderThumbs(c.bilder || [], c.id)}
-                    <div class="comment-meta"><span>${toggle}${attach}</span><span>${send}</span></div>
+                    <div class="comment-meta compose"><span>${toggle}</span><span>${attach}</span><span>${send}</span></div>
                 </div>`;
             }).join('');
             document.getElementById('sec-comments').innerHTML =

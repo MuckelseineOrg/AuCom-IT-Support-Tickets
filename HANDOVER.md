@@ -7,16 +7,16 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 
 **Stand:** 2026-12-14 · `main` = v1.5.4 plus „Ticketersteller" (PR #27,
 Merge-Commit `05c7b4b`, deployt, kein Versionssprung) · `Ready-to-publish`
-bei `e183031` = v1.5.5 plus drei Änderungen (Merge von `work-in-progress`,
+bei `7e7ea36` = v1.5.5 plus vier Änderungen (Merge von `work-in-progress`,
 gepusht, noch nicht in `main`) ·
-`work-in-progress` bei `d6eb396` (gepusht) · `AGENTS.md` liegt im
+`work-in-progress` bei `f2f3d59` (gepusht) · `AGENTS.md` liegt im
 Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
 `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
-- **14.12., nach v1.5.5** (Commits `dd38a09`, `3ab1408`, `d6eb396`, gepusht,
-  über `e183031` in `Ready-to-publish`, noch nicht in `main`, Version noch
+- **14.12., nach v1.5.5** (Commits `dd38a09`, `3ab1408`, `d6eb396`, `f2f3d59`, gepusht,
+  über `7e7ea36` in `Ready-to-publish`, noch nicht in `main`, Version noch
   nicht erhöht, CHANGELOG unter „Unreleased“):
   - Meldeformular: Screenshots stehen im Feld „Ihr Anliegen“ an der Stelle,
     an der sie eingefügt wurden (Marke `[Bild n]` im Text; das Feld ist jetzt
@@ -25,7 +25,9 @@ Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
     Miniaturen.
   - Checkliste und Platzhalter: Fehlertext oder Fehlercode zusätzlich als Text.
   - Anhänge öffnen als Pop-up (`openAttachment` in `common.js`) statt im neuen Tab.
-  - 754 Tests grün, einer übersprungen; Browsertests (9) in Edge grün.
+  - Meldeformular: grauer Hinweistext steht beim Schreiben als Pop-up neben dem
+    Feld (`updateFeldHinweis`), bei schmalem Fenster darüber.
+  - 754 Tests grün, einer übersprungen; Browsertests (10) in Edge grün.
 - **14.12.: Code-Review umgesetzt, Release v1.5.5** (auf
   `work-in-progress`, Commits `45aef98` bis `1067df8`, Tag `v1.5.5`, gepusht,
   über `257781d` in `Ready-to-publish`, noch nicht in `main`). 753 Tests grün, einer übersprungen (Browsertests ohne

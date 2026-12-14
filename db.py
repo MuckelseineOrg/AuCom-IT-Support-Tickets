@@ -486,18 +486,17 @@ def backup_archive_to(target):
 
 def _copy_records_to_archive(table, items):
     """Copy plain JSON records (onboarding/offboarding, no attachments) into
-    archive.db. Idempotent: rows that already exist are skipped. Does NOT delete
-    from the live DB - the caller removes live rows only after this returns."""
+    archive.db. Idempotent: an existing row is REPLACED, like in
+    copy_to_archive (after an interrupted sweep the record may have been
+    edited live). Does NOT delete from the live DB - the caller removes live
+    rows only after this returns."""
     ids = [str(i["id"]) for i in items]
     if not ids:
         return 0
     with archive_engine().begin() as conn:
-        have = set(conn.execute(
-            select(table.c.id).where(table.c.id.in_(ids))).scalars())
-        payload = [{"id": str(i["id"]), "data": _dumps(i)}
-                   for i in items if str(i["id"]) not in have]
-        if payload:
-            conn.execute(insert(table), payload)
+        conn.execute(delete(table).where(table.c.id.in_(ids)))
+        conn.execute(insert(table),
+                     [{"id": str(i["id"]), "data": _dumps(i)} for i in items])
     return len(ids)
 
 

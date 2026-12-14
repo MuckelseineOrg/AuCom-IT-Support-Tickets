@@ -281,3 +281,16 @@ def test_erinnerung_laeuft_im_hintergrund(client, monkeypatch):
     assert done.wait(2)
     assert seen["thread"] is not threading.main_thread()
     assert seen["base_url"]
+
+
+def test_boarding_archivkopie_wird_ersetzt():
+    """R04: Nach einem Abbruch zwischen Kopieren und Löschen liegt eine alte
+    Fassung im Archiv. Der nächste Lauf muss die aktuelle Live-Fassung
+    sichern, bevor die Live-Zeile verschwindet."""
+    for copy, get in ((db.copy_onboardings_to_archive, db.get_archive_onboardings),
+                      (db.copy_offboardings_to_archive, db.get_archive_offboardings)):
+        rec = {"id": f"r04-{copy.__name__}", "status": "Erledigt", "notiz": "v1"}
+        copy([rec])
+        copy([{**rec, "notiz": "v2 nach dem Abbruch geändert"}])
+        rows = [x for x in get() if x["id"] == rec["id"]]
+        assert [r["notiz"] for r in rows] == ["v2 nach dem Abbruch geändert"]

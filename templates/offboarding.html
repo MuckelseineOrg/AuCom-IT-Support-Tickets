@@ -16,6 +16,8 @@
         .task .steps { font-size: 13px; color: var(--black); white-space: pre-wrap; margin: 4px 0 4px 24px; }
         .task .detail { margin: 6px 0 0 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
         .task label { display: block; font-size: 11px; color: var(--aucom-grey); margin-bottom: 2px; }
+        .task label.step { display: flex; align-items: flex-start; gap: 6px; font-size: 13px;
+                           color: var(--black); margin: 4px 0 4px 24px; cursor: pointer; }
         .task input[type=text], .task input[type=date], .task textarea {
             width: 100%; padding: 6px 8px; border: 1px solid #cfcac3; border-radius: 4px;
             font-family: inherit; font-size: 13px; box-sizing: border-box; }
@@ -94,7 +96,7 @@
                         <span class="status-badge ${statusClass(o.status)}">${escapeHtml(o.status)}</span>
                         <span class="progress">${progress(o)} erledigt</span>
                     </div>
-                    <div class="meta">Austritt: ${escapeHtml(fmtDate(o.austrittsdatum))}${o.letzter_arbeitstag ? ' · Letzter Arbeitstag: ' + escapeHtml(fmtDate(o.letzter_arbeitstag)) : ''} · angelegt von ${escapeHtml(o.erstellt_von || '')}</div>
+                    <div class="meta">Austritt: ${escapeHtml(fmtDate(o.austrittsdatum))}${o.letzter_arbeitstag ? ' · Letzter Arbeitstag: <strong>' + escapeHtml(fmtDate(o.letzter_arbeitstag)) + '</strong>' : ''} · angelegt von ${escapeHtml(o.erstellt_von || '')}</div>
                     ${bearbRow}
                 </div>`;
             }).join('');
@@ -109,20 +111,57 @@
                 const notiz = document.getElementById(`notiz-${i}`);
                 if (!erl || !notiz) return null;
                 const change = {};
-                if (erl.checked !== !!t.erledigt) change.erledigt = erl.checked;
+                const steps = stepsOf(t);
+                if (steps.length) {
+                    // Je Schritt nur Änderungen, null = unverändert.
+                    const before = stepState(t, steps.length);
+                    const now = steps.map((_, j) => document.getElementById(`erl-${i}-${j}`).checked);
+                    if (now.some((v, j) => v !== before[j]))
+                        change.schritte = now.map((v, j) => v !== before[j] ? v : null);
+                } else if (erl.checked !== !!t.erledigt) change.erledigt = erl.checked;
                 if (notiz.value.trim() !== (t.notiz || '')) change.notiz = notiz.value;
                 return Object.keys(change).length ? change : null;
             });
         }
 
+        // Arbeitsschritte = eine Zeile je Schritt, ohne Aufzählungszeichen.
+        // Muss zu _task_steps() in boarding.py passen.
+        function stepsOf(t) {
+            return (t.arbeitsschritte || '').split('\n')
+                .map(l => l.trim().replace(/^[•\-]+/, '').trim()).filter(Boolean);
+        }
+        // Ältere Fälle haben noch keine Schritt-Haken: aus erledigt ableiten.
+        function stepState(t, n) {
+            const s = t.schritte;
+            return Array.isArray(s) && s.length === n ? s.map(Boolean) : Array(n).fill(!!t.erledigt);
+        }
+        function setDone(i, done) {
+            document.getElementById(`erl-${i}`).checked = done;
+            document.getElementById(`task-${i}`).classList.toggle('done', done);
+        }
+        function toggleTask(i, n, done) {
+            for (let j = 0; j < n; j++) document.getElementById(`erl-${i}-${j}`).checked = done;
+            setDone(i, done);
+        }
+        function toggleStep(i, n) {
+            let all = true;
+            for (let j = 0; j < n; j++) all = all && document.getElementById(`erl-${i}-${j}`).checked;
+            setDone(i, all);
+        }
+
         function taskHtml(t, i) {
+            const steps = stepsOf(t);
+            const state = stepState(t, steps.length);
+            const n = steps.length;
             return `<div class="task ${t.erledigt ? 'done' : ''}" id="task-${i}">
                 <div class="top">
                     <input type="checkbox" id="erl-${i}" ${t.erledigt ? 'checked' : ''}
-                           onchange="document.getElementById('task-${i}').classList.toggle('done', this.checked)">
+                           onchange="toggleTask(${i}, ${n}, this.checked)">
                     <span class="titel">${escapeHtml(t.titel)}</span>
                 </div>
-                <div class="steps">${escapeHtml(t.arbeitsschritte)}</div>
+                ${steps.map((s, j) => `<label class="step">
+                    <input type="checkbox" id="erl-${i}-${j}" ${state[j] ? 'checked' : ''}
+                           onchange="toggleStep(${i}, ${n})"> ${escapeHtml(s)}</label>`).join('')}
                 <div class="detail">
                     <textarea id="notiz-${i}" placeholder="Notiz">${escapeHtml(t.notiz || '')}</textarea>
                 </div>

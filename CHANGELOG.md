@@ -7,6 +7,22 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Geändert
+- **Uhrzeiten in der Ortszeit des Betrachters.** Die App speichert alle
+  Zeitstempel jetzt in UTC mit Zone, der Browser rechnet sie in die Ortszeit
+  um. Bisher standen die Uhrzeiten in Deutschland eine Stunde zu früh, im
+  Sommer zwei, an anderen Standorten entsprechend mehr. Auch die
+  Tagesgruppen im Dashboard und im Langzeitarchiv richten sich nach dem Tag
+  des Betrachters. Bestehende Zeitstempel ohne Zone werden beim ersten Start
+  einmalig als UTC gekennzeichnet, in der Datenbank und im Langzeitarchiv.
+- **Feste Tage gelten in deutscher Zeit.** Der Tagesjob, der Name der
+  Tagessicherung und des Backup-Downloads, das Datum in der Zuweisungsnotiz
+  bei On- und Offboarding und die Erinnerungen rechnen mit dem Kalendertag in
+  `Europe/Berlin`. Eine Deadline gilt ab Mitternacht deutscher Zeit als
+  überfällig, im Dashboard und in der Teams-Erinnerung. Bisher wechselte der
+  Tag auf dem Server erst um 1 oder 2 Uhr deutscher Zeit.
+- **App-Setting `TZ` entfällt.** `provision.ps1` setzt es nicht mehr, die
+  Doku nennt es nicht mehr. Neu in `requirements.txt` ist `tzdata` für die
+  Zeitzonendaten.
 - **Vom Team angelegte Tickets nennen den Ticketersteller.** Legt ein
   Team-Mitglied im Dashboard ein Ticket an, steht es selbst als
   Ticketersteller am Ticket. Das Feld „Nutzer" im Formular „Neues Ticket

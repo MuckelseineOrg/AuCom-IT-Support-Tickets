@@ -12,6 +12,7 @@ file lives on the Azure Files (SMB) mount where cross-process/instance locking i
 unreliable; a single writer is safe.
 """
 import json
+import re
 import sqlite3
 import threading
 import uuid
@@ -514,3 +515,55 @@ def get_archive_onboardings():
 
 def get_archive_offboardings():
     return _load(archive_offboarding_t, archive_engine())
+
+
+# ---------------------------------------------------------------------------
+# One-off migration: timestamps get a zone
+# ---------------------------------------------------------------------------
+
+_STAMP_KEYS = frozenset({"datum", "zeit", "geloest_am", "geaendert_am",
+                         "erledigt_zeit"})
+_NAIVE_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?")
+
+
+def _add_utc(node):
+    """Appends '+00:00' to every timestamp without a zone below `node`.
+    True if something changed."""
+    changed = False
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if (key in _STAMP_KEYS and isinstance(value, str)
+                    and _NAIVE_STAMP.fullmatch(value)):
+                node[key] = value + "+00:00"
+                changed = True
+            elif _add_utc(value):
+                changed = True
+    elif isinstance(node, list):
+        for item in node:
+            if _add_utc(item):
+                changed = True
+    return changed
+
+
+def migrate_naive_stamps():
+    """One-off fix for timestamps stored without a zone. They are server
+    time, which was UTC on App Service (TZ was never set), so they get
+    '+00:00'. A stamp with a zone is left alone, so a second run changes
+    nothing. Returns the number of rows rewritten."""
+    targets = [(engine(), t)
+               for t in (tickets_t, onboarding_t, offboarding_t, audit_t)]
+    if archive_db_path().exists():
+        targets += [(archive_engine(), t)
+                    for t in (archive_tickets_t, archive_onboarding_t,
+                              archive_offboarding_t)]
+    fixed = 0
+    for eng, table in targets:
+        key = list(table.primary_key)[0]
+        with eng.begin() as conn:
+            for row_id, data in conn.execute(select(key, table.c.data)).all():
+                item = json.loads(data)
+                if _add_utc(item):
+                    conn.execute(update(table).where(key == row_id)
+                                 .values(data=_dumps(item)))
+                    fixed += 1
+    return fixed

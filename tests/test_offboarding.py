@@ -114,6 +114,60 @@ def test_patch_keeps_titel_fixed_edits_details(client):
     assert t0["notiz"] == "Notiz gesetzt"     # Detail uebernommen
 
 
+SCHRITTE_VORLAGE = [{"bucket": "Lizenzen", "titel": "Lizenzen entziehen",
+                     "arbeitsschritte": "• Acrobat Pro\n• ChatGPT\n\n- Claude", "notiz": ""}]
+
+
+def test_arbeitsschritte_werden_einzeln_abgehakt(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": SCHRITTE_VORLAGE})
+    body = _new_case(client).get_json()
+    case = f"/api/offboarding/{body['id']}"
+    assert _entry(body["id"])["tasks"][0]["schritte"] == [False, False, False]
+    r = client.patch(case, json={"tasks": [{"schritte": [True, None, True]}]})
+    t0 = r.get_json()["tasks"][0]
+    assert t0["schritte"] == [True, False, True]
+    assert t0["erledigt"] is False
+    assert r.get_json()["status"] == "Offen"
+    # letzter Schritt -> Oberpunkt automatisch erledigt
+    r = client.patch(case, json={"tasks": [{"schritte": [None, True, None]}]})
+    assert r.get_json()["tasks"][0]["erledigt"] is True
+    assert r.get_json()["status"] == "Erledigt"
+    # ein Schritt zurueck -> Oberpunkt wieder offen
+    r = client.patch(case, json={"tasks": [{"schritte": [False, None, None]}]})
+    assert r.get_json()["tasks"][0]["erledigt"] is False
+
+
+def test_oberpunkt_hakt_alle_schritte(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": SCHRITTE_VORLAGE})
+    body = _new_case(client).get_json()
+    case = f"/api/offboarding/{body['id']}"
+    r = client.patch(case, json={"tasks": [{"erledigt": True}]})
+    assert r.get_json()["tasks"][0]["schritte"] == [True, True, True]
+    r = client.patch(case, json={"tasks": [{"erledigt": False}]})
+    assert r.get_json()["tasks"][0]["schritte"] == [False, False, False]
+
+
+def test_schritte_mit_falscher_laenge_ergeben_400(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": SCHRITTE_VORLAGE})
+    body = _new_case(client).get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}",
+                     json={"tasks": [{"schritte": [True]}]})
+    assert r.status_code == 400
+
+
+def test_alter_fall_ohne_schritte_leitet_sie_aus_erledigt_ab(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": SCHRITTE_VORLAGE})
+    body = _new_case(client).get_json()
+    items = dev.db.get_offboardings()
+    old = next(o for o in items if o["id"] == body["id"])
+    del old["tasks"][0]["schritte"]
+    old["tasks"][0]["erledigt"] = True
+    dev.db.save_offboardings(items)
+    r = client.patch(f"/api/offboarding/{body['id']}",
+                     json={"tasks": [{"schritte": [False, None, None]}]})
+    assert r.get_json()["tasks"][0]["schritte"] == [False, True, True]
+
+
 def test_austrittsdatum_steht_nach_dem_anlegen_fest(client):
     body = _new_case(client, name="Datum Fest", austritt="2026-08-01").get_json()
     case = f"/api/offboarding/{body['id']}"
@@ -440,7 +494,7 @@ def _fake_teams(monkeypatch, ok=True):
 
 
 def _in_days(n):
-    return (datetime.now().date() + timedelta(days=n)).isoformat()
+    return (core.berlin_now().date() + timedelta(days=n)).isoformat()
 
 
 def _case_due_in(client, days):
@@ -558,7 +612,7 @@ def test_erinnerung_erwaehnt_team_und_admins(client, monkeypatch):
     facts = next(b for b in card["body"] if b["type"] == "FactSet")["facts"]
     assert {"title": "Person", "value": "Erika Erinnerung"} in facts
     assert {"title": "Letzter Arbeitstag",
-            "value": (datetime.now().date() + timedelta(days=7)).strftime("%d.%m.%Y")} in facts
+            "value": (core.berlin_now().date() + timedelta(days=7)).strftime("%d.%m.%Y")} in facts
     assert {"title": "Austritt", "value": "01.08.2026"} in facts
     assert card["actions"][0]["url"] == "http://support.test/offboarding"
 

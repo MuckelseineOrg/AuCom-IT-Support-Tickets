@@ -2,7 +2,6 @@
 action log (which records who did what).
 """
 from flask import jsonify, redirect, request, url_for
-from datetime import datetime
 from functools import wraps
 import base64
 import json
@@ -12,7 +11,7 @@ import threading
 
 import db
 import core
-from core import app
+from core import app, utc_stamp
 
 
 # Fallback assignee names for local/dev where the role lists are empty; in
@@ -271,7 +270,7 @@ def audit(action, details, ticket_id=None, actor=None):
     web request (e.g. from the admin console), where there is no
     session and thus no current_user()."""
     entry = {
-        "zeit": datetime.now().isoformat(),
+        "zeit": utc_stamp(),
         "benutzer": actor or current_user() or "unbekannt",
         "aktion": action,
         "details": details,

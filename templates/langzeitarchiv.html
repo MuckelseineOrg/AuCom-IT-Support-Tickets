@@ -49,7 +49,7 @@
                 if (!hits.length) continue;
                 const head = document.createElement('div');
                 head.className = 'day-head';
-                head.textContent = new Date(date).toLocaleDateString('de-DE',
+                head.textContent = new Date(date + 'T00:00:00').toLocaleDateString('de-DE',
                     { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
                 box.appendChild(head);
                 for (const t of hits) {
@@ -126,7 +126,7 @@
         async function load() {
             const data = await loadJson('/api/archiv/tickets', 'list');
             if (data === null) return;
-            grouped = data;
+            grouped = groupByLocalDay(data);
             renderList();
         }
         load();

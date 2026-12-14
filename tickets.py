@@ -405,7 +405,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
     return ticket
 
 
-def _parse_ticket_input(data, *, allow_typ):
+def _parse_ticket_input(data):
     """Shared validation for the two ticket-creation endpoints (manual + self-
     service). Returns (fields, None) on success or (None, (response, status)) on
     error, so the length limits / assignee check / error strings live in one
@@ -433,15 +433,13 @@ def _parse_ticket_input(data, *, allow_typ):
         return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
     if einschraenkung and einschraenkung not in IMPAIRMENTS:
         return None, (jsonify({"error": "Ungültige Angabe zur Einschränkung"}), 400)
-    fields = {"user": user, "message": message, "error": error,
-              "assignee": assignee, "ansprechpartner": ansprechpartner,
-              "geraet": geraet, "einschraenkung": einschraenkung}
-    if allow_typ:
-        ticket_type = (data.get('typ') or '').strip()
-        if ticket_type and ticket_type not in TYPES:
-            return None, (jsonify({"error": "Ungültige Art"}), 400)
-        fields["ticket_type"] = ticket_type
-    return fields, None
+    ticket_type = (data.get('typ') or '').strip()
+    if ticket_type and ticket_type not in TYPES:
+        return None, (jsonify({"error": "Ungültige Art"}), 400)
+    return {"user": user, "message": message, "error": error,
+            "assignee": assignee, "ansprechpartner": ansprechpartner,
+            "geraet": geraet, "einschraenkung": einschraenkung,
+            "ticket_type": ticket_type}, None
 
 # ---------------------------------------------------------------------------
 # Ticket detail fields (v0.1.4): communication flag, step checklist, comments.
@@ -664,7 +662,7 @@ def api_mitarbeiter_create_ticket():
 
     # The form's "Anfrage" is sent as type "Aufgabe"; without a type it is
     # detected automatically.
-    fields, err = _parse_ticket_input(payload, allow_typ=True)
+    fields, err = _parse_ticket_input(payload)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
@@ -1034,7 +1032,7 @@ def create_ticket():
     payload = request.get_json(silent=True)
     if isinstance(payload, dict):
         payload['user'] = reporter_name()
-    fields, err = _parse_ticket_input(payload, allow_typ=True)
+    fields, err = _parse_ticket_input(payload)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],

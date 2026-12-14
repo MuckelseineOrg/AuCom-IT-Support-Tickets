@@ -224,3 +224,44 @@ def test_einreichung_speichert_ihre_felder(client):
     assert felder["job_titel"]["label"]
     assert felder["startdatum"]["typ"] == "datum"
     assert set(eintrag["antworten"]) <= set(felder)
+
+
+# --- Bedingungen einheitlich (R20) ---
+
+def _feld(fid, typ="text", optionen=None, bedingung=None, pflicht=True):
+    return {"id": fid, "label": fid, "typ": typ, "pflicht": pflicht,
+            "optionen": optionen or [], "bedingung": bedingung}
+
+
+def test_editor_lehnt_zyklische_bedingungen_ab(client):
+    felder = [_feld("a", bedingung={"feld": "b", "wert": "x"}),
+              _feld("b", bedingung={"feld": "a", "wert": "y"})]
+    r = client.put("/api/onboarding/form", json={"felder": felder})
+    assert r.status_code == 400 and "Kreis" in r.get_json()["error"]
+
+
+def test_bedingung_an_mehrfachauswahl(client):
+    """Ein Feld hinter einer Mehrfachauswahl gilt, sobald der Wert angehakt ist."""
+    felder = [_feld("zubehoer", "mehrfachauswahl", ["Maus", "Sonstiges"]),
+              _feld("was", bedingung={"feld": "zubehoer", "wert": "Sonstiges"})]
+    assert client.put("/api/onboarding/form", json={"felder": felder}).status_code == 200
+    r = _post(client, {"zubehoer": ["Maus", "Sonstiges"]})
+    assert r.status_code == 400 and "was" in r.get_json()["error"]   # Pflicht, sichtbar
+    r = _post(client, {"zubehoer": ["Maus", "Sonstiges"], "was": "Dockingstation"})
+    assert r.status_code == 201
+    entry = next(o for o in dev.db.get_onboardings() if o["id"] == r.get_json()["id"])
+    assert entry["antworten"]["was"] == "Dockingstation"
+    assert _post(client, {"zubehoer": ["Maus"]}).status_code == 201  # verborgen
+
+
+def test_feld_hinter_verborgenem_ausloeser_gilt_nicht(client):
+    felder = [_feld("headset", "einfachauswahl", ["Ja", "Nein"]),
+              _feld("typ", "einfachauswahl", ["Kabel", "Funk"],
+                    bedingung={"feld": "headset", "wert": "Ja"}),
+              _feld("akku", bedingung={"feld": "typ", "wert": "Funk"})]
+    assert client.put("/api/onboarding/form", json={"felder": felder}).status_code == 200
+    # "typ" ist verborgen (Headset Nein): sein mitgeschickter Wert zieht "akku" nicht nach
+    r = _post(client, {"headset": "Nein", "typ": "Funk"})
+    assert r.status_code == 201
+    entry = next(o for o in dev.db.get_onboardings() if o["id"] == r.get_json()["id"])
+    assert entry["antworten"] == {"headset": "Nein"}

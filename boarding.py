@@ -82,12 +82,27 @@ def get_onboarding_form():
     return DEFAULT_ONBOARDING_FORM
 
 
-def _field_visible(field, answers):
-    """A conditional field only applies when its trigger field has the value."""
-    cond = field.get("bedingung")
-    if not cond:
-        return True
-    return str(answers.get(cond.get("feld"), "")) == cond.get("wert")
+def _field_visible(field, answers, form):
+    """A conditional field only applies when its trigger field is itself
+    visible and has the value; for a multiple-choice trigger the value must
+    be among the ticked ones. A cycle counts as hidden. Same rule as
+    isShown() in onboarding_neu.html."""
+    by_id = {f["id"]: f for f in form}
+    seen = set()
+    while field.get("bedingung"):
+        cond = field["bedingung"]
+        if field["id"] in seen:
+            return False
+        seen.add(field["id"])
+        value = answers.get(cond.get("feld"))
+        if isinstance(value, list):
+            hit = cond.get("wert") in value
+        else:
+            hit = ("" if value is None else str(value)) == cond.get("wert")
+        if not hit:
+            return False
+        field = by_id.get(cond.get("feld"), {})
+    return True
 
 
 def validate_onboarding_answers(form, answers):
@@ -96,7 +111,7 @@ def validate_onboarding_answers(form, answers):
     if not isinstance(answers, dict):
         return "Ungültige Antworten."
     for field in form:
-        if not _field_visible(field, answers):
+        if not _field_visible(field, answers, form):
             continue
         typ = field["typ"]
         raw = answers.get(field["id"])
@@ -133,7 +148,7 @@ def _clean_onboarding_answers(form, answers):
     """Keep only defined + currently visible fields; trim strings."""
     out = {}
     for field in form:
-        if not _field_visible(field, answers):
+        if not _field_visible(field, answers, form):
             continue
         raw = answers.get(field["id"])
         if field["typ"] == "mehrfachauswahl":
@@ -310,6 +325,16 @@ def validate_form_definition(fields):
                     or cond.get("feld") == fid
                     or not isinstance(cond.get("wert"), str) or not cond.get("wert").strip()):
                 return f"Ungültige Bedingung bei „{fid}“."
+    # Conditions must not depend on each other in a circle (a -> b -> a):
+    # such fields could never be shown.
+    trigger_of = {f["id"]: f["bedingung"]["feld"] for f in fields if f.get("bedingung")}
+    for fid in trigger_of:
+        seen, cur = set(), fid
+        while cur in trigger_of:
+            if cur in seen:
+                return f"Bedingungen bilden einen Kreis (Feld „{fid}“)."
+            seen.add(cur)
+            cur = trigger_of[cur]
     return None
 
 

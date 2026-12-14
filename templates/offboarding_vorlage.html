@@ -23,11 +23,6 @@
         const BUCKETS = {{ buckets|tojson }};
         let tasks = JSON.parse(JSON.stringify({{ vorlage|tojson }}));
 
-        function esc(s) {
-            return String(s == null ? '' : s)
-                .replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-                .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
-        }
         function setField(i, k, v) { tasks[i][k] = v; }
         function addTask() {
             tasks.push({ bucket: '', titel: '', arbeitsschritte: '', notiz: '' });
@@ -46,17 +41,17 @@
             const bucketOpts = ['', ...BUCKETS];
             host.innerHTML = tasks.map((t, i) => {
                 const opts = bucketOpts.map(b =>
-                    `<option value="${esc(b)}"${(t.bucket || '') === b ? ' selected' : ''}>${esc(b || '(Allgemein)')}</option>`).join('');
+                    `<option value="${escapeHtml(b)}"${(t.bucket || '') === b ? ' selected' : ''}>${escapeHtml(b || '(Allgemein)')}</option>`).join('');
                 return `<div class="field">
                     <div class="grid">
                         <div><label>Bucket</label>
                             <select onchange="setField(${i}, 'bucket', this.value)">${opts}</select></div>
                         <div><label>Titel</label>
-                            <input type="text" value="${esc(t.titel)}" oninput="setField(${i}, 'titel', this.value)"></div>
+                            <input type="text" value="${escapeHtml(t.titel)}" oninput="setField(${i}, 'titel', this.value)"></div>
                         <div class="full"><label>Arbeitsschritte</label>
-                            <textarea oninput="setField(${i}, 'arbeitsschritte', this.value)">${esc(t.arbeitsschritte)}</textarea></div>
+                            <textarea oninput="setField(${i}, 'arbeitsschritte', this.value)">${escapeHtml(t.arbeitsschritte)}</textarea></div>
                         <div class="full"><label>Standard-Notiz (optional)</label>
-                            <textarea oninput="setField(${i}, 'notiz', this.value)">${esc(t.notiz)}</textarea></div>
+                            <textarea oninput="setField(${i}, 'notiz', this.value)">${escapeHtml(t.notiz)}</textarea></div>
                     </div>
                     <div class="actions">
                         <button class="mini" onclick="move(${i}, -1)">↑</button>
@@ -67,14 +62,6 @@
             }).join('');
         }
 
-        function showMsg(text, isErr) {
-            const el = document.getElementById('msg');
-            el.textContent = text;
-            el.className = 'msg ' + (isErr ? 'err' : 'ok');
-            el.style.display = 'block';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
         async function save() {
             try {
                 const resp = await apiFetch('/api/offboarding/vorlage', {
@@ -82,9 +69,9 @@
                     body: JSON.stringify({ tasks })
                 });
                 const data = await resp.json().catch(() => ({}));
-                if (resp.ok) { tasks = data; render(); showMsg('Gespeichert.', false); }
-                else { showMsg(data.error || 'Speichern fehlgeschlagen.', true); }
-            } catch (e) { showMsg('Netzwerkfehler.', true); }
+                if (resp.ok) { tasks = data; render(); showMsg('msg', 'Gespeichert.', 'ok'); }
+                else { showMsg('msg', data.error || 'Speichern fehlgeschlagen.', 'err'); }
+            } catch (e) { showMsg('msg', 'Netzwerkfehler.', 'err'); }
         }
 
         render();

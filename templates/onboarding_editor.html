@@ -31,11 +31,6 @@
         };
         let fields = JSON.parse(JSON.stringify({{ form|tojson }}));
 
-        function esc(s) {
-            return String(s == null ? '' : s)
-                .replaceAll('&', '&amp;').replaceAll('<', '&lt;')
-                .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
-        }
         function isChoice(t) { return t === 'einfachauswahl' || t === 'mehrfachauswahl'; }
 
         function setField(i, k, v) { fields[i][k] = v; }
@@ -62,31 +57,31 @@
             const host = document.getElementById('fields');
             host.innerHTML = fields.map((f, i) => {
                 const typeOpts = TYPES.map(t =>
-                    `<option value="${t}"${f.typ === t ? ' selected' : ''}>${esc(TYPE_LABEL[t] || t)}</option>`).join('');
+                    `<option value="${t}"${f.typ === t ? ' selected' : ''}>${escapeHtml(TYPE_LABEL[t] || t)}</option>`).join('');
                 const optionsBlock = isChoice(f.typ) ? `
                     <div style="margin-top:10px;">
                         <label>Optionen (eine pro Zeile)</label>
-                        <textarea oninput="setOptionen(${i}, this.value)">${esc((f.optionen || []).join('\n'))}</textarea>
+                        <textarea oninput="setOptionen(${i}, this.value)">${escapeHtml((f.optionen || []).join('\n'))}</textarea>
                     </div>` : '';
                 const condFelder = fields.filter((_, j) => j !== i).map(o =>
-                    `<option value="${esc(o.id)}"${f.bedingung && f.bedingung.feld === o.id ? ' selected' : ''}>${esc(o.label || o.id)}</option>`).join('');
+                    `<option value="${escapeHtml(o.id)}"${f.bedingung && f.bedingung.feld === o.id ? ' selected' : ''}>${escapeHtml(o.label || o.id)}</option>`).join('');
                 const condBlock = f.bedingung ? `
                     <div class="cond-box">
                         <label>Nur anzeigen, wenn Feld</label>
                         <select onchange="setCond(${i}, 'feld', this.value)"><option value="">– wählen –</option>${condFelder}</select>
                         <label style="margin-top:8px;">den Wert hat</label>
-                        <input type="text" value="${esc(f.bedingung.wert)}" oninput="setCond(${i}, 'wert', this.value)">
+                        <input type="text" value="${escapeHtml(f.bedingung.wert)}" oninput="setCond(${i}, 'wert', this.value)">
                     </div>` : '';
                 return `<div class="field">
                     <div class="grid">
                         <div><label>Feld-ID (technisch, eindeutig)</label>
-                            <input type="text" value="${esc(f.id)}" oninput="setField(${i}, 'id', this.value)"></div>
+                            <input type="text" value="${escapeHtml(f.id)}" oninput="setField(${i}, 'id', this.value)"></div>
                         <div><label>Beschriftung</label>
-                            <input type="text" value="${esc(f.label)}" oninput="setField(${i}, 'label', this.value)"></div>
+                            <input type="text" value="${escapeHtml(f.label)}" oninput="setField(${i}, 'label', this.value)"></div>
                         <div><label>Typ</label>
                             <select onchange="setTyp(${i}, this.value)">${typeOpts}</select></div>
                         <div><label>Hinweis (optional)</label>
-                            <input type="text" value="${esc(f.hinweis)}" oninput="setField(${i}, 'hinweis', this.value)"></div>
+                            <input type="text" value="${escapeHtml(f.hinweis)}" oninput="setField(${i}, 'hinweis', this.value)"></div>
                     </div>
                     ${optionsBlock}
                     <div class="row2">
@@ -103,14 +98,6 @@
             }).join('');
         }
 
-        function showMsg(text, isErr) {
-            const el = document.getElementById('msg');
-            el.textContent = text;
-            el.className = 'msg ' + (isErr ? 'err' : 'ok');
-            el.style.display = 'block';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-
         async function save() {
             try {
                 const resp = await apiFetch('/api/onboarding/form', {
@@ -118,9 +105,9 @@
                     body: JSON.stringify({ felder: fields })
                 });
                 const data = await resp.json().catch(() => ({}));
-                if (resp.ok) { fields = data; render(); showMsg('Gespeichert.', false); }
-                else { showMsg(data.error || 'Speichern fehlgeschlagen.', true); }
-            } catch (e) { showMsg('Netzwerkfehler.', true); }
+                if (resp.ok) { fields = data; render(); showMsg('msg', 'Gespeichert.', 'ok'); }
+                else { showMsg('msg', data.error || 'Speichern fehlgeschlagen.', 'err'); }
+            } catch (e) { showMsg('msg', 'Netzwerkfehler.', 'err'); }
         }
 
         render();

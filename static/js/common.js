@@ -97,17 +97,16 @@ async function loadJson(url, boxId) {
     return null;
 }
 
-/* Show a status/error message in element `id`. `cls` is a class string
-   ('ok' | 'err' | ...); for backward compatibility a boolean is also accepted
-   (true -> 'ok', false -> 'err'). Empty text hides the element. */
+/* Show a status/error message in element `id` and scroll it into view.
+   `cls` is a class string ('ok' | 'err'), never a boolean. Empty text
+   hides the element. */
 function showMsg(id, text, cls) {
     const el = document.getElementById(id);
     if (!el) return;
-    if (cls === true) cls = 'ok';
-    else if (cls === false) cls = 'err';
     el.textContent = text;
     el.className = 'msg ' + (cls || 'ok');
     el.style.display = text ? 'block' : 'none';
+    if (text) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 /* ISO date 'YYYY-MM-DD' -> 'DD.MM.YYYY'; other values pass through. */

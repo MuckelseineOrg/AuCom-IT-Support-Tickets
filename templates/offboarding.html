@@ -27,6 +27,7 @@
         .btn { background: var(--aucom-orange); color: var(--white); padding: 10px 18px; border: none;
                border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 700; }
         .savehint { font-size: 12px; color: var(--aucom-grey); }
+        .lastday-warn { color: var(--aucom-orange); font-weight: 700; margin-top: 6px; }
 {% endblock %}
 {% block body %}
     <div class="container">
@@ -188,7 +189,9 @@
                 <div class="bucket"><h3>Letzter Arbeitstag</h3>
                 <div class="task">${showArchive ? dateText(o.letzter_arbeitstag)
                     : `<input type="date" id="letzterArbeitstag" style="max-width:190px;"
-                        value="${escapeHtml(o.letzter_arbeitstag || '')}">`}</div></div>`;
+                        value="${escapeHtml(o.letzter_arbeitstag || '')}" oninput="checkLastDay()">
+                       <div class="savehint lastday-warn" id="lastDayWarn" hidden>Der letzte Arbeitstag liegt
+                        nach dem Austrittsdatum. Bitte prüfen, speichern ist trotzdem möglich.</div>`}</div></div>`;
             if (o.notiz) {
                 html += `<div class="bucket"><h3>Notiz zum Fall</h3>
                     <div class="task"><div class="steps" style="margin-left:0;">${escapeHtml(o.notiz)}</div></div></div>`;
@@ -207,7 +210,15 @@
                 <button class="btn" onclick="saveCase()">Speichern</button>
                 <span class="savehint" id="savehint"></span></div>`;
             document.getElementById('modalBody').innerHTML = html;
+            if (!showArchive) checkLastDay();
             openDialog('modal');
+        }
+        // Only a hint: a last working day after the leaving date can be
+        // intended, HR decides.
+        function checkLastDay() {
+            const letzter = document.getElementById('letzterArbeitstag').value;
+            document.getElementById('lastDayWarn').hidden =
+                !(letzter && current.austrittsdatum && letzter > current.austrittsdatum);
         }
         function closeModal() { closeDialog('modal'); current = null; }
         initDialog('modal', closeModal);

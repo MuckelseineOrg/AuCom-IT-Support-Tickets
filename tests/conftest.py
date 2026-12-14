@@ -21,10 +21,26 @@ os.environ.pop("REQUIRE_LOGIN", None)
 os.environ.pop("WEBSITE_SITE_NAME", None)
 os.environ.pop("ADMIN_USERS", None)
 os.environ.pop("TEAM_USERS", None)
+# Kein Test erreicht einen echten Teams-Kanal: Webhook-URLs aus der Umgebung
+# leeren. Leer gesetzt statt entfernt, weil load_dotenv gesetzte Variablen
+# nicht ueberschreibt - eine lokale config.ini fuellt sie so nicht nach.
+for _var in ("TEAMS_WEBHOOK_URL", "TEAMS_DM_WEBHOOK_URL"):
+    os.environ[_var] = ""
 
 import dev  # noqa: E402,F401  # laedt die App samt allen Routen, erst NACH dem Setzen von DATA_DIR
 import auth
 import core
+import notify
+
+
+@pytest.fixture(autouse=True)
+def _keine_echten_webhooks(monkeypatch):
+    """Sicherheitsnetz: Auch wenn ein Test eine Webhook-URL setzt, geht kein
+    Aufruf ins Netz. Tests, die den Versand pruefen, ersetzen _post_teams
+    oder urlopen selbst."""
+    def gesperrt(*args, **kwargs):
+        raise OSError("Netzwerkzugriff im Test gesperrt")
+    monkeypatch.setattr(notify.urllib.request, "urlopen", gesperrt)
 
 
 @pytest.fixture()

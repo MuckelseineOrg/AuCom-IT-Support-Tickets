@@ -73,8 +73,7 @@
     </dialog>
     <script>
         let TICKETS = [];
-        function thumbs(ids){ if(!ids||!ids.length) return '';
-            return '<div class="att-thumbs">'+ids.map(id=>`<img src="/api/meine/bilder/${escapeHtml(id)}" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'" onclick="window.open('/api/meine/bilder/${escapeHtml(id)}','_blank')">`).join('')+'</div>';}
+        function thumbs(ids){ return attThumbs(ids, '/api/meine/bilder/'); }
         function render(){
             const box=document.getElementById('list'); box.textContent='';
             if(!TICKETS.length){ box.innerHTML='<div class="empty">Noch keine eigenen Tickets.</div>'; return; }

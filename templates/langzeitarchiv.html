@@ -71,13 +71,7 @@
             if (!shown) box.innerHTML = '<div class="empty">Noch keine ausgelagerten Tickets.</div>';
         }
 
-        function thumbs(ids) {
-            if (!ids || !ids.length) return '';
-            return `<div class="att-thumbs">` + ids.map(id =>
-                `<img src="/api/archiv/bilder/${escapeHtml(id)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
-                      onclick="window.open('/api/archiv/bilder/${escapeHtml(id)}', '_blank')">`
-            ).join('') + `</div>`;
-        }
+        function thumbs(ids) { return attThumbs(ids, '/api/archiv/bilder/'); }
 
         function openDetail(t) {
             current = t;

@@ -12,6 +12,18 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
+/* Thumbnails of attachments; a click opens the file. `base` is the image
+   endpoint of the viewer's access path: /api/bilder/ (team),
+   /api/archiv/bilder/ (archive) or /api/meine/bilder/ (reporter). A file
+   that is no image (PDF) shows an icon. */
+function attThumbs(ids, base) {
+    if (!ids || !ids.length) return '';
+    return '<div class="att-thumbs">' + ids.map(id =>
+        `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
+              onclick="window.open('${base}${escapeHtml(id)}', '_blank')">`
+    ).join('') + '</div>';
+}
+
 /* Reactions on comments (dashboard and "Meine Tickets"). The keys are what
    the server stores (REACTIONS in tickets.py). */
 const REACTIONS = {

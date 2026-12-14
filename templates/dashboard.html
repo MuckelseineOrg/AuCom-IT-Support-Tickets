@@ -1073,10 +1073,8 @@
 
             // Live-Zaehler auf den Filter-Chips (Dashboard): alle / eigene / frei
             const byBearb = summary.by_bearbeiter || {};
-            const byStatus = summary.by_status || {};
-            const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
             const setCnt = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
-            setCnt('chip-count-alle', total);
+            setCnt('chip-count-alle', summary.total);
             setCnt('chip-count-mine', (CURRENT_USER_NAME && byBearb[CURRENT_USER_NAME]) || 0);
             setCnt('chip-count-frei', byBearb[''] || 0);
 

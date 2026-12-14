@@ -999,7 +999,6 @@ def get_summary():
         "by_error": {},
         "by_user": {},
         "by_bearbeiter": {},
-        "by_date": {}
     }
 
     for ticket in tickets:
@@ -1009,7 +1008,6 @@ def get_summary():
         error = ticket['fehler']
         user = ticket['nutzer']
         assignee = ticket['bearbeiter']
-        date = ticket['datum'].split('T')[0]
 
         summary['by_typ'][ticket_type] = summary['by_typ'].get(ticket_type, 0) + 1
         summary['by_prioritaet'][prioritaet] = summary['by_prioritaet'].get(prioritaet, 0) + 1
@@ -1020,7 +1018,6 @@ def get_summary():
         for co in (ticket.get('mitbearbeiter') or []):
             if co != assignee:  # older tickets may still list the primary twice
                 summary['by_bearbeiter'][co] = summary['by_bearbeiter'].get(co, 0) + 1
-        summary['by_date'][date] = summary['by_date'].get(date, 0) + 1
 
     return jsonify(summary)
 

@@ -31,6 +31,9 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
   - [ ] Klären: Ergibt sich der Status dann aus den Haken, oder bleibt das
     Dropdown.
   - [ ] Umsetzung mit Tests und Klicktest im Browser.
+  - Prüfung 14.12.: Die Beschreibung des heutigen Stands stimmt
+    (`templates/onboarding.html:92–115`). Der Punkt wartet auf die beiden
+    Klärungen.
 
 ## Code-Review vom 14.12.2026
 
@@ -43,6 +46,15 @@ JavaScript-Tests im Speicher. Die Azure-Konfiguration wurde nicht live geprüft.
 Die Zeilenangaben beziehen sich auf den geprüften Stand. HTML-Dateien liegen
 unter `templates/`, JavaScript-Dateien unter `static/js/`.
 
+Am 14.12.2026 hat Claude alle Punkte gegen `work-in-progress` bei `6413910`
+geprüft, ohne etwas umzusetzen. Kein Punkt ist erledigt, keiner ist falsch.
+Das Ergebnis steht unter jedem Punkt in der Zeile „Prüfung 14.12.“.
+„Nachgestellt“ heißt mit einem Wegwerf-Skript gegen eine temporäre Datenbank
+ausgelöst, „Gelesen“ heißt am Code nachvollzogen, „Nur live klärbar“ braucht
+die Azure-Umgebung. Vier Punkte sind umgestuft: R06 von P1 nach P3, R07 von P1
+nach P2, R24 und B02 von P2 nach P4. Wo sich Zeilen seit `6413910` verschoben
+haben, nennt die Prüfzeile die neue Stelle.
+
 ### P1 – Zugangsdaten, Zugriffsrechte und Datenverlust
 
 - [ ] **R01 – Bei der Secret-Rotation andere Zugangsdaten erhalten.**
@@ -51,143 +63,208 @@ unter `templates/`, JavaScript-Dateien unter `static/js/`.
   dieser App-Registrierung. Die Ziel-App eindeutig prüfen und sicherstellen,
   dass andere Anbindungen auch nach der Rotation funktionieren.
   [Azure-CLI-Dokumentation](https://learn.microsoft.com/en-us/cli/azure/ad/app/credential?view=azure-cli-latest)
+  Prüfung 14.12.: Gelesen. Stimmt. `ad app list --display-name` nimmt `[0]`,
+  der Reset in Zeile 96 läuft ohne `--append`. Nach Kenntnis der az CLI
+  vergleicht der Filter nur den Namensanfang, live ist das nicht geprüft. Dazu
+  kommt, dass der alte Secret schon ungültig ist, wenn das Skript zwischen
+  Zeile 96 und 108 abbricht. Dann fällt die Anmeldung aus. Ob die
+  Registrierung weitere Secrets trägt, weiß Jonathan.
 - [ ] **R02 – Client-Secret aus Fehlermeldungen heraushalten.**
   `deploy/provision.ps1:38–41,108–110` gibt bei einem Fehler die komplette
   Argumentliste aus. Mit einem Testwert prüfen, dass weder der Befehl noch
   die Fehlerausgabe vertrauliche Werte im Protokoll hinterlassen.
+  Prüfung 14.12.: Gelesen. Stimmt. Zeile 41 schreibt die ganze Argumentliste
+  in die Fehlermeldung, beim Aufruf in 108–110 also auch den Secret.
 - [ ] **R03 – Fremde Änderungen beim Speichern und Schließen erhalten.**
   `dashboard.html:2166–2300` übernimmt den aktuellen Serverstand als
   Vergleichsbasis, lässt aber alte Feldwerte im Dialog stehen. Im Speicher
   reproduziert. Person A ändert Lösung und Schritte, Person B nur die Deadline.
   Beim Schließen von B müssen Lösung und Schritte von A erhalten bleiben.
+  Prüfung 14.12.: Gelesen. Stimmt, P1 passt. Nach dem ersten Speichern wird
+  der Serverstand zur Vergleichsbasis (`dashboard.html:2262`), die eigenen
+  Felder bleiben alt. Das nächste Speichern oder das Schließen (Zeile 1682)
+  schickt sie zurück. Betroffen sind Lösung, Betreff, Nachricht,
+  Mitbearbeiter, Rücksprache-Notiz und Schritte.
 - [ ] **R04 – Nach abgebrochener Archivierung die aktuelle Boarding-Fassung sichern.**
   `db.py:487–501` überspringt vorhandene Archivkopien. `jobs.py:59–75`
   entfernt danach die Live-Fassung. Für On- und Offboardings einen Abbruch
   zwischen Kopieren und Löschen mit anschließender Änderung testen. Nach
   dem nächsten Lauf muss die neueste Fassung im Archiv stehen.
+  Prüfung 14.12.: Nachgestellt. Stimmt. Das Archiv behält die alte Fassung,
+  die Live-Zeile wird gelöscht. Tickets sind nicht betroffen,
+  `copy_to_archive` ersetzt dort.
 - [ ] **R05 – Nur sichtbare Anhänge versenden.**
   `mitarbeiter_ticket.html:313–320,392` bricht bei einer zu großen oder
   sechsten Datei vor dem Aktualisieren der Vorschau ab. Bei sechs Bildern
   blieben im Speichertest fünf unsichtbar zum Versand vorgemerkt. Vorschau
   und tatsächliche Versandliste müssen auch nach Fehlern übereinstimmen.
-- [ ] **R06 – Rollen und Ticketbesitz bei Änderungen des Anmeldenamens prüfen.**
-  `auth.py:145–152` und `tickets.py:712–718` verwenden den UPN. Umbenennung
-  und Wiedervergabe einer Adresse können Zuordnungen verlieren oder auf ein
-  anderes Konto übertragen. Stabile Entra-Identitäten und die Zuordnung
-  vorhandener Tickets prüfen. Beide Fälle mit getrennten Konten testen.
-  [Microsoft zu Identitätsmerkmalen](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation)
+  Prüfung 14.12.: Gelesen. Stimmt. Das `return` in Zeile 316 und 317 kommt vor
+  `renderImageList()`. Bei sechs Dateien auf einmal sind fünf vorgemerkt, ohne
+  Vorschau und ohne Möglichkeit, sie zu entfernen.
+- [ ] **B01 – Wiederherstellung bei Verlust des Speicherorts absichern.**
+  Laut `jobs.py:113–129` liegen beide Datenbanken und ihre automatischen
+  Sicherungen auf demselben Speicher. Prüfen, ob außerhalb davon aktuelle
+  Kopien bestehen und sich beide Datenbanken daraus wiederherstellen lassen.
+  Prüfung 14.12.: Nur live klärbar. Der Code stimmt und sagt es selbst
+  (`jobs.py:120–122`). Eine Kopie außerhalb entsteht nur über den Download in
+  der Verwaltung. Ob Azure zusätzlich sichert, weiß Jonathan.
+
+### P2 – Fehler im Arbeitsablauf und Sicherheitsrisiken
+
 - [ ] **R07 – Abgebrochene Tagesjobs am selben Tag nachholen.**
   `jobs.py:155–188` speichert `last_sweep` unmittelbar nach dem Start des
   Hintergrundthreads. Ein Neustart oder Backupfehler kann die Sicherung
   und Erinnerungen für den Rest des Tages ausfallen lassen. Die Teilaufgaben
   getrennt prüfen und erfolgreiche Zustellungen beim Wiederholen auslassen.
-- [ ] **B01 – Wiederherstellung bei Verlust des Speicherorts absichern.**
-  Laut `jobs.py:113–129` liegen beide Datenbanken und ihre automatischen
-  Sicherungen auf demselben Speicher. Prüfen, ob außerhalb davon aktuelle
-  Kopien bestehen und sich beide Datenbanken daraus wiederherstellen lassen.
-
-### P2 – Fehler im Arbeitsablauf und Sicherheitsrisiken
-
+  Prüfung 14.12.: Gelesen. Stimmt zum Teil. Umgestuft von P1 nach P2.
+  `last_sweep` wird direkt nach dem Thread-Start gesetzt. Die Erinnerungen
+  kommen am Folgetag nach, weil ihr Kennzeichen erst nach der Zustellung
+  gesetzt wird. Verloren geht nur die Sicherung dieses Tages.
 - [ ] **R08 – Gleichzeitige Übernahme eines Vorgangs absichern.**
   `ticket-notify.js:398–414` meldet auch dann Erfolg, wenn zwischenzeitlich
   jemand anderes übernommen hat. Für Tickets, On- und Offboardings prüfen,
   dass nur die erste Übernahme gelingt und die zweite den Konflikt anzeigt.
+  Prüfung 14.12.: Nachgestellt. Stimmt und ist schärfer als beschrieben. Die
+  zweite Übernahme überschreibt die erste (HTTP 200, der Bearbeiter wechselt),
+  der Melder bekommt eine zweite Direktnachricht. Der Server kennt keine
+  Bedingung „nur wenn frei“.
 - [ ] **R09 – Beim schnellen Abhaken die letzte Eingabe behalten.**
   `dashboard.html:2244–2254` kann einen in der Zwischenzeit entfernten
   Haken durch eine ältere Serverantwort wieder setzen. Im Speicher
   reproduziert. Mit verzögerten Antworten und schnellem Umschalten testen.
+  Prüfung 14.12.: Gelesen. Stimmt. `mergeServerState` (Zeile 2251–2254) setzt
+  `done` aus der Antwort des ersten Speicherns, das zweite hat dann nichts
+  mehr zu senden.
 - [ ] **R10 – Neue Kommentare nach dem Tippen anzeigen.**
   `dashboard.html:2271–2299` übernimmt eingehende Kommentare beim Tippen
   in den lokalen Zustand, lässt aber die Anzeige aus. Auch beim nächsten
   Abruf fehlt der Kommentar, weil seine ID bereits bekannt ist. Im Speicher
   reproduziert. Nach Fokuswechsel muss er ohne Verlust des Entwurfs erscheinen.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **R11 – Hauptbearbeiter aus den Mitbearbeitern entfernen.**
   `tickets.py:1209–1218` bereinigt die Liste nur bei einer Änderung der
   Mitbearbeiter. Wird ein Mitbearbeiter später Hauptbearbeiter, kann die
   Statistik ihn doppelt zählen. Beide Reihenfolgen der Zuweisung testen.
+  Prüfung 14.12.: Nachgestellt. Stimmt, die Statistik zählt die Person
+  doppelt. Auch die automatische Übernahme bei „In Arbeit“
+  (`tickets.py:1139–1144`) löst es aus.
 - [ ] **R12 – Falsche JSON-Datentypen kontrolliert ablehnen.**
   `tickets.py:403–426,876–877` ruft `.strip()` und `.get()` teilweise ohne
   Typprüfung auf. Ungültige Eingaben beim Anlegen und Kommentieren müssen
   eine verständliche Antwort mit HTTP 400 ergeben.
+  Prüfung 14.12.: Nachgestellt. Stimmt. `message: 123` beim Anlegen sowie eine
+  Liste oder `text: 5` beim Kommentieren geben 500 statt 400. Daten gehen
+  dabei nicht kaputt.
 - [ ] **R13 – Kommentarlimit nach dem Zusammenführen prüfen.**
   `tickets.py:476–507,538–543` prüft beim Team die Länge der eingehenden
   Liste. Bereits gespeicherte Kommentare können die Gesamtlänge über 50
   erhöhen. Teilübertragungen und gleichzeitige Kommentare an der Grenze testen.
+  Prüfung 14.12.: Nachgestellt. Stimmt, 51 Kommentare gespeichert. Erreichbar
+  nur per API mit Teilliste, das Dashboard sendet immer alle. Niedriges
+  Risiko.
 - [ ] **R14 – Bildreferenzen dem richtigen Kommentar zuordnen.**
   `tickets.py:1174–1185` prüft die Ticketzugehörigkeit, berücksichtigt aber
   die ursprüngliche Kommentar-ID nicht. Sicherstellen, dass ein internes
   Bild nicht versehentlich in einem externen Kommentar sichtbar wird.
+  Prüfung 14.12.: Nachgestellt. Stimmt. Es braucht einen Team-Aufruf mit
+  fremder Bild-ID, das Dashboard erzeugt ihn nicht. Niedriges Risiko.
 - [ ] **R15 – Prüfung hochgeladener Bilder und PDFs bewerten.**
   `tickets.py:567–596` prüft Größe und Dateisignatur. Eine vollständige
   Format- oder Schadsoftwareprüfung ist im Anwendungscode nicht erkennbar.
   Vorhandenen Schutz der Infrastruktur klären und beschädigte Dateien testen.
+  Prüfung 14.12.: Gelesen. Stimmt, geprüft werden Größe und Signatur.
+  Ausgeliefert wird mit `nosniff`. Bewertungsfrage, kein Fehler.
 - [ ] **R16 – Entfernte Entwurfsbilder beim Uploadlimit berücksichtigen.**
   `dashboard.html:2111–2117` entfernt nur die lokale Referenz. Die Datei
   zählt bis zur Bereinigung in `jobs.py:34–56` weiter zum Limit. Nach dem
   Entfernen eines von drei Bildern muss ein Ersatzbild möglich sein.
+  Prüfung 14.12.: Nachgestellt. Stimmt, der vierte Upload gibt 400. Der
+  Kommentar in `dashboard.html:2116` („Server löscht das Attachment“) ist
+  falsch, der Server löscht nichts.
 - [ ] **R17 – Datumsangaben einheitlich verarbeiten.**
   `tickets.py:1054–1060` akzeptiert auch einstellige Monate und Tage.
   `jobs.py:203–207,235` vergleicht Datumszeichenketten oder erwartet ein
   ISO-Datum. Eingaben und Bestandsdaten für Deadlines und letzte Arbeitstage
   prüfen, damit ein einzelnes Datum keine weiteren Erinnerungen verhindert.
   [Python-Dokumentation](https://docs.python.org/3.12/library/datetime.html)
+  Prüfung 14.12.: Nachgestellt. Stimmt. `2026-9-1` wird angenommen und gilt
+  nie als überfällig. Ein letzter Arbeitstag `2026-12-1` bricht die
+  Offboarding-Erinnerung für alle Fälle ab. Über die Datumsfelder der
+  Oberfläche entsteht so ein Wert nicht, nur per API.
 - [ ] **R18 – Letzten Arbeitstag mit dem Austrittsdatum abgleichen.**
   `boarding.py:486–503,589–598` lässt einen letzten Arbeitstag nach dem
   Austritt zu. Zulässige Ausnahmen mit HR klären und die vereinbarte Regel
   beim Anlegen und Ändern prüfen.
+  Prüfung 14.12.: Nachgestellt. Stimmt, der Fall wird angelegt. Fachfrage an
+  HR.
 - [ ] **R19 – Unbeantwortete Einfachauswahl als leer behandeln.**
   `onboarding_neu.html:99–110` liefert ohne ausgewählten Radiobutton den
   Wert der ersten Option. Im Speicher reproduziert. Das Feld „Welches
   Headset?“ darf erst nach der ausdrücklichen Auswahl „Ja“ erscheinen.
+  Prüfung 14.12.: Gelesen. Stimmt. Das Feld steht schon beim Öffnen da. Der
+  Server verlangt trotzdem die Auswahl bei „Headset?“, es geht nichts Falsches
+  durch.
 - [ ] **R20 – Bedingungen im Onboarding-Formular vereinheitlichen.**
   `boarding.py:85–90,278–310` und `onboarding_neu.html:99–130` werten
   Mehrfachauswahlen unterschiedlich aus. Der Editor erlaubt gegenseitige
   Abhängigkeiten. Mehrfachauswahl, verborgene Auslöser und zyklische
   Bedingungen in Editor, Formular und API prüfen.
+  Prüfung 14.12.: Nachgestellt. Stimmt. Eine zyklische Definition wird
+  angenommen, ein Feld hinter einer Mehrfachauswahl ist für den Server nie
+  sichtbar. Das Standardformular löst es nicht aus, dort hängen Bedingungen
+  nur an Einfachauswahl.
 - [ ] **R21 – Archivierte Offboardings tatsächlich schreibgeschützt anzeigen.**
   `offboarding.html:118–169` lässt Checkboxen und Notizen im Archiv
   bedienbar, obwohl kein Speichern möglich ist. Im Archiv müssen Änderungen
   ausgeschlossen sein, in aktiven Fällen weiterhin möglich.
+  Prüfung 14.12.: Gelesen. Stimmt, rein optisch. Seit `6413910` in
+  `offboarding.html:152–169`.
 - [ ] **R22 – Herkunft der Links in Teams-Karten absichern.**
   `core.py:86` und `notify.py:30–40` leiten die Basisadresse aus der
   Anfrage ab. Eine Host-Beschränkung fehlt in der App. Azure- und
   Proxy-Konfiguration prüfen und nur vorgesehene Zieladressen zulassen.
   [Flask-Dokumentation](https://flask.palletsprojects.com/en/stable/web-security/)
+  Prüfung 14.12.: Nur live klärbar. Der Code stimmt (`x_host=1`, Link aus
+  `request.url_root`). Offen ist, ob App Service einen vom Client gesetzten
+  `X-Forwarded-Host` überschreibt.
 - [ ] **R23 – Echte Teams-Nachrichten aus Tests ausschließen.**
   `tests/conftest.py:17–25` isoliert die Datenbank, deaktiviert aber
   konfigurierte Webhooks nicht generell. Auch bei vorhandenen
   Umgebungsvariablen oder lokaler `config.ini` dürfen Tests keine echten
   Kanalnachrichten oder Direktnachrichten auslösen.
-- [ ] **R24 – Namensgleiche Bearbeiter eindeutig unterscheiden.**
-  `auth.py:87–102` erzeugt Namen aus UPNs und verwendet diese als Schlüssel.
-  Bei gleichen Anzeigenamen kann eine Zuordnung die andere verdrängen.
-  Zuweisungen, Filter und Teams-Erwähnungen mit zwei gleichnamigen Konten testen.
-- [ ] **B02 – Wiederholte Pop-ups ab 5.001 Vorgängen verhindern.**
-  `ticket-notify.js:107–123,179–201` entfernt alte IDs, obwohl die zugehörigen
-  Vorgänge weiterhin geladen werden. Im Speicher reproduziert. Mehrere
-  Abrufe mit unverändertem Bestand dürfen keine neuen Meldungen erzeugen.
+  Prüfung 14.12.: Gelesen. Die Lücke stimmt. Im Moment hat sie keine Wirkung,
+  lokal gibt es keine `config.ini` und keine Webhook-Variablen, die CI setzt
+  keine.
 - [ ] **B03 – Boarding-Zähler im Dashboard aktuell halten.**
   `dashboard.html:2347–2364` lädt die Anzahl offener Fälle nur beim Start.
   Neue und abgeschlossene Fälle müssen ohne Neuladen berücksichtigt werden.
   Ein Ladefehler darf nicht wie ein bestätigter Nullstand aussehen.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **B04 – Lesefehler im Protokoll sichtbar machen.**
   `dev.py:104–111` liefert bei Datenbankfehlern eine leere Liste.
   In `protokoll.html` müssen fehlgeschlagene Abfragen von einer erfolgreichen
   Suche ohne Treffer unterscheidbar sein.
+  Prüfung 14.12.: Nachgestellt. Stimmt, HTTP 200 mit leerer Liste.
 - [ ] **B05 – Offboarding-Änderungen nachvollziehbar protokollieren.**
   `boarding.py:601–624` erfasst Aufgabenänderungen und Bearbeiterwechsel
   nur unvollständig. Prüfen, ob sich geänderte Haken und Zuweisungen
   zuordnen lassen, ohne vertrauliche Notiztexte ins Protokoll zu kopieren.
+  Prüfung 14.12.: Nachgestellt. Stimmt. Im Protokoll stehen nur Status und
+  Datumswechsel. Bearbeiterwechsel und Haken fehlen, ein Eintrag entsteht auch
+  ohne Änderung. Seit `6413910` in `boarding.py:640–652`.
 - [ ] **B07 – Wirkung der vorausgewählten Einschränkung fachlich bestätigen.**
   `mitarbeiter_ticket.html:245–251` sendet standardmäßig „Nein“. Dadurch
   setzt `tickets.py:348–350` die Startpriorität auf „Mittel“, außer bei
   „Dringend“ aus dem Text. `tests/test_melder_angaben.py:32–53` bestätigt
   dieses Verhalten ausdrücklich. Vor einer Änderung die gewünschte
   Gewichtung von Selbsteinschätzung und Textklassifizierung mit der IT klären.
+  Prüfung 14.12.: Gelesen. Stimmt, Fachfrage.
 - [ ] **B08 – Azure-Anleitung an den tatsächlichen Deployment-Ablauf anpassen.**
   `README.md:107`, `DEPLOY-AZURE.md:50–58` und `deploy/provision.ps1:12`
   beschreiben ein Publish-Profil. `.github/workflows/deploy-azure.yml:43–54`
   verwendet OIDC. Voraussetzungen und benötigte GitHub-Variablen abgleichen.
+  Prüfung 14.12.: Gelesen. Stimmt. Nebenbei nennt `README.md:128` als aktuelle
+  Version noch 0.8.0.
 
 ### P3 – Leistung, Zuverlässigkeit und Testabdeckung
 
@@ -195,89 +272,140 @@ unter `templates/`, JavaScript-Dateien unter `static/js/`.
   `dashboard.html:2311–2314` und `ticket-notify.js:45–85,456–458` lösen
   zusammen fünf Abrufe alle fünf Sekunden aus, bei schnellen Antworten
   rund 60 pro Minute und Tab. Doppelte Abrufe messen und reduzieren.
+  Prüfung 14.12.: Gelesen. Stimmt, fünf Abrufe alle fünf Sekunden je Tab.
 - [ ] **R26 – Datenmenge für Pop-ups begrenzen.**
   `ticket-notify.js:45–85` lädt alle Live-Tickets samt Kommentaren sowie
   vollständige On- und Offboardings. Nur die für Erkennung und Anzeige
   nötigen Felder übertragen. Die Erkennung neuer Vorgänge muss erhalten bleiben.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **R27 – Leseaufwand beim Speichern einzelner Datensätze reduzieren.**
   `db.py:136–164` liest vollständige Tabellen und vergleicht alle Datensätze,
   auch wenn nur einer geändert wurde. Leseaufwand und Speicherzeit bei
   wachsendem Bestand messen. Die bestehenden Transaktionsgarantien erhalten.
+  Prüfung 14.12.: Gelesen. Stimmt, im Code als bekannt markiert
+  (`db.py:148–149`).
 - [ ] **R28 – Wartezeiten durch die gemeinsame Datensperre untersuchen.**
   `core.py:117` verwendet eine Sperre für Tickets und Boarding-Vorgänge.
   Gleichzeitige Zugriffe messen und unnötig lange Sperrzeiten eingrenzen.
   Die Vorgabe für einen SQLite-Worker dabei beibehalten.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **R29 – Wissenssuche mit großem Langzeitarchiv prüfen.**
   `wissen.py:68–101,139–157` lädt für jede Suche den Live-Bestand und das
   gesamte Archiv. Suchzeit und Speicherverbrauch messen, auch bei Vorschlägen
   im Ticketdialog. Trefferreihenfolge und Dublettenfilter erhalten.
+  Prüfung 14.12.: Gelesen. Stimmt, im Code als bekannt markiert
+  (`wissen.py:145–146`).
 - [ ] **R30 – Wiederholte vollständige Migrationsläufe beim Start prüfen.**
   `dev.py:28–33`, `tickets.py:1028–1052` und `db.py:548–569` durchsuchen bei
   jedem Start große Teile des Bestands. Startzeit nach abgeschlossener
   Migration messen und die Wiederherstellung älterer Sicherungen berücksichtigen.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **R31 – Speicherbedarf beim Backup-Download begrenzen.**
   `dev.py:138–159` lädt die gesamte temporäre Datenbank in den Arbeitsspeicher.
   Große und parallele Downloads prüfen. Die Sicherung muss konsistent bleiben
   und temporäre Dateien müssen auch bei einem Abbruch verschwinden.
+  Prüfung 14.12.: Gelesen. Stimmt. Die Annahme „die DB ist klein“ im Docstring
+  trägt nur bedingt, weil die Anhänge in der Datenbank liegen.
 - [ ] **R32 – Versand von Teams-Nachrichten bei Last und Ausfällen prüfen.**
   `notify.py:129–145` startet je Nachricht einen Hintergrundthread ohne
   feste Obergrenze. Für diese Versandart fehlen zuverlässige Wiederholungen.
   Gleichzeitige Ereignisse, Zeitüberschreitungen und doppelte Zustellung prüfen.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **B06 – Verwaiste Bewertungen in der Wissensdatenbank bereinigen.**
   `wissen.py:216–242,283–291` und `tickets.py:1323–1340` lassen beim
   Löschen Bewertungen im Schlüssel `vorschlag_bewertungen` zurück. Beide
   Seiten der Zuordnung prüfen. Beim Archivieren gültige Bewertungen erhalten.
+  Prüfung 14.12.: Gelesen. Stimmt und ist bewusst so gebaut
+  (`wissen.py:49–51`).
 - [ ] **B09 – Tests voneinander isolieren.**
   `tests/conftest.py:17–25,52–56` verwendet für mehrere Tests dieselbe
   temporäre Datenbank. Einzelne Tests ersetzen ganze Bestände. Prüfen,
   dass die betroffenen Tests einzeln, gemeinsam und in anderer Reihenfolge
   dasselbe Ergebnis liefern.
+  Prüfung 14.12.: Nachgestellt. Die gemeinsame Datenbank stimmt. Ein Symptom
+  gibt es nicht, alle Testdateien laufen einzeln und zusammen grün (686
+  Tests). Eine andere Reihenfolge ist nicht getestet.
 - [ ] **B10 – Kritische Browserabläufe automatisiert testen.**
   `tests/test_dialoge.py:12–19` und `tests/test_meine_tickets.py:184–189`
   prüfen beispielsweise Quelltext oder Funktionsnamen. Ergänzend echtes
   Browserverhalten für parallele Änderungen, Anhangsvorschau, Benachrichtigungen
   und bedingte Formularfelder prüfen.
+  Prüfung 14.12.: Gelesen. Stimmt.
+- [ ] **R06 – Rollen und Ticketbesitz bei Änderungen des Anmeldenamens prüfen.**
+  `auth.py:145–152` und `tickets.py:712–718` verwenden den UPN. Umbenennung
+  und Wiedervergabe einer Adresse können Zuordnungen verlieren oder auf ein
+  anderes Konto übertragen. Stabile Entra-Identitäten und die Zuordnung
+  vorhandener Tickets prüfen. Beide Fälle mit getrennten Konten testen.
+  [Microsoft zu Identitätsmerkmalen](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation)
+  Prüfung 14.12.: Gelesen. Stimmt. Umgestuft von P1 nach P3, weil es nur
+  eintritt, wenn ein UPN umbenannt oder neu vergeben wird.
 
-### P4 – Dubletten und überflüssiger Code
+### P4 – Dubletten, überflüssiger Code und theoretische Fälle
 
 - [ ] **R33 – HTML-Escaping in den Vorlageneditoren vereinheitlichen.**
   `onboarding_editor.html:34` und `offboarding_vorlage.html:26` definieren
   dieselbe Funktion `esc()`. `common.js:6` enthält bereits `escapeHtml()`.
   Sonderzeichen in Texten und Attributen beim Abgleich berücksichtigen.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **R34 – Drei Varianten von `showMsg()` abgleichen.**
   `common.js:103`, `onboarding_editor.html:106` und
   `offboarding_vorlage.html:70` verwenden unterschiedliche Parameter.
   Die gemeinsame Variante wird derzeit nicht aufgerufen. Die gegensätzliche
   Bedeutung der Wahrheitswerte für Erfolg und Fehler beachten.
+  Prüfung 14.12.: Gelesen. Stimmt, die gemeinsame `showMsg()` hat keinen
+  Aufrufer.
 - [ ] **R35 – Zeitstempel einheitlich formatieren.**
   `common.js:121`, `dashboard.html:1554` und `protokoll.html:159` enthalten
   ähnliche Funktionen. Die gewünschte Darstellung mit oder ohne führende
   Nullen klären und die Ortszeit des Betrachters erhalten.
+  Prüfung 14.12.: Gelesen. Stimmt. Das Dashboard überschreibt `fmtStamp`
+  absichtlich (Kommentar in Zeile 1553).
 - [ ] **R36 – Wiederholte Logik in den Boarding-Übersichten reduzieren.**
   `onboarding.html:52–89,130–158` und `offboarding.html:67–101,176–185,210–227`
   wiederholen Filter, Listenaufbau, Archivwechsel und Zuweisung. Unterschiede
   bei Rollen und Statussteuerung erhalten.
+  Prüfung 14.12.: Gelesen. Stimmt. Seit `6413910` in `offboarding.html` bei
+  69–103, 215–224 und 249–265.
 - [ ] **R37 – Anhangsvorschauen und Ticketdetails abgleichen.**
   `wissen.html:94–142`, `langzeitarchiv.html:74–104` und
   `meine_tickets.html:76–77,142–180` enthalten ähnliche Darstellungen.
   Gemeinsame Teile prüfen und getrennte Zugriffswege für Melder, Team und
   Archiv beibehalten.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **R38 – Doppelte SQLite-Sicherungslogik prüfen.**
   `db.py:351–364,471–484` führt fast identische Sicherungsschritte aus.
   Beim Zusammenführen die Sonderbehandlung für ein fehlendes Archiv erhalten.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **R39 – Überflüssigen Parameter `allow_typ` prüfen.**
   `tickets.py:398–430,649,1016` übergibt bei beiden Aufrufen `True`.
   Den ungenutzten Zweig entfernen, sofern beide Erstellungswege weiterhin
   dieselben Typen akzeptieren.
+  Prüfung 14.12.: Gelesen. Stimmt, beide Aufrufe übergeben `True`.
 - [ ] **R40 – Ungenutzte und doppelt berechnete Statistikwerte prüfen.**
   `tickets.py:976–1006` liefert `total` und `by_date`. `dashboard.html:1065–1074`
   berechnet die Summe erneut. Das Frontend verwendet `by_date` nicht.
   Vor dem Entfernen mögliche weitere API-Verbraucher prüfen.
+  Prüfung 14.12.: Gelesen. Stimmt. Weder Templates noch Skripte noch Tests
+  lesen `total` oder `by_date`.
 - [ ] **R41 – Ungenutzte Stile der früheren Benutzerverwaltung prüfen.**
   `benutzer.html:52–68,75–77` enthält Regeln für Aktionsbuttons, Formularfelder
   und Meldungen ohne entsprechende Elemente. Die verwendeten Stile der
   Backup-Schaltflächen erhalten.
+  Prüfung 14.12.: Gelesen. Stimmt.
 - [ ] **R42 – Wartungsaufwand im Dashboard reduzieren.**
   `dashboard.html` bündelt auf 2.368 Zeilen CSS, HTML, API-Aufrufe, Filter,
   Dialoge und Speicherlogik. Nach Absicherung der kritischen Abläufe prüfen,
   welche zusammengehörigen Teile sich ohne Verhaltensänderung trennen lassen.
+  Prüfung 14.12.: Gelesen. Stimmt, 2.368 Zeilen.
+- [ ] **R24 – Namensgleiche Bearbeiter eindeutig unterscheiden.**
+  `auth.py:87–102` erzeugt Namen aus UPNs und verwendet diese als Schlüssel.
+  Bei gleichen Anzeigenamen kann eine Zuordnung die andere verdrängen.
+  Zuweisungen, Filter und Teams-Erwähnungen mit zwei gleichnamigen Konten testen.
+  Prüfung 14.12.: Gelesen. Stimmt. Umgestuft von P2 nach P4, weil zwei Konten
+  nur mit gleichem Namensteil in zwei Domains kollidieren.
+- [ ] **B02 – Wiederholte Pop-ups ab 5.001 Vorgängen verhindern.**
+  `ticket-notify.js:107–123,179–201` entfernt alte IDs, obwohl die zugehörigen
+  Vorgänge weiterhin geladen werden. Im Speicher reproduziert. Mehrere
+  Abrufe mit unverändertem Bestand dürfen keine neuen Meldungen erzeugen.
+  Prüfung 14.12.: Gelesen. Stimmt. Umgestuft von P2 nach P4, weil es über
+  5.000 Vorgänge im Live-Bestand braucht.

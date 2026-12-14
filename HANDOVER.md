@@ -15,6 +15,25 @@ drei Commits vor `main` (Merge-Commit `a70f36a`, gepusht: Zeitzonen
 
 ## Aktueller Stand
 
+- **14.12.: Code-Review-Punkte geprüft** (nur Prüfung, kein Code geändert,
+  kein Commit auf einem Code-Branch). Claude hat alle 42 Prüfpunkte und zehn
+  Beobachtungen gegen `work-in-progress` bei `6413910` geprüft. Kein Punkt
+  ist erledigt, keiner ist falsch. Das Ergebnis steht in
+  [TODO.md](TODO.md#code-review-vom-14122026) unter jedem Punkt in der Zeile
+  „Prüfung 14.12.“. 686 Tests grün, auch jede Testdatei einzeln.
+  - Umgestuft: R06 von P1 nach P3, R07 von P1 nach P2, R24 und B02 von P2
+    nach P4. P4 heißt jetzt „Dubletten, überflüssiger Code und theoretische
+    Fälle“.
+  - Schärfer als im Review beschrieben ist R08: Die zweite Übernahme eines
+    Vorgangs überschreibt die erste.
+  - Nur live klärbar und damit bei Jonathan: B01 (Sicherung außerhalb des
+    Speichers), R22 (`X-Forwarded-Host` auf App Service) und bei R01 die
+    Frage, ob die App-Registrierung weitere Secrets trägt.
+  - Fachfragen: R18 an HR, B07 an die IT.
+  - In P1 bleiben R01 bis R05 und B01. Im Alltag erreichbar sind davon R03
+    (zwei Personen im selben Ticket) und R05 (sechs Dateien auf einmal im
+    Meldeformular).
+
 - **14.12.: Offboarding-Arbeitsschritte einzeln abhaken** (Commit `6413910`,
   686 Tests grün, Klicktest im Browser ok, über `a70f36a` in
   `Ready-to-publish`, noch nicht in `main`).
@@ -36,7 +55,8 @@ drei Commits vor `main` (Merge-Commit `a70f36a`, gepusht: Zeitzonen
 - **14.12.2026 – Code-Review dokumentiert.** [TODO.md](TODO.md#code-review-vom-14122026)
   enthält 42 Prüfpunkte und zehn ergänzende Beobachtungen zu `work-in-progress`
   (`e107438` mit lokaler Änderung in `templates/offboarding.html`).
-  Alle Punkte sind offen. Zuerst die Risiken unter P1 prüfen. Der Code blieb unverändert.
+  Alle Punkte sind offen. Der Code blieb unverändert. Die Prüfung der Punkte
+  steht im ersten Eintrag dieser Liste.
 
 - **10.12.: Zeitzonen umgesetzt** (Commit `dd70a9a` auf `work-in-progress`,
   gepusht, 682 Tests grün, im Browser noch nicht geprüft). Grundlage ist

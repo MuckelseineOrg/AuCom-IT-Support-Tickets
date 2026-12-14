@@ -160,9 +160,10 @@ SEVERITY_KEYWORDS = [
 # How much the reporter is held up - asked in the self-service form. The
 # answer sets the priority the ticket starts with (an emergency found in the
 # text still wins); the team changes it in the dashboard when they look at
-# the ticket.
+# the ticket. "Nein" is preselected in the form and says little, so there
+# the text classification decides (None).
 IMPAIRMENT_PRIORITY = {
-    "Nein": "Mittel",
+    "Nein": None,
     "Das Problem behindert mich": "Hoch",
     "Die Arbeit steht still": "Dringend",
 }

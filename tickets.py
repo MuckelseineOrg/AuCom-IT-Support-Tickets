@@ -411,6 +411,10 @@ def _parse_ticket_input(data, *, allow_typ):
     place."""
     if not isinstance(data, dict):
         return None, (jsonify({"error": "Ungültiger JSON-Body"}), 400)
+    if any(not isinstance(data.get(k), (str, type(None))) for k in (
+            'user', 'message', 'fehler', 'bearbeiter', 'ansprechpartner',
+            'geraet', 'einschraenkung', 'typ')):
+        return None, (jsonify({"error": "Die Felder müssen Text sein."}), 400)
     user = (data.get('user') or '').strip()
     message = (data.get('message') or '').strip()
     error = (data.get('fehler') or '').strip()
@@ -882,7 +886,9 @@ def api_meine_add_comment(ticket_id):
                 return jsonify({"error": img_err}), 400
             images.append(img)
     else:
-        data = request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or not isinstance(data.get('text'), (str, type(None))):
+            return jsonify({"error": "Ungültiger Kommentar."}), 400
     text = (data.get('text') or '').strip()
     if not text and not images:
         return jsonify({"error": "Kommentar darf nicht leer sein."}), 400

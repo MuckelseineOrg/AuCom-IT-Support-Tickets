@@ -518,3 +518,23 @@ def test_teams_karte_nennt_die_angehaengten_bilder(client, monkeypatch):
 def test_meine_seite_hat_die_bildauswahl(client):
     html = client.get("/mytickets").get_data(as_text=True)
     assert 'id="commentFiles"' in html and "Strg+V" in html
+
+
+# --- Falsche JSON-Datentypen (R12) ---
+
+import pytest
+
+
+@pytest.mark.parametrize("body", [{"message": 123}, {"message": "ok", "fehler": ["x"]},
+                                  {"message": "ok", "typ": 1}, {"message": {"a": 1}}])
+def test_ticket_anlegen_mit_falschem_typ_gibt_400(client, body):
+    assert client.post("/api/tickets", json=body).status_code == 400
+    assert client.post("/api/mitarbeiter/tickets", json=body).status_code == 400
+
+
+@pytest.mark.parametrize("body", [["kein", "objekt"], {"text": 5}, {"text": ["x"]}])
+def test_melder_kommentar_mit_falschem_typ_gibt_400(client, body):
+    t = _own(client)
+    r = client.post(f"/api/meine/tickets/{t['id']}/kommentar", json=body)
+    assert r.status_code == 400
+    assert r.get_json()["error"]

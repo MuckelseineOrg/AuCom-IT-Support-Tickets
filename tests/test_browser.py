@@ -159,6 +159,32 @@ def test_nachricht_zeigt_bilder_an_ihrer_stelle(base_url, page):
     assert page.evaluate("unplacedImages('', ['a'])") == ["a"]
 
 
+def test_meldeformular_hinweis_beim_tippen_neben_dem_feld(base_url, page):
+    _meldeformular(base_url, page)
+    hint = page.locator("#feldHinweis")
+    page.click("#fehler")
+    assert not hint.is_visible()  # empty: the grey text is in the field
+    page.keyboard.type("Outlook")
+    assert hint.is_visible() and hint.inner_text() == "z.B. Drucker offline"
+    field, box = page.locator("#fehler").bounding_box(), hint.bounding_box()
+    assert box["x"] >= field["x"] + field["width"] and abs(box["y"] - field["y"]) < 2
+    page.keyboard.press("Control+A")
+    page.keyboard.press("Backspace")
+    assert not hint.is_visible()
+
+    page.click("#message")
+    page.keyboard.type("Drucker")
+    assert hint.is_visible() and hint.inner_text().startswith("Was ist passiert?")
+    page.click("h1")  # field left
+    assert not hint.is_visible()
+
+    page.set_viewport_size({"width": 500, "height": 800})  # no room on the right
+    page.click("#geraet")
+    page.keyboard.type("PC-1")
+    field, box = page.locator("#geraet").bounding_box(), hint.bounding_box()
+    assert box["y"] + box["height"] <= field["y"]
+
+
 def test_anhang_oeffnet_als_popup(base_url, page):
     _meldeformular(base_url, page)
     # An existing image, and a missing file whose thumbnail falls back to the PDF icon.

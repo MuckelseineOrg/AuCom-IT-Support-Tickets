@@ -105,8 +105,10 @@ def get_audit():
         try:
             log = db.get_audit()
         except Exception:
-            app.logger.warning("Protokoll nicht lesbar")
-            log = []
+            # An error, not an empty list: the page must not show a failed
+            # read as "no entries".
+            app.logger.exception("Protokoll nicht lesbar")
+            return jsonify({"error": "Protokoll konnte nicht gelesen werden."}), 500
     if not isinstance(log, list):
         log = []
     if request.args.get('werte'):

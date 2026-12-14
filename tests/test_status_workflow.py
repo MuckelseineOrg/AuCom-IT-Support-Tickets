@@ -82,6 +82,15 @@ def test_summary_counts_new_status(client):
     assert summary["by_status"].get("In Arbeit", 0) >= 1
 
 
+def test_summary_total_zaehlt_den_bucket(client):
+    make_ticket(client)
+    erledigt = make_ticket(client)
+    patch_ticket(client, erledigt["id"], {"status": "Erledigt", "loesung": "fertig"})
+    summary = client.get("/api/tickets/summary?bucket=offen").get_json()
+    assert summary["total"] == sum(summary["by_status"].values()) == 1
+    assert "by_date" not in summary
+
+
 # ---------------------------------------------------------------------------
 # geloest_am bleibt eine reine Archiv-Angelegenheit
 # ---------------------------------------------------------------------------

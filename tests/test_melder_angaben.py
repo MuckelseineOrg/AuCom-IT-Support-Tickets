@@ -31,6 +31,8 @@ def test_ohne_angaben_leer(client):
 
 def test_einschraenkung_setzt_die_startprioritaet(client):
     for antwort, prio in tickets.IMPAIRMENT_PRIORITY.items():
+        if prio is None:
+            continue  # "Nein": der Text entscheidet, siehe unten
         r = client.post("/api/mitarbeiter/tickets", json={
             "message": "Es hakt", "einschraenkung": antwort})
         assert _board(client)[r.get_json()["id"]]["prioritaet"] == prio
@@ -42,10 +44,18 @@ def test_notfall_im_text_schlaegt_die_auswahl(client):
     assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Dringend"
 
 
-def test_text_unterhalb_des_notfalls_aendert_nichts(client):
+def test_bei_nein_entscheidet_der_text(client):
+    """B07 (Entscheidung Moritz): „Nein“ ist vorausgewählt und sagt wenig,
+    die Startpriorität kommt dann aus der Textklassifizierung."""
     r = client.post("/api/mitarbeiter/tickets", json={
         "message": "Das ist dringend und eilig", "einschraenkung": "Nein"})
-    assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Mittel"
+    assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Hoch"
+    r = client.post("/api/mitarbeiter/tickets", json={
+        "message": "Bitte neue Maus, nicht eilig", "einschraenkung": "Nein"})
+    assert _board(client)[r.get_json()["id"]]["prioritaet"] == "Niedrig"
+    r = client.post("/api/mitarbeiter/tickets", json={
+        "message": "Kurze Frage zum Drucker", "einschraenkung": "Nein"})
+    assert _board(client)[r.get_json()["id"]]["prioritaet"] == tickets.DEFAULT_PRIORITY
 
 
 def test_ohne_einschraenkung_stuft_der_text_ein(client):

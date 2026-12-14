@@ -95,19 +95,36 @@
         }
         function hideError() { document.getElementById('errorBox').style.display = 'none'; }
 
-        // Konditionale Felder ein-/ausblenden je nach Trigger-Auswahl.
-        function triggerValue(fid) {
-            const g = document.querySelector(`.form-group[data-fid="${fid}"]`);
-            if (!g) return '';
-            const radio = g.querySelector('input[type=radio]:checked');
-            if (radio) return radio.value;
+        // Value of a field by its type. A single choice without a selection
+        // is empty, not the value of its first option.
+        function fieldValue(g) {
+            const typ = g.dataset.typ;
+            if (typ === 'mehrfachauswahl') {
+                return Array.from(g.querySelectorAll('input[type=checkbox]:checked')).map(c => c.value);
+            }
+            if (typ === 'einfachauswahl') {
+                const r = g.querySelector('input[type=radio]:checked');
+                return r ? r.value : '';
+            }
             const el = g.querySelector('input,textarea');
             return el ? el.value : '';
         }
+        // Same rule as _field_visible() in boarding.py: the trigger field
+        // must itself be shown, and holds the value (for a multiple choice:
+        // has it ticked). A cycle counts as hidden.
+        function isShown(g, seen = new Set()) {
+            const fid = g.dataset.condFeld;
+            if (!fid) return true;
+            if (seen.has(g.dataset.fid)) return false;
+            seen.add(g.dataset.fid);
+            const trigger = document.querySelector(`.form-group[data-fid="${fid}"]`);
+            if (!trigger || !isShown(trigger, seen)) return false;
+            const v = fieldValue(trigger);
+            return Array.isArray(v) ? v.includes(g.dataset.condWert) : v === g.dataset.condWert;
+        }
         function applyConditions() {
             document.querySelectorAll('.form-group[data-cond-feld]').forEach(g => {
-                const match = triggerValue(g.dataset.condFeld) === g.dataset.condWert;
-                g.style.display = match ? '' : 'none';
+                g.style.display = isShown(g) ? '' : 'none';
             });
         }
         document.addEventListener('change', applyConditions);
@@ -117,16 +134,7 @@
             const ans = {};
             document.querySelectorAll('.form-group[data-fid]').forEach(g => {
                 if (g.style.display === 'none') return;  // verstecktes Feld -> nicht senden
-                const fid = g.dataset.fid, typ = g.dataset.typ;
-                if (typ === 'mehrfachauswahl') {
-                    ans[fid] = Array.from(g.querySelectorAll('input[type=checkbox]:checked')).map(c => c.value);
-                } else if (typ === 'einfachauswahl') {
-                    const r = g.querySelector('input[type=radio]:checked');
-                    ans[fid] = r ? r.value : '';
-                } else {
-                    const el = g.querySelector('input,textarea');
-                    ans[fid] = el ? el.value : '';
-                }
+                ans[g.dataset.fid] = fieldValue(g);
             });
             return ans;
         }

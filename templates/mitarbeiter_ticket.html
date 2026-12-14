@@ -310,14 +310,18 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
 
         let pendingImages = [];  // File-Objekte bis zum Absenden
 
+        // The preview is redrawn in every case, so it always shows exactly
+        // the files that will be sent.
         function addFiles(list) {
+            let error = '';
             for (const file of list) {
                 if (!file.type.startsWith('image/') && file.type !== 'application/pdf') continue;
-                if (pendingImages.length >= {{ limits.bilder_meldung }}) { showError('Maximal {{ limits.bilder_meldung }} Dateien.'); return; }
-                if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { showError('Datei zu groß (max. {{ limits.bild_mb }} MB).'); return; }
+                if (pendingImages.length >= {{ limits.bilder_meldung }}) { error = 'Maximal {{ limits.bilder_meldung }} Dateien.'; break; }
+                if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { error = 'Datei zu groß (max. {{ limits.bild_mb }} MB).'; continue; }
                 pendingImages.push(file);
             }
             renderImageList();
+            if (error) showError(error);
         }
 
         function removePending(idx) {

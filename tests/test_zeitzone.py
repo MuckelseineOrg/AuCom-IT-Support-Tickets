@@ -106,11 +106,13 @@ def test_ueberfaellig_ab_mitternacht_deutscher_zeit(client, monkeypatch):
 
 def test_tagesjob_stempelt_den_berliner_tag(client, monkeypatch):
     monkeypatch.setattr(jobs, "run_sweep", lambda: None)
-    monkeypatch.setattr(jobs, "_after_sweep", lambda base_url: None)
+    monkeypatch.setattr(jobs, "_run_daily_jobs", lambda *args: None)
     monkeypatch.setattr(jobs, "_last_sweep_date", None)
     db.set_kv("last_sweep", "2000-01-01")
     _clock(monkeypatch, 2026, 6, 30, 22, 30)
     client.get("/")
     assert db.get_kv("last_sweep") == "2026-07-01"
     # back to the real day, so no later test triggers the real job
-    db.set_kv("last_sweep", datetime.now(core.BERLIN).date().isoformat())
+    today = datetime.now(core.BERLIN).date().isoformat()
+    db.set_kv("last_sweep", today)
+    db.set_kv("daily_jobs", {"date": today, "done": list(jobs.DAILY_JOBS)})

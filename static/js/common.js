@@ -12,6 +12,18 @@ function escapeHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
+/* Thumbnails of attachments; a click opens the file. `base` is the image
+   endpoint of the viewer's access path: /api/bilder/ (team),
+   /api/archiv/bilder/ (archive) or /api/meine/bilder/ (reporter). A file
+   that is no image (PDF) shows an icon. */
+function attThumbs(ids, base) {
+    if (!ids || !ids.length) return '';
+    return '<div class="att-thumbs">' + ids.map(id =>
+        `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
+              onclick="window.open('${base}${escapeHtml(id)}', '_blank')">`
+    ).join('') + '</div>';
+}
+
 /* Reactions on comments (dashboard and "Meine Tickets"). The keys are what
    the server stores (REACTIONS in tickets.py). */
 const REACTIONS = {
@@ -97,17 +109,16 @@ async function loadJson(url, boxId) {
     return null;
 }
 
-/* Show a status/error message in element `id`. `cls` is a class string
-   ('ok' | 'err' | ...); for backward compatibility a boolean is also accepted
-   (true -> 'ok', false -> 'err'). Empty text hides the element. */
+/* Show a status/error message in element `id` and scroll it into view.
+   `cls` is a class string ('ok' | 'err'), never a boolean. Empty text
+   hides the element. */
 function showMsg(id, text, cls) {
     const el = document.getElementById(id);
     if (!el) return;
-    if (cls === true) cls = 'ok';
-    else if (cls === false) cls = 'err';
     el.textContent = text;
     el.className = 'msg ' + (cls || 'ok');
     el.style.display = text ? 'block' : 'none';
+    if (text) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
 /* ISO date 'YYYY-MM-DD' -> 'DD.MM.YYYY'; other values pass through. */
@@ -117,13 +128,14 @@ function fmtDate(iso) {
     return (d && m && y) ? `${d}.${m}.${y}` : iso;
 }
 
-/* ISO timestamp -> local German date and time ('2.1.2026 14:05'). */
+/* ISO timestamp -> date and time in the viewer's local time, zero-padded
+   ('02.01.2026, 09:05'). The one format for timestamps on every page. */
 function fmtStamp(iso) {
     if (!iso) return '';
     const d = new Date(iso);
     if (isNaN(d)) return '';
-    return d.toLocaleDateString('de-DE') + ' ' +
-           d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+           ', ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 }
 
 /* Regroups tickets by the viewer's local calendar day of 'datum'. The server

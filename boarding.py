@@ -13,7 +13,7 @@ from auth import (admin_required, audit, current_user, hr_or, login_required,
                   reporter_name, team_required, _upn_titlecase,
                   user_can_onboard, user_in_team, user_is_admin, user_is_hr)
 from notify import _de_date
-from tickets import UNASSIGNED, _valid_date
+from tickets import UNASSIGNED, _valid_date, claim_conflict, normalize_ticket
 
 
 # ---------------------------------------------------------------------------
@@ -82,12 +82,27 @@ def get_onboarding_form():
     return DEFAULT_ONBOARDING_FORM
 
 
-def _field_visible(field, answers):
-    """A conditional field only applies when its trigger field has the value."""
-    cond = field.get("bedingung")
-    if not cond:
-        return True
-    return str(answers.get(cond.get("feld"), "")) == cond.get("wert")
+def _field_visible(field, answers, form):
+    """A conditional field only applies when its trigger field is itself
+    visible and has the value; for a multiple-choice trigger the value must
+    be among the ticked ones. A cycle counts as hidden. Same rule as
+    isShown() in onboarding_neu.html."""
+    by_id = {f["id"]: f for f in form}
+    seen = set()
+    while field.get("bedingung"):
+        cond = field["bedingung"]
+        if field["id"] in seen:
+            return False
+        seen.add(field["id"])
+        value = answers.get(cond.get("feld"))
+        if isinstance(value, list):
+            hit = cond.get("wert") in value
+        else:
+            hit = ("" if value is None else str(value)) == cond.get("wert")
+        if not hit:
+            return False
+        field = by_id.get(cond.get("feld"), {})
+    return True
 
 
 def validate_onboarding_answers(form, answers):
@@ -96,7 +111,7 @@ def validate_onboarding_answers(form, answers):
     if not isinstance(answers, dict):
         return "Ungültige Antworten."
     for field in form:
-        if not _field_visible(field, answers):
+        if not _field_visible(field, answers, form):
             continue
         typ = field["typ"]
         raw = answers.get(field["id"])
@@ -133,7 +148,7 @@ def _clean_onboarding_answers(form, answers):
     """Keep only defined + currently visible fields; trim strings."""
     out = {}
     for field in form:
-        if not _field_visible(field, answers):
+        if not _field_visible(field, answers, form):
             continue
         raw = answers.get(field["id"])
         if field["typ"] == "mehrfachauswahl":
@@ -143,19 +158,72 @@ def _clean_onboarding_answers(form, answers):
     return out
 
 
+# Checklist the team works through per submission, like offboarding: tasks
+# from an admin-editable template, ticks per task and work step, the status
+# follows from the ticks. The checklist helpers are in the offboarding part.
+ONBOARDING_BUCKETS = ["Benutzer Zugänge", "Lizenzen", "Geräte", "Arbeitsplatz"]
+
+# Starting point only; the admins adapt it under /onboarding/vorlage.
+DEFAULT_ONBOARDING_VORLAGE = [
+    {"bucket": "Benutzer Zugänge", "titel": "Benutzerkonto anlegen",
+     "arbeitsschritte": "• Konto in Entra / M365 anlegen\n"
+                        "• Mitgliedschaft in Teams laut Formular\n"
+                        "• Epicor-Benutzer nach Referenzbenutzer anlegen",
+     "notiz": ""},
+    {"bucket": "Lizenzen", "titel": "Lizenzen zuweisen",
+     "arbeitsschritte": "• Microsoft 365 Lizenz laut Formular", "notiz": ""},
+    {"bucket": "Geräte", "titel": "Geräte vorbereiten",
+     "arbeitsschritte": "• Notebook einrichten\n• Zubehör und Headset laut Formular",
+     "notiz": ""},
+    {"bucket": "Arbeitsplatz", "titel": "Arbeitsplatz einrichten",
+     "arbeitsschritte": "• Arbeitsplatz laut Formular vorbereiten", "notiz": ""},
+    {"bucket": "", "titel": "Übergabe am ersten Arbeitstag",
+     "arbeitsschritte": "• Geräte und Zugangsdaten übergeben", "notiz": ""},
+]
+
+
+def get_onboarding_vorlage():
+    """Admin-editable task template; falls back to the default."""
+    stored = db.get_kv("onboarding_vorlage")
+    if isinstance(stored, list) and stored:
+        return stored
+    return DEFAULT_ONBOARDING_VORLAGE
+
+
+def migrate_onboarding_tasks():
+    """One-off: submissions from before the checklist get tasks from the
+    current template. A finished one gets them all ticked; the others keep
+    their status until the first tick. Entries with tasks are left alone,
+    so a second run changes nothing. Returns the number of entries."""
+    with _data_lock:
+        items = db.get_onboardings()
+        old = [o for o in items if not isinstance(o.get('tasks'), list)]
+        for o in old:
+            o['tasks'] = _instantiate_tasks(get_onboarding_vorlage())
+            if o.get('status') == "Erledigt":
+                for t in o['tasks']:
+                    t['erledigt'] = True
+                    t['schritte'] = [True] * len(t['schritte'])
+        if old:
+            db.save_onboardings(items)
+    return len(old)
+
+
 def add_onboarding(answers):
     form = get_onboarding_form()
+    tasks = _instantiate_tasks(get_onboarding_vorlage())
     entry = {
         "id": uuid.uuid4().hex,
         "datum": utc_stamp(),
         "eingereicht_von": reporter_name(),
-        "status": ONBOARDING_STATUS[0],
+        "status": _task_status(tasks, ONBOARDING_STATUS),
         "geloest_am": None,
         "antworten": _clean_onboarding_answers(form, answers),
         # The fields as they were when this was submitted. The form can be
         # edited later; the submission stays readable with its own labels.
         "felder": [{"id": f["id"], "label": f["label"], "typ": f["typ"]}
                    for f in form],
+        "tasks": tasks,
     }
     with _data_lock:
         items = db.get_onboardings()
@@ -199,7 +267,7 @@ def onboarding_overview():
     """Team overview of onboarding submissions."""
     return render_template('onboarding.html', form=get_onboarding_form(),
                            status_list=ONBOARDING_STATUS, is_admin=user_is_admin(),
-                           bearbeiter=auth.ASSIGNEES)
+                           buckets=ONBOARDING_BUCKETS, bearbeiter=auth.ASSIGNEES)
 
 
 @app.route('/api/onboarding', methods=['GET'])
@@ -236,13 +304,14 @@ def _apply_boarding_assignment(entry, new_bearbeiter, changes):
 @app.route('/api/onboarding/<onboarding_id>', methods=['PATCH'])
 @team_required
 def api_onboarding_update(onboarding_id):
-    """Team can change status and assignee of a submission (answers stay
-    read-only)."""
+    """Team ticks tasks, writes task notes and sets the assignee (answers
+    stay read-only). 'tasks' works as for offboarding (null = unchanged);
+    status and geloest_am follow from the ticks."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"error": "Ungültiger JSON-Body"}), 400
-    if 'status' in data and data['status'] not in ONBOARDING_STATUS:
-        return jsonify({"error": "Ungültiger Status"}), 400
+    if 'status' in data:
+        return jsonify({"error": "Der Status ergibt sich aus den Aufgaben."}), 400
     if ('bearbeiter' in data and data['bearbeiter'] not in auth.ASSIGNEES
             and data['bearbeiter'] != UNASSIGNED):
         return jsonify({"error": "Unbekannter Bearbeiter"}), 400
@@ -251,13 +320,23 @@ def api_onboarding_update(onboarding_id):
         entry = next((o for o in items if str(o['id']) == onboarding_id), None)
         if entry is None:
             return jsonify({"error": "Onboarding nicht gefunden"}), 404
+        conflict = claim_conflict(entry, data)
+        if conflict:
+            return conflict
         changes = []
         assigned = False
-        if 'status' in data and entry.get('status') != data['status']:
-            entry['status'] = data['status']
-            changes.append(f"Status: {data['status']}")
-            entry['geloest_am'] = (utc_stamp()
-                                   if data['status'] == "Erledigt" else None)
+        if 'tasks' in data:
+            entry.setdefault('tasks', [])
+            before = _task_snapshot(entry['tasks'])
+            err = _apply_task_updates(entry['tasks'], data['tasks'])
+            if err:
+                return jsonify({"error": err}), 400
+            task_lines = _task_changes(entry['tasks'], before)
+            if task_lines:
+                # Only ticks move the status: a submission from before the
+                # checklist keeps its status when it is merely reassigned.
+                changes += task_lines
+                _set_task_status(entry, ONBOARDING_STATUS, changes)
         if 'bearbeiter' in data:
             assigned = _apply_boarding_assignment(entry, data['bearbeiter'],
                                                   changes)
@@ -307,6 +386,16 @@ def validate_form_definition(fields):
                     or cond.get("feld") == fid
                     or not isinstance(cond.get("wert"), str) or not cond.get("wert").strip()):
                 return f"Ungültige Bedingung bei „{fid}“."
+    # Conditions must not depend on each other in a circle (a -> b -> a):
+    # such fields could never be shown.
+    trigger_of = {f["id"]: f["bedingung"]["feld"] for f in fields if f.get("bedingung")}
+    for fid in trigger_of:
+        seen, cur = set(), fid
+        while cur in trigger_of:
+            if cur in seen:
+                return f"Bedingungen bilden einen Kreis (Feld „{fid}“)."
+            seen.add(cur)
+            cur = trigger_of[cur]
     return None
 
 
@@ -442,16 +531,94 @@ def _instantiate_tasks(vorlage):
     return out
 
 
+def _task_changes(tasks, before):
+    """Log lines for the ticks and notes that changed, compared with
+    `before` (erledigt, schritte, notiz per task). A whole task that flips is
+    one line, otherwise one line per step. Note texts are never copied."""
+    lines = []
+    for task, (was_done, was_steps, was_notiz) in zip(tasks, before):
+        titel = task.get('titel') or "Aufgabe"
+        steps = _task_steps(task)
+        # Cases from before step ticks: their old step state follows erledigt.
+        old = was_steps if len(was_steps) == len(steps) else [bool(was_done)] * len(steps)
+        now = task.get('schritte') or old
+        if bool(task.get('erledigt')) != bool(was_done):
+            lines.append(f"„{titel}“ " + ("erledigt" if task.get('erledigt') else "wieder offen"))
+        else:
+            lines += [f"„{titel}“: „{s}“ " + ("erledigt" if b else "wieder offen")
+                      for s, a, b in zip(steps, old, now) if a != b]
+        if (task.get('notiz') or "") != (was_notiz or ""):
+            lines.append(f"Notiz an „{titel}“ geändert")
+    return lines
+
+
+def _task_snapshot(tasks):
+    """What _task_changes compares against: erledigt, steps, note per task."""
+    return [(t.get('erledigt'), list(t.get('schritte') or []), t.get('notiz'))
+            for t in tasks]
+
+
+def _apply_task_updates(tasks, incoming):
+    """Take ticks and notes from the client into `tasks` (on-/offboarding).
+    One entry per task, null (or a key left out) means unchanged, so two
+    people on the same case do not overwrite each other. titel/bucket/
+    arbeitsschritte stay fixed. A task with work steps is done exactly when
+    all its steps are ticked. Returns an error string or None."""
+    if not isinstance(incoming, list) or len(incoming) != len(tasks):
+        return "Task-Liste passt nicht zum Fall."
+    for task, up in zip(tasks, incoming):
+        if not isinstance(up, dict):
+            continue
+        n = len(_task_steps(task))
+        if n:
+            # Cases from before step ticks: derive them from erledigt.
+            steps = task.get('schritte')
+            if not isinstance(steps, list) or len(steps) != n:
+                steps = [bool(task.get('erledigt'))] * n
+            if 'schritte' in up:
+                incoming_steps = up['schritte']
+                if not isinstance(incoming_steps, list) or len(incoming_steps) != n:
+                    return "Arbeitsschritte passen nicht zur Aufgabe."
+                # Per step: null means unchanged, like the task list.
+                steps = [cur if s is None else bool(s)
+                         for cur, s in zip(steps, incoming_steps)]
+            # Ticking the task itself ticks (or clears) all its steps.
+            if 'erledigt' in up and bool(up['erledigt']) != all(steps):
+                steps = [bool(up['erledigt'])] * n
+            task['schritte'] = steps
+            task['erledigt'] = all(steps)
+        elif 'erledigt' in up:
+            task['erledigt'] = bool(up['erledigt'])
+        if 'notiz' in up:
+            task['notiz'] = (str(up['notiz'] or "")).strip()[:MAX_OFFBOARDING_TEXT]
+    return None
+
+
+def _task_status(tasks, statuses):
+    """Overall status from task progress: statuses[0] while nothing is done,
+    statuses[1] in between, statuses[2] when all tasks are done."""
+    done = sum(1 for t in tasks if t.get("erledigt"))
+    if not tasks or done == 0:
+        return statuses[0]
+    return statuses[2] if done == len(tasks) else statuses[1]
+
+
+def _set_task_status(entry, statuses, changes):
+    """Recompute status and geloest_am of a case after its tasks changed and
+    log a status change in `changes`."""
+    new_status = _task_status(entry['tasks'], statuses)
+    if new_status != entry.get('status'):
+        changes.append(f"Status: {new_status}")
+    if new_status == statuses[2] and not entry.get('geloest_am'):
+        entry['geloest_am'] = utc_stamp()
+    elif new_status != statuses[2]:
+        entry['geloest_am'] = None
+    entry['status'] = new_status
+
+
 def _offboarding_status(tasks):
     """Derive the overall status from task progress."""
-    if not tasks:
-        return "Offen"
-    done = sum(1 for t in tasks if t.get("erledigt"))
-    if done == 0:
-        return "Offen"
-    if done == len(tasks):
-        return "Erledigt"
-    return "In Bearbeitung"
+    return _task_status(tasks, OFFBOARDING_STATUS)
 
 
 def add_offboarding(name, austrittsdatum, letzter_arbeitstag, notiz):
@@ -586,15 +753,22 @@ def api_offboarding_update(offboarding_id):
         entry = next((o for o in items if str(o['id']) == offboarding_id), None)
         if entry is None:
             return jsonify({"error": "Offboarding nicht gefunden"}), 404
+        conflict = claim_conflict(entry, data)
+        if conflict:
+            return conflict
         if ('austrittsdatum' in data and (data['austrittsdatum'] or "").strip()
                 != (entry.get('austrittsdatum') or "")):
             return jsonify({"error": "Das Austrittsdatum steht nach dem Anlegen fest."}), 400
-        date_change = ""  # for the log: a moved last working day must be traceable
+        # For the log: what changed, so ticks and assignments can be traced.
+        # Notes are named, never copied (they can hold confidential text).
+        changes = []
         if 'name' in data:
             name = (data['name'] or "").strip()
             err = _valid_offboarding_name(name)
             if err:
                 return jsonify({"error": err}), 400
+            if name != entry.get('name'):
+                changes.append("Name geändert")
             entry['name'] = name
         if 'letzter_arbeitstag' in data:
             letzter = (data['letzter_arbeitstag'] or "").strip()
@@ -603,52 +777,29 @@ def api_offboarding_update(offboarding_id):
                 return jsonify({"error": err}), 400
             old_letzter = entry.get('letzter_arbeitstag') or ""
             if letzter != old_letzter:
-                date_change = (f", letzter Arbeitstag {_de_date(old_letzter)}"
+                changes.append(f"letzter Arbeitstag {_de_date(old_letzter)}"
                                f" → {_de_date(letzter)}")
             entry['letzter_arbeitstag'] = letzter
         if 'notiz' in data:
-            entry['notiz'] = (data.get('notiz') or "").strip()[:MAX_OFFBOARDING_TEXT]
+            notiz = (data.get('notiz') or "").strip()[:MAX_OFFBOARDING_TEXT]
+            if notiz != (entry.get('notiz') or ""):
+                changes.append("Notiz zum Fall geändert")
+            entry['notiz'] = notiz
+        before = _task_snapshot(entry['tasks'])
         if 'tasks' in data:
-            incoming = data['tasks']
-            if not isinstance(incoming, list) or len(incoming) != len(entry['tasks']):
-                return jsonify({"error": "Task-Liste passt nicht zum Fall."}), 400
-            for task, up in zip(entry['tasks'], incoming):
-                if not isinstance(up, dict):
-                    continue
-                n = len(_task_steps(task))
-                if n:
-                    # Cases from before step ticks: derive them from erledigt.
-                    steps = task.get('schritte')
-                    if not isinstance(steps, list) or len(steps) != n:
-                        steps = [bool(task.get('erledigt'))] * n
-                    if 'schritte' in up:
-                        incoming_steps = up['schritte']
-                        if not isinstance(incoming_steps, list) or len(incoming_steps) != n:
-                            return jsonify({"error": "Arbeitsschritte passen nicht zur Aufgabe."}), 400
-                        # Per step: null means unchanged, like the task list.
-                        steps = [cur if s is None else bool(s)
-                                 for cur, s in zip(steps, incoming_steps)]
-                    # Ticking the task itself ticks (or clears) all its steps.
-                    if 'erledigt' in up and bool(up['erledigt']) != all(steps):
-                        steps = [bool(up['erledigt'])] * n
-                    task['schritte'] = steps
-                    task['erledigt'] = all(steps)
-                elif 'erledigt' in up:
-                    task['erledigt'] = bool(up['erledigt'])
-                if 'notiz' in up:
-                    task['notiz'] = (str(up['notiz'] or "")).strip()[:MAX_OFFBOARDING_TEXT]
+            err = _apply_task_updates(entry['tasks'], data['tasks'])
+            if err:
+                return jsonify({"error": err}), 400
+        changes += _task_changes(entry['tasks'], before)
         assigned = False
         if 'bearbeiter' in data:
-            assigned = _apply_boarding_assignment(entry, data['bearbeiter'], [])
-        new_status = _offboarding_status(entry['tasks'])
-        if new_status == "Erledigt" and not entry.get('geloest_am'):
-            entry['geloest_am'] = utc_stamp()
-        elif new_status != "Erledigt":
-            entry['geloest_am'] = None
-        entry['status'] = new_status
+            assigned = _apply_boarding_assignment(entry, data['bearbeiter'], changes)
+        if not changes:
+            return jsonify(entry)  # nothing changed: no save, no log entry
+        _set_task_status(entry, OFFBOARDING_STATUS, changes)
         db.save_offboardings(items)
     audit("Offboarding geändert",
-          f"#{entry.get('nr')} {entry['name']}: {entry['status']}{date_change}",
+          f"#{entry.get('nr')} {entry['name']}: {', '.join(changes)}",
           offboarding_id)
     if assigned:
         notify.notify_boarding_assigned("Offboarding", entry, entry.get('name', ''),
@@ -656,8 +807,44 @@ def api_offboarding_update(offboarding_id):
     return jsonify(entry)
 
 
-def validate_offboarding_vorlage(tasks):
-    """Returns an error string or None for an offboarding template."""
+POPUP_TEXT_MAX = 300  # the pop-up shows four lines of the message at most
+
+
+@app.route('/api/vorgaenge/kurz')
+@team_required
+def api_cases_brief():
+    """What the pop-up for new cases (ticket-notify.js) needs, in one call
+    instead of three: per ticket, onboarding and offboarding the id, the
+    creation time, the assignee and the few fields it shows. No comments,
+    no form answers beyond name, start and department."""
+    with _data_lock:
+        tickets = db.get_tickets()
+        onboardings = db.get_onboardings()
+        offboardings = db.get_offboardings()
+    def brief(item, **fields):
+        return {"id": item["id"], "datum": item.get("datum"),
+                "bearbeiter": item.get("bearbeiter") or "", **fields}
+    return jsonify({
+        "ticket": [brief(t, typ=t["typ"], fehler=t.get("fehler") or "",
+                         nutzer=t.get("nutzer") or "",
+                         nachricht=(t.get("nachricht") or "")[:POPUP_TEXT_MAX])
+                   for t in map(normalize_ticket, tickets)],
+        "onboarding": [brief(o, status=o.get("status"),
+                             eingereicht_von=o.get("eingereicht_von") or "",
+                             vorname=(o.get("antworten") or {}).get("vorname", ""),
+                             nachname=(o.get("antworten") or {}).get("nachname", ""),
+                             startdatum=(o.get("antworten") or {}).get("startdatum", ""),
+                             abteilung=(o.get("antworten") or {}).get("abteilung", ""))
+                       for o in onboardings],
+        "offboarding": [brief(o, status=o.get("status"), name=o.get("name") or "",
+                              erstellt_von=o.get("erstellt_von") or "",
+                              letzter_arbeitstag=o.get("letzter_arbeitstag") or "")
+                        for o in offboardings],
+    })
+
+
+def validate_task_vorlage(tasks):
+    """Returns an error string or None for an on-/offboarding template."""
     if not isinstance(tasks, list) or not tasks:
         return "Die Vorlage braucht mindestens eine Aufgabe."
     for t in tasks:
@@ -674,7 +861,7 @@ def validate_offboarding_vorlage(tasks):
     return None
 
 
-def _normalize_offboarding_vorlage(tasks):
+def _normalize_task_vorlage(tasks):
     """Coerce a validated template into the canonical task shape."""
     return [{
         "bucket": (t.get("bucket") or "").strip(),
@@ -688,8 +875,8 @@ def _normalize_offboarding_vorlage(tasks):
 @hr_or(admin_required)
 def offboarding_vorlage_editor():
     """Editor for the offboarding task template (Personalabteilung/Admin)."""
-    return render_template('offboarding_vorlage.html',
-                           vorlage=get_offboarding_vorlage(),
+    return render_template('aufgaben_vorlage.html', art="Offboarding",
+                           pfad="/offboarding", vorlage=get_offboarding_vorlage(),
                            buckets=OFFBOARDING_BUCKETS)
 
 
@@ -704,10 +891,39 @@ def api_offboarding_vorlage_get():
 def api_offboarding_vorlage_put():
     data = request.get_json(silent=True)
     tasks = data.get("tasks") if isinstance(data, dict) else None
-    err = validate_offboarding_vorlage(tasks)
+    err = validate_task_vorlage(tasks)
     if err:
         return jsonify({"error": err}), 400
-    clean = _normalize_offboarding_vorlage(tasks)
+    clean = _normalize_task_vorlage(tasks)
     db.set_kv("offboarding_vorlage", clean)
     audit("Offboarding-Vorlage geändert", f"{len(clean)} Aufgabe(n)")
+    return jsonify(clean)
+
+
+@app.route('/onboarding/vorlage')
+@admin_required
+def onboarding_vorlage_editor():
+    """Editor for the onboarding task template (Admin, like the form)."""
+    return render_template('aufgaben_vorlage.html', art="Onboarding",
+                           pfad="/onboarding", vorlage=get_onboarding_vorlage(),
+                           buckets=ONBOARDING_BUCKETS)
+
+
+@app.route('/api/onboarding/vorlage', methods=['GET'])
+@admin_required
+def api_onboarding_vorlage_get():
+    return jsonify(get_onboarding_vorlage())
+
+
+@app.route('/api/onboarding/vorlage', methods=['PUT'])
+@admin_required
+def api_onboarding_vorlage_put():
+    data = request.get_json(silent=True)
+    tasks = data.get("tasks") if isinstance(data, dict) else None
+    err = validate_task_vorlage(tasks)
+    if err:
+        return jsonify({"error": err}), 400
+    clean = _normalize_task_vorlage(tasks)
+    db.set_kv("onboarding_vorlage", clean)
+    audit("Onboarding-Vorlage geändert", f"{len(clean)} Aufgabe(n)")
     return jsonify(clean)

@@ -154,17 +154,18 @@
             const steps = stepsOf(t);
             const state = stepState(t, steps.length);
             const n = steps.length;
+            const dis = showArchive ? 'disabled' : '';  // archive: nothing can be saved
             return `<div class="task ${t.erledigt ? 'done' : ''}" id="task-${i}">
                 <div class="top">
-                    <input type="checkbox" id="erl-${i}" ${t.erledigt ? 'checked' : ''}
+                    <input type="checkbox" id="erl-${i}" ${t.erledigt ? 'checked' : ''} ${dis}
                            onchange="toggleTask(${i}, ${n}, this.checked)">
                     <span class="titel">${escapeHtml(t.titel)}</span>
                 </div>
                 ${steps.map((s, j) => `<label class="step">
-                    <input type="checkbox" id="erl-${i}-${j}" ${state[j] ? 'checked' : ''}
+                    <input type="checkbox" id="erl-${i}-${j}" ${state[j] ? 'checked' : ''} ${dis}
                            onchange="toggleStep(${i}, ${n})"> ${escapeHtml(s)}</label>`).join('')}
                 <div class="detail">
-                    <textarea id="notiz-${i}" placeholder="Notiz">${escapeHtml(t.notiz || '')}</textarea>
+                    <textarea id="notiz-${i}" placeholder="Notiz" ${showArchive ? 'readonly' : ''}>${escapeHtml(t.notiz || '')}</textarea>
                 </div>
             </div>`;
         }

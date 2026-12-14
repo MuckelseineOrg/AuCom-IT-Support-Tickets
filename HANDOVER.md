@@ -7,18 +7,17 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 
 **Stand:** 2026-12-14 · `main` = v1.5.4 plus „Ticketersteller" (PR #27,
 Merge-Commit `05c7b4b`, deployt, kein Versionssprung) · `Ready-to-publish`
-drei Commits vor `main` (Merge-Commit `a70f36a`, gepusht: Zeitzonen
-`dd70a9a`, Dashboard `e107438`, Offboarding-Schritte `6413910`) ·
-`work-in-progress` bei `1067df8` = v1.5.5 (Tag `v1.5.5`), 39 Commits vor
-`Ready-to-publish`, **nur lokal, nicht gepusht** · `AGENTS.md` liegt im
+bei `257781d` = v1.5.5 (Merge von `work-in-progress`, gepusht, noch nicht
+in `main`) ·
+`work-in-progress` bei `1067df8` (Tag `v1.5.5`, gepusht) · `AGENTS.md` liegt im
 Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
 `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
-- **14.12.: Code-Review umgesetzt, Release v1.5.5** (lokal auf
-  `work-in-progress`, Commits `45aef98` bis `1067df8`, Tag `v1.5.5`, nicht
-  gepusht). 753 Tests grün, einer übersprungen (Browsertests ohne
+- **14.12.: Code-Review umgesetzt, Release v1.5.5** (auf
+  `work-in-progress`, Commits `45aef98` bis `1067df8`, Tag `v1.5.5`, gepusht,
+  über `257781d` in `Ready-to-publish`, noch nicht in `main`). 753 Tests grün, einer übersprungen (Browsertests ohne
   Playwright). Mit Playwright laufen die sechs Browsertests grün. Je Punkt
   stehen Commit oder Messergebnis in
   [TODO.md](TODO.md#code-review-vom-14122026).
@@ -675,8 +674,8 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-**Zuerst (Stand 14.12.):** `work-in-progress` mit Tag `v1.5.5` pushen (nach
-Freigabe durch Moritz), danach über `Ready-to-publish` nach `main`. Vorher
+**Zuerst (Stand 14.12.):** v1.5.5 liegt in `Ready-to-publish`. Nach Freigabe
+durch Moritz per Pull Request nach `main`. Vorher
 die Standardvorlage des Onboardings prüfen und über R42 entscheiden.
 **Jonathan:** R22 (überschreibt App Service einen vom Client gesetzten
 `X-Forwarded-Host`?), B01 (gibt es Sicherungen außerhalb des

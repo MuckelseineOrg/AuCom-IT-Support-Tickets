@@ -749,8 +749,8 @@
                 <a href="/archiv" class="btn-nav">Nicht lösbar</a>
                 <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
                 <a href="/aufgaben" class="btn-nav">Erledigte Aufgaben</a>
-                <a href="/onboarding" class="btn-nav">Onboarding<span class="cnt" id="count-onboarding">0</span></a>
-                <a href="/offboarding" class="btn-nav">Offboarding<span class="cnt" id="count-offboarding">0</span></a>
+                <a href="/onboarding" class="btn-nav">Onboarding<span class="cnt" id="count-onboarding">–</span></a>
+                <a href="/offboarding" class="btn-nav">Offboarding<span class="cnt" id="count-offboarding">–</span></a>
             </div>
             {% endif %}
         </header>
@@ -999,13 +999,18 @@
         // Speichern angefragt wurde, kennt die Änderung noch nicht und brächte
         // z.B. einen gerade gelöschten Schritt zurück.
         let saveSeq = 0;
+        let lastTicketsText = null;
 
         async function loadTickets() {
             const seq = saveSeq;
             try {
                 const response = await apiFetch(`${API_BASE}/tickets?bucket=${BUCKET}`);
-                const grouped = groupByLocalDay(await response.json());
+                const text = await response.text();
+                const grouped = groupByLocalDay(JSON.parse(text));
                 if (seq !== saveSeq) return;  // überholt, der nächste Abruf bringt den neuen Stand
+                // The summary is derived from the same tickets: fetch it only
+                // when they changed, not on every poll.
+                if (text !== lastTicketsText) { lastTicketsText = text; loadSummary(); }
                 announceReporterReplies(grouped);
                 lastGrouped = grouped;
                 renderTickets(grouped);
@@ -2400,10 +2405,7 @@
             }
         });
 
-        setInterval(() => {
-            loadTickets();
-            loadSummary();
-        }, 5000);
+        setInterval(loadTickets, 5000);  // loads the summary itself when tickets changed
 
         // Sobald der Nutzer ein Dropdown verlässt, ein zurückgestelltes Update nachholen
         document.getElementById('ticketsContainer').addEventListener('focusout', () => {
@@ -2436,24 +2438,20 @@
             loadSummary();
         });
 
-        // Offene On-/Offboarding-Faelle fuer die Dashboard-Kacheln (nur main).
-        async function loadModuleCounts() {
-            const obEl = document.getElementById('count-onboarding');
-            const offEl = document.getElementById('count-offboarding');
-            if (!obEl && !offEl) return;
-            const openCount = list => list.filter(x => x.status !== 'Erledigt').length;
-            try {
-                if (obEl) {
-                    const r = await apiFetch('/api/onboarding');
-                    if (r.ok) obEl.textContent = openCount(await r.json());
-                }
-                if (offEl) {
-                    const r = await apiFetch('/api/offboarding');
-                    if (r.ok) offEl.textContent = openCount(await r.json());
-                }
-            } catch (e) { /* Kacheln bleiben auf 0 */ }
-        }
-        loadModuleCounts();
+        // Open on-/offboarding cases on the buttons (main page only). Taken
+        // from the pop-up module's poll every five seconds, so new and closed
+        // cases show without reloading. A failed poll shows "–", not 0.
+        document.addEventListener('tn:vorgaenge', ev => {
+            const data = ev.detail;
+            [['count-onboarding', data && data.onboarding],
+             ['count-offboarding', data && data.offboarding]].forEach(([id, list]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const ok = Array.isArray(list);
+                el.textContent = ok ? list.filter(x => x.status !== 'Erledigt').length : '–';
+                el.title = ok ? '' : 'Anzahl konnte nicht geladen werden';
+            });
+        });
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>

@@ -228,3 +228,27 @@ def test_nur_die_erste_uebernahme_gelingt(client, monkeypatch, kind):
                         json={"bearbeiter": erster, "nur_wenn_frei": True}).status_code == 200
     r3 = client.patch(f"/api/{kind}/{vid}", json={"bearbeiter": zweiter})
     assert r3.status_code == 200 and r3.get_json()["bearbeiter"] == zweiter
+
+
+# --- Kurzliste fuer das Pop-up (R25/R26) ---
+
+def test_kurzliste_enthaelt_nur_die_anzeigefelder(client):
+    t = client.post("/api/tickets", json={"message": "x" * 500, "fehler": "Drucker"}).get_json()
+    client.patch(f"/api/tickets/{t['id']}", json={"kommentare": [
+        {"id": "k1", "text": "geheim intern", "bilder": [], "extern": False}]})
+    oid = _new_onboarding(client)
+    fid = _new_offboarding(client)
+    data = client.get("/api/vorgaenge/kurz").get_json()
+    ticket = next(x for x in data["ticket"] if x["id"] == t["id"])
+    assert set(ticket) == {"id", "datum", "bearbeiter", "typ", "fehler", "nutzer", "nachricht"}
+    assert len(ticket["nachricht"]) == 300
+    ob = next(x for x in data["onboarding"] if x["id"] == oid)
+    assert ob["vorname"] == "Max" and ob["status"] == "Neu" and "antworten" not in ob
+    off = next(x for x in data["offboarding"] if x["id"] == fid)
+    assert off["name"] == "Max Muster" and "tasks" not in off
+
+
+def test_kurzliste_nur_fuer_das_team(client, prod_mode):
+    prod_mode(team=["team@aucom.com"])
+    assert client.get("/api/vorgaenge/kurz",
+                      headers={"X-MS-CLIENT-PRINCIPAL-NAME": "fremd@aucom.com"}).status_code == 403

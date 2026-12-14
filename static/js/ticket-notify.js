@@ -40,14 +40,17 @@
         return parts ? parts[3] + '.' + parts[2] + '.' + parts[1] : String(iso || '');
     }
 
+    // One brief call for all three sources: only the fields the pop-up
+    // shows (no comments, no form answers).
+    const URL_BRIEF = '/api/vorgaenge/kurz';
+
     // Die drei Quellen: `list` holt die Einträge aus der Antwort, `view` baut
     // daraus die Anzeige, `patch` ist der Endpunkt zum Übernehmen.
     const SOURCES = [
         {
             kind: 'ticket', label: 'Support-Ticket', plural: 'Support-Tickets',
-            url: '/api/tickets?bucket=alle', patch: '/api/tickets/',
-            list: grouped => Object.keys(grouped).reduce(
-                (all, date) => all.concat(grouped[date]), []),
+            patch: '/api/tickets/',
+            list: data => data.ticket,
             view: t => ({
                 typ: (t.typ === 'Aufgabe' ? '🗒️ ' : '⚠️ ') + (t.typ || 'Fehler'),
                 betreff: t.fehler || '',
@@ -57,24 +60,20 @@
         },
         {
             kind: 'onboarding', label: 'Onboarding', plural: 'Onboardings',
-            url: '/api/onboarding', patch: '/api/onboarding/',
-            list: items => items,
-            view: o => {
-                const answers = o.antworten || {};
-                return {
-                    typ: 'Onboarding',
-                    betreff: ((answers.vorname || '') + ' ' +
-                              (answers.nachname || '')).trim(),
-                    person: o.eingereicht_von || '?',
-                    text: [answers.startdatum ? 'Start: ' + fmtDate(answers.startdatum) : '',
-                           answers.abteilung || ''].filter(Boolean).join(' · ')
-                };
-            }
+            patch: '/api/onboarding/',
+            list: data => data.onboarding,
+            view: o => ({
+                typ: 'Onboarding',
+                betreff: ((o.vorname || '') + ' ' + (o.nachname || '')).trim(),
+                person: o.eingereicht_von || '?',
+                text: [o.startdatum ? 'Start: ' + fmtDate(o.startdatum) : '',
+                       o.abteilung || ''].filter(Boolean).join(' · ')
+            })
         },
         {
             kind: 'offboarding', label: 'Offboarding', plural: 'Offboardings',
-            url: '/api/offboarding', patch: '/api/offboarding/',
-            list: items => items,
+            patch: '/api/offboarding/',
+            list: data => data.offboarding,
             view: o => ({
                 typ: 'Offboarding',
                 betreff: o.name || '',
@@ -137,10 +136,10 @@
         return entry.source.kind + ':' + entry.raw.id;
     }
 
-    async function fetchList(source) {
+    async function fetchBrief() {
         let response;
         try {
-            response = await fetch(source.url, {
+            response = await fetch(URL_BRIEF, {
                 headers: { 'Accept': 'application/json',
                            'X-Requested-With': 'XMLHttpRequest' },
                 redirect: 'manual'  // Login-Umleitung nicht verfolgen
@@ -155,8 +154,7 @@
         }
         if (!response.ok) return null;
         try {
-            const list = source.list(await response.json());
-            return Array.isArray(list) ? list : null;
+            return await response.json();
         } catch (error) {
             return null;
         }
@@ -166,8 +164,15 @@
         if (stopped || polling) return;
         polling = true;
         try {
-            const lists = await Promise.all(SOURCES.map(fetchList));
+            const data = await fetchBrief();
+            // The page can use the same answer (dashboard: open on-/offboarding
+            // counts) instead of fetching it again. null = failed.
+            document.dispatchEvent(new CustomEvent('tn:vorgaenge', { detail: data }));
             if (stopped) return;
+            const lists = SOURCES.map(source => {
+                const list = data ? source.list(data) : null;
+                return Array.isArray(list) ? list : null;
+            });
 
             const entries = [];
             lists.forEach((list, i) => {

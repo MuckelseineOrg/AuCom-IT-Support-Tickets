@@ -13,7 +13,7 @@ from auth import (admin_required, audit, current_user, hr_or, login_required,
                   reporter_name, team_required, _upn_titlecase,
                   user_can_onboard, user_in_team, user_is_admin, user_is_hr)
 from notify import _de_date
-from tickets import UNASSIGNED, _valid_date, claim_conflict
+from tickets import UNASSIGNED, _valid_date, claim_conflict, normalize_ticket
 
 
 # ---------------------------------------------------------------------------
@@ -685,6 +685,42 @@ def api_offboarding_update(offboarding_id):
         notify.notify_boarding_assigned("Offboarding", entry, entry.get('name', ''),
                                  "/offboarding")
     return jsonify(entry)
+
+
+POPUP_TEXT_MAX = 300  # the pop-up shows four lines of the message at most
+
+
+@app.route('/api/vorgaenge/kurz')
+@team_required
+def api_cases_brief():
+    """What the pop-up for new cases (ticket-notify.js) needs, in one call
+    instead of three: per ticket, onboarding and offboarding the id, the
+    creation time, the assignee and the few fields it shows. No comments,
+    no form answers beyond name, start and department."""
+    with _data_lock:
+        tickets = db.get_tickets()
+        onboardings = db.get_onboardings()
+        offboardings = db.get_offboardings()
+    def brief(item, **fields):
+        return {"id": item["id"], "datum": item.get("datum"),
+                "bearbeiter": item.get("bearbeiter") or "", **fields}
+    return jsonify({
+        "ticket": [brief(t, typ=t["typ"], fehler=t.get("fehler") or "",
+                         nutzer=t.get("nutzer") or "",
+                         nachricht=(t.get("nachricht") or "")[:POPUP_TEXT_MAX])
+                   for t in map(normalize_ticket, tickets)],
+        "onboarding": [brief(o, status=o.get("status"),
+                             eingereicht_von=o.get("eingereicht_von") or "",
+                             vorname=(o.get("antworten") or {}).get("vorname", ""),
+                             nachname=(o.get("antworten") or {}).get("nachname", ""),
+                             startdatum=(o.get("antworten") or {}).get("startdatum", ""),
+                             abteilung=(o.get("antworten") or {}).get("abteilung", ""))
+                       for o in onboardings],
+        "offboarding": [brief(o, status=o.get("status"), name=o.get("name") or "",
+                              erstellt_von=o.get("erstellt_von") or "",
+                              letzter_arbeitstag=o.get("letzter_arbeitstag") or "")
+                        for o in offboardings],
+    })
 
 
 def validate_offboarding_vorlage(tasks):

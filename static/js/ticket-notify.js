@@ -404,7 +404,9 @@
                     encodeURIComponent(String(entry.raw.id)), {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ bearbeiter: CURRENT_USER_RAW })
+                // nur_wenn_frei: if someone else claimed it meanwhile, the
+                // server answers 409 and the button shows who has it.
+                body: JSON.stringify({ bearbeiter: CURRENT_USER_RAW, nur_wenn_frei: true })
             });
             if (response.ok) {
                 const done = document.createElement('span');

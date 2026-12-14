@@ -13,7 +13,7 @@ from auth import (admin_required, audit, current_user, hr_or, login_required,
                   reporter_name, team_required, _upn_titlecase,
                   user_can_onboard, user_in_team, user_is_admin, user_is_hr)
 from notify import _de_date
-from tickets import UNASSIGNED, _valid_date
+from tickets import UNASSIGNED, _valid_date, claim_conflict
 
 
 # ---------------------------------------------------------------------------
@@ -251,6 +251,9 @@ def api_onboarding_update(onboarding_id):
         entry = next((o for o in items if str(o['id']) == onboarding_id), None)
         if entry is None:
             return jsonify({"error": "Onboarding nicht gefunden"}), 404
+        conflict = claim_conflict(entry, data)
+        if conflict:
+            return conflict
         changes = []
         assigned = False
         if 'status' in data and entry.get('status') != data['status']:
@@ -586,6 +589,9 @@ def api_offboarding_update(offboarding_id):
         entry = next((o for o in items if str(o['id']) == offboarding_id), None)
         if entry is None:
             return jsonify({"error": "Offboarding nicht gefunden"}), 404
+        conflict = claim_conflict(entry, data)
+        if conflict:
+            return conflict
         if ('austrittsdatum' in data and (data['austrittsdatum'] or "").strip()
                 != (entry.get('austrittsdatum') or "")):
             return jsonify({"error": "Das Austrittsdatum steht nach dem Anlegen fest."}), 400

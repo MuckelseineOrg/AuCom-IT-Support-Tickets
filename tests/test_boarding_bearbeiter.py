@@ -202,3 +202,29 @@ def test_neues_onboarding_ohne_webhook_sendet_nichts(monkeypatch):
     monkeypatch.setattr(notify, "_send", lambda *a: sent.append(a))
     notify.notify_boarding_new("Offboarding", {"nr": 1}, "Max", "/offboarding")
     assert sent == []
+
+
+# --- Gleichzeitige Übernahme (R08) ---
+
+@pytest.mark.parametrize("kind", ["tickets", "onboarding", "offboarding"])
+def test_nur_die_erste_uebernahme_gelingt(client, monkeypatch, kind):
+    monkeypatch.setattr(notify, "notify_reporter", lambda *a, **k: None)
+    monkeypatch.setattr(notify, "notify_boarding_assigned", lambda *a, **k: None)
+    if kind == "tickets":
+        vid = client.post("/api/tickets", json={"message": "R08"}).get_json()["id"]
+    elif kind == "onboarding":
+        vid = _new_onboarding(client)
+    else:
+        vid = _new_offboarding(client)
+    erster, zweiter = auth.ASSIGNEES[0], auth.ASSIGNEES[1]
+    r1 = client.patch(f"/api/{kind}/{vid}", json={"bearbeiter": erster, "nur_wenn_frei": True})
+    r2 = client.patch(f"/api/{kind}/{vid}", json={"bearbeiter": zweiter, "nur_wenn_frei": True})
+    assert r1.status_code == 200
+    assert r2.status_code == 409
+    assert erster in r2.get_json()["error"]
+    # Dieselbe Person darf ihren Klick wiederholen, eine gezielte
+    # Umverteilung ohne den Schalter geht weiterhin.
+    assert client.patch(f"/api/{kind}/{vid}",
+                        json={"bearbeiter": erster, "nur_wenn_frei": True}).status_code == 200
+    r3 = client.patch(f"/api/{kind}/{vid}", json={"bearbeiter": zweiter})
+    assert r3.status_code == 200 and r3.get_json()["bearbeiter"] == zweiter

@@ -218,6 +218,15 @@ PRIORITIES = ["Niedrig", "Mittel", "Hoch", "Dringend"]
 DEFAULT_PRIORITY = "Mittel"
 UNASSIGNED = ""  # "Nicht zugewiesen"
 
+def claim_conflict(entry, data):
+    """A claim ('nur_wenn_frei': take it only while nobody has it) that came
+    second: returns the 409 response, else None. Without the flag a
+    bearbeiter change is a deliberate reassignment and always applies."""
+    current = entry.get('bearbeiter') or ''
+    if data.get('nur_wenn_frei') and current and current != data.get('bearbeiter'):
+        return jsonify({"error": f"Bereits übernommen von {current}."}), 409
+    return None
+
 def classify_type(text, keywords):
     """Determines the type by scoring error vs. task signals. A question mark
     counts as a request hint. The higher score wins; on a tie a malfunction
@@ -1118,6 +1127,9 @@ def update_ticket(ticket_id):
         ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
         if ticket is None:
             return jsonify({"error": "Ticket nicht gefunden"}), 404
+        conflict = claim_conflict(ticket, data)
+        if conflict:
+            return conflict
 
         normalize_ticket(ticket)
         changes = []

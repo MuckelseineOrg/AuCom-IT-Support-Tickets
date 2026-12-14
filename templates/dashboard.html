@@ -933,7 +933,8 @@
         }
 
         function assignToMe(id) {
-            updateTicket(id, 'bearbeiter', CURRENT_USER_NAME);
+            // Only while nobody has it: a colleague who was faster wins (409).
+            updateTicket(id, 'bearbeiter', CURRENT_USER_NAME, { nur_wenn_frei: true });
         }
 
         async function moveTicket(id, status) {
@@ -1430,7 +1431,7 @@
             toastTimer = setTimeout(() => { wrap.textContent = ''; }, opts.undo ? 7000 : 2500);
         }
 
-        async function updateTicket(id, field, value) {
+        async function updateTicket(id, field, value, extra = {}) {
             // Bestaetigung vor dem (leicht versehentlichen) Archivieren.
             if (field === 'status' && value === 'Nicht lösbar'
                 && !confirm('Ticket als „Nicht lösbar" markieren?')) {
@@ -1443,7 +1444,7 @@
                 const response = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ [field]: value })
+                    body: JSON.stringify({ ...extra, [field]: value })
                 });
                 if (response.ok) {
                     loadTickets();

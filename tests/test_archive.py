@@ -311,6 +311,7 @@ def test_tagesjobs_nach_neustart_am_selben_tag_nachholen(client, monkeypatch):
                         lambda base_url: calls.append("offboarding"))
     monkeypatch.setattr(jobs, "run_backup", lambda day: calls.append("backup"))
     monkeypatch.setattr(jobs, "run_sweep", lambda: calls.append("sweep"))
+    monkeypatch.setattr(jobs, "_jobs_thread", None)  # Thread früherer Tests
     monkeypatch.setattr(jobs, "_last_sweep_date", None)
     monkeypatch.setattr(jobs, "_sweep_retry_at", None)
     today = core.berlin_now().date().isoformat()
@@ -338,6 +339,7 @@ def test_fehlgeschlagene_sicherung_wird_am_selben_tag_wiederholt(client, monkeyp
             raise OSError("Platte voll")
     monkeypatch.setattr(jobs, "run_backup", backup)
     monkeypatch.setattr(jobs, "run_sweep", lambda: None)
+    monkeypatch.setattr(jobs, "_jobs_thread", None)  # Thread früherer Tests
     monkeypatch.setattr(jobs, "_last_sweep_date", None)
     monkeypatch.setattr(jobs, "_sweep_retry_at", None)
     db.set_kv("last_sweep", "2000-01-01")

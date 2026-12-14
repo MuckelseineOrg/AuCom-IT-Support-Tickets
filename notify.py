@@ -5,7 +5,10 @@ that caused it.
 from flask import request
 import json
 import os
+import queue
 import threading
+import time
+import urllib.error
 import urllib.request
 
 import auth
@@ -126,23 +129,72 @@ def _teams_payload(ticket, base_url):
         link=_link(base_url, "/dashboard"))
 
 
+RETRY_DELAYS = (2, 10)  # seconds before the 2nd and 3rd attempt
+SEND_QUEUE_MAX = 200
+
+
+def _retryable(exc):
+    """Only errors where the flow surely did not take the message: no
+    connection, throttled (429) or a server error (5xx). A timeout is not
+    retried - the flow may have got the request, a retry could post twice."""
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code == 429 or exc.code >= 500
+    return (isinstance(exc, urllib.error.URLError)
+            and not isinstance(exc.reason, TimeoutError))
+
+
 def _post_teams(url, payload):
-    """One delivery attempt, 5 s timeout. Failures are logged, never raised.
-    Returns True when the request went through."""
-    try:
-        req = urllib.request.Request(
-            url, data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"})
-        urllib.request.urlopen(req, timeout=5).read()
-        return True
-    except Exception:
-        app.logger.warning("Teams-Benachrichtigung fehlgeschlagen", exc_info=True)
-        return False
+    """Delivery with up to len(RETRY_DELAYS) retries, 5 s timeout each.
+    Failures are logged, never raised. Returns True when the request went
+    through."""
+    data = json.dumps(payload).encode("utf-8")
+    for delay in (0, *RETRY_DELAYS):
+        time.sleep(delay)
+        try:
+            req = urllib.request.Request(
+                url, data=data, headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=5).read()
+            return True
+        except Exception as exc:
+            app.logger.warning("Teams-Benachrichtigung fehlgeschlagen", exc_info=True)
+            if not _retryable(exc):
+                return False
+    return False
+
+
+# One sender thread drains a bounded queue: a burst of events neither starts
+# a thread per message nor piles up without limit, and cards keep their order.
+_queue = queue.Queue(maxsize=SEND_QUEUE_MAX)
+_worker = None
+_worker_lock = threading.Lock()
+
+
+def _drain():
+    while True:
+        url, payload = _queue.get()
+        try:
+            _post_teams(url, payload)
+        except Exception:  # never let one message stop the sender
+            app.logger.exception("Teams-Versand abgebrochen")
+
+
+def _ensure_worker():
+    global _worker
+    with _worker_lock:
+        if _worker is None or not _worker.is_alive():
+            _worker = threading.Thread(target=_drain, name="teams-sender", daemon=True)
+            _worker.start()
 
 
 def _send(url, payload):
-    """Fire-and-forget delivery in a background thread."""
-    threading.Thread(target=_post_teams, args=(url, payload), daemon=True).start()
+    """Fire-and-forget: queue the message for the sender thread. A full
+    queue drops it with a log entry instead of blocking the request."""
+    try:
+        _queue.put_nowait((url, payload))
+    except queue.Full:
+        app.logger.warning("Teams-Warteschlange voll, Nachricht verworfen")
+        return
+    _ensure_worker()
 
 
 def notify_teams(ticket):

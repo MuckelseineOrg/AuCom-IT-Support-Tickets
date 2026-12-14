@@ -5,14 +5,33 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-10 · `main` = v1.5.4 plus „Ticketersteller" (PR #27,
+**Stand:** 2026-12-14 · `main` = v1.5.4 plus „Ticketersteller" (PR #27,
 Merge-Commit `05c7b4b`, deployt, kein Versionssprung) · `Ready-to-publish`
-(PR #26) inhaltlich gleich mit `main` · `work-in-progress` einen Commit
-voraus (`dd70a9a`, Zeitzonen, gepusht) ·
+drei Commits vor `main` (Merge-Commit `a70f36a`, gepusht: Zeitzonen
+`dd70a9a`, Dashboard `e107438`, Offboarding-Schritte `6413910`) ·
+`work-in-progress` gleich mit `Ready-to-publish` (bis auf den Merge-Commit) ·
 `AGENTS.md` liegt im Arbeitsordner von `work-in-progress` ungetrackt (auf
 `main` ist sie seit `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **14.12.: Offboarding-Arbeitsschritte einzeln abhaken** (Commit `6413910`,
+  686 Tests grün, Klicktest im Browser ok, über `a70f36a` in
+  `Ready-to-publish`, noch nicht in `main`).
+  - Jede nicht leere Zeile der Arbeitsschritte (ohne führendes `•`/`-`) ist
+    ein Schritt mit eigenem Haken, gespeichert als `schritte` (Liste von
+    bool) an der Aufgabe. Zerlegung: `_task_steps()` in `boarding.py` und
+    `stepsOf()` in `templates/offboarding.html`, beide müssen gleich bleiben.
+  - Die Aufgabe ist genau dann erledigt, wenn alle Schritte erledigt sind.
+    Der Haken an der Aufgabe setzt oder löscht alle Schritte.
+  - PATCH nimmt je Aufgabe `schritte` als Liste mit `null` für unverändert
+    (wie bei der Task-Liste), falsche Länge gibt 400.
+  - Ältere Fälle ohne `schritte` leiten sie aus `erledigt` ab.
+  - Im selben Commit: letzter Arbeitstag in der Offboarding-Übersicht fett
+    (Moritz' lokale Änderung aus dem Code-Review-Stand).
+  - Onboarding hat noch keine Checkliste, siehe TODO „Onboarding: Checkboxen
+    zum Abarbeiten wie beim Offboarding". Kein Changelog-Eintrag, keine
+    Versionsänderung.
 
 - **14.12.2026 – Code-Review dokumentiert.** [TODO.md](TODO.md#code-review-vom-14122026)
   enthält 42 Prüfpunkte und zehn ergänzende Beobachtungen zu `work-in-progress`

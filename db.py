@@ -12,6 +12,7 @@ file lives on the Azure Files (SMB) mount where cross-process/instance locking i
 unreliable; a single writer is safe.
 """
 import json
+import re
 import sqlite3
 import threading
 import uuid
@@ -347,13 +348,13 @@ def set_kv(key, value):
 # Backup (SQLite-Snapshot fuer den Admin-Download)
 # ---------------------------------------------------------------------------
 
-def backup_sqlite_to(target):
-    """Schreibt einen konsistenten Snapshot der SQLite-Datenbank nach `target`
-    (SQLite-Online-Backup-API statt Datei-Kopie - keine Torn Reads, auch wenn
-    parallel geschrieben wird)."""
+def _backup_to(eng, target):
+    """Schreibt einen konsistenten Snapshot der Datenbank hinter `eng` nach
+    `target` (SQLite-Online-Backup-API statt Datei-Kopie - keine Torn Reads,
+    auch wenn parallel geschrieben wird)."""
     dest = sqlite3.connect(str(target))
     try:
-        raw = engine().raw_connection()
+        raw = eng.raw_connection()
         try:
             # .driver_connection = das rohe sqlite3.Connection hinter dem Pool
             raw.driver_connection.backup(dest)
@@ -361,6 +362,11 @@ def backup_sqlite_to(target):
             raw.close()
     finally:
         dest.close()
+
+
+def backup_sqlite_to(target):
+    """Konsistenter Snapshot der Live-Datenbank nach `target`."""
+    _backup_to(engine(), target)
 
 
 # ---------------------------------------------------------------------------
@@ -472,31 +478,22 @@ def backup_archive_to(target):
     live DB). FileNotFoundError if no archive exists yet."""
     if not archive_db_path().exists():
         raise FileNotFoundError("Noch kein Langzeitarchiv vorhanden.")
-    dest = sqlite3.connect(str(target))
-    try:
-        raw = archive_engine().raw_connection()
-        try:
-            raw.driver_connection.backup(dest)
-        finally:
-            raw.close()
-    finally:
-        dest.close()
+    _backup_to(archive_engine(), target)
 
 
 def _copy_records_to_archive(table, items):
     """Copy plain JSON records (onboarding/offboarding, no attachments) into
-    archive.db. Idempotent: rows that already exist are skipped. Does NOT delete
-    from the live DB - the caller removes live rows only after this returns."""
+    archive.db. Idempotent: an existing row is REPLACED, like in
+    copy_to_archive (after an interrupted sweep the record may have been
+    edited live). Does NOT delete from the live DB - the caller removes live
+    rows only after this returns."""
     ids = [str(i["id"]) for i in items]
     if not ids:
         return 0
     with archive_engine().begin() as conn:
-        have = set(conn.execute(
-            select(table.c.id).where(table.c.id.in_(ids))).scalars())
-        payload = [{"id": str(i["id"]), "data": _dumps(i)}
-                   for i in items if str(i["id"]) not in have]
-        if payload:
-            conn.execute(insert(table), payload)
+        conn.execute(delete(table).where(table.c.id.in_(ids)))
+        conn.execute(insert(table),
+                     [{"id": str(i["id"]), "data": _dumps(i)} for i in items])
     return len(ids)
 
 
@@ -514,3 +511,55 @@ def get_archive_onboardings():
 
 def get_archive_offboardings():
     return _load(archive_offboarding_t, archive_engine())
+
+
+# ---------------------------------------------------------------------------
+# One-off migration: timestamps get a zone
+# ---------------------------------------------------------------------------
+
+_STAMP_KEYS = frozenset({"datum", "zeit", "geloest_am", "geaendert_am",
+                         "erledigt_zeit"})
+_NAIVE_STAMP = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?")
+
+
+def _add_utc(node):
+    """Appends '+00:00' to every timestamp without a zone below `node`.
+    True if something changed."""
+    changed = False
+    if isinstance(node, dict):
+        for key, value in node.items():
+            if (key in _STAMP_KEYS and isinstance(value, str)
+                    and _NAIVE_STAMP.fullmatch(value)):
+                node[key] = value + "+00:00"
+                changed = True
+            elif _add_utc(value):
+                changed = True
+    elif isinstance(node, list):
+        for item in node:
+            if _add_utc(item):
+                changed = True
+    return changed
+
+
+def migrate_naive_stamps():
+    """One-off fix for timestamps stored without a zone. They are server
+    time, which was UTC on App Service (TZ was never set), so they get
+    '+00:00'. A stamp with a zone is left alone, so a second run changes
+    nothing. Returns the number of rows rewritten."""
+    targets = [(engine(), t)
+               for t in (tickets_t, onboarding_t, offboarding_t, audit_t)]
+    if archive_db_path().exists():
+        targets += [(archive_engine(), t)
+                    for t in (archive_tickets_t, archive_onboarding_t,
+                              archive_offboarding_t)]
+    fixed = 0
+    for eng, table in targets:
+        key = list(table.primary_key)[0]
+        with eng.begin() as conn:
+            for row_id, data in conn.execute(select(key, table.c.data)).all():
+                item = json.loads(data)
+                if _add_utc(item):
+                    conn.execute(update(table).where(key == row_id)
+                                 .values(data=_dumps(item)))
+                    fixed += 1
+    return fixed

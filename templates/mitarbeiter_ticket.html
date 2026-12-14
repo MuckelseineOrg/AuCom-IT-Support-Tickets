@@ -41,7 +41,7 @@
 
         .form-group input,
         .form-group select,
-        .form-group textarea {
+        .form-group .editor {
             width: 100%;
             padding: 10px;
             border: 1px solid #cfcac3;
@@ -51,7 +51,12 @@
             background: var(--white);
         }
 
-        .form-group textarea { min-height: 170px; resize: vertical; }
+        /* Ihr Anliegen: Text mit Screenshots an ihrer Stelle. */
+        .form-group .editor { min-height: 170px; max-height: 420px; overflow-y: auto;
+            white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; cursor: text; }
+        .form-group .editor:empty::before { content: attr(data-placeholder); color: #a39c94;
+            pointer-events: none; }
+        .editor .att-thumb { display: inline-block; vertical-align: bottom; margin: 4px 6px 0 0; }
         .form-group select { height: 40px; }
         .feldhinweis { color: var(--aucom-grey); font-size: 12px; margin-top: 5px; }
 
@@ -98,7 +103,23 @@
             z-index: 10;
         }
         .hilfe:hover .tipp, .hilfe:focus .tipp { display: block; }
-        .form-group textarea::placeholder { color: #a39c94; line-height: 1.5; }
+
+        /* Grey hint of the field being typed in, beside it (updateFeldHinweis). */
+        .feldpopup {
+            position: absolute;
+            max-width: 260px;
+            padding: 10px 12px;
+            background: var(--white);
+            border: 1px solid #cfcac3;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            color: #8a837b;
+            font-size: 12px;
+            line-height: 1.45;
+            white-space: pre-line;
+            pointer-events: none;
+            z-index: 10;
+        }
 
         .btn {
             width: 100%;
@@ -157,7 +178,6 @@
         }
         .hinweis li::before { content: "– "; color: var(--aucom-orange); font-weight: 700; }
 
-        .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
         .att-thumb { position: relative; }
         .att-thumb img {
             width: 64px; height: 64px; object-fit: cover;
@@ -181,7 +201,8 @@
                 <li>Was ist passiert? Konkret beschreiben, z.&nbsp;B. „Outlook startet nicht"
                     statt „PC spinnt".</li>
                 <li>Seit wann? Hat es vorher funktioniert, gab es eine Änderung?</li>
-                <li>Fehlermeldung als Screenshot anhängen, nicht abtippen.</li>
+                <li>Fehlermeldung als Screenshot anhängen und den Fehlertext oder Fehlercode
+                    zusätzlich als Text einfügen.</li>
                 <li>Was wurde schon probiert, z.&nbsp;B. Neustart?</li>
                 <li>Betrifft es nur mich oder auch andere?</li>
                 <li>Welches Gerät ist betroffen? Gerätename angeben.</li>
@@ -219,13 +240,14 @@
                        maxlength="{{ limits.betreff }}" autofocus>
             </div>
             <div class="form-group">
-                <label for="message">Ihr Anliegen <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Pflichtfeld. Was ist passiert, seit wann, was haben Sie schon probiert, betrifft es nur Sie oder auch andere. Ein Anliegen pro Ticket: zwei Probleme bitte zweimal melden.</span></span></label>
-                <textarea id="message" maxlength="{{ limits.nachricht }}"
-placeholder="Was ist passiert? Konkret, z.B. „Outlook startet nicht“ statt „PC spinnt“
+                <label id="messageLabel" onclick="editor.focus()">Ihr Anliegen <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Pflichtfeld. Was ist passiert, seit wann, was haben Sie schon probiert, betrifft es nur Sie oder auch andere. Ein Anliegen pro Ticket: zwei Probleme bitte zweimal melden.</span></span></label>
+                <div id="message" class="editor" contenteditable="true" role="textbox"
+                     aria-multiline="true" aria-labelledby="messageLabel"
+data-placeholder="Was ist passiert? Konkret, z.B. „Outlook startet nicht“ statt „PC spinnt“
 Seit wann? Gab es vorher eine Änderung?
 Was wurde schon probiert, z.B. Neustart?
 Betrifft es nur Sie oder auch andere?
-Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
+Fehlermeldung als Screenshot einfügen, Fehlertext oder -code zusätzlich als Text"></div>
             </div>
             <div class="form-group">
                 <label for="geraet">Gerätename (optional) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Das betroffene Gerät: Seriennummer beziehungsweise PC-Name, sonst die Nummer vom Aufkleber am Gerät. Geht es um mehrere Geräte, nennen Sie das, an dem der Fehler auftritt.</span></span></label>
@@ -251,7 +273,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                    Einstufung nimmt die IT vor.</p>
             </div>
             <div class="form-group">
-                <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Fehlermeldungen als Bild anhängen statt abzutippen. Erlaubt sind PNG, JPG, WebP, GIF und PDF, bis zu {{ limits.bilder_meldung }} Dateien mit je {{ limits.bild_mb }} MB. Einen Screenshot aus der Zwischenablage fügen Sie mit Strg+V direkt ein.</span></span></label>
+                <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Fehlermeldungen als Bild anhängen statt abzutippen. Erlaubt sind PNG, JPG, WebP, GIF und PDF, bis zu {{ limits.bilder_meldung }} Dateien mit je {{ limits.bild_mb }} MB. Einen Screenshot aus der Zwischenablage fügen Sie mit Strg+V direkt ein. Bilder erscheinen im Text an der Stelle des Cursors.</span></span></label>
                 <button type="button" class="btn-secondary" style="width:100%;"
                         onclick="document.getElementById('bilder').click()">
                     📎 Bild oder PDF auswählen – oder Screenshot mit Strg+V einfügen
@@ -259,7 +281,6 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                 <input type="file" id="bilder" multiple style="display:none;"
                        accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
                        onchange="addFiles(this.files); this.value='';">
-                <div id="bildListe" class="att-thumbs"></div>
             </div>
             <button class="btn" id="submitBtn" onclick="submitTicket()">Ticket absenden</button>
 
@@ -282,6 +303,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             </div>
         </div>
     </div>
+    <div id="feldHinweis" class="feldpopup" hidden></div>
 
     <script>
         // Checkliste beim Öffnen des Formulars: einmal im Monat je Anmeldung.
@@ -308,56 +330,154 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             document.getElementById('errorBox').style.display = 'none';
         }
 
-        let pendingImages = [];  // File-Objekte bis zum Absenden
+        // Ihr Anliegen: text with screenshots at their place. Each image is a
+        // non-editable thumbnail; on sending it becomes the mark "[Bild n]" in
+        // the text and the n-th file (IMAGE_MARK_RE in tickets.py). Files sit
+        // in a map by key, so a node the browser restores (undo) still finds
+        // its file.
+        const editor = document.getElementById('message');
+        const editorFiles = new Map();
+        let fileKey = 0;
+        let lastRange = null;  // caret in the editor, for button and paste
+
+        document.addEventListener('selectionchange', () => {
+            const sel = getSelection();
+            if (sel.rangeCount && editor.contains(sel.getRangeAt(0).startContainer)) {
+                lastRange = sel.getRangeAt(0).cloneRange();
+            }
+        });
+
+        function editorImages() {
+            return [...editor.querySelectorAll('.att-thumb')];
+        }
+
+        // Without text and images the placeholder shows again (a leftover
+        // <br> would hide it).
+        function tidyEditor() {
+            if (!editorImages().length && !editor.textContent) editor.textContent = '';
+        }
+
+        function imageNode(file) {
+            const wrap = document.createElement('span');
+            wrap.className = 'att-thumb';
+            wrap.contentEditable = 'false';
+            wrap.dataset.key = String(++fileKey);
+            editorFiles.set(wrap.dataset.key, file);
+            const img = document.createElement('img');
+            img.draggable = false;
+            if (file.type === 'application/pdf') {
+                img.src = '/static/img/pdf.svg';
+                img.title = file.name;
+            } else {
+                img.src = URL.createObjectURL(file);
+                img.onload = () => URL.revokeObjectURL(img.src);
+            }
+            const del = document.createElement('button');
+            del.type = 'button';
+            del.textContent = '×';
+            del.title = 'Datei entfernen';
+            del.onclick = () => { wrap.remove(); tidyEditor(); };
+            wrap.appendChild(img);
+            wrap.appendChild(del);
+            return wrap;
+        }
+
+        // At the caret, else at the end of the text.
+        function insertNode(node) {
+            const range = lastRange && editor.contains(lastRange.startContainer) ? lastRange : null;
+            if (!range) { editor.appendChild(node); return; }
+            range.deleteContents();
+            range.insertNode(node);
+            range.setStartAfter(node);
+            range.collapse(true);
+            const sel = getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            lastRange = range.cloneRange();
+        }
 
         function addFiles(list) {
+            let error = '';
             for (const file of list) {
                 if (!file.type.startsWith('image/') && file.type !== 'application/pdf') continue;
-                if (pendingImages.length >= {{ limits.bilder_meldung }}) { showError('Maximal {{ limits.bilder_meldung }} Dateien.'); return; }
-                if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { showError('Datei zu groß (max. {{ limits.bild_mb }} MB).'); return; }
-                pendingImages.push(file);
+                if (editorImages().length >= {{ limits.bilder_meldung }}) { error = 'Maximal {{ limits.bilder_meldung }} Dateien.'; break; }
+                if (file.size > {{ limits.bild_mb }} * 1024 * 1024) { error = 'Datei zu groß (max. {{ limits.bild_mb }} MB).'; continue; }
+                insertNode(imageNode(file));
             }
-            renderImageList();
+            if (error) showError(error);
+            updateFeldHinweis();  // a pasted screenshot fills the field too
         }
 
-        function removePending(idx) {
-            pendingImages.splice(idx, 1);
-            renderImageList();
-        }
-
-        function renderImageList() {
-            const box = document.getElementById('bildListe');
-            box.textContent = '';
-            pendingImages.forEach((file, idx) => {
-                const wrap = document.createElement('span');
-                wrap.className = 'att-thumb';
-                const img = document.createElement('img');
-                if (file.type === 'application/pdf') {
-                    img.src = '/static/img/pdf.svg';
-                    img.title = file.name;
-                } else {
-                    img.src = URL.createObjectURL(file);
-                    img.onload = () => URL.revokeObjectURL(img.src);
+        // Text with marks and the files in the order of the marks.
+        function editorContent() {
+            const files = [];
+            let text = '';
+            (function walk(node) {
+                for (const child of node.childNodes) {
+                    const file = child.dataset && editorFiles.get(child.dataset.key);
+                    if (file) {
+                        files.push(file);
+                        text += '[Bild ' + files.length + ']';
+                    } else if (child.nodeType === Node.TEXT_NODE) {
+                        text += child.nodeValue;
+                    } else if (child.nodeName === 'BR') {
+                        text += '\n';
+                    } else {
+                        if (/^(DIV|P)$/.test(child.nodeName) && text && !text.endsWith('\n')) text += '\n';
+                        walk(child);
+                    }
                 }
-                const del = document.createElement('button');
-                del.type = 'button';
-                del.textContent = '×';
-                del.title = 'Datei entfernen';
-                del.onclick = () => removePending(idx);
-                wrap.appendChild(img);
-                wrap.appendChild(del);
-                box.appendChild(wrap);
-            });
+            })(editor);
+            return { text: text.replace(/\u00a0/g, ' ').trim(), files };
         }
+
+        // Grey hint of a field: inside it while it is empty, beside it as a
+        // pop-up once something is typed, until the field loses focus. Without
+        // room on the right (narrow window) the pop-up sits above the field.
+        const feldHinweis = document.getElementById('feldHinweis');
+        function updateFeldHinweis() {
+            const f = document.activeElement;
+            const text = f && (f.getAttribute('placeholder') || f.dataset.placeholder);
+            const filled = f === editor ? !editor.matches(':empty') : f && f.value;
+            if (!text || !filled) { feldHinweis.hidden = true; return; }
+            feldHinweis.textContent = text;
+            feldHinweis.hidden = false;
+            const r = f.getBoundingClientRect();
+            const right = r.right + 12 + feldHinweis.offsetWidth <= document.documentElement.clientWidth;
+            feldHinweis.style.left = (right ? r.right + 12 : r.left) + scrollX + 'px';
+            feldHinweis.style.top = (right ? r.top : r.top - feldHinweis.offsetHeight - 6) + scrollY + 'px';
+        }
+        document.addEventListener('focusin', updateFeldHinweis);
+        document.addEventListener('focusout', updateFeldHinweis);
+        document.addEventListener('input', updateFeldHinweis);
+        addEventListener('resize', updateFeldHinweis);
+
+        editor.addEventListener('input', tidyEditor);
+        editor.addEventListener('keydown', (ev) => {
+            // Plain text: no bold, italic or underline.
+            if ((ev.ctrlKey || ev.metaKey) && ['b', 'i', 'u'].includes(ev.key.toLowerCase())) ev.preventDefault();
+        });
+        editor.addEventListener('drop', (ev) => {
+            if (!ev.dataTransfer.files.length) return;
+            ev.preventDefault();
+            const at = document.caretRangeFromPoint && document.caretRangeFromPoint(ev.clientX, ev.clientY);
+            if (at && editor.contains(at.startContainer)) lastRange = at;
+            addFiles(ev.dataTransfer.files);
+        });
 
         document.addEventListener('paste', (ev) => {
-            const items = (ev.clipboardData || {}).items || [];
-            for (const item of items) {
-                if (item.type && item.type.startsWith('image/')) {
-                    ev.preventDefault();
-                    addFiles([item.getAsFile()]);
-                    return;
-                }
+            const data = ev.clipboardData;
+            if (!data) return;
+            const images = [...data.items]
+                .filter(item => item.kind === 'file' && item.type.startsWith('image/'))
+                .map(item => item.getAsFile());
+            if (images.length) {
+                ev.preventDefault();
+                addFiles(images);
+            } else if (editor.contains(ev.target)) {
+                // Only the text, formatting from Word or a web page stays out.
+                ev.preventDefault();
+                document.execCommand('insertText', false, data.getData('text/plain'));
             }
         });
 
@@ -365,13 +485,18 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
             hideError();
             const ansprechpartner = document.getElementById('ansprechpartner').value.trim();
             const fehler = document.getElementById('fehler').value.trim();
-            const message = document.getElementById('message').value.trim();
+            const content = editorContent();
+            const message = content.text;
             const geraet = document.getElementById('geraet').value.trim();
             const einschraenkung = document.getElementById('einschraenkung').value;
             const typ = document.getElementById('typ').value;
 
-            if (!message) {
+            if (!message.replace(new RegExp(IMAGE_MARK, 'g'), '').trim()) {
                 showError('Bitte Ihr Anliegen ausfüllen.');
+                return;
+            }
+            if (message.length > {{ limits.nachricht }}) {
+                showError('Ihr Anliegen ist zu lang (max. {{ limits.nachricht }} Zeichen).');
                 return;
             }
             if (!typ) {
@@ -389,7 +514,7 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
                 fd.append('geraet', geraet);
                 fd.append('einschraenkung', einschraenkung);
                 fd.append('typ', typ);
-                pendingImages.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
+                content.files.forEach(f => fd.append('bilder', f, f.name || 'screenshot.png'));
                 const response = await fetch('/api/mitarbeiter/tickets', {
                     method: 'POST',
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
@@ -426,12 +551,12 @@ Fehlermeldung als Screenshot anhängen, nicht abtippen"></textarea>
         function resetForm() {
             document.getElementById('ansprechpartner').value = '';
             document.getElementById('fehler').value = '';
-            document.getElementById('message').value = '';
+            editor.textContent = '';
+            editorFiles.clear();
+            lastRange = null;
             document.getElementById('geraet').value = '';
             document.getElementById('typ').selectedIndex = 0;
             document.getElementById('einschraenkung').selectedIndex = 0;
-            pendingImages = [];
-            renderImageList();
             hideError();
             document.getElementById('submitBtn').disabled = false;
             document.getElementById('successView').classList.add('hidden');

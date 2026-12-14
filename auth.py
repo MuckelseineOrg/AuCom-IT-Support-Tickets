@@ -1,8 +1,8 @@
 """Identity and roles behind Easy Auth, the access decorators and the
 action log (which records who did what).
 """
+from collections import Counter
 from flask import jsonify, redirect, request, url_for
-from datetime import datetime
 from functools import wraps
 import base64
 import json
@@ -12,7 +12,7 @@ import threading
 
 import db
 import core
-from core import app
+from core import app, utc_stamp
 
 
 # Fallback assignee names for local/dev where the role lists are empty; in
@@ -81,16 +81,27 @@ def _upn_titlecase(upn):
 def assignee_name():
     """The signed-in user under the name the assignee list knows
     ('Moritz Fleuter'). Every page hands this name to its scripts, so the
-    ticket pop-up can assign the ticket to the user from any page."""
+    ticket pop-up can assign the ticket to the user from any page. Found by
+    UPN, so two accounts with the same name each get their own entry."""
+    upn = (current_user() or '').casefold()
+    for name in ASSIGNEES:
+        known = ASSIGNEE_UPN_BY_NAME.get(name.casefold())
+        if known and known.casefold() == upn:
+            return name
     return _upn_titlecase(current_user() or '')
 
 
 def _derive_assignees(role_upns, fallback):
     """Assignee display names + a {casefolded name: UPN} map from the role UPN
-    set. Names are the heuristic full names of the UPNs, sorted. When the role
+    set. Names are the heuristic full names of the UPNs, sorted. Two UPNs
+    that give the same name ('max.muster@aucom.com', '...@aucom.de') get
+    their UPN appended, so every name stands for one account. When the role
     set is empty (local/dev, tests) the fixed fallback list is used and the
     map stays empty."""
-    pairs = sorted((_upn_titlecase(u), u) for u in role_upns)
+    pairs = [(_upn_titlecase(u), u) for u in role_upns]
+    taken = Counter(name.casefold() for name, _ in pairs)
+    pairs = sorted((f"{name} ({upn})" if taken[name.casefold()] > 1 else name, upn)
+                   for name, upn in pairs)
     if not pairs:
         return list(fallback), {}
     names = [name for name, _ in pairs]
@@ -271,7 +282,7 @@ def audit(action, details, ticket_id=None, actor=None):
     web request (e.g. from the admin console), where there is no
     session and thus no current_user()."""
     entry = {
-        "zeit": datetime.now().isoformat(),
+        "zeit": utc_stamp(),
         "benutzer": actor or current_user() or "unbekannt",
         "aktion": action,
         "details": details,

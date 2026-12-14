@@ -26,19 +26,24 @@ Das Skript ist idempotent und legt an bzw. konfiguriert:
 Resource Group `rg-aucom-it-tickets`, Linux-Plan **B1** (Always On),
 Web App `aucom-it-tickets` (Python 3.12, Startup `startup.sh`, HTTPS Only,
 FTP aus), App Settings (`REQUIRE_LOGIN=true`, `DATA_DIR=/home/data`,
-`TZ=Europe/Berlin`, `SCM_DO_BUILD_DURING_DEPLOYMENT=true`,
+`SCM_DO_BUILD_DURING_DEPLOYMENT=true`,
 `ADMIN_USERS`/`TEAM_USERS` wenn
 angegeben), Entra-App-Registrierung "AuCom IT-Support-Tickets" (Single Tenant)
 und Easy Auth mit "Require authentication". Andere Namen: Parameter des Skripts.
 
 **Hinweis:** Der Easy-Auth-Client-Secret ist 2 Jahre gültig. Vor Ablauf das
-Skript erneut ausführen — es rotiert das Secret und setzt es sofort neu.
+Skript erneut ausführen, jetzt mit `-EntraAppId <App-ID>` (steht in Entra
+unter App-Registrierungen). Ohne App-ID bricht das Skript ab, sobald eine App
+mit dem Namen existiert. Es legt ein neues Secret neben den vorhandenen an,
+setzt es in Easy Auth und löscht danach nur die älteren `easyauth`-Secrets
+dieser App. Andere Secrets der Registrierung bleiben erhalten.
 
-**Zeitzone:** Die App vergibt alle Zeitstempel in der Ortszeit des Servers.
-App Service Linux läuft ohne `TZ` in UTC, der Browser liest die Werte aber
-als Ortszeit. Ohne `TZ=Europe/Berlin` stehen alle Uhrzeiten eine bis zwei
-Stunden zu früh. Bei einer bestehenden App das Setting im Portal nachtragen.
-Zeitstempel, die vorher entstanden sind, bleiben in UTC stehen.
+**Zeitzone:** Das App-Setting `TZ` wird nicht gesetzt. Die App speichert
+alle Zeitstempel in UTC mit Zone (`...+00:00`), der Browser zeigt sie in der
+Ortszeit des Betrachters. Wo es keinen Betrachter gibt (Tagesjob, Name der
+Sicherung, Überfällig-Erinnerung), gilt der Kalendertag in `Europe/Berlin`,
+fest im Code. Zeitstempel ohne Zone aus der Zeit davor kennzeichnet die App
+beim ersten Start einmalig als UTC.
 
 ## 2. Deploy per GitHub Actions
 
@@ -46,15 +51,26 @@ Workflow: `.github/workflows/deploy-azure.yml` — läuft bei Push auf `main`
 und per "Run workflow". Er führt erst die Tests aus und deployt dann per
 Zip-Deploy; den pip-Build macht App Service (Oryx).
 
-Einmalig das Publish-Profil als Repo-Secret hinterlegen:
+Die Anmeldung bei Azure läuft über OIDC (Workload Identity Federation). Es
+gibt kein Publish-Profil und kein dauerhaftes Secret im Repo. Einmalig
+einrichten (Rechte in Entra und auf der Subscription nötig):
 
-```powershell
-az webapp deployment list-publishing-profiles `
-  -g rg-aucom-it-tickets -n aucom-it-tickets --xml
-```
+1. In Entra eine eigene App-Registrierung für den Deploy anlegen, getrennt
+   von der Easy-Auth-App aus Abschnitt 1.
+2. Dort unter *Zertifikate & Geheimnisse → Verbundanmeldeinformationen* eine
+   Anmeldeinformation für GitHub Actions anlegen: Repository
+   `MuckelseineOrg/AuCom-IT-Support-Tickets`, Entität *Branch* `main`. Das
+   ergibt den Subject
+   `repo:MuckelseineOrg/AuCom-IT-Support-Tickets:ref:refs/heads/main`.
+3. Dem Dienstprinzipal dieser App auf der Web App `aucom-it-tickets` die
+   Rolle **Website Contributor** geben.
+4. In GitHub unter *Settings → Secrets and variables → Actions* im Reiter
+   **Variables** (nicht Secrets) anlegen: **`AZURE_CLIENT_ID`** (App-ID der
+   Deploy-Registrierung), **`AZURE_TENANT_ID`** und
+   **`AZURE_SUBSCRIPTION_ID`**.
 
-Ausgabe (komplettes XML) in GitHub unter *Settings → Secrets and variables →
-Actions* als Secret **`AZURE_WEBAPP_PUBLISH_PROFILE`** speichern.
+Der Workflow deployt nur von `main`: Ein anderer Branch bekommt wegen des
+Subjects kein Token.
 
 ## 3. Erster Start
 
@@ -109,6 +125,19 @@ Der Ablauf ist als Test hinterlegt
    Offboarding-Vorlage. Ein Konto kann in mehreren Listen stehen, die Rechte
    addieren sich. Änderungen wirken nach dem Neustart der App (App-Settings-Änderung
    startet die App automatisch neu).
+
+   Rollen und „Meine Tickets“ hängen am Anmeldenamen (UPN), nicht an der
+   Entra-Object-ID. Daraus folgt:
+   - **UPN geändert** (z. B. Namenswechsel): Das Konto verliert seine Rolle,
+     bis der neue UPN in der Rollenliste steht. Seine bisher gemeldeten
+     Tickets sieht es unter „Meine Tickets“ nicht mehr; das Team sieht sie
+     weiter im Dashboard.
+   - **Adresse neu vergeben**: Wer eine frei gewordene Adresse bekommt, erbt
+     Rolle und gemeldete Tickets des Vorbesitzers. Beim Austritt den UPN
+     deshalb aus allen Rollenlisten entfernen und Adressen nicht kurzfristig
+     neu vergeben.
+
+   Die Tests in `tests/test_upn_wechsel.py` halten dieses Verhalten fest.
 3. **Alle übrigen Tenant-Konten** sehen nur die Startseite und können dort
    direkt über ihre Identität Tickets erstellen — kein Passwort.
 4. **Abmelden** führt auf `/.auth/logout` (beendet die Entra-Sitzung der App).

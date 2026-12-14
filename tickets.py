@@ -10,7 +10,7 @@ import uuid
 import db
 import auth
 import notify
-from core import app, _data_lock
+from core import app, _data_lock, utc_stamp
 from auth import (assignee_name, audit, current_user, display_name,
                   login_required, reporter_name, team_required,
                   _upn_titlecase, user_in_team, user_is_admin)
@@ -160,9 +160,10 @@ SEVERITY_KEYWORDS = [
 # How much the reporter is held up - asked in the self-service form. The
 # answer sets the priority the ticket starts with (an emergency found in the
 # text still wins); the team changes it in the dashboard when they look at
-# the ticket.
+# the ticket. "Nein" is preselected in the form and says little, so there
+# the text classification decides (None).
 IMPAIRMENT_PRIORITY = {
-    "Nein": "Mittel",
+    "Nein": None,
     "Das Problem behindert mich": "Hoch",
     "Die Arbeit steht still": "Dringend",
 }
@@ -183,6 +184,12 @@ def _fold(text):
 _GREETING_LINE_RE = re.compile(
     r'(hallo|hi|hey|moin|servus|guten (morgen|tag|abend)|liebe[rs]?|sehr geehrte[rs]?)'
     r'( [\w.-]+){0,3}\s*[,!.]?', re.IGNORECASE)
+
+
+# "[Bild 2]" in a message stands for the second file of the ticket's "bilder"
+# (report form, the file sits at this point of the text). The pages render
+# it as a thumbnail (messageWithImages in common.js).
+IMAGE_MARK_RE = re.compile(r'\[Bild \d+\]')
 
 
 def first_sentence(text, limit=60):
@@ -217,6 +224,15 @@ def bucket_status(bucket):
 PRIORITIES = ["Niedrig", "Mittel", "Hoch", "Dringend"]
 DEFAULT_PRIORITY = "Mittel"
 UNASSIGNED = ""  # "Nicht zugewiesen"
+
+def claim_conflict(entry, data):
+    """A claim ('nur_wenn_frei': take it only while nobody has it) that came
+    second: returns the 409 response, else None. Without the flag a
+    bearbeiter change is a deliberate reassignment and always applies."""
+    current = entry.get('bearbeiter') or ''
+    if data.get('nur_wenn_frei') and current and current != data.get('bearbeiter'):
+        return jsonify({"error": f"Bereits übernommen von {current}."}), 409
+    return None
 
 def classify_type(text, keywords):
     """Determines the type by scoring error vs. task signals. A question mark
@@ -333,24 +349,27 @@ def extract_keywords(text):
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner="",
                reporter_upn=None, geraet="", einschraenkung="", creator=None):
-    keywords = extract_keywords(message)
+    # Image marks ("[Bild 1]") place screenshots in the text; they are no
+    # words for subject, keywords and classification.
+    text = IMAGE_MARK_RE.sub(" ", message)
+    keywords = extract_keywords(text)
     # Type: manual entry takes precedence, otherwise classify automatically
-    type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
+    type_value = ticket_type if ticket_type in TYPES else classify_type(text, keywords)
     # Subject: manual entry takes precedence, otherwise the first sentence of
     # the message (readable) with a type-specific fallback for empty messages
     if error:
         subject = error
     else:
-        subject = first_sentence(message) or (
+        subject = first_sentence(text) or (
             "Allgemeine Aufgabe" if type_value == "Aufgabe" else "Unbekannter Fehler")
     # The reporter's answer decides how urgent the ticket starts out. Only a
     # clear emergency in the text ("Dringend") overrides it.
-    auto_priority = classify_priority(f"{subject}\n{message}", type_value)
+    auto_priority = classify_priority(f"{subject}\n{text}", type_value)
     priority = (auto_priority if auto_priority == "Dringend"
                 else IMPAIRMENT_PRIORITY.get(einschraenkung) or auto_priority)
     ticket = {
         "id": uuid.uuid4().hex,
-        "datum": datetime.now().isoformat(),
+        "datum": utc_stamp(),
         "nutzer": user,
         # Account of the reporter (self-service only): ownership in "Meine
         # Tickets" is decided by this, not by the display name.
@@ -384,7 +403,7 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
             att = dict(img)
             att.update({"id": uuid.uuid4().hex, "ticket_id": ticket["id"],
                         "kommentar_id": None,
-                        "zeit": datetime.now().isoformat()})
+                        "zeit": utc_stamp()})
             attachments.append(att)
             ticket["bilder"].append(att["id"])
         tickets.append(ticket)
@@ -395,13 +414,17 @@ def add_ticket(user, message, error=None, ticket_type=None, source="manual",
     return ticket
 
 
-def _parse_ticket_input(data, *, allow_typ):
+def _parse_ticket_input(data):
     """Shared validation for the two ticket-creation endpoints (manual + self-
     service). Returns (fields, None) on success or (None, (response, status)) on
     error, so the length limits / assignee check / error strings live in one
     place."""
     if not isinstance(data, dict):
         return None, (jsonify({"error": "Ungültiger JSON-Body"}), 400)
+    if any(not isinstance(data.get(k), (str, type(None))) for k in (
+            'user', 'message', 'fehler', 'bearbeiter', 'ansprechpartner',
+            'geraet', 'einschraenkung', 'typ')):
+        return None, (jsonify({"error": "Die Felder müssen Text sein."}), 400)
     user = (data.get('user') or '').strip()
     message = (data.get('message') or '').strip()
     error = (data.get('fehler') or '').strip()
@@ -419,15 +442,13 @@ def _parse_ticket_input(data, *, allow_typ):
         return None, (jsonify({"error": "Unbekannter Bearbeiter"}), 400)
     if einschraenkung and einschraenkung not in IMPAIRMENTS:
         return None, (jsonify({"error": "Ungültige Angabe zur Einschränkung"}), 400)
-    fields = {"user": user, "message": message, "error": error,
-              "assignee": assignee, "ansprechpartner": ansprechpartner,
-              "geraet": geraet, "einschraenkung": einschraenkung}
-    if allow_typ:
-        ticket_type = (data.get('typ') or '').strip()
-        if ticket_type and ticket_type not in TYPES:
-            return None, (jsonify({"error": "Ungültige Art"}), 400)
-        fields["ticket_type"] = ticket_type
-    return fields, None
+    ticket_type = (data.get('typ') or '').strip()
+    if ticket_type and ticket_type not in TYPES:
+        return None, (jsonify({"error": "Ungültige Art"}), 400)
+    return {"user": user, "message": message, "error": error,
+            "assignee": assignee, "ansprechpartner": ansprechpartner,
+            "geraet": geraet, "einschraenkung": einschraenkung,
+            "ticket_type": ticket_type}, None
 
 # ---------------------------------------------------------------------------
 # Ticket detail fields (v0.1.4): communication flag, step checklist, comments.
@@ -467,17 +488,20 @@ def reconcile_steps(old_steps, incoming):
         if done:
             step["erledigt_zeit"] = (
                 prev.get("erledigt_zeit") if prev and prev.get("done") else None
-            ) or datetime.now().isoformat()
+            ) or utc_stamp()
         else:
             step["erledigt_zeit"] = None
         result.append(step)
     return result
 
-def reconcile_comments(old_comments, incoming, valid_attachment_ids):
+def reconcile_comments(old_comments, incoming, attachment_comment):
     """Append-only (v1.4.1): existing comments are immutable (text, images,
     timestamp, author, extern kept from storage) and cannot be removed; only
     unknown ids are appended. New comments capture author + extern flag.
-    Comments without text AND images are dropped only when new."""
+    Comments without text AND images are dropped only when new.
+    attachment_comment maps each attachment id of the ticket to the comment
+    box it was uploaded for: a new comment keeps only its own images, so an
+    image of an internal comment never shows up in an external one."""
     actor = current_user() or "unbekannt"
     result = []
     seen = set()
@@ -497,11 +521,12 @@ def reconcile_comments(old_comments, incoming, valid_attachment_ids):
             continue  # existing -> immutable, ignore incoming changes
         text = (item.get("text") or "").strip()[:MAX_COMMENT_LEN]
         bilder = [b for b in (item.get("bilder") or [])
-                  if isinstance(b, str) and b in valid_attachment_ids]
+                  if isinstance(b, str) and b in attachment_comment
+                  and attachment_comment[b] == cid]
         if not text and not bilder:
             continue
         result.append({"id": cid, "text": text, "bilder": bilder,
-                       "zeit": datetime.now().isoformat(), "autor": actor,
+                       "zeit": utc_stamp(), "autor": actor,
                        "extern": bool(item.get("extern"))})
         seen.add(cid)
     return result
@@ -514,7 +539,7 @@ def reconcile_ruecksprache(old, incoming):
     notiz = (incoming.get("notiz") or "").strip()[:MAX_NOTE_LEN]
     result = {"done": done, "notiz": notiz}
     if done:
-        result["zeit"] = old.get("zeit") or datetime.now().isoformat()
+        result["zeit"] = old.get("zeit") or utc_stamp()
         result["autor"] = old.get("autor") or current_user() or "unbekannt"
     else:
         result["zeit"] = None
@@ -646,7 +671,7 @@ def api_mitarbeiter_create_ticket():
 
     # The form's "Anfrage" is sent as type "Aufgabe"; without a type it is
     # detected automatically.
-    fields, err = _parse_ticket_input(payload, allow_typ=True)
+    fields, err = _parse_ticket_input(payload)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
@@ -873,7 +898,9 @@ def api_meine_add_comment(ticket_id):
                 return jsonify({"error": img_err}), 400
             images.append(img)
     else:
-        data = request.get_json(silent=True) or {}
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or not isinstance(data.get('text'), (str, type(None))):
+            return jsonify({"error": "Ungültiger Kommentar."}), 400
     text = (data.get('text') or '').strip()
     if not text and not images:
         return jsonify({"error": "Kommentar darf nicht leer sein."}), 400
@@ -888,7 +915,7 @@ def api_meine_add_comment(ticket_id):
         if len(ticket['kommentare']) >= MAX_COMMENTS:
             return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
         comment_id = uuid.uuid4().hex
-        now = datetime.now().isoformat()
+        now = utc_stamp()
         attachments = [dict(img, id=uuid.uuid4().hex, ticket_id=ticket['id'],
                             kommentar_id=comment_id, zeit=now) for img in images]
         ticket['kommentare'].append({
@@ -981,7 +1008,6 @@ def get_summary():
         "by_error": {},
         "by_user": {},
         "by_bearbeiter": {},
-        "by_date": {}
     }
 
     for ticket in tickets:
@@ -991,7 +1017,6 @@ def get_summary():
         error = ticket['fehler']
         user = ticket['nutzer']
         assignee = ticket['bearbeiter']
-        date = ticket['datum'].split('T')[0]
 
         summary['by_typ'][ticket_type] = summary['by_typ'].get(ticket_type, 0) + 1
         summary['by_prioritaet'][prioritaet] = summary['by_prioritaet'].get(prioritaet, 0) + 1
@@ -1000,8 +1025,8 @@ def get_summary():
         summary['by_user'][user] = summary['by_user'].get(user, 0) + 1
         summary['by_bearbeiter'][assignee] = summary['by_bearbeiter'].get(assignee, 0) + 1
         for co in (ticket.get('mitbearbeiter') or []):
-            summary['by_bearbeiter'][co] = summary['by_bearbeiter'].get(co, 0) + 1
-        summary['by_date'][date] = summary['by_date'].get(date, 0) + 1
+            if co != assignee:  # older tickets may still list the primary twice
+                summary['by_bearbeiter'][co] = summary['by_bearbeiter'].get(co, 0) + 1
 
     return jsonify(summary)
 
@@ -1013,7 +1038,7 @@ def create_ticket():
     payload = request.get_json(silent=True)
     if isinstance(payload, dict):
         payload['user'] = reporter_name()
-    fields, err = _parse_ticket_input(payload, allow_typ=True)
+    fields, err = _parse_ticket_input(payload)
     if err:
         return err
     ticket = add_ticket(fields["user"], fields["message"],
@@ -1051,8 +1076,14 @@ def migrate_team_reporters():
         audit("Ersteller nachgetragen", f"{fixed} vom Team angelegte Tickets",
               actor="System")
 
+_ISO_DATE_RE = re.compile(r'\A\d{4}-\d{2}-\d{2}\Z')
+
+
 def _valid_date(value):
-    """True if value is a valid ISO date (YYYY-MM-DD)."""
+    """True if value is a valid ISO date (YYYY-MM-DD). Two-digit month and
+    day are required: the daily jobs compare and parse the stored text."""
+    if not _ISO_DATE_RE.match(value):
+        return False
     try:
         datetime.strptime(value, "%Y-%m-%d")
         return True
@@ -1118,6 +1149,9 @@ def update_ticket(ticket_id):
         ticket = next((t for t in tickets if str(t['id']) == ticket_id), None)
         if ticket is None:
             return jsonify({"error": "Ticket nicht gefunden"}), 404
+        conflict = claim_conflict(ticket, data)
+        if conflict:
+            return conflict
 
         normalize_ticket(ticket)
         changes = []
@@ -1148,12 +1182,12 @@ def update_ticket(ticket_id):
         if 'status' in data:
             if data['status'] in ARCHIVE_STATUS:
                 if not ticket.get('geloest_am'):
-                    ticket['geloest_am'] = datetime.now().isoformat()
+                    ticket['geloest_am'] = utc_stamp()
             else:
                 ticket['geloest_am'] = None
                 # Reopened "Nicht lösbar": back in the dashboard under today.
                 if old_status == "Nicht lösbar":
-                    ticket['datum'] = datetime.now().isoformat()
+                    ticket['datum'] = utc_stamp()
 
         # Detail fields (v0.1.4): reconcile full value, timestamps server-side
         if 'ruecksprache' in data:
@@ -1172,10 +1206,15 @@ def update_ticket(ticket_id):
                 ticket['schritte'] = new_steps
                 changes.append(f"Schritte aktualisiert ({done_n}/{len(new_steps)} erledigt)")
         if 'kommentare' in data:
-            valid_ids = {a["id"] for a in db.get_attachments_meta(ticket_id)}
+            att_comment = {a["id"]: a["kommentar_id"]
+                           for a in db.get_attachments_meta(ticket_id)}
             old_comments = ticket.get('kommentare') or []
             new_comments = reconcile_comments(old_comments, data['kommentare'],
-                                              valid_ids)
+                                              att_comment)
+            # The limit holds for the merged list: stored comments the
+            # request did not send still count.
+            if len(new_comments) > MAX_COMMENTS:
+                return jsonify({"error": f"Zu viele Kommentare (max. {MAX_COMMENTS})."}), 400
             if new_comments != old_comments:
                 old_ids = {c.get("id") for c in old_comments
                            if isinstance(c, dict)}
@@ -1216,6 +1255,12 @@ def update_ticket(ticket_id):
             if cleaned != (ticket.get('mitbearbeiter') or []):
                 ticket['mitbearbeiter'] = cleaned
                 changes.append("Mitbearbeiter aktualisiert")
+        # A co-worker who becomes the primary assignee (also by the automatic
+        # claim on "In Arbeit") leaves the co-worker list.
+        primary = ticket.get('bearbeiter') or ''
+        if primary and primary in (ticket.get('mitbearbeiter') or []):
+            ticket['mitbearbeiter'] = [m for m in ticket['mitbearbeiter'] if m != primary]
+            changes.append("Mitbearbeiter aktualisiert")
 
         # Knowledge base (v1.0.0): a resolved error carries a solution text.
         # Checked against the RESULTING state whenever the request touches
@@ -1233,7 +1278,7 @@ def update_ticket(ticket_id):
         resolved = (old_status != "Erledigt" and ticket.get('status') == "Erledigt")
 
         if changes:
-            ticket['geaendert_am'] = datetime.now().isoformat()
+            ticket['geaendert_am'] = utc_stamp()
 
         db.save_tickets(tickets)
 
@@ -1276,12 +1321,32 @@ def api_upload_ticket_image(ticket_id):
 
     att.update({"id": uuid.uuid4().hex, "ticket_id": str(ticket_id),
                 "kommentar_id": kommentar_id,
-                "zeit": datetime.now().isoformat()})
+                "zeit": utc_stamp()})
     db.insert_attachment(att)
     audit("Bild hochgeladen",
           f"{ticket_summary(ticket)}: {att['filename']} ({att['size']} Bytes)",
           ticket_id)
     return jsonify({"id": att["id"], "filename": att["filename"]}), 201
+
+
+@app.route('/api/tickets/<ticket_id>/bilder/<att_id>', methods=['DELETE'])
+@team_required
+def api_delete_draft_image(ticket_id, att_id):
+    """Deletes an image taken out of a comment draft before sending, so it
+    no longer counts towards the limit of its comment box. Images of the
+    report or of a sent comment stay (comments are append-only)."""
+    with _data_lock:
+        ticket = next((t for t in db.get_tickets() if str(t['id']) == ticket_id), None)
+        att = next((a for a in db.get_attachments_meta(ticket_id) if a["id"] == att_id), None)
+        if ticket is None or att is None or att["kommentar_id"] is None:
+            return jsonify({"error": "Bild nicht gefunden"}), 404
+        sent = [c for c in (ticket.get('kommentare') or []) if isinstance(c, dict)]
+        if att_id in (ticket.get('bilder') or []) or any(
+                att_id in (c.get('bilder') or []) for c in sent):
+            return jsonify({"error": "Das Bild gehört zu einem gesendeten Kommentar."}), 409
+        db.delete_attachments([att_id])
+    audit("Bild entfernt", f"{ticket_summary(ticket)}: {att['filename']}", ticket_id)
+    return jsonify({"ok": True})
 
 
 @app.route('/api/bilder/<att_id>')
@@ -1320,6 +1385,23 @@ def api_meine_image(att_id):
     return _image_response(db.get_attachment(att_id))
 
 
+# Votes of the team on knowledge-base suggestions (see wissen.py), kept in
+# the kv table: {entry id: {ticket id: 1 | -1}}.
+VOTES_KEY = "vorschlag_bewertungen"
+
+
+def forget_votes(ticket_id):
+    """Drop the votes on `ticket_id` as an entry and the votes cast from it.
+    Only for a ticket that is gone from both live data and archive; the
+    caller holds _data_lock (the lock every vote write takes)."""
+    votes = db.get_kv(VOTES_KEY) or {}
+    changed = votes.pop(ticket_id, None) is not None
+    for by_ticket in votes.values():
+        changed |= by_ticket.pop(ticket_id, None) is not None
+    if changed:
+        db.set_kv(VOTES_KEY, votes)
+
+
 @app.route('/api/tickets/<ticket_id>', methods=['DELETE'])
 @team_required
 def delete_ticket(ticket_id):
@@ -1336,5 +1418,7 @@ def delete_ticket(ticket_id):
                                      "werden (Erledigt/Nicht lösbar)."}), 409
         tickets.remove(deleted)
         db.save_tickets(tickets, delete_attachments_of=[deleted['id']])
+        if not any(str(t.get('id')) == ticket_id for t in db.get_archive_tickets()):
+            forget_votes(ticket_id)
     audit("Ticket gelöscht", ticket_summary(deleted), ticket_id)
     return '', 204

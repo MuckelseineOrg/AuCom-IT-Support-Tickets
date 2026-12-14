@@ -92,12 +92,7 @@
         }
 
         function thumbs(ids, archived) {
-            if (!ids || !ids.length) return '';
-            const base = archived ? '/api/archiv/bilder/' : '/api/bilder/';
-            return `<div class="att-thumbs">` + ids.map(id =>
-                `<img src="${base}${escapeHtml(id)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
-                      onclick="window.open('${base}${escapeHtml(id)}', '_blank')">`
-            ).join('') + `</div>`;
+            return attThumbs(ids, archived ? '/api/archiv/bilder/' : '/api/bilder/');
         }
 
         // edit: Lösung als Eingabefeld statt als Text. Einträge im laufenden
@@ -133,8 +128,8 @@
                     erstellt ${escapeHtml(fmtStamp(t.datum))} ·
                     ${GELOEST} ${escapeHtml(fmtStamp(t.geloest_am))}</div>
                 <h3>Nachricht</h3>
-                <div class="msg">${escapeHtml(t.nachricht || '')}</div>
-                ${thumbs(t.bilder, t.archiviert)}
+                <div class="msg">${messageWithImages(t.nachricht || '', t.bilder, t.archiviert ? '/api/archiv/bilder/' : '/api/bilder/')}</div>
+                ${thumbs(unplacedImages(t.nachricht, t.bilder), t.archiviert)}
                 <h3>${FELD}${t.archiviert ? ' (Langzeitarchiv)' : ''}</h3>
                 ${loesung}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}

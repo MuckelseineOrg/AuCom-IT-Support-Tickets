@@ -1,6 +1,7 @@
 Flask==3.1.3
 python-dotenv==1.2.4
 SQLAlchemy==2.1.9
+tzdata==2026.2
 # Reine WSGI-App (dev:app). Azure App Service (Linux/Python) bringt seinen
 # eigenen WSGI-Runner (gunicorn) mit; lokal genügt der Flask-Dev-Server.
 #

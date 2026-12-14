@@ -105,3 +105,79 @@ def test_post_teams_swallows_errors(monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", boom)
     # darf nicht werfen, meldet aber den Fehlschlag
     assert notify._post_teams("https://flow.example/hook", {"type": "message"}) is False
+
+
+# --- R32: ein Versand-Thread, begrenzte Warteschlange, Wiederholungen ---
+
+def _urlopen_sequence(monkeypatch, outcomes):
+    """urlopen that raises/returns the given outcomes in order; counts calls."""
+    import io
+    import urllib.error
+    calls = []
+
+    def fake(req, timeout=None):
+        calls.append(req.full_url)
+        outcome = outcomes[min(len(calls), len(outcomes)) - 1]
+        if outcome == "ok":
+            return io.BytesIO(b"")
+        if outcome == "timeout":
+            raise TimeoutError("timed out")
+        if outcome == "refused":
+            raise urllib.error.URLError(ConnectionRefusedError("refused"))
+        raise urllib.error.HTTPError(req.full_url, outcome, "x", {}, None)
+
+    monkeypatch.setattr(notify.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(notify, "RETRY_DELAYS", (0, 0))
+    return calls
+
+
+def test_post_teams_wiederholt_bei_voruebergehendem_fehler(monkeypatch):
+    calls = _urlopen_sequence(monkeypatch, [503, "refused", "ok"])
+    assert notify._post_teams("https://flow.example/hook", {}) is True
+    assert len(calls) == 3
+
+
+def test_post_teams_wiederholt_nicht_nach_zeitueberschreitung(monkeypatch):
+    # The flow may have received the request: a retry could post twice.
+    calls = _urlopen_sequence(monkeypatch, ["timeout", "ok"])
+    assert notify._post_teams("https://flow.example/hook", {}) is False
+    assert len(calls) == 1
+
+
+def test_post_teams_wiederholt_nicht_bei_abgelehnter_anfrage(monkeypatch):
+    calls = _urlopen_sequence(monkeypatch, [400, "ok"])
+    assert notify._post_teams("https://flow.example/hook", {}) is False
+    assert len(calls) == 1
+
+
+def test_post_teams_gibt_nach_drei_versuchen_auf(monkeypatch):
+    calls = _urlopen_sequence(monkeypatch, [503])
+    assert notify._post_teams("https://flow.example/hook", {}) is False
+    assert len(calls) == 3
+
+
+def test_viele_nachrichten_laufen_ueber_einen_thread(monkeypatch):
+    delivered, threads = [], set()
+    done = threading.Event()
+
+    def fake_post(url, payload):
+        threads.add(threading.current_thread().name)
+        delivered.append(payload["n"])
+        if len(delivered) == 30:
+            done.set()
+
+    monkeypatch.setattr(notify, "_post_teams", fake_post)
+    for n in range(30):
+        notify._send("https://flow.example/hook", {"n": n})
+    assert done.wait(timeout=5)
+    assert delivered == list(range(30))  # in order, each once
+    assert len(threads) == 1
+
+
+def test_volle_warteschlange_blockiert_nicht(monkeypatch):
+    import queue
+    monkeypatch.setattr(notify, "_queue", queue.Queue(maxsize=2))
+    monkeypatch.setattr(notify, "_ensure_worker", lambda: None)  # nobody drains it
+    for n in range(5):
+        notify._send("https://flow.example/hook", {"n": n})  # must not block
+    assert notify._queue.qsize() == 2

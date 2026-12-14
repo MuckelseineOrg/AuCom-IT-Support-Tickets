@@ -33,6 +33,7 @@ PAGES = {
     "/offboarding/neu": {"personal"} | _TEAM,
     "/benutzer": {"admin"},
     "/onboarding/formular": {"admin"},
+    "/onboarding/vorlage": {"admin"},
     "/offboarding/vorlage": {"personal", "admin"},
 }
 

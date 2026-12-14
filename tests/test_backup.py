@@ -64,6 +64,37 @@ def test_api_backup_archiv_downloads_snapshot(client):
     assert "langzeitarchiv-backup-" in resp.headers.get("Content-Disposition", "")
 
 
+def _temp_files_in(tmp_path, monkeypatch):
+    """Point the backup's temp file into tmp_path; return a lister."""
+    real = dev.tempfile.mkstemp
+    monkeypatch.setattr(dev.tempfile, "mkstemp",
+                        lambda **kw: real(dir=str(tmp_path), **kw))
+    return lambda: sorted(p.name for p in tmp_path.iterdir())
+
+
+def test_api_backup_streamt_aus_der_tempdatei_und_raeumt_auf(client, tmp_path, monkeypatch):
+    listed = _temp_files_in(tmp_path, monkeypatch)
+
+    resp = client.get("/api/backup", buffered=False)
+    assert resp.status_code == 200
+    assert len(listed()) == 1  # served from the file, not from memory
+    body = b"".join(resp.response)
+    resp.close()  # also what the server does when the download is aborted
+
+    assert body[:16] == b"SQLite format 3\x00"
+    assert listed() == []
+
+
+def test_api_backup_raeumt_bei_fehler_auf(client, tmp_path, monkeypatch):
+    listed = _temp_files_in(tmp_path, monkeypatch)
+    def _missing(_target):
+        raise FileNotFoundError("Noch kein Langzeitarchiv vorhanden.")
+    monkeypatch.setattr(dev.db, "backup_archive_to", _missing)
+
+    assert client.get("/api/backup?archiv=1").status_code == 404
+    assert listed() == []
+
+
 # --- Taegliche Sicherung beider Datenbanken (D7) ---
 
 def _backup_names(prefix):
@@ -115,13 +146,14 @@ def test_tagesjob_sichert_und_protokolliert_einen_fehlschlag(client, monkeypatch
     import jobs
     calls = []
     monkeypatch.setattr(jobs, "run_backup", lambda day: calls.append(day))
-    jobs._after_sweep(None)
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)
+    jobs._run_daily_jobs(None, "2000-01-01", ["backup"])
     assert len(calls) == 1 and len(calls[0]) == 10          # JJJJ-MM-TT
 
     def kaputt(day):
         raise OSError("Platte voll")
     monkeypatch.setattr(jobs, "run_backup", kaputt)
-    jobs._after_sweep(None)                                  # wirft nicht
+    jobs._run_daily_jobs(None, "2000-01-01", ["backup"])    # wirft nicht
     newest = client.get("/api/audit", query_string={"aktion": "Sicherung"}).get_json()[0]
     assert "fehlgeschlagen" in newest["details"] and newest["benutzer"] == "System"
     assert auth.AUDIT_MAX_ENTRIES  # Protokoll bleibt begrenzt
@@ -159,3 +191,10 @@ print("WIEDERHERGESTELLT")
     res = subprocess.run([sys.executable, "-c", script], cwd=root, env=env,
                          capture_output=True, text=True)
     assert "WIEDERHERGESTELLT" in res.stdout, res.stderr[-2000:]
+
+def test_backup_archive_to_ohne_archiv_meldet_fehlend(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.setattr(db, "archive_db_path", lambda: tmp_path / "fehlt.db")
+    with pytest.raises(FileNotFoundError):
+        db.backup_archive_to(tmp_path / "snap.db")
+    assert not (tmp_path / "fehlt.db").exists()  # no empty archive created

@@ -114,6 +114,60 @@ def test_patch_keeps_titel_fixed_edits_details(client):
     assert t0["notiz"] == "Notiz gesetzt"     # Detail uebernommen
 
 
+SCHRITTE_VORLAGE = [{"bucket": "Lizenzen", "titel": "Lizenzen entziehen",
+                     "arbeitsschritte": "• Acrobat Pro\n• ChatGPT\n\n- Claude", "notiz": ""}]
+
+
+def test_arbeitsschritte_werden_einzeln_abgehakt(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": SCHRITTE_VORLAGE})
+    body = _new_case(client).get_json()
+    case = f"/api/offboarding/{body['id']}"
+    assert _entry(body["id"])["tasks"][0]["schritte"] == [False, False, False]
+    r = client.patch(case, json={"tasks": [{"schritte": [True, None, True]}]})
+    t0 = r.get_json()["tasks"][0]
+    assert t0["schritte"] == [True, False, True]
+    assert t0["erledigt"] is False
+    assert r.get_json()["status"] == "Offen"
+    # letzter Schritt -> Oberpunkt automatisch erledigt
+    r = client.patch(case, json={"tasks": [{"schritte": [None, True, None]}]})
+    assert r.get_json()["tasks"][0]["erledigt"] is True
+    assert r.get_json()["status"] == "Erledigt"
+    # ein Schritt zurueck -> Oberpunkt wieder offen
+    r = client.patch(case, json={"tasks": [{"schritte": [False, None, None]}]})
+    assert r.get_json()["tasks"][0]["erledigt"] is False
+
+
+def test_oberpunkt_hakt_alle_schritte(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": SCHRITTE_VORLAGE})
+    body = _new_case(client).get_json()
+    case = f"/api/offboarding/{body['id']}"
+    r = client.patch(case, json={"tasks": [{"erledigt": True}]})
+    assert r.get_json()["tasks"][0]["schritte"] == [True, True, True]
+    r = client.patch(case, json={"tasks": [{"erledigt": False}]})
+    assert r.get_json()["tasks"][0]["schritte"] == [False, False, False]
+
+
+def test_schritte_mit_falscher_laenge_ergeben_400(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": SCHRITTE_VORLAGE})
+    body = _new_case(client).get_json()
+    r = client.patch(f"/api/offboarding/{body['id']}",
+                     json={"tasks": [{"schritte": [True]}]})
+    assert r.status_code == 400
+
+
+def test_alter_fall_ohne_schritte_leitet_sie_aus_erledigt_ab(client):
+    client.put("/api/offboarding/vorlage", json={"tasks": SCHRITTE_VORLAGE})
+    body = _new_case(client).get_json()
+    items = dev.db.get_offboardings()
+    old = next(o for o in items if o["id"] == body["id"])
+    del old["tasks"][0]["schritte"]
+    old["tasks"][0]["erledigt"] = True
+    dev.db.save_offboardings(items)
+    r = client.patch(f"/api/offboarding/{body['id']}",
+                     json={"tasks": [{"schritte": [False, None, None]}]})
+    assert r.get_json()["tasks"][0]["schritte"] == [False, True, True]
+
+
 def test_austrittsdatum_steht_nach_dem_anlegen_fest(client):
     body = _new_case(client, name="Datum Fest", austritt="2026-08-01").get_json()
     case = f"/api/offboarding/{body['id']}"
@@ -159,7 +213,8 @@ def test_geaenderter_letzter_arbeitstag_steht_im_protokoll(client):
 
 def test_protokoll_nennt_den_letzten_arbeitstag_nur_bei_aenderung(client):
     body = _new_case(client, name="Protokoll Gleich", letzter="2026-07-24").get_json()
-    client.patch(f"/api/offboarding/{body['id']}", json={"letzter_arbeitstag": "2026-07-24"})
+    client.patch(f"/api/offboarding/{body['id']}",
+                 json={"letzter_arbeitstag": "2026-07-24", "notiz": "geändert"})
     details = _audit_details(body["id"])
     assert details and not any("Arbeitstag" in d for d in details)
 
@@ -316,9 +371,10 @@ def test_onboarding_geloest_am_set_and_cleared(client):
            "arbeitsplatz": "Bestehend", "m365_lizenz": "Exchange Online (Nur Mailing)",
            "sonstige_infos": "-"}
     nid = client.post("/api/onboarding", json={"antworten": ans}).get_json()["id"]
-    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Erledigt"})
+    n = len(boarding.get_onboarding_vorlage())
+    r = client.patch(f"/api/onboarding/{nid}", json={"tasks": [{"erledigt": True}] * n})
     assert r.get_json()["geloest_am"]
-    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Neu"})
+    r = client.patch(f"/api/onboarding/{nid}", json={"tasks": [{"erledigt": False}] * n})
     assert r.get_json()["geloest_am"] is None
 
 
@@ -440,7 +496,7 @@ def _fake_teams(monkeypatch, ok=True):
 
 
 def _in_days(n):
-    return (datetime.now().date() + timedelta(days=n)).isoformat()
+    return (core.berlin_now().date() + timedelta(days=n)).isoformat()
 
 
 def _case_due_in(client, days):
@@ -558,7 +614,7 @@ def test_erinnerung_erwaehnt_team_und_admins(client, monkeypatch):
     facts = next(b for b in card["body"] if b["type"] == "FactSet")["facts"]
     assert {"title": "Person", "value": "Erika Erinnerung"} in facts
     assert {"title": "Letzter Arbeitstag",
-            "value": (datetime.now().date() + timedelta(days=7)).strftime("%d.%m.%Y")} in facts
+            "value": (core.berlin_now().date() + timedelta(days=7)).strftime("%d.%m.%Y")} in facts
     assert {"title": "Austritt", "value": "01.08.2026"} in facts
     assert card["actions"][0]["url"] == "http://support.test/offboarding"
 
@@ -584,5 +640,34 @@ def test_tagesjob_schickt_die_offboarding_erinnerung(monkeypatch):
     monkeypatch.setattr(jobs, "notify_offboarding_last_day",
                         lambda base_url: calls.append(base_url))
     monkeypatch.setattr(jobs, "run_backup", lambda day: None)
-    jobs._after_sweep("http://support.test/")
+    jobs._run_daily_jobs("http://support.test/", "2000-01-01", ["offboarding"])
     assert calls == ["http://support.test/"]
+
+
+# --- Nachvollziehbares Protokoll (B05) ---
+
+def test_protokoll_nennt_haken_und_bearbeiter_ohne_notiztext(client, monkeypatch):
+    monkeypatch.setattr(dev.notify, "notify_boarding_assigned", lambda *a, **k: None)
+    body = _new_case(client, name="Protokoll Haken").get_json()
+    case = f"/api/offboarding/{body['id']}"
+    entry = next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])
+    n = len(entry["tasks"])
+    tasks = [None] * n
+    tasks[1] = {"erledigt": True}                                 # ganze Aufgabe
+    tasks[2] = {"schritte": [True, None], "notiz": "Passwort ist geheim123"}
+    client.patch(case, json={"tasks": tasks, "bearbeiter": "Moritz"})
+    details = _audit_details(body["id"])[-1]
+    assert f"„{entry['tasks'][1]['titel']}“ erledigt" in details
+    assert "„Postfach umwandeln“ erledigt" in details
+    assert f"Notiz an „{entry['tasks'][2]['titel']}“ geändert" in details
+    assert "Bearbeiter: Moritz" in details and "Status: In Bearbeitung" in details
+    assert "geheim123" not in details
+
+
+def test_ohne_aenderung_kein_protokolleintrag(client):
+    body = _new_case(client, name="Protokoll Nichts").get_json()
+    vorher = len(_audit_details(body["id"]))
+    n = len(body.get("tasks") or next(o for o in dev.db.get_offboardings() if o["id"] == body["id"])["tasks"])
+    r = client.patch(f"/api/offboarding/{body['id']}", json={"tasks": [None] * n})
+    assert r.status_code == 200
+    assert len(_audit_details(body["id"])) == vorher

@@ -684,6 +684,9 @@
         .comment-ro-box.melder { border-left: 4px solid var(--aucom-grey);
                                  background: #ebe8e4; }
         .comment-meta.top { margin-top: 0; margin-bottom: 4px; }
+        /* Eingabezeile: Haken links, Bild anhängen mittig, Senden rechts */
+        .comment-meta.compose { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+        .comment-meta.compose > :last-child { justify-self: end; }
         .cbadge { background: var(--aucom-orange); color: var(--white);
                   border-radius: 3px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
         .cbadge.mel { background: var(--aucom-grey); }
@@ -701,6 +704,7 @@
             width: 72px; height: 72px; object-fit: cover;
             border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer;
         }
+        .att-thumb .att-label { display: block; text-align: center; font-size: 11px; color: var(--aucom-grey); }
         .att-thumb .att-del {
             position: absolute; top: -6px; right: -6px;
             background: var(--aucom-grey); color: var(--white);
@@ -746,8 +750,8 @@
                 <a href="/archiv" class="btn-nav">Nicht lösbar</a>
                 <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
                 <a href="/aufgaben" class="btn-nav">Erledigte Aufgaben</a>
-                <a href="/onboarding" class="btn-nav">Onboarding<span class="cnt" id="count-onboarding">0</span></a>
-                <a href="/offboarding" class="btn-nav">Offboarding<span class="cnt" id="count-offboarding">0</span></a>
+                <a href="/onboarding" class="btn-nav">Onboarding<span class="cnt" id="count-onboarding">–</span></a>
+                <a href="/offboarding" class="btn-nav">Offboarding<span class="cnt" id="count-offboarding">–</span></a>
             </div>
             {% endif %}
         </header>
@@ -930,7 +934,8 @@
         }
 
         function assignToMe(id) {
-            updateTicket(id, 'bearbeiter', CURRENT_USER_NAME);
+            // Only while nobody has it: a colleague who was faster wins (409).
+            updateTicket(id, 'bearbeiter', CURRENT_USER_NAME, { nur_wenn_frei: true });
         }
 
         async function moveTicket(id, status) {
@@ -995,13 +1000,18 @@
         // Speichern angefragt wurde, kennt die Änderung noch nicht und brächte
         // z.B. einen gerade gelöschten Schritt zurück.
         let saveSeq = 0;
+        let lastTicketsText = null;
 
         async function loadTickets() {
             const seq = saveSeq;
             try {
                 const response = await apiFetch(`${API_BASE}/tickets?bucket=${BUCKET}`);
-                const grouped = await response.json();
+                const text = await response.text();
+                const grouped = groupByLocalDay(JSON.parse(text));
                 if (seq !== saveSeq) return;  // überholt, der nächste Abruf bringt den neuen Stand
+                // The summary is derived from the same tickets: fetch it only
+                // when they changed, not on every poll.
+                if (text !== lastTicketsText) { lastTicketsText = text; loadSummary(); }
                 announceReporterReplies(grouped);
                 lastGrouped = grouped;
                 renderTickets(grouped);
@@ -1064,10 +1074,8 @@
 
             // Live-Zaehler auf den Filter-Chips (Dashboard): alle / eigene / frei
             const byBearb = summary.by_bearbeiter || {};
-            const byStatus = summary.by_status || {};
-            const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
             const setCnt = (id, n) => { const el = document.getElementById(id); if (el) el.textContent = n; };
-            setCnt('chip-count-alle', total);
+            setCnt('chip-count-alle', summary.total);
             setCnt('chip-count-mine', (CURRENT_USER_NAME && byBearb[CURRENT_USER_NAME]) || 0);
             setCnt('chip-count-frei', byBearb[''] || 0);
 
@@ -1427,7 +1435,7 @@
             toastTimer = setTimeout(() => { wrap.textContent = ''; }, opts.undo ? 7000 : 2500);
         }
 
-        async function updateTicket(id, field, value) {
+        async function updateTicket(id, field, value, extra = {}) {
             // Bestaetigung vor dem (leicht versehentlichen) Archivieren.
             if (field === 'status' && value === 'Nicht lösbar'
                 && !confirm('Ticket als „Nicht lösbar" markieren?')) {
@@ -1440,7 +1448,7 @@
                 const response = await apiFetch(`${API_BASE}/tickets/${id}`, {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ [field]: value })
+                    body: JSON.stringify({ ...extra, [field]: value })
                 });
                 if (response.ok) {
                     loadTickets();
@@ -1547,18 +1555,10 @@
             return null;
         }
 
-        // Overrides fmtStamp from common.js: zero-padded date ('02.01.2026').
-        function fmtStamp(iso) {
-            if (!iso) return '';
-            const d = new Date(iso);
-            return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
-                   ' ' + d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        }
-
+        // Today in Germany ('YYYY-MM-DD'): a deadline is overdue from midnight
+        // German time, the same day the reminder job counts with.
         function todayISO() {
-            const d = new Date();
-            const p = n => String(n).padStart(2, '0');
-            return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+            return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
         }
 
         // Deadline ueberschritten und Ticket noch offen (nicht archiviert).
@@ -1712,11 +1712,12 @@
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     ${READONLY
-                        ? `<div class="modal-message">${escapeHtml(t.nachricht || '')}</div>`
-                        : `<textarea class="note-input" style="min-height:90px;resize:vertical;"
+                        ? `<div class="modal-message">${messageWithImages(t.nachricht || '', t.bilder, '/api/bilder/')}</div>`
+                        : `<textarea id="modalNachricht" class="note-input" style="min-height:90px;resize:vertical;"
                             maxlength="{{ limits.nachricht }}" placeholder="Beschreibung des Anliegens"
                             oninput="modalState.nachricht = this.value" onchange="saveModal()">${escapeHtml(modalState.nachricht || '')}</textarea>`}
-                    ${renderThumbs(t.bilder || [], null)}
+                    ${READONLY ? renderThumbs(unplacedImages(t.nachricht, t.bilder), null)
+                               : renderThumbs(t.bilder || [], null, undefined, IMAGE_MARK.test(t.nachricht || ''))}
                 </div>
                 <div class="modal-section" id="sec-vorschlaege" hidden></div>
                 <div class="modal-section" id="sec-deadline"></div>
@@ -1815,8 +1816,8 @@
                 </div>
                 <div class="modal-section">
                     <h3>Nachricht</h3>
-                    <div class="modal-message">${escapeHtml(v.nachricht || '')}</div>
-                    ${renderThumbs(v.bilder || [], null, base)}
+                    <div class="modal-message">${messageWithImages(v.nachricht || '', v.bilder, base)}</div>
+                    ${renderThumbs(unplacedImages(v.nachricht, v.bilder), null, base)}
                 </div>
                 ${steps ? `<div class="modal-section"><h3>Schritte</h3>${steps}</div>` : ''}
                 ${comments ? `<div class="modal-section"><h3>Kommentare / Infos</h3>${comments}</div>` : ''}`;
@@ -1981,17 +1982,19 @@
         }
 
         // base: Bilder eines Eintrags aus dem Langzeitarchiv liegen unter
-        // /api/archiv/bilder/ (Vorschläge).
-        function renderThumbs(ids, commentId, base = '/api/bilder/') {
+        // /api/archiv/bilder/ (Vorschläge). numbered: "Bild 1" ... unter den
+        // Bildern, passend zu den Marken in der Nachricht.
+        function renderThumbs(ids, commentId, base = '/api/bilder/', numbered = false) {
             if (!ids.length) return '';
             const del = (attId) => (READONLY || commentId === null) ? '' :
                 `<button class="att-del" title="Bild entfernen"
                          onclick="removeCommentImage('${escapeHtml(commentId)}','${escapeHtml(attId)}')">×</button>`;
-            const items = ids.map(attId => `
+            const items = ids.map((attId, i) => `
                 <span class="att-thumb">
                     <img src="${base}${escapeHtml(attId)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
-                         onclick="window.open('${base}${escapeHtml(attId)}', '_blank')">
+                         onclick="openAttachment(this, '${base}${escapeHtml(attId)}')">
                     ${del(attId)}
+                    ${numbered ? `<span class="att-label">Bild ${i + 1}</span>` : ''}
                 </span>`).join('');
             return `<div class="att-thumbs">${items}</div>`;
         }
@@ -2050,7 +2053,8 @@
                 if (READONLY) return '';
                 const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
                 const toggle = `<label class="ext-toggle"><input type="checkbox" ${c.extern ? 'checked' : ''}
-                                 onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar</label>`;
+                                 onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar
+                                 (${modalState.ticket.nutzer_upn ? escapeHtml(modalState.ticket.nutzer_upn) : 'kein Melder-Konto hinterlegt'})</label>`;
                 const send = `<button class="c-send" onclick="sendComment('${idE}')">Senden</button>`;
                 return `<div class="comment-box">
                     <textarea class="comment-text" maxlength="{{ limits.kommentar }}" placeholder="Kommentar / Info… (Enter sendet, Shift+Enter = neue Zeile)"
@@ -2058,7 +2062,7 @@
                               onkeydown="commentKey(event, '${idE}')"
                               onpaste="commentPaste(event, '${idE}')">${escapeHtml(c.text)}</textarea>
                     ${renderThumbs(c.bilder || [], c.id)}
-                    <div class="comment-meta"><span>${toggle}${attach}</span><span>${send}</span></div>
+                    <div class="comment-meta compose"><span>${toggle}</span><span>${attach}</span><span>${send}</span></div>
                 </div>`;
             }).join('');
             document.getElementById('sec-comments').innerHTML =
@@ -2109,7 +2113,12 @@
             if (!c) return;
             c.bilder = (c.bilder || []).filter(b => b !== attId);
             fillComments();
-            await saveModal();  // Server löscht das Attachment (Referenz-Diff)
+            // Delete the upload on the server: otherwise it keeps counting
+            // towards the image limit of this comment box.
+            try {
+                await apiFetch(`${API_BASE}/tickets/${modalState.id}/bilder/${encodeURIComponent(attId)}`,
+                               { method: 'DELETE' });
+            } catch (e) { /* the daily cleanup removes it after 24 hours */ }
         }
 
         function setCommentText(id, val) {
@@ -2206,6 +2215,7 @@
             const id = modalState.id;
             const payload = buildModalPayload();
             if (!Object.keys(payload).length) return true;
+            const sent = modalSnapshot();
             saveSeq++;  // Abrufe, die jetzt unterwegs sind, sind danach veraltet
             try {
                 const resp = await apiFetch(`${API_BASE}/tickets/${id}`, {
@@ -2226,7 +2236,7 @@
                 }
                 const updated = await resp.json();
                 if (!modalState || modalState.id !== id) return true;  // Modal inzwischen geschlossen/gewechselt
-                mergeServerState(updated);
+                mergeServerState(updated, sent);
                 const ref = findTicket(id);  // Hintergrund-Liste in Sync halten
                 if (ref) Object.assign(ref, updated);
                 return true;
@@ -2237,17 +2247,73 @@
             }
         }
 
-        function mergeServerState(updated) {
+        // The dialog's own values at the moment a save starts. After the
+        // response, a value that still equals this snapshot was not touched
+        // in the meantime and takes the server's value (which may carry a
+        // colleague's change); a value edited since stays as typed.
+        function modalSnapshot() {
+            const steps = {};
+            modalState.schritte.forEach(s => { steps[s.id] = { text: s.text, done: !!s.done }; });
+            return {
+                fehler: modalState.fehler, nachricht: modalState.nachricht,
+                deadline: modalState.deadline, loesung: modalState.loesung,
+                mitbearbeiter: JSON.stringify(modalState.mitbearbeiter || []),
+                rsDone: !!modalState.ruecksprache.done, rsNotiz: modalState.ruecksprache.notiz,
+                steps: steps,
+            };
+        }
+
+        function mergeServerState(updated, sent) {
+            const oldBase = modalState.ticket || {};
+            const changed = new Set();
+            const adopt = (key, value) => {
+                if (modalState[key] === sent[key] && modalState[key] !== value) {
+                    modalState[key] = value;
+                    changed.add(key);
+                }
+            };
+            adopt('fehler', updated.fehler || '');
+            adopt('nachricht', updated.nachricht || '');
+            adopt('deadline', updated.deadline || '');
+            adopt('loesung', updated.loesung || '');
+            const srvMb = updated.mitbearbeiter || [];
+            if (JSON.stringify(modalState.mitbearbeiter || []) === sent.mitbearbeiter
+                    && sent.mitbearbeiter !== JSON.stringify(srvMb)) {
+                modalState.mitbearbeiter = srvMb.slice();
+                changed.add('mitbearbeiter');
+            }
             const rs = updated.ruecksprache || {};
-            modalState.ruecksprache.done = !!rs.done;
+            if (!!modalState.ruecksprache.done === sent.rsDone) modalState.ruecksprache.done = !!rs.done;
+            if (modalState.ruecksprache.notiz === sent.rsNotiz && sent.rsNotiz !== (rs.notiz || '')) {
+                modalState.ruecksprache.notiz = rs.notiz || '';
+                changed.add('ruecksprache');
+            }
             modalState.ruecksprache.zeit = rs.zeit || null;
             modalState.ruecksprache.autor = rs.autor || null;
-            // notiz NICHT überschreiben (Nutzer tippt evtl. weiter)
+            // Steps: untouched since the save take the server's text and tick;
+            // a step that was saved before and is gone on the server was
+            // deleted by someone else; steps new on the server are added.
             const srvSteps = {}; (updated.schritte || []).forEach(s => { srvSteps[s.id] = s; });
+            const baseIds = new Set((oldBase.schritte || []).map(s => s.id));
+            const untouched = s => {
+                const was = sent.steps[s.id];
+                return was && was.text === s.text && was.done === !!s.done;
+            };
+            const before = JSON.stringify(modalState.schritte);
+            modalState.schritte = modalState.schritte.filter(s =>
+                srvSteps[s.id] || !(baseIds.has(s.id) && untouched(s)));
             modalState.schritte.forEach(s => {
                 const srv = srvSteps[s.id];
-                if (srv) { s.done = !!srv.done; s.erledigt_zeit = srv.erledigt_zeit || null; }
+                if (!srv || !untouched(s)) return;
+                s.text = srv.text || ''; s.done = !!srv.done; s.erledigt_zeit = srv.erledigt_zeit || null;
             });
+            const haveStep = new Set(modalState.schritte.map(s => s.id));
+            (updated.schritte || []).forEach(s => {
+                if (!haveStep.has(s.id) && !sent.steps[s.id]) {
+                    modalState.schritte.push({ id: s.id, text: s.text || '', done: !!s.done, erledigt_zeit: s.erledigt_zeit || null });
+                }
+            });
+            if (JSON.stringify(modalState.schritte) !== before) changed.add('schritte');
             const srvCom = {}; (updated.kommentare || []).forEach(c => { srvCom[c.id] = c; });
             modalState.kommentare.forEach(c => {
                 const srv = srvCom[c.id];
@@ -2256,6 +2322,18 @@
                            c.reaktionen = srv.reaktionen || {}; }
             });
             modalState.ticket = Object.assign({}, modalState.ticket, updated);
+            // Show adopted values, but never redraw the field being typed in.
+            const active = document.activeElement;
+            const idle = el => el && !el.contains(active);
+            const title = document.querySelector('#modalHead .modal-title-edit');
+            if (changed.has('fehler') && title && title !== active) title.value = modalState.fehler;
+            const msg = document.getElementById('modalNachricht');
+            if (changed.has('nachricht') && msg && msg !== active) msg.value = modalState.nachricht;
+            if (changed.has('deadline') && idle(document.getElementById('sec-deadline'))) fillDeadline();
+            if (changed.has('mitbearbeiter') && idle(document.getElementById('sec-mitbearbeiter'))) fillMitbearbeiter();
+            if (changed.has('loesung') && idle(document.getElementById('sec-loesung'))) fillLoesung();
+            if (changed.has('ruecksprache') && idle(document.getElementById('sec-ruecksprache'))) fillRuecksprache();
+            if (changed.has('schritte') && idle(document.getElementById('sec-steps'))) fillSteps();
         }
 
         // Während ein Modal offen ist: vom Hintergrund-Refresh neu hinzugekommene
@@ -2289,10 +2367,27 @@
                     showReactions(c.id, c.reaktionen);  // Reaktionen anderer nachziehen
                 }
             });
-            const active = document.activeElement;
-            if (stepsAdded && !document.getElementById('sec-steps').contains(active)) fillSteps();
-            if (comAdded && !document.getElementById('sec-comments').contains(active)) fillComments();
+            // Not redrawn while typing there: remembered and drawn as soon as
+            // the focus has left the section (see redrawPendingSections).
+            if (stepsAdded) modalState.stepsPending = true;
+            if (comAdded) modalState.commentsPending = true;
+            redrawPendingSections();
         }
+
+        function redrawPendingSections() {
+            if (!modalState) return;
+            const active = document.activeElement;
+            if (modalState.stepsPending && !document.getElementById('sec-steps').contains(active)) {
+                modalState.stepsPending = false;
+                fillSteps();
+            }
+            if (modalState.commentsPending && !document.getElementById('sec-comments').contains(active)) {
+                modalState.commentsPending = false;
+                fillComments();
+            }
+        }
+        document.getElementById('ticketModal').addEventListener('focusout',
+            () => setTimeout(redrawPendingSections, 0));
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Tab' && modalState) {
@@ -2304,10 +2399,7 @@
             }
         });
 
-        setInterval(() => {
-            loadTickets();
-            loadSummary();
-        }, 5000);
+        setInterval(loadTickets, 5000);  // loads the summary itself when tickets changed
 
         // Sobald der Nutzer ein Dropdown verlässt, ein zurückgestelltes Update nachholen
         document.getElementById('ticketsContainer').addEventListener('focusout', () => {
@@ -2340,24 +2432,20 @@
             loadSummary();
         });
 
-        // Offene On-/Offboarding-Faelle fuer die Dashboard-Kacheln (nur main).
-        async function loadModuleCounts() {
-            const obEl = document.getElementById('count-onboarding');
-            const offEl = document.getElementById('count-offboarding');
-            if (!obEl && !offEl) return;
-            const openCount = list => list.filter(x => x.status !== 'Erledigt').length;
-            try {
-                if (obEl) {
-                    const r = await apiFetch('/api/onboarding');
-                    if (r.ok) obEl.textContent = openCount(await r.json());
-                }
-                if (offEl) {
-                    const r = await apiFetch('/api/offboarding');
-                    if (r.ok) offEl.textContent = openCount(await r.json());
-                }
-            } catch (e) { /* Kacheln bleiben auf 0 */ }
-        }
-        loadModuleCounts();
+        // Open on-/offboarding cases on the buttons (main page only). Taken
+        // from the pop-up module's poll every five seconds, so new and closed
+        // cases show without reloading. A failed poll shows "–", not 0.
+        document.addEventListener('tn:vorgaenge', ev => {
+            const data = ev.detail;
+            [['count-onboarding', data && data.onboarding],
+             ['count-offboarding', data && data.offboarding]].forEach(([id, list]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const ok = Array.isArray(list);
+                el.textContent = ok ? list.filter(x => x.status !== 'Erledigt').length : '–';
+                el.title = ok ? '' : 'Anzahl konnte nicht geladen werden';
+            });
+        });
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>

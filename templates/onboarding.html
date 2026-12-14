@@ -3,8 +3,6 @@
 {% block css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/boarding.css">{% endblock %}
 {% block style %}
         .status-neu { background: var(--aucom-orange); color: var(--white); border-color: var(--aucom-orange); }
-        .modal { background: var(--white); border-radius: 6px; width: 100%; max-width: 620px;
-                 box-shadow: 0 10px 40px rgba(0,0,0,0.28); }
         .answer { margin-bottom: 12px; }
         .answer .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--aucom-grey); }
         .answer .val { font-size: 14px; white-space: pre-wrap; }
@@ -17,7 +15,8 @@
             <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
             <a href="/onboarding/neu" class="btn-nav">+ Neues Onboarding</a>
             <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">Langzeitarchiv</a>
-            {% if is_admin %}<a href="/onboarding/formular" class="btn-nav">Formular bearbeiten</a>{% endif %}
+            {% if is_admin %}<a href="/onboarding/formular" class="btn-nav">Formular bearbeiten</a>
+            <a href="/onboarding/vorlage" class="btn-nav">Vorlage bearbeiten</a>{% endif %}
         </header>
         <div class="filters" id="filters"></div>
         <div id="list"><div class="empty">Lade…</div></div>
@@ -35,64 +34,26 @@
 
     <script>
         const FORM = {{ form|tojson }};
-        const STATUS = {{ status_list|tojson }};
-        const BEARBEITER = {{ bearbeiter|tojson }};
-        const LABELS = {}; FORM.forEach(f => LABELS[f.id] = f.label);
-        let items = [];
-        let filter = 'Alle';
-
-        function statusClass(s) {
-            return 'status-' + (s || '').toLowerCase().replaceAll(' ', '');
-        }
         function ans(o, fid) {
             const v = (o.antworten || {})[fid];
             return Array.isArray(v) ? v.join(', ') : (v || '');
         }
-
-        function renderFilters() {
-            const el = document.getElementById('filters');
-            const opts = ['Alle', ...STATUS];
-            el.innerHTML = opts.map(s =>
-                `<button class="filter-btn${filter === s ? ' active' : ''}" onclick="setFilter('${s}')">${escapeHtml(s)}</button>`
-            ).join('');
-        }
-        function setFilter(s) { filter = s; renderFilters(); renderList(); }
-
-        function renderList() {
-            const el = document.getElementById('list');
-            const shown = items.filter(o => filter === 'Alle' || o.status === filter);
-            if (!shown.length) { el.innerHTML = '<div class="empty">Keine Einträge.</div>'; return; }
-            // Neueste zuerst
-            shown.sort((a, b) => (b.nr || 0) - (a.nr || 0));
-            el.innerHTML = shown.map(o => {
-                const name = `${ans(o, 'vorname')} ${ans(o, 'nachname')}`.trim() || '(ohne Namen)';
-                const statusSel = STATUS.map(s =>
-                    `<option value="${escapeHtml(s)}"${s === o.status ? ' selected' : ''}>${escapeHtml(s)}</option>`).join('');
-                const bearbSel = `<option value=""${!o.bearbeiter ? ' selected' : ''}>Nicht zugewiesen</option>` +
-                    BEARBEITER.map(b =>
-                        `<option value="${escapeHtml(b)}"${b === o.bearbeiter ? ' selected' : ''}>${escapeHtml(b)}</option>`).join('');
-                const statusRow = showArchive
-                    ? (o.bearbeiter ? `<div class="meta">Bearbeiter: ${escapeHtml(o.bearbeiter)}</div>` : '')
-                    : `<div style="margin-top:6px;" onclick="event.stopPropagation()">
-                        Status: <select onchange="changeStatus('${o.id}', this.value)">${statusSel}</select>
-                        Bearbeiter: <select onchange="changeBearbeiter('${o.id}', this.value)">${bearbSel}</select>
-                    </div>`;
-                return `<div class="row" onclick="openModal('${o.id}', event)">
-                    <div class="head">
-                        <span class="nr">#${o.nr}</span>
-                        <span class="name">${escapeHtml(name)}</span>
-                        <span class="status-badge ${statusClass(o.status)}">${escapeHtml(o.status)}</span>
-                    </div>
-                    <div class="meta">Start: ${escapeHtml(fmtDate(ans(o, 'startdatum')))} · ${escapeHtml(ans(o, 'abteilung'))} · eingereicht von ${escapeHtml(o.eingereicht_von || '')}</div>
-                    ${statusRow}
-                </div>`;
-            }).join('');
-        }
-
-        function openModal(id, ev) {
-            if (ev && ev.target.closest('select')) return;
+        const BOARDING = {
+            api: '/api/onboarding',
+            status: {{ status_list|tojson }},
+            buckets: {{ buckets|tojson }},
+            bearbeiter: {{ bearbeiter|tojson }},
+            empty: 'Keine Einträge.',
+            rowName: o => `${ans(o, 'vorname')} ${ans(o, 'nachname')}`.trim() || '(ohne Namen)',
+            rowMeta: o => `Start: ${escapeHtml(fmtDate(ans(o, 'startdatum')))} · ${escapeHtml(ans(o, 'abteilung'))} · eingereicht von ${escapeHtml(o.eingereicht_von || '')}`,
+        };
+    </script>
+    <script src="/static/js/boarding.js"></script>
+    <script>
+        function openModal(id) {
             const o = items.find(x => x.id === id);
             if (!o) return;
+            current = o;
             document.getElementById('modalTitle').textContent =
                 `#${o.nr} ${ans(o, 'vorname')} ${ans(o, 'nachname')}`.trim();
             // Felder der Einreichung selbst, bei älteren Einträgen das heutige
@@ -102,59 +63,20 @@
             const known = new Set(fields.map(f => f.id));
             const rest = Object.keys(o.antworten || {}).filter(k => !known.has(k))
                 .map(k => ({ id: k, label: k, typ: 'text' }));
-            const body = [...fields, ...rest].map(f => {
+            const answers = [...fields, ...rest].map(f => {
                 const v = ans(o, f.id);
                 if (v === '' || v == null) return '';
                 const val = f.typ === 'datum' ? fmtDate(v) : v;
                 return `<div class="answer"><div class="lbl">${escapeHtml(f.label)}</div><div class="val">${escapeHtml(val)}</div></div>`;
             }).join('');
-            const zuweisung = `<div class="answer"><div class="lbl">Bearbeiter</div><div class="val">${escapeHtml(o.bearbeiter || 'Nicht zugewiesen')}${o.zuweisung_info ? '\n' + escapeHtml(o.zuweisung_info) : ''}</div></div>`;
-            document.getElementById('modalBody').innerHTML =
-                `<div class="answer"><div class="lbl">Status</div><div class="val">${escapeHtml(o.status)}</div></div>` + zuweisung + body;
+            const info = o.zuweisung_info
+                ? `<div class="savehint" style="margin-bottom:12px;">${escapeHtml(o.zuweisung_info)}</div>` : '';
+            document.getElementById('modalBody').innerHTML = info
+                + `<div class="bucket"><h3>Angaben aus dem Formular</h3>${answers}</div>`
+                + tasksHtml(o) + saveBarHtml();
             openDialog('modal');
         }
-        function closeModal() { closeDialog('modal'); }
         initDialog('modal', closeModal);
-
-        async function changeStatus(id, status) {
-            try {
-                const resp = await apiFetch(`/api/onboarding/${id}`, {
-                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ status })
-                });
-                if (resp.ok) { await loadList(); }
-                else { alert('Statusänderung fehlgeschlagen.'); }
-            } catch (e) { alert('Netzwerkfehler.'); }
-        }
-
-        async function changeBearbeiter(id, bearbeiter) {
-            try {
-                const resp = await apiFetch(`/api/onboarding/${id}`, {
-                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ bearbeiter })
-                });
-                if (resp.ok) { await loadList(); }
-                else { alert('Zuweisung fehlgeschlagen.'); }
-            } catch (e) { alert('Netzwerkfehler.'); }
-        }
-
-        let showArchive = false;
-        function toggleArchive(ev) {
-            ev.preventDefault();
-            showArchive = !showArchive;
-            document.getElementById('archiveToggle').textContent =
-                showArchive ? '↩ Aktuelle' : 'Langzeitarchiv';
-            loadList();
-        }
-
-        async function loadList() {
-            const url = showArchive ? '/api/onboarding/archiv' : '/api/onboarding';
-            const data = await loadJson(url, 'list');
-            if (data === null) return;
-            items = data;
-            renderFilters();
-            renderList();
-        }
         loadList();
     </script>
 {% endblock %}

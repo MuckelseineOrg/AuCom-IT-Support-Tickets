@@ -73,8 +73,10 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   Mitbearbeiter (Mehrfachauswahl auf Karten und im Detail-Dialog).
 - **Onboarding** (`/onboarding`): App-internes IT-Onboarding-Formular für neue
   Mitarbeiter (löst das bisherige Microsoft-Forms ab) — Einreichung durch
-  Abteilungsleiter/Team/Admin, Team-Übersicht mit Status und ein
-  admin-editierbarer Formular-Editor. Auf der Startseite als eigener Button.
+  Abteilungsleiter/Team/Admin, Team-Übersicht mit Checkliste zum Abarbeiten
+  wie beim Offboarding (der Status ergibt sich aus den Haken) sowie
+  admin-editierbarer Formular-Editor und Aufgaben-Vorlage. Auf der Startseite
+  als eigener Button.
 - **Archiv** für erledigte / nicht lösbare Tickets (Löschen nur hier möglich).
 - **Rollen** über App-Settings (UPN-Listen aus Entra): `ADMIN_USERS`
   (Verwaltung: Backup), `TEAM_USERS` (Dashboard/Archiv/Protokoll),
@@ -104,8 +106,8 @@ Kurzfassung:
   AuCom-Konten erreichen die App. Rollen per
   `-AdminUsers`/`-TeamUsers` mitgeben.
 - **Deploy:** GitHub Actions (`.github/workflows/deploy-azure.yml`) testet und
-  deployt bei jedem Push auf `main`; einmalig das Publish-Profil als Secret
-  hinterlegen.
+  deployt bei jedem Push auf `main`. Die Anmeldung bei Azure läuft über
+  OIDC, einmalig die Deploy-App in Entra und drei Repo-Variablen einrichten.
 - **Daten:** SQLite unter `DATA_DIR=/home/data` (persistent). Nur
   **1 Instanz / 1 Worker**. **Backup:** Verwaltung → „Datensicherung".
 
@@ -113,7 +115,7 @@ Kurzfassung:
 
 Alle Einstellungen über Umgebungsvariablen bzw. `config.ini`
 (Vorlage: `config.example.ini`): `REQUIRE_LOGIN`, `ADMIN_USERS`,
-`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `HR_USERS`, `DATA_DIR`, `TZ`, optional
+`TEAM_USERS`, `DEPARTMENT_HEAD_USERS`, `HR_USERS`, `DATA_DIR`, optional
 `TEAMS_WEBHOOK_URL`, `ASSIGNEE_UPNS` und `TEAMS_DM_WEBHOOK_URL`. Auf App
 Service bricht der Start ab, wenn `DATA_DIR`
 fehlt oder `REQUIRE_LOGIN` nicht an ist.
@@ -125,4 +127,5 @@ Python 3.11+, Abhängigkeiten siehe [`requirements.txt`](requirements.txt)
 
 ## Versionierung
 
-SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Aktuelle Version: **0.8.0**.
+SemVer, gepflegt im [`CHANGELOG.md`](CHANGELOG.md). Die aktuelle Version steht in
+[`version.py`](version.py).

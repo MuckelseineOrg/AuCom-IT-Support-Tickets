@@ -202,3 +202,53 @@ def test_neues_onboarding_ohne_webhook_sendet_nichts(monkeypatch):
     monkeypatch.setattr(notify, "_send", lambda *a: sent.append(a))
     notify.notify_boarding_new("Offboarding", {"nr": 1}, "Max", "/offboarding")
     assert sent == []
+
+
+# --- Gleichzeitige Übernahme (R08) ---
+
+@pytest.mark.parametrize("kind", ["tickets", "onboarding", "offboarding"])
+def test_nur_die_erste_uebernahme_gelingt(client, monkeypatch, kind):
+    monkeypatch.setattr(notify, "notify_reporter", lambda *a, **k: None)
+    monkeypatch.setattr(notify, "notify_boarding_assigned", lambda *a, **k: None)
+    if kind == "tickets":
+        vid = client.post("/api/tickets", json={"message": "R08"}).get_json()["id"]
+    elif kind == "onboarding":
+        vid = _new_onboarding(client)
+    else:
+        vid = _new_offboarding(client)
+    erster, zweiter = auth.ASSIGNEES[0], auth.ASSIGNEES[1]
+    r1 = client.patch(f"/api/{kind}/{vid}", json={"bearbeiter": erster, "nur_wenn_frei": True})
+    r2 = client.patch(f"/api/{kind}/{vid}", json={"bearbeiter": zweiter, "nur_wenn_frei": True})
+    assert r1.status_code == 200
+    assert r2.status_code == 409
+    assert erster in r2.get_json()["error"]
+    # Dieselbe Person darf ihren Klick wiederholen, eine gezielte
+    # Umverteilung ohne den Schalter geht weiterhin.
+    assert client.patch(f"/api/{kind}/{vid}",
+                        json={"bearbeiter": erster, "nur_wenn_frei": True}).status_code == 200
+    r3 = client.patch(f"/api/{kind}/{vid}", json={"bearbeiter": zweiter})
+    assert r3.status_code == 200 and r3.get_json()["bearbeiter"] == zweiter
+
+
+# --- Kurzliste fuer das Pop-up (R25/R26) ---
+
+def test_kurzliste_enthaelt_nur_die_anzeigefelder(client):
+    t = client.post("/api/tickets", json={"message": "x" * 500, "fehler": "Drucker"}).get_json()
+    client.patch(f"/api/tickets/{t['id']}", json={"kommentare": [
+        {"id": "k1", "text": "geheim intern", "bilder": [], "extern": False}]})
+    oid = _new_onboarding(client)
+    fid = _new_offboarding(client)
+    data = client.get("/api/vorgaenge/kurz").get_json()
+    ticket = next(x for x in data["ticket"] if x["id"] == t["id"])
+    assert set(ticket) == {"id", "datum", "bearbeiter", "typ", "fehler", "nutzer", "nachricht"}
+    assert len(ticket["nachricht"]) == 300
+    ob = next(x for x in data["onboarding"] if x["id"] == oid)
+    assert ob["vorname"] == "Max" and ob["status"] == "Neu" and "antworten" not in ob
+    off = next(x for x in data["offboarding"] if x["id"] == fid)
+    assert off["name"] == "Max Muster" and "tasks" not in off
+
+
+def test_kurzliste_nur_fuer_das_team(client, prod_mode):
+    prod_mode(team=["team@aucom.com"])
+    assert client.get("/api/vorgaenge/kurz",
+                      headers={"X-MS-CLIENT-PRINCIPAL-NAME": "fremd@aucom.com"}).status_code == 403

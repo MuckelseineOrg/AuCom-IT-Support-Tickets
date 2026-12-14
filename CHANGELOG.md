@@ -7,6 +7,63 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 ## [Unreleased]
 
 ### Geändert
+
+- Meldeformular: Screenshots stehen im Feld „Ihr Anliegen“ an der Stelle,
+  an der sie eingefügt wurden. Gespeichert wird im Text eine Marke
+  `[Bild 1]`. „Meine Tickets“, Wissensdatenbank, Langzeitarchiv und die
+  Vorschläge im Dashboard zeigen das Bild an dieser Stelle. Im bearbeitbaren
+  Ticketdialog steht die Marke im Text, die Miniaturen darunter tragen
+  „Bild 1“, „Bild 2“. Betreff und Stichwörter ignorieren die Marken.
+- Meldeformular: Checkliste und Platzhalter bitten neben dem Screenshot auch
+  um den Fehlertext oder Fehlercode als Text.
+- Anhänge öffnen sich als Pop-up über der Seite statt in einem neuen Tab,
+  PDFs im Browser-Viewer. „In neuem Tab öffnen“ bleibt als Link im Pop-up.
+- Meldeformular: Der graue Hinweistext eines Feldes steht, sobald man darin
+  schreibt, als Pop-up neben dem Feld, bis man das Feld verlässt. Bei
+  schmalem Fenster erscheint er über dem Feld.
+
+## [1.5.5] – 2026-12-14
+
+Onboarding mit Checkliste wie beim Offboarding, Uhrzeiten in der Ortszeit
+des Betrachters und die Punkte aus dem Code-Review vom 14.12.: parallele
+Änderungen im Ticketdialog, robustere Tagesjobs, Teams-Versand und
+Sicherung, einheitliche Zeitstempel und Browsertests.
+
+### Hinzugefügt
+- **Checkliste im Onboarding.** Jedes eingereichte Onboarding bekommt
+  Aufgaben aus einer eigenen Vorlage, die Admins unter „Vorlage bearbeiten"
+  pflegen. Im Dialog der Übersicht gibt es je Aufgabe und Arbeitsschritt
+  einen Haken und eine Notiz. Der Status ergibt sich aus den Haken. Haken
+  und Notizen stehen im Protokoll, ohne den Notiztext. Bestehende
+  Onboardings bekommen beim ersten Start einmalig Aufgaben aus der Vorlage;
+  erledigte mit allen Haken, die übrigen behalten ihren Status bis zum
+  ersten Haken.
+- **Hinweis zum letzten Arbeitstag.** Liegt er beim Offboarding nach dem
+  Austrittsdatum, zeigen Formular und Dialog einen Hinweis. Speichern
+  bleibt möglich.
+- **Browsertests** (`tests/test_browser.py`) für parallele Änderungen im
+  Ticketdialog, Bildvorschau im Meldeformular, Pop-up und Zähler, bedingte
+  Formularfelder, Onboarding-Checkliste und das Pop-up bei großem Bestand.
+  Sie laufen nur, wo Playwright installiert ist, sonst werden sie
+  übersprungen.
+
+### Geändert
+- **Uhrzeiten in der Ortszeit des Betrachters.** Die App speichert alle
+  Zeitstempel jetzt in UTC mit Zone, der Browser rechnet sie in die Ortszeit
+  um. Bisher standen die Uhrzeiten in Deutschland eine Stunde zu früh, im
+  Sommer zwei, an anderen Standorten entsprechend mehr. Auch die
+  Tagesgruppen im Dashboard und im Langzeitarchiv richten sich nach dem Tag
+  des Betrachters. Bestehende Zeitstempel ohne Zone werden beim ersten Start
+  einmalig als UTC gekennzeichnet, in der Datenbank und im Langzeitarchiv.
+- **Feste Tage gelten in deutscher Zeit.** Der Tagesjob, der Name der
+  Tagessicherung und des Backup-Downloads, das Datum in der Zuweisungsnotiz
+  bei On- und Offboarding und die Erinnerungen rechnen mit dem Kalendertag in
+  `Europe/Berlin`. Eine Deadline gilt ab Mitternacht deutscher Zeit als
+  überfällig, im Dashboard und in der Teams-Erinnerung. Bisher wechselte der
+  Tag auf dem Server erst um 1 oder 2 Uhr deutscher Zeit.
+- **App-Setting `TZ` entfällt.** `provision.ps1` setzt es nicht mehr, die
+  Doku nennt es nicht mehr. Neu in `requirements.txt` ist `tzdata` für die
+  Zeitzonendaten.
 - **Vom Team angelegte Tickets nennen den Ticketersteller.** Legt ein
   Team-Mitglied im Dashboard ein Ticket an, steht es selbst als
   Ticketersteller am Ticket. Das Feld „Nutzer" im Formular „Neues Ticket
@@ -21,6 +78,65 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Langzeitarchiv nennen die Person jetzt Ticketersteller. Die Suche im
   Dashboard, im Langzeitarchiv und in der Wissensdatenbank findet zusätzlich
   den Ansprechpartner.
+- **Ticketdialog überschreibt keine fremden Änderungen.** Speichert jemand
+  anders, während der Dialog offen ist, bleiben dessen Lösung, Schritte und
+  Kommentare erhalten. Schnell hintereinander gesetzte Haken kommen in der
+  richtigen Reihenfolge an, und ein Abschnitt, der gerade bearbeitet wird,
+  springt beim Neuladen nicht zurück.
+- **„Übernehmen" nur, solange der Vorgang frei ist.** Hat ihn schon jemand
+  übernommen, meldet die App „Bereits übernommen von …", bei Tickets, On-
+  und Offboarding.
+- **Kommentarbilder.** Ein im Entwurf entferntes Bild wird auch auf dem
+  Server gelöscht. Bilder gehören fest zu ihrem Kommentar; zu viele
+  Kommentare werden abgelehnt. Das Meldeformular zeigt in der Vorschau genau
+  die Bilder, die gesendet werden, auch bei zu vielen oder zu großen Dateien.
+- **Hauptbearbeiter steht nicht zusätzlich als Mitbearbeiter am Ticket.**
+- **Strengere Prüfung der Eingaben.** Textfelder müssen Text sein, Daten
+  das Format JJJJ-MM-TT haben. Ältere Daten ohne führende Nullen stoppen
+  die Erinnerungen nicht mehr.
+- **Bedingte Felder im Onboarding-Formular** funktionieren auch hinter einer
+  Mehrfachauswahl und in Ketten. Bedingungen, die einen Kreis bilden, lehnt
+  der Editor ab.
+- **Offboarding im Langzeitarchiv ist schreibgeschützt**, auch Haken und
+  Notizen. Das Protokoll eines Offboardings nennt geänderte Haken,
+  Notizen, Bearbeiter, Namen und letzten Arbeitstag.
+- **Tagesjobs einzeln wiederholt.** Erinnerungen und Sicherung werden je
+  Job als erledigt vermerkt; schlägt einer fehl, wird nur er nach einer
+  Pause wiederholt.
+- **Ein Abruf für Pop-up und Zähler.** Das Pop-up für neue Vorgänge und die
+  Zähler im Dashboard teilen sich einen Abruf, die Zähler aktualisieren
+  sich ohne Neuladen und zeigen bei einem Fehler „–" statt 0. Bei mehr als
+  5.000 Vorgängen meldet das Pop-up keine alten Vorgänge mehr neu.
+- **Protokoll** meldet einen Lesefehler als Fehler statt als leere Liste.
+- **Meldeformular: bei „Nein" entscheidet der Text.** Ist der Melder nicht
+  eingeschränkt, bestimmt die Einordnung des Textes die Startpriorität
+  statt fest „Mittel".
+- **Teams-Versand** über einen Sender-Thread mit begrenzter Warteschlange.
+  Kommt eine Nachricht nicht an, weil keine Verbindung besteht oder Teams
+  ausgelastet ist, versucht die App es zweimal erneut. Nach einer
+  Zeitüberschreitung nicht, damit keine Karte doppelt erscheint.
+- **Backup-Download** wird aus einer Temp-Datei gestreamt statt in den
+  Speicher geladen; die Datei verschwindet auch bei einem Abbruch.
+- **Bewertungen in der Wissensdatenbank** verschwinden mit dem endgültig
+  gelöschten Ticket.
+- **Gleichnamige Bearbeiter** aus zwei Domains bekommen ihren UPN an den
+  Namen angehängt, damit Zuweisung, Filter und Teams-Erwähnung das richtige
+  Konto treffen.
+- **Zeitstempel überall im Format 05.03.2026, 09:05.**
+- **Provisionierung** (`provision.ps1`): Die Entra-App wird über ihre App-ID
+  angesprochen, ein neues Easy-Auth-Secret kommt hinzu, und erst nach
+  erfolgreicher Einrichtung werden die alten Easy-Auth-Secrets dieser App
+  entfernt. Die Deploy-Anleitung beschreibt die Anmeldung von GitHub
+  Actions über OIDC.
+- **Rollen bei geändertem oder neu vergebenem UPN.** DEPLOY-AZURE.md
+  beschreibt, was dann zu tun ist; Tests halten das Verhalten fest.
+- **Tests** beginnen mit leerer Datenbank und schicken keine echten
+  Teams-Nachrichten, auch wenn Webhook-URLs gesetzt sind.
+
+### Entfernt
+- **Status-Dropdown in der Onboarding-Übersicht.** Der Status folgt den
+  Haken der Checkliste.
+- **`by_date` in `/api/tickets/summary`.** Der Wert wurde nicht genutzt.
 
 ## [1.5.4] – 2026-12-10
 

@@ -3,13 +3,13 @@ images, reminders for overdue deadlines and for the last working day of
 offboarding cases.
 """
 from flask import request
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import threading
 
 import config
 import db
 import notify
-from core import app, _data_lock
+from core import app, _data_lock, berlin_now
 from auth import audit
 from notify import _base_url, _offboarding_reminder_payload, _overdue_teams_payload
 from tickets import ARCHIVE_STATUS, normalize_ticket
@@ -41,7 +41,8 @@ def _cleanup_orphan_attachments(tickets):
         for c in (t.get("kommentare") or []):
             if isinstance(c, dict):
                 referenced.update(c.get("bilder") or [])
-    grace = (datetime.now() - timedelta(hours=ORPHAN_ATTACHMENT_HOURS)).isoformat()
+    grace = (datetime.now(timezone.utc)
+             - timedelta(hours=ORPHAN_ATTACHMENT_HOURS)).isoformat()
     doomed = []
     for att in db.get_attachments_index():
         if att["id"] in referenced:
@@ -58,7 +59,8 @@ def _cleanup_orphan_attachments(tickets):
 def _sweep_records(get_live, save_live, copy_fn, label):
     """Move resolved onboarding/offboarding records older than SWEEP_AFTER_DAYS
     into the archive (no attachments). Copy-then-delete, like tickets."""
-    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    cutoff = (datetime.now(timezone.utc)
+              - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
     with _data_lock:
         items = get_live()
         keep, move = [], []
@@ -78,7 +80,8 @@ def _sweep_records(get_live, save_live, copy_fn, label):
 def run_sweep():
     """Moves resolved tickets older than SWEEP_AFTER_DAYS into the long-term
     archive and cleans up orphaned attachments."""
-    cutoff = (datetime.now() - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
+    cutoff = (datetime.now(timezone.utc)
+              - timedelta(days=SWEEP_AFTER_DAYS)).isoformat()
     with _data_lock:
         tickets = db.get_tickets()
         keep, move = [], []
@@ -131,32 +134,55 @@ def run_backup(day):
             old.unlink()
 
 
-def _after_sweep(base_url):
+DAILY_JOBS = ("deadline", "offboarding", "backup")
+_jobs_thread = None  # the running background thread of the daily jobs
+
+
+def _pending_jobs(today):
+    """Daily jobs not yet finished today (kv 'daily_jobs': date + done list)."""
+    state = db.get_kv("daily_jobs") or {}
+    done = state.get("done", []) if state.get("date") == today else []
+    return [j for j in DAILY_JOBS if j not in done]
+
+
+def _run_daily_jobs(base_url, today, pending):
     """Thread target of the daily background work: reminders for overdue
-    deadlines and for offboarding cases, then the backup. Never raises."""
-    try:
-        notify_overdue(base_url)
-    except Exception:
-        app.logger.exception("Deadline-Erinnerung fehlgeschlagen")
-    try:
-        notify_offboarding_last_day(base_url)
-    except Exception:
-        app.logger.exception("Offboarding-Erinnerung fehlgeschlagen")
-    try:
-        run_backup(datetime.now().date().isoformat())
-    except Exception:
-        app.logger.exception("Tagessicherung fehlgeschlagen")
-        audit("Sicherung", "Tagessicherung fehlgeschlagen", actor="System")
+    deadlines and for offboarding cases, then the backup. Each job is
+    stamped done on its own; a failed or interrupted one is tried again
+    after a pause on the same day, the finished ones are skipped (reminders
+    already delivered are flagged and never sent twice). Never raises."""
+    global _sweep_retry_at
+    steps = {"deadline": lambda: notify_overdue(base_url),
+             "offboarding": lambda: notify_offboarding_last_day(base_url),
+             "backup": lambda: run_backup(today)}
+    failed = False
+    for name in pending:
+        try:
+            steps[name]()
+        except Exception:
+            failed = True
+            app.logger.exception("Tagesjob %s fehlgeschlagen", name)
+            if name == "backup":
+                audit("Sicherung", "Tagessicherung fehlgeschlagen, neuer Versuch in "
+                      f"{SWEEP_RETRY_MINUTES} Minuten", actor="System")
+            continue
+        state = db.get_kv("daily_jobs") or {}
+        done = state.get("done", []) if state.get("date") == today else []
+        db.set_kv("daily_jobs", {"date": today, "done": done + [name]})
+    if failed:
+        _sweep_retry_at = berlin_now() + timedelta(minutes=SWEEP_RETRY_MINUTES)
 
 
 @app.before_request
 def _daily_sweep():
-    global _last_sweep_date, _sweep_retry_at
-    now = datetime.now()
+    global _last_sweep_date, _sweep_retry_at, _jobs_thread
+    now = berlin_now()
     today = now.date().isoformat()
 
     def nothing_to_do():
-        return _last_sweep_date == today or (_sweep_retry_at and now < _sweep_retry_at)
+        return (_last_sweep_date == today
+                or (_sweep_retry_at and now < _sweep_retry_at)
+                or (_jobs_thread is not None and _jobs_thread.is_alive()))
 
     if nothing_to_do():
         return None
@@ -174,15 +200,31 @@ def _daily_sweep():
                       f"{SWEEP_RETRY_MINUTES} Minuten", actor="System")
                 _sweep_retry_at = now + timedelta(minutes=SWEEP_RETRY_MINUTES)
                 return None
-            # Reminders and the backup run in the background: webhook latency
-            # and copying the databases must not delay the first request of
-            # the day.
-            threading.Thread(target=_after_sweep, args=(request.url_root,),
-                             daemon=True).start()
             db.set_kv("last_sweep", today)
+            db.set_kv("daily_jobs", {"date": today, "done": []})
         _sweep_retry_at = None
+        pending = _pending_jobs(today)
+        if pending:
+            # Reminders and the backup run in the background: webhook latency
+            # and copying the databases must not delay a request. Not stamped
+            # as done here: a restart before they finish runs them again.
+            _jobs_thread = threading.Thread(
+                target=_run_daily_jobs, args=(request.url_root, today, pending),
+                daemon=True)
+            _jobs_thread.start()
+            return None
         _last_sweep_date = today
     return None
+
+
+def _parse_day(value):
+    """A stored date as date, or None. Lenient with older values without
+    leading zeros ('2026-9-1'); an unreadable value only skips its own
+    record instead of stopping the reminders for all others."""
+    try:
+        return datetime.strptime(str(value), "%Y-%m-%d").date()
+    except ValueError:
+        return None
 
 
 def notify_overdue(base_url=None):
@@ -192,7 +234,7 @@ def notify_overdue(base_url=None):
     without a webhook URL. Returns the tickets that were newly flagged."""
     if not notify.TEAMS_WEBHOOK_URL:
         return []
-    today = datetime.now().date().isoformat()
+    today = berlin_now().date()
     if base_url is None:
         base_url = _base_url()
     with _data_lock:
@@ -200,7 +242,7 @@ def notify_overdue(base_url=None):
     due = [t for t in map(normalize_ticket, tickets)
            if (t.get('status') not in ARCHIVE_STATUS
                and (t.get('deadline') or '')
-               and t['deadline'] < today
+               and (_parse_day(t['deadline']) or today) < today
                and not t.get('deadline_notified'))]
     sent = [t for t in due
             if notify._post_teams(notify.TEAMS_WEBHOOK_URL, _overdue_teams_payload(t, base_url))]
@@ -229,7 +271,10 @@ def _offboarding_reminder_due(entry, today):
     day = entry.get('letzter_arbeitstag')
     if not day or entry.get('status') == "Erledigt":
         return None
-    days = (date.fromisoformat(day) - today).days
+    parsed = _parse_day(day)
+    if parsed is None:
+        return None
+    days = (parsed - today).days
     if not 0 <= days <= 7:
         return None
     key = "tag" if days <= 1 else "woche"
@@ -246,7 +291,7 @@ def notify_offboarding_last_day(base_url=None):
     URL. Returns the cases a reminder was sent for."""
     if not notify.TEAMS_WEBHOOK_URL:
         return []
-    today = datetime.now().date()
+    today = berlin_now().date()
     if base_url is None:
         base_url = _base_url()
     with _data_lock:

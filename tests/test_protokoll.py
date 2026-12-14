@@ -48,3 +48,16 @@ def test_auswahlwerte_kommen_aus_allen_eintraegen(client):
     assert "Protokolltest Selten" in werte["aktionen"]
     assert "Protokolltest Frueher" in werte["benutzer"]
     assert werte["aktionen"] == sorted(werte["aktionen"])
+
+
+def test_lesefehler_ist_kein_leeres_protokoll(client, monkeypatch):
+    """B04: Ein Datenbankfehler ergibt 500, damit die Seite „konnte nicht
+    geladen werden“ zeigt statt „Keine Einträge“."""
+    import db
+
+    def kaputt():
+        raise RuntimeError("database is locked")
+    monkeypatch.setattr(db, "get_audit", kaputt)
+    r = client.get("/api/audit")
+    assert r.status_code == 500 and r.get_json()["error"]
+    assert client.get("/api/audit?werte=1").status_code == 500

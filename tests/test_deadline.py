@@ -98,3 +98,47 @@ def test_fehlgeschlagene_erinnerung_wird_wiederholt(client, monkeypatch):
     sent = _fake_teams(monkeypatch)            # Versand klappt wieder
     assert any(d["id"] == t["id"] for d in jobs.notify_overdue())
     assert sent
+
+
+# --- Einheitliche Datumsangaben (R17) ---
+
+import core
+import db
+
+
+def test_datum_ohne_fuehrende_nullen_wird_abgelehnt(client):
+    t = _create(client)
+    assert _set_deadline(client, t["id"], "2026-9-1").status_code == 400
+    r = client.post("/api/offboarding", json={"name": "X", "austrittsdatum": "2026-12-31",
+                                              "letzter_arbeitstag": "2026-12-1"})
+    assert r.status_code == 400
+
+
+def test_altes_datum_ohne_nullen_wird_trotzdem_erinnert(client, monkeypatch):
+    t = _create(client)
+    with core._data_lock:
+        items = db.get_tickets()
+        next(x for x in items if x["id"] == t["id"])["deadline"] = "2026-9-1"
+        db.save_tickets(items)
+    _fake_teams(monkeypatch)
+    from datetime import datetime
+    # Als Text ist "2026-9-1" nicht kleiner als "2026-12-14".
+    monkeypatch.setattr(jobs, "berlin_now", lambda: datetime(2026, 12, 14, 9, 0, tzinfo=core.BERLIN))
+    assert any(x["id"] == t["id"] for x in jobs.notify_overdue())
+
+
+def test_kaputter_letzter_arbeitstag_stoppt_andere_erinnerungen_nicht(client, monkeypatch):
+    from datetime import timedelta
+    kaputt = client.post("/api/offboarding", json={"name": "Kaputt", "austrittsdatum": "2099-01-01"}).get_json()["id"]
+    gut = client.post("/api/offboarding", json={"name": "Gut", "austrittsdatum": "2099-01-01"}).get_json()["id"]
+    morgen = (core.berlin_now().date() + timedelta(days=1)).isoformat()
+    with core._data_lock:
+        items = db.get_offboardings()
+        for o in items:
+            if o["id"] == kaputt:
+                o["letzter_arbeitstag"] = "irgendwann"
+            if o["id"] == gut:
+                o["letzter_arbeitstag"] = morgen
+        db.save_offboardings(items)
+    _fake_teams(monkeypatch)
+    assert [o["id"] for o in jobs.notify_offboarding_last_day() if o["id"] in (kaputt, gut)] == [gut]

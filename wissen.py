@@ -7,9 +7,10 @@ import re
 import db
 from core import app, _data_lock
 from auth import admin_required, audit, team_required, user_is_admin
-from tickets import (_fold, _image_response, is_done_task, is_wissen_entry,
-                     MAX_LOESUNG_LEN, normalize_ticket, solution_missing,
-                     SOLUTION_REQUIRED, ticket_summary)
+from tickets import (_fold, _image_response, forget_votes, is_done_task,
+                     is_wissen_entry, MAX_LOESUNG_LEN, normalize_ticket,
+                     solution_missing, SOLUTION_REQUIRED, ticket_summary,
+                     VOTES_KEY)
 
 
 @app.route('/langzeitarchiv')
@@ -44,12 +45,10 @@ def aufgaben():
 WISSEN_MAX_HITS = 50       # entries per search response; the total goes along
 WISSEN_SUGGESTIONS = 3     # similar entries shown in the ticket dialog
 
-# Votes of the team on the suggestions, kept in the kv table:
+# Votes of the team on the suggestions (VOTES_KEY in tickets.py):
 # {entry id: {ticket id: 1 (helpful) | -1 (not helpful)}}.
-# ponytail: one JSON blob, never pruned. Votes of deleted tickets keep
-# counting, votes on deleted entries are dead weight. Give them their own
-# table if the blob grows.
-VOTES_KEY = "vorschlag_bewertungen"
+# ponytail: one JSON blob; deleting a ticket for good prunes its votes
+# (forget_votes). Give them their own table if the blob grows.
 VOTE_LABELS = {1: "sinnvoll", -1: "nicht sinnvoll", 0: "Bewertung zurückgenommen"}
 
 # Filler words (folded) that say nothing about the topic of a ticket.
@@ -284,7 +283,11 @@ def api_archive_update(ticket_id):
 @admin_required
 def api_archive_delete(ticket_id):
     """Removes an archived ticket and its images for good."""
-    deleted = db.delete_archive_ticket(ticket_id)
+    with _data_lock:
+        deleted = db.delete_archive_ticket(ticket_id)
+        if deleted is not None and not any(
+                str(t.get('id')) == ticket_id for t in db.get_tickets()):
+            forget_votes(ticket_id)
     if deleted is None:
         return jsonify({"error": "Archiveintrag nicht gefunden"}), 404
     audit("Archiveintrag gelöscht", ticket_summary(deleted), ticket_id)

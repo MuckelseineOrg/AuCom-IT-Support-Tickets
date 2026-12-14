@@ -29,10 +29,6 @@
     // v2: die gemerkten IDs tragen seit den Boarding-Quellen ein Präfix
     // ("ticket:", "onboarding:", "offboarding:").
     const STORE_KEY = 'tn_seen_ids_v2';
-    // Obergrenze gegen unbegrenztes Wachsen (bucket=alle enthält auch das
-    // Archiv). Bei normalem Ticket-Aufkommen über Jahre nicht erreicht;
-    // älteste Einträge fallen zuerst heraus.
-    const MAX_SEEN = 5000;
 
     // Datum aus "JJJJ-MM-TT" für die Anzeige
     function fmtDate(iso) {
@@ -40,14 +36,17 @@
         return parts ? parts[3] + '.' + parts[2] + '.' + parts[1] : String(iso || '');
     }
 
+    // One brief call for all three sources: only the fields the pop-up
+    // shows (no comments, no form answers).
+    const URL_BRIEF = '/api/vorgaenge/kurz';
+
     // Die drei Quellen: `list` holt die Einträge aus der Antwort, `view` baut
     // daraus die Anzeige, `patch` ist der Endpunkt zum Übernehmen.
     const SOURCES = [
         {
             kind: 'ticket', label: 'Support-Ticket', plural: 'Support-Tickets',
-            url: '/api/tickets?bucket=alle', patch: '/api/tickets/',
-            list: grouped => Object.keys(grouped).reduce(
-                (all, date) => all.concat(grouped[date]), []),
+            patch: '/api/tickets/',
+            list: data => data.ticket,
             view: t => ({
                 typ: (t.typ === 'Aufgabe' ? '🗒️ ' : '⚠️ ') + (t.typ || 'Fehler'),
                 betreff: t.fehler || '',
@@ -57,24 +56,20 @@
         },
         {
             kind: 'onboarding', label: 'Onboarding', plural: 'Onboardings',
-            url: '/api/onboarding', patch: '/api/onboarding/',
-            list: items => items,
-            view: o => {
-                const answers = o.antworten || {};
-                return {
-                    typ: 'Onboarding',
-                    betreff: ((answers.vorname || '') + ' ' +
-                              (answers.nachname || '')).trim(),
-                    person: o.eingereicht_von || '?',
-                    text: [answers.startdatum ? 'Start: ' + fmtDate(answers.startdatum) : '',
-                           answers.abteilung || ''].filter(Boolean).join(' · ')
-                };
-            }
+            patch: '/api/onboarding/',
+            list: data => data.onboarding,
+            view: o => ({
+                typ: 'Onboarding',
+                betreff: ((o.vorname || '') + ' ' + (o.nachname || '')).trim(),
+                person: o.eingereicht_von || '?',
+                text: [o.startdatum ? 'Start: ' + fmtDate(o.startdatum) : '',
+                       o.abteilung || ''].filter(Boolean).join(' · ')
+            })
         },
         {
             kind: 'offboarding', label: 'Offboarding', plural: 'Offboardings',
-            url: '/api/offboarding', patch: '/api/offboarding/',
-            list: items => items,
+            patch: '/api/offboarding/',
+            list: data => data.offboarding,
             view: o => ({
                 typ: 'Offboarding',
                 betreff: o.name || '',
@@ -105,16 +100,6 @@
     }
 
     function saveSeen(set) {
-        // Cap the in-memory Set ITSELF (not just the persisted copy) so memory
-        // and localStorage stay identical. Set preserves insertion order ->
-        // newest last; drop the oldest at the front. Otherwise, after >MAX_SEEN
-        // IDs, a reload would restore only the last MAX_SEEN and a still-present
-        // (archived) ticket whose ID was trimmed would re-trigger a pop-up.
-        if (set.size > MAX_SEEN) {
-            const keep = Array.from(set).slice(set.size - MAX_SEEN);
-            set.clear();
-            keep.forEach(id => set.add(id));
-        }
         try {
             window.localStorage.setItem(STORE_KEY, JSON.stringify(Array.from(set)));
         } catch (error) {
@@ -137,10 +122,10 @@
         return entry.source.kind + ':' + entry.raw.id;
     }
 
-    async function fetchList(source) {
+    async function fetchBrief() {
         let response;
         try {
-            response = await fetch(source.url, {
+            response = await fetch(URL_BRIEF, {
                 headers: { 'Accept': 'application/json',
                            'X-Requested-With': 'XMLHttpRequest' },
                 redirect: 'manual'  // Login-Umleitung nicht verfolgen
@@ -155,8 +140,7 @@
         }
         if (!response.ok) return null;
         try {
-            const list = source.list(await response.json());
-            return Array.isArray(list) ? list : null;
+            return await response.json();
         } catch (error) {
             return null;
         }
@@ -166,8 +150,15 @@
         if (stopped || polling) return;
         polling = true;
         try {
-            const lists = await Promise.all(SOURCES.map(fetchList));
+            const data = await fetchBrief();
+            // The page can use the same answer (dashboard: open on-/offboarding
+            // counts) instead of fetching it again. null = failed.
+            document.dispatchEvent(new CustomEvent('tn:vorgaenge', { detail: data }));
             if (stopped) return;
+            const lists = SOURCES.map(source => {
+                const list = data ? source.list(data) : null;
+                return Array.isArray(list) ? list : null;
+            });
 
             const entries = [];
             lists.forEach((list, i) => {
@@ -186,15 +177,16 @@
                 return;
             }
 
-            const fresh = [];
-            let changed = false;
-            for (const entry of entries) {
-                const key = keyOf(entry);
-                if (knownIds.has(key)) continue;
-                knownIds.add(key);
-                changed = true;
-                if (isRelevant(entry.raw)) fresh.push(entry);
-            }
+            const fresh = entries.filter(e => !knownIds.has(keyOf(e)) && isRelevant(e.raw));
+            // Remember exactly the cases loaded now: the list stays as large
+            // as the live stock and never forgets a case that is still there,
+            // so an unchanged stock announces nothing, however big (no cap).
+            // A case that left the stock (archived) does not come back. If a
+            // source failed, only add: its cases must not count as new later.
+            const current = new Set(entries.map(keyOf));
+            const changed = current.size !== knownIds.size || entries.some(e => !knownIds.has(keyOf(e)));
+            if (lists.every(list => list !== null)) knownIds = current;
+            else current.forEach(key => knownIds.add(key));
             if (changed) saveSeen(knownIds);
             // Neueste zuerst anzeigen
             fresh.sort((a, b) => String(b.raw.datum).localeCompare(String(a.raw.datum)));
@@ -344,7 +336,8 @@
         const heute = new Date();
         return date.toDateString() === heute.toDateString()
             ? time
-            : date.toLocaleDateString('de-DE') + ', ' + time;
+            : date.toLocaleDateString('de-DE',
+                { day: '2-digit', month: '2-digit', year: 'numeric' }) + ', ' + time;
     }
 
     function entryNode(entry) {
@@ -404,7 +397,9 @@
                     encodeURIComponent(String(entry.raw.id)), {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ bearbeiter: CURRENT_USER_RAW })
+                // nur_wenn_frei: if someone else claimed it meanwhile, the
+                // server answers 409 and the button shows who has it.
+                body: JSON.stringify({ bearbeiter: CURRENT_USER_RAW, nur_wenn_frei: true })
             });
             if (response.ok) {
                 const done = document.createElement('span');

@@ -49,7 +49,7 @@
                 if (!hits.length) continue;
                 const head = document.createElement('div');
                 head.className = 'day-head';
-                head.textContent = new Date(date).toLocaleDateString('de-DE',
+                head.textContent = new Date(date + 'T00:00:00').toLocaleDateString('de-DE',
                     { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
                 box.appendChild(head);
                 for (const t of hits) {
@@ -71,13 +71,7 @@
             if (!shown) box.innerHTML = '<div class="empty">Noch keine ausgelagerten Tickets.</div>';
         }
 
-        function thumbs(ids) {
-            if (!ids || !ids.length) return '';
-            return `<div class="att-thumbs">` + ids.map(id =>
-                `<img src="/api/archiv/bilder/${escapeHtml(id)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
-                      onclick="window.open('/api/archiv/bilder/${escapeHtml(id)}', '_blank')">`
-            ).join('') + `</div>`;
-        }
+        function thumbs(ids) { return attThumbs(ids, '/api/archiv/bilder/'); }
 
         function openDetail(t) {
             current = t;
@@ -94,8 +88,8 @@
                     ${escapeHtml(t.status || '')} · erstellt ${escapeHtml(fmtStamp(t.datum))} ·
                     gelöst ${escapeHtml(fmtStamp(t.geloest_am))}</div>
                 <h3>Nachricht</h3>
-                <div class="msg">${escapeHtml(t.nachricht || '')}</div>
-                ${thumbs(t.bilder)}
+                <div class="msg">${messageWithImages(t.nachricht || '', t.bilder, '/api/archiv/bilder/')}</div>
+                ${thumbs(unplacedImages(t.nachricht, t.bilder))}
                 ${t.loesung ? `<h3>Lösung</h3><div class="msg">${escapeHtml(t.loesung)}</div>` : ''}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}
                 ${comments ? `<h3>Kommentare</h3>${comments}` : ''}
@@ -126,7 +120,7 @@
         async function load() {
             const data = await loadJson('/api/archiv/tickets', 'list');
             if (data === null) return;
-            grouped = data;
+            grouped = groupByLocalDay(data);
             renderList();
         }
         load();

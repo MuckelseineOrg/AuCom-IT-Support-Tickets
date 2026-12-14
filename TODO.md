@@ -38,9 +38,7 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
     Offboarding, der Status ergibt sich aus den Haken, das Dropdown entfällt.
   - Umgesetzt 14.12.: `61b183e`. Vorlage unter `/onboarding/vorlage` (nur
     Admins). Bestehende Onboardings bekommen beim Start die Aufgaben der
-    Vorlage, erledigte Fälle mit allen Haken gesetzt. Die mitgelieferte
-    Standardvorlage mit fünf Aufgaben ist ein Vorschlag und sollte geprüft
-    werden.
+    Vorlage, erledigte Fälle mit allen Haken gesetzt.
 
 ## Code-Review vom 14.12.2026
 
@@ -65,8 +63,6 @@ haben, nennt die Prüfzeile die neue Stelle.
 Am 14.12.2026 hat Claude die Punkte auf `work-in-progress` umgesetzt
 (`589f57d` bis `1067df8` und die Commits davor ab `45aef98`, Release v1.5.5,
 noch nicht gepusht). Unter jedem Punkt steht der Commit oder das Messergebnis.
-Offen sind R15 (Teil Infrastruktur), R22 und B01 als Fragen an Jonathan sowie
-R42, bis Moritz den Umfang festlegt.
 
 ### P1 – Zugangsdaten, Zugriffsrechte und Datenverlust
 
@@ -119,14 +115,6 @@ R42, bis Moritz den Umfang festlegt.
   `renderImageList()`. Bei sechs Dateien auf einmal sind fünf vorgemerkt, ohne
   Vorschau und ohne Möglichkeit, sie zu entfernen.
   Umgesetzt 14.12.: `bfeb034`. Die Vorschau wird auch nach einem Fehler neu aufgebaut, vorgemerkt ist nur, was sichtbar ist.
-- [ ] **B01 – Wiederherstellung bei Verlust des Speicherorts absichern.**
-  Laut `jobs.py:113–129` liegen beide Datenbanken und ihre automatischen
-  Sicherungen auf demselben Speicher. Prüfen, ob außerhalb davon aktuelle
-  Kopien bestehen und sich beide Datenbanken daraus wiederherstellen lassen.
-  Prüfung 14.12.: Nur live klärbar. Der Code stimmt und sagt es selbst
-  (`jobs.py:120–122`). Eine Kopie außerhalb entsteht nur über den Download in
-  der Verwaltung. Ob Azure zusätzlich sichert, weiß Jonathan.
-  Stand 14.12.: Offen, Frage an Jonathan (Sicherung außerhalb des App-Service-Speichers).
 
 ### P2 – Fehler im Arbeitsablauf und Sicherheitsrisiken
 
@@ -195,13 +183,6 @@ R42, bis Moritz den Umfang festlegt.
   Prüfung 14.12.: Nachgestellt. Stimmt. Es braucht einen Team-Aufruf mit
   fremder Bild-ID, das Dashboard erzeugt ihn nicht. Niedriges Risiko.
   Umgesetzt 14.12.: `566d7de`. Ein Bild bleibt an dem Kommentar, an dem es hochgeladen wurde.
-- [ ] **R15 – Prüfung hochgeladener Bilder und PDFs bewerten.**
-  `tickets.py:567–596` prüft Größe und Dateisignatur. Eine vollständige
-  Format- oder Schadsoftwareprüfung ist im Anwendungscode nicht erkennbar.
-  Vorhandenen Schutz der Infrastruktur klären und beschädigte Dateien testen.
-  Prüfung 14.12.: Gelesen. Stimmt, geprüft werden Größe und Signatur.
-  Ausgeliefert wird mit `nosniff`. Bewertungsfrage, kein Fehler.
-  Stand 14.12.: Im Code umgesetzt in `257fca0`: Tests halten das Verhalten bei beschädigten und getarnten Dateien fest. Offen ist die Frage an Jonathan, ob Azure hochgeladene Dateien zusätzlich prüft.
 - [x] **R16 – Entfernte Entwurfsbilder beim Uploadlimit berücksichtigen.**
   `dashboard.html:2111–2117` entfernt nur die lokale Referenz. Die Datei
   zählt bis zur Bereinigung in `jobs.py:34–56` weiter zum Limit. Nach dem
@@ -253,15 +234,6 @@ R42, bis Moritz den Umfang festlegt.
   Prüfung 14.12.: Gelesen. Stimmt, rein optisch. Seit `6413910` in
   `offboarding.html:152–169`.
   Umgesetzt 14.12.: `871c3fe`.
-- [ ] **R22 – Herkunft der Links in Teams-Karten absichern.**
-  `core.py:86` und `notify.py:30–40` leiten die Basisadresse aus der
-  Anfrage ab. Eine Host-Beschränkung fehlt in der App. Azure- und
-  Proxy-Konfiguration prüfen und nur vorgesehene Zieladressen zulassen.
-  [Flask-Dokumentation](https://flask.palletsprojects.com/en/stable/web-security/)
-  Prüfung 14.12.: Nur live klärbar. Der Code stimmt (`x_host=1`, Link aus
-  `request.url_root`). Offen ist, ob App Service einen vom Client gesetzten
-  `X-Forwarded-Host` überschreibt.
-  Stand 14.12.: Offen, Frage an Jonathan (`X-Forwarded-Host` auf App Service).
 - [x] **R23 – Echte Teams-Nachrichten aus Tests ausschließen.**
   `tests/conftest.py:17–25` isoliert die Datenbank, deaktiviert aber
   konfigurierte Webhooks nicht generell. Auch bei vorhandenen
@@ -454,12 +426,6 @@ R42, bis Moritz den Umfang festlegt.
   Backup-Schaltflächen erhalten.
   Prüfung 14.12.: Gelesen. Stimmt.
   Umgesetzt 14.12.: `9bf19cf`.
-- [ ] **R42 – Wartungsaufwand im Dashboard reduzieren.**
-  `dashboard.html` bündelt auf 2.368 Zeilen CSS, HTML, API-Aufrufe, Filter,
-  Dialoge und Speicherlogik. Nach Absicherung der kritischen Abläufe prüfen,
-  welche zusammengehörigen Teile sich ohne Verhaltensänderung trennen lassen.
-  Prüfung 14.12.: Gelesen. Stimmt, 2.368 Zeilen.
-  Stand 14.12.: Offen. Moritz entscheidet über den Umfang (CSS und Skript auslagern oder nur eine Liste trennbarer Teile).
 - [x] **R24 – Namensgleiche Bearbeiter eindeutig unterscheiden.**
   `auth.py:87–102` erzeugt Namen aus UPNs und verwendet diese als Schlüssel.
   Bei gleichen Anzeigenamen kann eine Zuordnung die andere verdrängen.

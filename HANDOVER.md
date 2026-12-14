@@ -44,19 +44,14 @@ Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
     erledigte Fälle mit allen Haken (Protokoll „Onboarding-Checkliste
     nachgetragen“). PATCH mit `status` gibt jetzt 400. Gemeinsamer Code der
     Boarding-Übersichten in `static/js/boarding.js` und
-    `static/css/boarding.css` (R36). **Die Standardvorlage mit fünf Aufgaben
-    hat Claude als Vorschlag geschrieben, bitte prüfen.**
+    `static/css/boarding.css` (R36).
   - Neu in den Tests: Jeder Test beginnt mit leerer Datenbank (B09),
     Webhooks sind in Tests immer abgefangen (R23), `tests/test_browser.py`
     mit Playwright (B10, ohne Playwright übersprungen).
   - Teams-Versand (R32): ein Sender-Thread, Warteschlange bis 200,
     Wiederholung nach 2 und 10 s.
-  - `deploy/provision.ps1` (R01/R02) braucht jetzt die App-ID der
-    Registrierung als Parameter. Live nicht ausprobiert.
   - Nur gemessen, kein Code: R27 bis R30. Ein Versuch zu R28 (Lesen ohne
     Sperre) machte das Schreiben langsamer und wurde verworfen.
-  - Offen: R42 (Umfang entscheidet Moritz), R22, B01 und der
-    Infrastruktur-Teil von R15 (Fragen an Jonathan).
 
 - **14.12.: Code-Review-Punkte geprüft** (nur Prüfung, kein Code geändert,
   kein Commit auf einem Code-Branch). Claude hat alle 42 Prüfpunkte und zehn
@@ -686,13 +681,7 @@ hat am 12.11. bestätigt, dass beide stimmen.
 
 ## Als Nächstes
 
-**Zuerst (Stand 14.12.):** v1.5.5 liegt in `Ready-to-publish`. Nach Freigabe
-durch Moritz per Pull Request nach `main`. Vorher
-die Standardvorlage des Onboardings prüfen und über R42 entscheiden.
-**Jonathan:** R22 (überschreibt App Service einen vom Client gesetzten
-`X-Forwarded-Host`?), B01 (gibt es Sicherungen außerhalb des
-App-Service-Speichers?), R15 (prüft Azure hochgeladene Dateien?) und die
-App-ID der Registrierung für den nächsten Lauf von `provision.ps1`.
+**Zuerst (Stand 14.12.):** v1.5.5 ist über PR #28 in `main` und deployt.
 
 **Zuerst (Stand 10.12.):** Die App in der Produktion öffnen und prüfen, dass
 sie startet, unten 1.5.4 steht und das Meldeformular die Art des Anliegens

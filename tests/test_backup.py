@@ -64,6 +64,37 @@ def test_api_backup_archiv_downloads_snapshot(client):
     assert "langzeitarchiv-backup-" in resp.headers.get("Content-Disposition", "")
 
 
+def _temp_files_in(tmp_path, monkeypatch):
+    """Point the backup's temp file into tmp_path; return a lister."""
+    real = dev.tempfile.mkstemp
+    monkeypatch.setattr(dev.tempfile, "mkstemp",
+                        lambda **kw: real(dir=str(tmp_path), **kw))
+    return lambda: sorted(p.name for p in tmp_path.iterdir())
+
+
+def test_api_backup_streamt_aus_der_tempdatei_und_raeumt_auf(client, tmp_path, monkeypatch):
+    listed = _temp_files_in(tmp_path, monkeypatch)
+
+    resp = client.get("/api/backup", buffered=False)
+    assert resp.status_code == 200
+    assert len(listed()) == 1  # served from the file, not from memory
+    body = b"".join(resp.response)
+    resp.close()  # also what the server does when the download is aborted
+
+    assert body[:16] == b"SQLite format 3\x00"
+    assert listed() == []
+
+
+def test_api_backup_raeumt_bei_fehler_auf(client, tmp_path, monkeypatch):
+    listed = _temp_files_in(tmp_path, monkeypatch)
+    def _missing(_target):
+        raise FileNotFoundError("Noch kein Langzeitarchiv vorhanden.")
+    monkeypatch.setattr(dev.db, "backup_archive_to", _missing)
+
+    assert client.get("/api/backup?archiv=1").status_code == 404
+    assert listed() == []
+
+
 # --- Taegliche Sicherung beider Datenbanken (D7) ---
 
 def _backup_names(prefix):

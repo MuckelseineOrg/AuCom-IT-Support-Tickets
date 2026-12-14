@@ -4,7 +4,7 @@ the action log, the backup download and the configuration endpoint.
 """
 from flask import (jsonify, redirect, render_template, request, send_file,
                    url_for)
-import io
+from werkzeug.wsgi import ClosingIterator
 import os
 import tempfile
 from pathlib import Path
@@ -132,35 +132,44 @@ def get_audit():
 def api_backup():
     """Konsistenter Snapshot der SQLite-DB als Download (nur Admins).
     ?archiv=1 liefert stattdessen das Langzeitarchiv. Der Snapshot wird in
-    eine Temp-Datei geschrieben, komplett in den Speicher geladen und die
-    Temp-Datei sofort geloescht - die DB ist klein (internes Ticket-Tool),
-    so bleibt kein Temp-Muell liegen und send_file braucht keinen
-    Aufraeum-Hook."""
+    eine Temp-Datei geschrieben und von dort gestreamt; die Datei wird
+    geloescht, sobald die Antwort geschlossen wird - auch wenn der Download
+    abbricht."""
     want_archive = request.args.get('archiv') in ('1', 'true')
     fd, tmp_name = tempfile.mkstemp(prefix="tickets-backup.", suffix=".db")
     os.close(fd)
     tmp = Path(tmp_name)
-    try:
-        try:
-            if want_archive:
-                db.backup_archive_to(tmp)
-            else:
-                db.backup_sqlite_to(tmp)
-        except FileNotFoundError as exc:
-            return jsonify({"error": str(exc)}), 404
-        payload = io.BytesIO(tmp.read_bytes())
-    finally:
+
+    def _cleanup():
         try:
             tmp.unlink()
         except OSError:
             pass
+
+    try:
+        if want_archive:
+            db.backup_archive_to(tmp)
+        else:
+            db.backup_sqlite_to(tmp)
+        payload = tmp.open("rb")
+    except FileNotFoundError as exc:
+        _cleanup()
+        return jsonify({"error": str(exc)}), 404
+    except BaseException:
+        _cleanup()
+        raise
     stamp = core.berlin_now().strftime("%Y%m%d-%H%M")
     name = "langzeitarchiv-backup" if want_archive else "tickets-backup"
     audit("Backup", ("Langzeitarchiv" if want_archive else "Datenbank")
           + "-Backup heruntergeladen")
-    return send_file(payload, as_attachment=True,
+    resp = send_file(payload, as_attachment=True,
                      download_name=f"{name}-{stamp}.db",
                      mimetype="application/vnd.sqlite3")
+    # send_file streams with direct_passthrough, which skips call_on_close.
+    # ClosingIterator closes the file first (Windows cannot delete an open
+    # file), then removes it.
+    resp.response = ClosingIterator(resp.response, _cleanup)
+    return resp
 
 @app.route('/api/config')
 @team_required

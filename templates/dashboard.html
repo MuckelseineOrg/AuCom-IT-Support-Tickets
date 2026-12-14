@@ -2363,10 +2363,27 @@
                     showReactions(c.id, c.reaktionen);  // Reaktionen anderer nachziehen
                 }
             });
-            const active = document.activeElement;
-            if (stepsAdded && !document.getElementById('sec-steps').contains(active)) fillSteps();
-            if (comAdded && !document.getElementById('sec-comments').contains(active)) fillComments();
+            // Not redrawn while typing there: remembered and drawn as soon as
+            // the focus has left the section (see redrawPendingSections).
+            if (stepsAdded) modalState.stepsPending = true;
+            if (comAdded) modalState.commentsPending = true;
+            redrawPendingSections();
         }
+
+        function redrawPendingSections() {
+            if (!modalState) return;
+            const active = document.activeElement;
+            if (modalState.stepsPending && !document.getElementById('sec-steps').contains(active)) {
+                modalState.stepsPending = false;
+                fillSteps();
+            }
+            if (modalState.commentsPending && !document.getElementById('sec-comments').contains(active)) {
+                modalState.commentsPending = false;
+                fillComments();
+            }
+        }
+        document.getElementById('ticketModal').addEventListener('focusout',
+            () => setTimeout(redrawPendingSections, 0));
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Tab' && modalState) {

@@ -638,5 +638,5 @@ def test_tagesjob_schickt_die_offboarding_erinnerung(monkeypatch):
     monkeypatch.setattr(jobs, "notify_offboarding_last_day",
                         lambda base_url: calls.append(base_url))
     monkeypatch.setattr(jobs, "run_backup", lambda day: None)
-    jobs._after_sweep("http://support.test/")
+    jobs._run_daily_jobs("http://support.test/", "2000-01-01", ["offboarding"])
     assert calls == ["http://support.test/"]

@@ -294,3 +294,59 @@ def test_boarding_archivkopie_wird_ersetzt():
         copy([{**rec, "notiz": "v2 nach dem Abbruch geändert"}])
         rows = [x for x in get() if x["id"] == rec["id"]]
         assert [r["notiz"] for r in rows] == ["v2 nach dem Abbruch geändert"]
+
+
+def _run_jobs_via_request(client):
+    client.get("/")
+    if jobs._jobs_thread is not None:
+        jobs._jobs_thread.join(5)
+
+
+def test_tagesjobs_nach_neustart_am_selben_tag_nachholen(client, monkeypatch):
+    """R07: Der Sweep ist heute gelaufen, die Hintergrundjobs wurden durch
+    einen Neustart abgebrochen. Der nächste Request holt sie nach."""
+    calls = []
+    monkeypatch.setattr(jobs, "notify_overdue", lambda base_url: calls.append("deadline"))
+    monkeypatch.setattr(jobs, "notify_offboarding_last_day",
+                        lambda base_url: calls.append("offboarding"))
+    monkeypatch.setattr(jobs, "run_backup", lambda day: calls.append("backup"))
+    monkeypatch.setattr(jobs, "run_sweep", lambda: calls.append("sweep"))
+    monkeypatch.setattr(jobs, "_last_sweep_date", None)
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)
+    today = core.berlin_now().date().isoformat()
+    db.set_kv("last_sweep", today)
+    db.set_kv("daily_jobs", {"date": today, "done": ["deadline"]})
+
+    _run_jobs_via_request(client)
+    assert calls == ["offboarding", "backup"]         # Sweep und Erledigtes nicht noch mal
+    _run_jobs_via_request(client)
+    assert calls == ["offboarding", "backup"]         # danach ist der Tag erledigt
+    assert jobs._last_sweep_date == today
+
+
+def test_fehlgeschlagene_sicherung_wird_am_selben_tag_wiederholt(client, monkeypatch):
+    """R07: Schlägt die Sicherung fehl, läuft sie nach der Pause erneut. Die
+    bereits gelaufenen Erinnerungen werden dabei ausgelassen."""
+    calls, backups = [], []
+    monkeypatch.setattr(jobs, "notify_overdue", lambda base_url: calls.append("deadline"))
+    monkeypatch.setattr(jobs, "notify_offboarding_last_day",
+                        lambda base_url: calls.append("offboarding"))
+
+    def backup(day):
+        backups.append(day)
+        if len(backups) == 1:
+            raise OSError("Platte voll")
+    monkeypatch.setattr(jobs, "run_backup", backup)
+    monkeypatch.setattr(jobs, "run_sweep", lambda: None)
+    monkeypatch.setattr(jobs, "_last_sweep_date", None)
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)
+    db.set_kv("last_sweep", "2000-01-01")
+
+    _run_jobs_via_request(client)
+    assert len(backups) == 1 and jobs._sweep_retry_at is not None
+    _run_jobs_via_request(client)                      # Pause läuft noch
+    assert len(backups) == 1
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)  # Pause vorbei
+    _run_jobs_via_request(client)
+    assert len(backups) == 2
+    assert calls == ["deadline", "offboarding"]       # Erinnerungen nur einmal

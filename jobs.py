@@ -134,32 +134,55 @@ def run_backup(day):
             old.unlink()
 
 
-def _after_sweep(base_url):
+DAILY_JOBS = ("deadline", "offboarding", "backup")
+_jobs_thread = None  # the running background thread of the daily jobs
+
+
+def _pending_jobs(today):
+    """Daily jobs not yet finished today (kv 'daily_jobs': date + done list)."""
+    state = db.get_kv("daily_jobs") or {}
+    done = state.get("done", []) if state.get("date") == today else []
+    return [j for j in DAILY_JOBS if j not in done]
+
+
+def _run_daily_jobs(base_url, today, pending):
     """Thread target of the daily background work: reminders for overdue
-    deadlines and for offboarding cases, then the backup. Never raises."""
-    try:
-        notify_overdue(base_url)
-    except Exception:
-        app.logger.exception("Deadline-Erinnerung fehlgeschlagen")
-    try:
-        notify_offboarding_last_day(base_url)
-    except Exception:
-        app.logger.exception("Offboarding-Erinnerung fehlgeschlagen")
-    try:
-        run_backup(berlin_now().date().isoformat())
-    except Exception:
-        app.logger.exception("Tagessicherung fehlgeschlagen")
-        audit("Sicherung", "Tagessicherung fehlgeschlagen", actor="System")
+    deadlines and for offboarding cases, then the backup. Each job is
+    stamped done on its own; a failed or interrupted one is tried again
+    after a pause on the same day, the finished ones are skipped (reminders
+    already delivered are flagged and never sent twice). Never raises."""
+    global _sweep_retry_at
+    steps = {"deadline": lambda: notify_overdue(base_url),
+             "offboarding": lambda: notify_offboarding_last_day(base_url),
+             "backup": lambda: run_backup(today)}
+    failed = False
+    for name in pending:
+        try:
+            steps[name]()
+        except Exception:
+            failed = True
+            app.logger.exception("Tagesjob %s fehlgeschlagen", name)
+            if name == "backup":
+                audit("Sicherung", "Tagessicherung fehlgeschlagen, neuer Versuch in "
+                      f"{SWEEP_RETRY_MINUTES} Minuten", actor="System")
+            continue
+        state = db.get_kv("daily_jobs") or {}
+        done = state.get("done", []) if state.get("date") == today else []
+        db.set_kv("daily_jobs", {"date": today, "done": done + [name]})
+    if failed:
+        _sweep_retry_at = berlin_now() + timedelta(minutes=SWEEP_RETRY_MINUTES)
 
 
 @app.before_request
 def _daily_sweep():
-    global _last_sweep_date, _sweep_retry_at
+    global _last_sweep_date, _sweep_retry_at, _jobs_thread
     now = berlin_now()
     today = now.date().isoformat()
 
     def nothing_to_do():
-        return _last_sweep_date == today or (_sweep_retry_at and now < _sweep_retry_at)
+        return (_last_sweep_date == today
+                or (_sweep_retry_at and now < _sweep_retry_at)
+                or (_jobs_thread is not None and _jobs_thread.is_alive()))
 
     if nothing_to_do():
         return None
@@ -177,13 +200,19 @@ def _daily_sweep():
                       f"{SWEEP_RETRY_MINUTES} Minuten", actor="System")
                 _sweep_retry_at = now + timedelta(minutes=SWEEP_RETRY_MINUTES)
                 return None
-            # Reminders and the backup run in the background: webhook latency
-            # and copying the databases must not delay the first request of
-            # the day.
-            threading.Thread(target=_after_sweep, args=(request.url_root,),
-                             daemon=True).start()
             db.set_kv("last_sweep", today)
+            db.set_kv("daily_jobs", {"date": today, "done": []})
         _sweep_retry_at = None
+        pending = _pending_jobs(today)
+        if pending:
+            # Reminders and the backup run in the background: webhook latency
+            # and copying the databases must not delay a request. Not stamped
+            # as done here: a restart before they finish runs them again.
+            _jobs_thread = threading.Thread(
+                target=_run_daily_jobs, args=(request.url_root, today, pending),
+                daemon=True)
+            _jobs_thread.start()
+            return None
         _last_sweep_date = today
     return None
 

@@ -115,13 +115,14 @@ def test_tagesjob_sichert_und_protokolliert_einen_fehlschlag(client, monkeypatch
     import jobs
     calls = []
     monkeypatch.setattr(jobs, "run_backup", lambda day: calls.append(day))
-    jobs._after_sweep(None)
+    monkeypatch.setattr(jobs, "_sweep_retry_at", None)
+    jobs._run_daily_jobs(None, "2000-01-01", ["backup"])
     assert len(calls) == 1 and len(calls[0]) == 10          # JJJJ-MM-TT
 
     def kaputt(day):
         raise OSError("Platte voll")
     monkeypatch.setattr(jobs, "run_backup", kaputt)
-    jobs._after_sweep(None)                                  # wirft nicht
+    jobs._run_daily_jobs(None, "2000-01-01", ["backup"])    # wirft nicht
     newest = client.get("/api/audit", query_string={"aktion": "Sicherung"}).get_json()[0]
     assert "fehlgeschlagen" in newest["details"] and newest["benutzer"] == "System"
     assert auth.AUDIT_MAX_ENTRIES  # Protokoll bleibt begrenzt

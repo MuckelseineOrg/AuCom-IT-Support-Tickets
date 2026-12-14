@@ -186,6 +186,12 @@ _GREETING_LINE_RE = re.compile(
     r'( [\w.-]+){0,3}\s*[,!.]?', re.IGNORECASE)
 
 
+# "[Bild 2]" in a message stands for the second file of the ticket's "bilder"
+# (report form, the file sits at this point of the text). The pages render
+# it as a thumbnail (messageWithImages in common.js).
+IMAGE_MARK_RE = re.compile(r'\[Bild \d+\]')
+
+
 def first_sentence(text, limit=60):
     """First line of the message as a readable subject, cut to `limit`
     characters. Cutting at the first punctuation mark turned 'z.B. beim
@@ -343,19 +349,22 @@ def extract_keywords(text):
 def add_ticket(user, message, error=None, ticket_type=None, source="manual",
                assignee=UNASSIGNED, images=None, ansprechpartner="",
                reporter_upn=None, geraet="", einschraenkung="", creator=None):
-    keywords = extract_keywords(message)
+    # Image marks ("[Bild 1]") place screenshots in the text; they are no
+    # words for subject, keywords and classification.
+    text = IMAGE_MARK_RE.sub(" ", message)
+    keywords = extract_keywords(text)
     # Type: manual entry takes precedence, otherwise classify automatically
-    type_value = ticket_type if ticket_type in TYPES else classify_type(message, keywords)
+    type_value = ticket_type if ticket_type in TYPES else classify_type(text, keywords)
     # Subject: manual entry takes precedence, otherwise the first sentence of
     # the message (readable) with a type-specific fallback for empty messages
     if error:
         subject = error
     else:
-        subject = first_sentence(message) or (
+        subject = first_sentence(text) or (
             "Allgemeine Aufgabe" if type_value == "Aufgabe" else "Unbekannter Fehler")
     # The reporter's answer decides how urgent the ticket starts out. Only a
     # clear emergency in the text ("Dringend") overrides it.
-    auto_priority = classify_priority(f"{subject}\n{message}", type_value)
+    auto_priority = classify_priority(f"{subject}\n{text}", type_value)
     priority = (auto_priority if auto_priority == "Dringend"
                 else IMPAIRMENT_PRIORITY.get(einschraenkung) or auto_priority)
     ticket = {

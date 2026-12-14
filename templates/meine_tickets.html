@@ -161,7 +161,7 @@
                 <button class="close-btn" onclick="closeDetail()" title="Schließen">×</button>
                 <h2>${Number.isInteger(t.nr)?'#'+t.nr+' · ':''}${escapeHtml(t.fehler||'')}</h2>
                 <div class="meta">Status: ${escapeHtml(t.status||'')} · Bearbeiter: ${escapeHtml(bearb)}</div>
-                <h3>Anliegen</h3><div class="msg">${escapeHtml(t.nachricht||'')}</div>${thumbs(t.bilder)}
+                <h3>Anliegen</h3><div class="msg">${messageWithImages(t.nachricht||'', t.bilder, '/api/meine/bilder/')}</div>${thumbs(unplacedImages(t.nachricht, t.bilder))}
                 ${t.loesung?`<h3>Lösung</h3><div class="loesung">${escapeHtml(t.loesung)}</div>`:''}
                 <h3>Verlauf</h3>${comments}
                 <h3>Kommentar hinzufügen</h3>

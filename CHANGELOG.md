@@ -4,6 +4,17 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Geändert
+
+- Meldeformular: Screenshots stehen im Feld „Ihr Anliegen“ an der Stelle,
+  an der sie eingefügt wurden. Gespeichert wird im Text eine Marke
+  `[Bild 1]`. „Meine Tickets“, Wissensdatenbank, Langzeitarchiv und die
+  Vorschläge im Dashboard zeigen das Bild an dieser Stelle. Im bearbeitbaren
+  Ticketdialog steht die Marke im Text, die Miniaturen darunter tragen
+  „Bild 1“, „Bild 2“. Betreff und Stichwörter ignorieren die Marken.
+
 ## [1.5.5] – 2026-12-14
 
 Onboarding mit Checkliste wie beim Offboarding, Uhrzeiten in der Ortszeit

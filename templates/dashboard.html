@@ -704,6 +704,7 @@
             width: 72px; height: 72px; object-fit: cover;
             border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer;
         }
+        .att-thumb .att-label { display: block; text-align: center; font-size: 11px; color: var(--aucom-grey); }
         .att-thumb .att-del {
             position: absolute; top: -6px; right: -6px;
             background: var(--aucom-grey); color: var(--white);
@@ -1711,11 +1712,12 @@
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     ${READONLY
-                        ? `<div class="modal-message">${escapeHtml(t.nachricht || '')}</div>`
+                        ? `<div class="modal-message">${messageWithImages(t.nachricht || '', t.bilder, '/api/bilder/')}</div>`
                         : `<textarea id="modalNachricht" class="note-input" style="min-height:90px;resize:vertical;"
                             maxlength="{{ limits.nachricht }}" placeholder="Beschreibung des Anliegens"
                             oninput="modalState.nachricht = this.value" onchange="saveModal()">${escapeHtml(modalState.nachricht || '')}</textarea>`}
-                    ${renderThumbs(t.bilder || [], null)}
+                    ${READONLY ? renderThumbs(unplacedImages(t.nachricht, t.bilder), null)
+                               : renderThumbs(t.bilder || [], null, undefined, IMAGE_MARK.test(t.nachricht || ''))}
                 </div>
                 <div class="modal-section" id="sec-vorschlaege" hidden></div>
                 <div class="modal-section" id="sec-deadline"></div>
@@ -1814,8 +1816,8 @@
                 </div>
                 <div class="modal-section">
                     <h3>Nachricht</h3>
-                    <div class="modal-message">${escapeHtml(v.nachricht || '')}</div>
-                    ${renderThumbs(v.bilder || [], null, base)}
+                    <div class="modal-message">${messageWithImages(v.nachricht || '', v.bilder, base)}</div>
+                    ${renderThumbs(unplacedImages(v.nachricht, v.bilder), null, base)}
                 </div>
                 ${steps ? `<div class="modal-section"><h3>Schritte</h3>${steps}</div>` : ''}
                 ${comments ? `<div class="modal-section"><h3>Kommentare / Infos</h3>${comments}</div>` : ''}`;
@@ -1980,17 +1982,19 @@
         }
 
         // base: Bilder eines Eintrags aus dem Langzeitarchiv liegen unter
-        // /api/archiv/bilder/ (Vorschläge).
-        function renderThumbs(ids, commentId, base = '/api/bilder/') {
+        // /api/archiv/bilder/ (Vorschläge). numbered: "Bild 1" ... unter den
+        // Bildern, passend zu den Marken in der Nachricht.
+        function renderThumbs(ids, commentId, base = '/api/bilder/', numbered = false) {
             if (!ids.length) return '';
             const del = (attId) => (READONLY || commentId === null) ? '' :
                 `<button class="att-del" title="Bild entfernen"
                          onclick="removeCommentImage('${escapeHtml(commentId)}','${escapeHtml(attId)}')">×</button>`;
-            const items = ids.map(attId => `
+            const items = ids.map((attId, i) => `
                 <span class="att-thumb">
                     <img src="${base}${escapeHtml(attId)}" alt="Anhang" loading="lazy" onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
                          onclick="window.open('${base}${escapeHtml(attId)}', '_blank')">
                     ${del(attId)}
+                    ${numbered ? `<span class="att-label">Bild ${i + 1}</span>` : ''}
                 </span>`).join('');
             return `<div class="att-thumbs">${items}</div>`;
         }

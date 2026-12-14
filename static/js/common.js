@@ -24,6 +24,28 @@ function attThumbs(ids, base) {
     ).join('') + '</div>';
 }
 
+/* Message text with screenshots at their place: "[Bild 2]" stands for the
+   second id in `ids` (report form, IMAGE_MARK_RE in tickets.py). Marks
+   without a file stay text. */
+const IMAGE_MARK = /\[Bild (\d+)\]/;
+
+function messageWithImages(text, ids, base) {
+    ids = ids || [];
+    return escapeHtml(text).replace(new RegExp(IMAGE_MARK, 'g'), (mark, n) => {
+        const id = ids[n - 1];
+        return id ? `<img class="att-inline" src="${base}${escapeHtml(id)}" alt="${mark}" title="${mark}" loading="lazy"
+                          onerror="this.onerror=null;this.src='/static/img/pdf.svg'"
+                          onclick="window.open('${base}${escapeHtml(id)}', '_blank')">` : mark;
+    });
+}
+
+/* The ids of `ids` that no mark in `text` places: they keep the row of
+   thumbnails below the text. */
+function unplacedImages(text, ids) {
+    const placed = new Set([...String(text || '').matchAll(new RegExp(IMAGE_MARK, 'g'))].map(m => Number(m[1]) - 1));
+    return (ids || []).filter((id, i) => !placed.has(i));
+}
+
 /* Reactions on comments (dashboard and "Meine Tickets"). The keys are what
    the server stores (REACTIONS in tickets.py). */
 const REACTIONS = {

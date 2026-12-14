@@ -128,8 +128,8 @@
                     erstellt ${escapeHtml(fmtStamp(t.datum))} ·
                     ${GELOEST} ${escapeHtml(fmtStamp(t.geloest_am))}</div>
                 <h3>Nachricht</h3>
-                <div class="msg">${escapeHtml(t.nachricht || '')}</div>
-                ${thumbs(t.bilder, t.archiviert)}
+                <div class="msg">${messageWithImages(t.nachricht || '', t.bilder, t.archiviert ? '/api/archiv/bilder/' : '/api/bilder/')}</div>
+                ${thumbs(unplacedImages(t.nachricht, t.bilder), t.archiviert)}
                 <h3>${FELD}${t.archiviert ? ' (Langzeitarchiv)' : ''}</h3>
                 ${loesung}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}

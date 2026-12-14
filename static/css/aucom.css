@@ -55,3 +55,7 @@ dialog:focus { outline: none; }
     .reactions:focus-within .rx.empty { opacity: 0.45; }
     .reactions button.rx.empty:hover, .reactions button.rx.empty:focus-visible { opacity: 1; }
 }
+
+/* Screenshot at its place in a message (messageWithImages in common.js). */
+.att-inline { display: inline-block; vertical-align: bottom; max-width: 100%; max-height: 160px;
+    margin: 4px 0; border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer; }

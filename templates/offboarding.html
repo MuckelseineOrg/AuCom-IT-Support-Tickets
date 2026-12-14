@@ -3,30 +3,6 @@
 {% block css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/boarding.css">{% endblock %}
 {% block style %}
         .status-offen { background: var(--aucom-orange); color: var(--white); border-color: var(--aucom-orange); }
-        .progress { color: var(--aucom-grey); font-size: 12px; }
-        .modal { background: var(--white); border-radius: 6px; width: 100%; max-width: 680px;
-                 box-shadow: 0 10px 40px rgba(0,0,0,0.28); }
-        .bucket { margin-bottom: 18px; }
-        .bucket h3 { color: var(--aucom-grey); font-size: 14px; text-transform: uppercase;
-                     letter-spacing: 0.03em; margin-bottom: 8px; border-bottom: 1px solid #e2ddd6; padding-bottom: 4px; }
-        .task { border-left: 3px solid #cfcac3; padding: 8px 12px; margin-bottom: 8px; background: #faf9f7; border-radius: 4px; }
-        .task.done { border-left-color: #5a9e5a; }
-        .task .top { display: flex; align-items: flex-start; gap: 8px; }
-        .task .titel { font-weight: 700; font-size: 14px; }
-        .task .steps { font-size: 13px; color: var(--black); white-space: pre-wrap; margin: 4px 0 4px 24px; }
-        .task .detail { margin: 6px 0 0 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .task label { display: block; font-size: 11px; color: var(--aucom-grey); margin-bottom: 2px; }
-        .task label.step { display: flex; align-items: flex-start; gap: 6px; font-size: 13px;
-                           color: var(--black); margin: 4px 0 4px 24px; cursor: pointer; }
-        .task input[type=text], .task input[type=date], .task textarea {
-            width: 100%; padding: 6px 8px; border: 1px solid #cfcac3; border-radius: 4px;
-            font-family: inherit; font-size: 13px; box-sizing: border-box; }
-        .task textarea { min-height: 44px; resize: vertical; grid-column: 1 / -1; }
-        .savebar { position: sticky; bottom: 0; background: var(--white); padding: 12px 0 0;
-                   display: flex; gap: 10px; align-items: center; }
-        .btn { background: var(--aucom-orange); color: var(--white); padding: 10px 18px; border: none;
-               border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: 700; }
-        .savehint { font-size: 12px; color: var(--aucom-grey); }
         .lastday-warn { color: var(--aucom-orange); font-weight: 700; margin-top: 6px; }
 {% endblock %}
 {% block body %}
@@ -54,132 +30,23 @@
     </dialog>
 
     <script>
-        const STATUS = {{ status_list|tojson }};
-        const BUCKETS = {{ buckets|tojson }};
-        const BEARBEITER = {{ bearbeiter|tojson }};
-        let items = [];
-        let filter = 'Alle';
-        let current = null;  // offen im Modal
-
-        function statusClass(s) { return 'status-' + (s || '').toLowerCase().replaceAll(' ', ''); }
-        function progress(o) {
-            const t = o.tasks || [];
-            return `${t.filter(x => x.erledigt).length}/${t.length}`;
-        }
-
-        function renderFilters() {
-            const el = document.getElementById('filters');
-            const opts = ['Alle', ...STATUS];
-            el.innerHTML = opts.map(s =>
-                `<button class="filter-btn${filter === s ? ' active' : ''}" onclick="setFilter('${s}')">${escapeHtml(s)}</button>`
-            ).join('');
-        }
-        function setFilter(s) { filter = s; renderFilters(); renderList(); }
-
-        function renderList() {
-            const el = document.getElementById('list');
-            const shown = items.filter(o => filter === 'Alle' || o.status === filter);
-            if (!shown.length) { el.innerHTML = '<div class="empty">Keine Fälle.</div>'; return; }
-            shown.sort((a, b) => (b.nr || 0) - (a.nr || 0));
-            el.innerHTML = shown.map(o => {
-                const bearbSel = `<option value=""${!o.bearbeiter ? ' selected' : ''}>Nicht zugewiesen</option>` +
-                    BEARBEITER.map(b =>
-                        `<option value="${escapeHtml(b)}"${b === o.bearbeiter ? ' selected' : ''}>${escapeHtml(b)}</option>`).join('');
-                const bearbRow = showArchive
-                    ? (o.bearbeiter ? `<div class="meta">Bearbeiter: ${escapeHtml(o.bearbeiter)}</div>` : '')
-                    : `<div class="meta" style="margin-top:6px;" onclick="event.stopPropagation()">
-                        Bearbeiter: <select onchange="changeBearbeiter('${o.id}', this.value)">${bearbSel}</select>
-                    </div>`;
-                return `<div class="row" onclick="openModal('${o.id}')">
-                    <div class="head">
-                        <span class="nr">#${o.nr}</span>
-                        <span class="name">${escapeHtml(o.name || '(ohne Namen)')}</span>
-                        <span class="status-badge ${statusClass(o.status)}">${escapeHtml(o.status)}</span>
-                        <span class="progress">${progress(o)} erledigt</span>
-                    </div>
-                    <div class="meta">Austritt: ${escapeHtml(fmtDate(o.austrittsdatum))}${o.letzter_arbeitstag ? ' · Letzter Arbeitstag: <strong>' + escapeHtml(fmtDate(o.letzter_arbeitstag)) + '</strong>' : ''} · angelegt von ${escapeHtml(o.erstellt_von || '')}</div>
-                    ${bearbRow}
-                </div>`;
-            }).join('');
-        }
-
-        // Sammelt, was im Modal gegenüber dem geladenen Stand geändert wurde.
-        // Je Aufgabe nur die geänderten Felder, null = unverändert. So
-        // überschreibt das Speichern keine Haken und Notizen eines Kollegen.
-        function collectTasks() {
-            return current.tasks.map((t, i) => {
-                const erl = document.getElementById(`erl-${i}`);
-                const notiz = document.getElementById(`notiz-${i}`);
-                if (!erl || !notiz) return null;
-                const change = {};
-                const steps = stepsOf(t);
-                if (steps.length) {
-                    // Je Schritt nur Änderungen, null = unverändert.
-                    const before = stepState(t, steps.length);
-                    const now = steps.map((_, j) => document.getElementById(`erl-${i}-${j}`).checked);
-                    if (now.some((v, j) => v !== before[j]))
-                        change.schritte = now.map((v, j) => v !== before[j] ? v : null);
-                } else if (erl.checked !== !!t.erledigt) change.erledigt = erl.checked;
-                if (notiz.value.trim() !== (t.notiz || '')) change.notiz = notiz.value;
-                return Object.keys(change).length ? change : null;
-            });
-        }
-
-        // Arbeitsschritte = eine Zeile je Schritt, ohne Aufzählungszeichen.
-        // Muss zu _task_steps() in boarding.py passen.
-        function stepsOf(t) {
-            return (t.arbeitsschritte || '').split('\n')
-                .map(l => l.trim().replace(/^[•\-]+/, '').trim()).filter(Boolean);
-        }
-        // Ältere Fälle haben noch keine Schritt-Haken: aus erledigt ableiten.
-        function stepState(t, n) {
-            const s = t.schritte;
-            return Array.isArray(s) && s.length === n ? s.map(Boolean) : Array(n).fill(!!t.erledigt);
-        }
-        function setDone(i, done) {
-            document.getElementById(`erl-${i}`).checked = done;
-            document.getElementById(`task-${i}`).classList.toggle('done', done);
-        }
-        function toggleTask(i, n, done) {
-            for (let j = 0; j < n; j++) document.getElementById(`erl-${i}-${j}`).checked = done;
-            setDone(i, done);
-        }
-        function toggleStep(i, n) {
-            let all = true;
-            for (let j = 0; j < n; j++) all = all && document.getElementById(`erl-${i}-${j}`).checked;
-            setDone(i, all);
-        }
-
-        function taskHtml(t, i) {
-            const steps = stepsOf(t);
-            const state = stepState(t, steps.length);
-            const n = steps.length;
-            const dis = showArchive ? 'disabled' : '';  // archive: nothing can be saved
-            return `<div class="task ${t.erledigt ? 'done' : ''}" id="task-${i}">
-                <div class="top">
-                    <input type="checkbox" id="erl-${i}" ${t.erledigt ? 'checked' : ''} ${dis}
-                           onchange="toggleTask(${i}, ${n}, this.checked)">
-                    <span class="titel">${escapeHtml(t.titel)}</span>
-                </div>
-                ${steps.map((s, j) => `<label class="step">
-                    <input type="checkbox" id="erl-${i}-${j}" ${state[j] ? 'checked' : ''} ${dis}
-                           onchange="toggleStep(${i}, ${n})"> ${escapeHtml(s)}</label>`).join('')}
-                <div class="detail">
-                    <textarea id="notiz-${i}" placeholder="Notiz" ${showArchive ? 'readonly' : ''}>${escapeHtml(t.notiz || '')}</textarea>
-                </div>
-            </div>`;
-        }
-
+        const BOARDING = {
+            api: '/api/offboarding',
+            status: {{ status_list|tojson }},
+            buckets: {{ buckets|tojson }},
+            bearbeiter: {{ bearbeiter|tojson }},
+            empty: 'Keine Fälle.',
+            rowName: o => o.name || '(ohne Namen)',
+            rowMeta: o => `Austritt: ${escapeHtml(fmtDate(o.austrittsdatum))}${o.letzter_arbeitstag ? ' · Letzter Arbeitstag: <strong>' + escapeHtml(fmtDate(o.letzter_arbeitstag)) + '</strong>' : ''} · angelegt von ${escapeHtml(o.erstellt_von || '')}`,
+        };
+    </script>
+    <script src="/static/js/boarding.js"></script>
+    <script>
         function openModal(id) {
             const o = items.find(x => x.id === id);
             if (!o) return;
             current = o;
             document.getElementById('modalTitle').textContent = `#${o.nr} ${o.name}`;
-            // Definierte Buckets zuerst, dann alle weiteren, die der Fall
-            // mitbringt (z.B. aus einer älteren Vorlage), Aufgaben ohne Bucket zuletzt.
-            const extra = [...new Set(o.tasks.map(t => t.bucket || ''))]
-                .filter(b => b && !BUCKETS.includes(b));
-            const groups = [...BUCKETS, ...extra, ''];
             let html = o.zuweisung_info
                 ? `<div class="savehint" style="margin-bottom:12px;">${escapeHtml(o.zuweisung_info)}</div>` : '';
             // Austrittsdatum steht seit dem Anlegen fest, der letzte Arbeitstag
@@ -197,19 +64,7 @@
                 html += `<div class="bucket"><h3>Notiz zum Fall</h3>
                     <div class="task"><div class="steps" style="margin-left:0;">${escapeHtml(o.notiz)}</div></div></div>`;
             }
-            groups.forEach(b => {
-                const tasksInBucket = o.tasks
-                    .map((t, i) => ({ t, i }))
-                    .filter(x => (x.t.bucket || '') === b);
-                if (!tasksInBucket.length) return;
-                html += `<div class="bucket"><h3>${escapeHtml(b || 'Allgemein')}</h3>
-                    ${tasksInBucket.map(x => taskHtml(x.t, x.i)).join('')}</div>`;
-            });
-            html += showArchive
-                ? `<div class="savehint">Archiviert – schreibgeschützt.</div>`
-                : `<div class="savebar">
-                <button class="btn" onclick="saveCase()">Speichern</button>
-                <span class="savehint" id="savehint"></span></div>`;
+            html += tasksHtml(o) + saveBarHtml().replace('saveCase()', 'saveOffboarding()');
             document.getElementById('modalBody').innerHTML = html;
             if (!showArchive) checkLastDay();
             openDialog('modal');
@@ -221,60 +76,12 @@
             document.getElementById('lastDayWarn').hidden =
                 !(letzter && current.austrittsdatum && letzter > current.austrittsdatum);
         }
-        function closeModal() { closeDialog('modal'); current = null; }
-        initDialog('modal', closeModal);
-
-        async function changeBearbeiter(id, bearbeiter) {
-            try {
-                const resp = await apiFetch(`/api/offboarding/${id}`, {
-                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ bearbeiter })
-                });
-                if (resp.ok) { await loadList(); }
-                else { alert('Zuweisung fehlgeschlagen.'); }
-            } catch (e) { alert('Netzwerkfehler.'); }
-        }
-
-        async function saveCase() {
-            const hint = document.getElementById('savehint');
-            const body = {};
-            const tasks = collectTasks();
-            if (tasks.some(t => t !== null)) body.tasks = tasks;
+        function saveOffboarding() {
             const letzter = document.getElementById('letzterArbeitstag').value;
-            if (letzter !== (current.letzter_arbeitstag || '')) body.letzter_arbeitstag = letzter;
-            if (!Object.keys(body).length) { closeModal(); return; }  // nichts geändert
-            try {
-                const resp = await apiFetch(`/api/offboarding/${current.id}`, {
-                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                });
-                if (resp.ok) {
-                    await loadList();
-                    closeModal();
-                } else {
-                    const data = await resp.json().catch(() => ({}));
-                    hint.textContent = data.error || 'Speichern fehlgeschlagen.';
-                }
-            } catch (e) { hint.textContent = 'Netzwerkfehler.'; }
+            return saveCase(letzter !== (current.letzter_arbeitstag || '')
+                ? { letzter_arbeitstag: letzter } : {});
         }
-
-        let showArchive = false;
-        function toggleArchive(ev) {
-            ev.preventDefault();
-            showArchive = !showArchive;
-            document.getElementById('archiveToggle').textContent =
-                showArchive ? '↩ Aktuelle Fälle' : 'Langzeitarchiv';
-            loadList();
-        }
-
-        async function loadList() {
-            const url = showArchive ? '/api/offboarding/archiv' : '/api/offboarding';
-            const data = await loadJson(url, 'list');
-            if (data === null) return;
-            items = data;
-            renderFilters();
-            renderList();
-        }
+        initDialog('modal', closeModal);
         loadList();
     </script>
 {% endblock %}

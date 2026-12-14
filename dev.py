@@ -26,6 +26,11 @@ from auth import (admin_required, assignee_name, audit, _audit_lock,
                   user_is_department_head, user_is_hr)
 
 tickets.migrate_team_reporters()
+_with_tasks = boarding.migrate_onboarding_tasks()
+if _with_tasks:
+    audit("Onboarding-Checkliste nachgetragen",
+          f"{_with_tasks} Onboardings bekommen Aufgaben aus der Vorlage",
+          actor="System")
 _stamped = db.migrate_naive_stamps()
 if _stamped:
     audit("Zeitstempel umgestellt",

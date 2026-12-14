@@ -371,9 +371,10 @@ def test_onboarding_geloest_am_set_and_cleared(client):
            "arbeitsplatz": "Bestehend", "m365_lizenz": "Exchange Online (Nur Mailing)",
            "sonstige_infos": "-"}
     nid = client.post("/api/onboarding", json={"antworten": ans}).get_json()["id"]
-    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Erledigt"})
+    n = len(boarding.get_onboarding_vorlage())
+    r = client.patch(f"/api/onboarding/{nid}", json={"tasks": [{"erledigt": True}] * n})
     assert r.get_json()["geloest_am"]
-    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Neu"})
+    r = client.patch(f"/api/onboarding/{nid}", json={"tasks": [{"erledigt": False}] * n})
     assert r.get_json()["geloest_am"] is None
 
 

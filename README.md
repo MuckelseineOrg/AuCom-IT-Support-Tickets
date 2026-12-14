@@ -73,8 +73,10 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   Mitbearbeiter (Mehrfachauswahl auf Karten und im Detail-Dialog).
 - **Onboarding** (`/onboarding`): App-internes IT-Onboarding-Formular für neue
   Mitarbeiter (löst das bisherige Microsoft-Forms ab) — Einreichung durch
-  Abteilungsleiter/Team/Admin, Team-Übersicht mit Status und ein
-  admin-editierbarer Formular-Editor. Auf der Startseite als eigener Button.
+  Abteilungsleiter/Team/Admin, Team-Übersicht mit Checkliste zum Abarbeiten
+  wie beim Offboarding (der Status ergibt sich aus den Haken) sowie
+  admin-editierbarer Formular-Editor und Aufgaben-Vorlage. Auf der Startseite
+  als eigener Button.
 - **Archiv** für erledigte / nicht lösbare Tickets (Löschen nur hier möglich).
 - **Rollen** über App-Settings (UPN-Listen aus Entra): `ADMIN_USERS`
   (Verwaltung: Backup), `TEAM_USERS` (Dashboard/Archiv/Protokoll),

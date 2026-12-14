@@ -93,20 +93,108 @@ def test_list_returns_submissions(client):
     assert any(o["antworten"]["vorname"] == "Lisa" for o in r.get_json())
 
 
-def test_status_change(client):
-    nid = _post(client, _valid_answers()).get_json()["id"]
-    r = client.patch(f"/api/onboarding/{nid}", json={"status": "Erledigt"})
-    assert r.status_code == 200
-    assert r.get_json()["status"] == "Erledigt"
-
-
-def test_status_invalid_rejected(client):
-    nid = _post(client, _valid_answers()).get_json()["id"]
-    assert client.patch(f"/api/onboarding/{nid}", json={"status": "Quatsch"}).status_code == 400
-
-
 def test_patch_unknown_404(client):
-    assert client.patch("/api/onboarding/nope", json={"status": "Neu"}).status_code == 404
+    assert client.patch("/api/onboarding/nope", json={"tasks": []}).status_code == 404
+
+
+# --- Checkliste zum Abarbeiten, wie beim Offboarding ---
+
+MINI_VORLAGE = [
+    {"bucket": "Benutzer Zugänge", "titel": "Konto anlegen",
+     "arbeitsschritte": "• Entra\n• Epicor", "notiz": "Ref. laut Formular"},
+    {"bucket": "", "titel": "Übergabe", "arbeitsschritte": "", "notiz": ""},
+]
+
+
+def _with_vorlage(client):
+    assert client.put("/api/onboarding/vorlage", json={"tasks": MINI_VORLAGE}).status_code == 200
+    return _post(client, _valid_answers()).get_json()["id"]
+
+
+def _entry(client, nid):
+    return next(o for o in client.get("/api/onboarding").get_json() if o["id"] == nid)
+
+
+def test_neues_onboarding_bekommt_aufgaben_aus_der_vorlage(client):
+    o = _entry(client, _with_vorlage(client))
+    assert [t["titel"] for t in o["tasks"]] == ["Konto anlegen", "Übergabe"]
+    assert o["tasks"][0]["schritte"] == [False, False]
+    assert o["tasks"][0]["notiz"] == "Ref. laut Formular"
+    assert o["status"] == "Neu"
+
+
+def test_status_ergibt_sich_aus_den_haken(client):
+    nid = _with_vorlage(client)
+    r = client.patch(f"/api/onboarding/{nid}", json={"tasks": [{"schritte": [True, None]}, None]})
+    assert r.status_code == 200
+    assert r.get_json()["status"] == "Neu"  # no task fully done yet
+    r = client.patch(f"/api/onboarding/{nid}", json={"tasks": [{"schritte": [None, True]}, None]})
+    assert r.get_json()["tasks"][0]["erledigt"] is True
+    assert r.get_json()["status"] == "In Bearbeitung"
+    assert r.get_json()["geloest_am"] is None
+    r = client.patch(f"/api/onboarding/{nid}", json={"tasks": [None, {"erledigt": True}]})
+    assert r.get_json()["status"] == "Erledigt"
+    assert r.get_json()["geloest_am"]
+    r = client.patch(f"/api/onboarding/{nid}", json={"tasks": [None, {"erledigt": False}]})
+    assert r.get_json()["status"] == "In Bearbeitung"
+    assert r.get_json()["geloest_am"] is None
+
+
+def test_status_laesst_sich_nicht_mehr_direkt_setzen(client):
+    nid = _with_vorlage(client)
+    assert client.patch(f"/api/onboarding/{nid}", json={"status": "Erledigt"}).status_code == 400
+    assert _entry(client, nid)["status"] == "Neu"
+
+
+def test_notiz_und_haken_landen_im_protokoll(client):
+    nid = _with_vorlage(client)
+    client.patch(f"/api/onboarding/{nid}",
+                 json={"tasks": [{"schritte": [True, None], "notiz": "geheim"}, None]})
+    details = [e["details"] for e in dev.db.get_audit()
+               if e.get("ticket_id") == nid and e["aktion"] == "Onboarding geändert"]
+    assert details and "„Konto anlegen“: „Entra“ erledigt" in details[-1]
+    assert "Notiz an „Konto anlegen“ geändert" in details[-1]
+    assert "geheim" not in details[-1]
+
+
+def test_unpassende_aufgabenliste_400(client):
+    nid = _with_vorlage(client)
+    assert client.patch(f"/api/onboarding/{nid}", json={"tasks": [None]}).status_code == 400
+    assert client.patch(f"/api/onboarding/{nid}",
+                        json={"tasks": [{"schritte": [True]}, None]}).status_code == 400
+
+
+def test_onboarding_vorlage_nur_fuer_admins(client, prod_mode):
+    prod_mode(admins=["admin@aucom.com"], team=["team@aucom.com"])
+    P = "X-MS-CLIENT-PRINCIPAL-NAME"
+    assert client.get("/api/onboarding/vorlage", headers={P: "admin@aucom.com"}).status_code == 200
+    assert client.put("/api/onboarding/vorlage", json={"tasks": MINI_VORLAGE},
+                      headers={P: "team@aucom.com"}).status_code == 403
+    assert client.get("/onboarding/vorlage", headers={P: "team@aucom.com"}).status_code == 302
+
+
+def test_vorlage_ungueltig_400(client):
+    assert client.put("/api/onboarding/vorlage", json={"tasks": []}).status_code == 400
+    assert client.put("/api/onboarding/vorlage",
+                      json={"tasks": [{"titel": ""}]}).status_code == 400
+
+
+def test_bestehende_onboardings_bekommen_aufgaben(client):
+    client.put("/api/onboarding/vorlage", json={"tasks": MINI_VORLAGE})
+    with dev.core._data_lock:
+        items = dev.db.get_onboardings()
+        items += [{"id": "alt-offen", "nr": 901, "status": "In Bearbeitung", "antworten": {}},
+                  {"id": "alt-fertig", "nr": 902, "status": "Erledigt", "antworten": {},
+                   "geloest_am": "2026-12-01T08:00:00+00:00"}]
+        dev.db.save_onboardings(items)
+    assert boarding.migrate_onboarding_tasks() == 2
+    offen, fertig = _entry(client, "alt-offen"), _entry(client, "alt-fertig")
+    assert offen["status"] == "In Bearbeitung"  # kept until the first tick
+    assert not any(t["erledigt"] for t in offen["tasks"])
+    assert fertig["status"] == "Erledigt"
+    assert all(t["erledigt"] for t in fertig["tasks"])
+    assert fertig["tasks"][0]["schritte"] == [True, True]
+    assert boarding.migrate_onboarding_tasks() == 0  # second run changes nothing
 
 
 # --- Phase 3: Admin-Form-Editor ---

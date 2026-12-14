@@ -155,3 +155,36 @@ def test_onboarding_bedingte_felder(base_url, page):
     assert page.is_visible(sel("akku"))
     page.check(sel("headset") + ' input[value="Nein"]')
     assert not page.is_visible(sel("akku"))
+
+def test_onboarding_checkliste_abarbeiten(base_url, page):
+    answers = {"vorname": "Lea", "nachname": "Klick", "geburtsdatum": "1990-01-01",
+               "startdatum": "2027-02-01", "job_titel": "Engineer", "abteilung": "Marketing",
+               "vorgesetzter": "Chef", "epicor_ref": "x", "notebook": ["Normales office Notebook"],
+               "zubehoer": ["Maus"], "headset": "Nein", "arbeitsplatz": "Bestehend",
+               "m365_lizenz": "Exchange Online (Nur Mailing)"}
+    nid = _api(base_url, "POST", "/api/onboarding", {"antworten": answers})["id"]
+    page.goto(base_url + "/onboarding")
+    page.wait_for_selector(".row")
+    assert page.locator(".row select").count() == 1  # assignee only, no status dropdown
+    page.click(".row")
+    page.wait_for_selector("#erl-0-0")
+    assert "Lea" in page.inner_text("#modalBody")  # form answers stay visible
+    page.check("#erl-0-0")
+    page.fill("#notiz-0", "Konto angelegt")
+    page.click(".savebar .btn")
+    page.wait_for_selector(".row .status-badge")
+    _until(lambda: _onboarding(base_url, nid)["tasks"][0]["schritte"][0] is True)
+    o = _onboarding(base_url, nid)
+    assert o["tasks"][0]["notiz"] == "Konto angelegt"
+    assert o["status"] == "Neu"  # one step is not a finished task yet
+
+    page.click(".row")
+    page.wait_for_selector("#erl-0")
+    page.check("#erl-0")  # ticks all steps of the task
+    page.click(".savebar .btn")
+    _until(lambda: _onboarding(base_url, nid)["status"] == "In Bearbeitung")
+    page.wait_for_function("document.querySelector('.row .status-badge').textContent === 'In Bearbeitung'")
+
+
+def _onboarding(base_url, nid):
+    return next(o for o in _api(base_url, "GET", "/api/onboarding") if o["id"] == nid)

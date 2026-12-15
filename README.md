@@ -38,8 +38,10 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   wieder öffnen.
 - **Erledigte Aufgaben** (`/aufgaben`): Tickets der Art „Aufgabe" lassen sich
   ohne Lösungstext erledigen und stehen danach in einer eigenen Ansicht,
-  getrennt von der Wissensdatenbank. Suche, Detail-Dialog und „Wieder öffnen"
-  funktionieren wie dort, eine Notiz zur Erledigung ist freiwillig.
+  getrennt von der Wissensdatenbank. Die Ansicht ist wie „Nicht lösbar"
+  aufgebaut und zeigt auch Aufgaben aus dem Langzeitarchiv. Eine Notiz zur
+  Erledigung ist freiwillig; ein offener Status im Detailbereich öffnet die
+  Aufgabe wieder.
 - **Automatische Priorität** in vier Stufen, aus Betreff und Nachricht: Was
   der Melder zur Dringlichkeit sagt, gilt für Fehler und Aufgaben („nicht
   eilig", „bei Gelegenheit" → „Niedrig"; „dringend", „zeitnah" → „Hoch";
@@ -52,7 +54,8 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt. Neue
   On- und Offboardings landen im selben Kanal, dort wird das ganze IT-Team
   getaggt. Eine Woche und einen Tag vor dem letzten Arbeitstag eines offenen
-  Offboardings erinnert der tägliche Job das IT-Team im selben Kanal.
+  Offboardings erinnert der tägliche Job das IT-Team im selben Kanal,
+  ebenso 30, 14 und 7 Tage vor dem Startdatum eines offenen Onboardings.
 - **Direktnachricht an den Melder** in Teams über einen zweiten
   Workflows-Webhook (`TEAMS_DM_WEBHOOK_URL`, optional): bei einer Antwort der
   IT, bei einem neuen Haupt-Bearbeiter und bei „Erledigt". Die Karte schickt

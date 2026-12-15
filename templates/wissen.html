@@ -1,44 +1,24 @@
-{% extends "base.html" %}
-{% block title %}{{ 'Erledigte Aufgaben' if aufgaben else 'Wissensdatenbank' }} – IT Support Tickets{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/wissen.css">{% endblock %}
+{% extends "seite.html" %}
+{% block title %}Wissensdatenbank – IT Support Tickets{% endblock %}
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/wissen.css">{% endblock %}
 {% block style %}
-        .row { background: var(--white); border-left: 3px solid var(--aucom-orange);
-               border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
-        .row:hover { border-left-color: var(--aucom-grey); }
-        .row .loesung { background: var(--aucom-light); border-radius: 4px;
-                        padding: 8px 10px; font-size: 14px; white-space: pre-wrap;
-                        margin: 6px 0; }
-        .row .meta { color: var(--aucom-grey); font-size: 12px; }
-        .dialog .loesung { background: var(--aucom-light); border-radius: 4px;
-                           padding: 10px 12px; font-size: 14px; white-space: pre-wrap; }
-        .dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-        .dialog .actions button { background: var(--white); color: var(--aucom-grey);
-                                  border: 1px solid #cfcac3; border-radius: 4px; padding: 6px 12px;
-                                  font-family: inherit; font-size: 13px; cursor: pointer; }
-        .dialog .actions button:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
-        .dialog .loesung-edit { width: 100%; min-height: 120px; padding: 10px; box-sizing: border-box;
-                                border: 1px solid #cfcac3; border-radius: 4px;
-                                font-family: inherit; font-size: 14px; }
+        .row .loesung { font-size: 14px; white-space: pre-wrap; margin: 4px 0 2px; }
+        .dialog .loesung { font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+        .dialog .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        .dialog .loesung-edit { width: 100%; min-height: 120px; padding: 8px 10px;
+                                border: 1px solid var(--edge); border-radius: 5px; font-size: 14px; }
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            {% if aufgaben %}
-            <h1>Erledigte Aufgaben</h1>
-            <p>Erledigte Tickets der Art „Aufgabe" – aktuell und im Langzeitarchiv. Eine Notiz dazu ist freiwillig.</p>
-            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
-            <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
-            {% else %}
-            <h1>Wissensdatenbank</h1>
-            <p>Durchsucht gelöste Fehler samt Lösungstext – aktuell und im Langzeitarchiv.</p>
-            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
-            <a href="/aufgaben" class="btn-nav">Erledigte Aufgaben</a>
-            {% endif %}
-        </header>
-        <input class="search" id="search" placeholder="Stichwörter, z. B. {{ 'Laptop einrichten' if aufgaben else 'Drucker Papierstau' }} oder #57"
-               oninput="onSearch()" autofocus>
+{% block aktiv %}wissen{% endblock %}
+{% block titel %}Wissensdatenbank{% endblock %}
+{% block unterzeile %}Durchsucht gelöste Fehler samt Lösungstext – aktuell und im Langzeitarchiv.{% endblock %}
+{% block inhalt %}
+        <div class="werkzeugleiste">
+            <input class="search" id="search" aria-label="Suche" placeholder="Stichwörter, z. B. Drucker Papierstau oder #57"
+                   oninput="onSearch()" autofocus>
+        </div>
         <div id="list"><div class="empty">Lade…</div></div>
-    </div>
+{% endblock %}
+{% block nach_inhalt %}
 
     <dialog class="overlay" id="overlay">
         <div class="dialog" id="dialog"></div>
@@ -47,12 +27,9 @@
     <script>
 
         const IS_ADMIN = {{ is_admin|tojson }};
-        // Same page for the knowledge base and the finished tasks (/aufgaben).
-        // A task's text is an optional note, not a solution.
-        const AUFGABEN = {{ aufgaben|tojson }};
-        const API = {{ ('/api/aufgaben' if aufgaben else '/api/wissen')|tojson }};
-        const FELD = AUFGABEN ? 'Notiz' : 'Lösung';
-        const GELOEST = AUFGABEN ? 'erledigt' : 'gelöst';
+        const API = '/api/wissen';
+        const FELD = 'Lösung';
+        const GELOEST = 'gelöst';
         let HITS = [];        // letzte Trefferliste
         let current = null;   // Eintrag im geöffneten Dialog
 
@@ -66,7 +43,7 @@
             const box = document.getElementById('list');
             box.textContent = '';
             if (!hits.length) {
-                box.innerHTML = `<div class="empty">${AUFGABEN ? 'Keine erledigten Aufgaben gefunden.' : 'Keine gelösten Tickets gefunden.'}</div>`;
+                box.innerHTML = `<div class="empty">Keine gelösten Tickets gefunden.</div>`;
                 return;
             }
             for (const t of hits) {
@@ -79,7 +56,7 @@
                         <span class="betreff">${escapeHtml(t.fehler || '')}</span>
                     </div>
                     ${t.loesung ? `<div class="loesung">${escapeHtml(t.loesung)}</div>` : ''}
-                    <div class="meta">👤 ${escapeHtml(t.nutzer || '')} ·
+                    <div class="meta">Ticketersteller: ${escapeHtml(t.nutzer || '')} ·
                         ${GELOEST} ${escapeHtml(fmtStamp(t.geloest_am || t.datum))}</div>`;
                 box.appendChild(row);
             }
@@ -103,14 +80,14 @@
             const loesung = edit ? `
                 <textarea class="loesung-edit" id="loesungEdit" maxlength="{{ limits.loesung }}">${escapeHtml(t.loesung || '')}</textarea>
                 <div class="actions">
-                    <button onclick="saveLoesung()">Speichern</button>
-                    <button onclick="openDetail(current)">Abbrechen</button>
+                    <button class="btn" onclick="saveLoesung()">Speichern</button>
+                    <button class="btn-action" onclick="openDetail(current)">Abbrechen</button>
                 </div>` : `
                 ${t.loesung ? `<div class="loesung">${escapeHtml(t.loesung)}</div>` : ''}
                 <div class="actions">
-                    ${canEdit ? `<button onclick="openDetail(current, true)">${FELD} bearbeiten</button>` : ''}
-                    ${t.archiviert ? '' : '<button onclick="reopenTicket()">Wieder öffnen</button>'}
-                    ${t.archiviert && IS_ADMIN ? '<button onclick="deleteEntry()">Eintrag löschen</button>' : ''}
+                    ${canEdit ? `<button class="btn-action" onclick="openDetail(current, true)">${FELD} bearbeiten</button>` : ''}
+                    ${t.archiviert ? '' : '<button class="btn-action" onclick="reopenTicket()">Wieder öffnen</button>'}
+                    ${t.archiviert && IS_ADMIN ? '<button class="btn-action" onclick="deleteEntry()">Eintrag löschen</button>' : ''}
                 </div>`;
             const bearb = [t.bearbeiter, ...(t.mitbearbeiter || [])]
                 .filter(Boolean).join(', ') || '—';
@@ -123,7 +100,7 @@
             document.getElementById('dialog').innerHTML = `
                 <button class="close-btn" onclick="closeDetail()" title="Schließen">×</button>
                 <h2>${Number.isInteger(t.nr) ? '#' + t.nr + ' · ' : ''}${escapeHtml(t.fehler || '')}</h2>
-                <div class="meta">👤 ${escapeHtml(t.nutzer || '')} · 🛠️ ${escapeHtml(bearb)} ·
+                <div class="meta">Ticketersteller: ${escapeHtml(t.nutzer || '')} · Bearbeiter: ${escapeHtml(bearb)} ·
                     ${escapeHtml(t.typ || '')} · ${escapeHtml(t.status || '')} ·
                     erstellt ${escapeHtml(fmtStamp(t.datum))} ·
                     ${GELOEST} ${escapeHtml(fmtStamp(t.geloest_am))}</div>

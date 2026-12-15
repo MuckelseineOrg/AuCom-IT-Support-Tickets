@@ -499,6 +499,10 @@ def _in_days(n):
     return (core.berlin_now().date() + timedelta(days=n)).isoformat()
 
 
+def _de(n):
+    return (core.berlin_now().date() + timedelta(days=n)).strftime("%d.%m.%Y")
+
+
 def _case_due_in(client, days):
     """New case whose last working day is `days` away -> (id, nr). Create it
     BEFORE the Teams mock: the card for the new case must not count."""
@@ -520,7 +524,7 @@ def test_erinnerung_eine_woche_vor_dem_letzten_arbeitstag(client, monkeypatch):
     _, nr = _case_due_in(client, 7)
     sent = _fake_teams(monkeypatch)
     jobs.notify_offboarding_last_day()
-    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag in 7 Tagen"]
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag am {_de(7)} (in 7 Tagen)"]
     jobs.notify_offboarding_last_day()          # second run: nothing new
     assert len(_reminders(sent, nr)) == 1
 
@@ -530,7 +534,7 @@ def test_erinnerung_einen_tag_vor_dem_letzten_arbeitstag(client, monkeypatch):
     sent = _fake_teams(monkeypatch)
     jobs.notify_offboarding_last_day()
     jobs.notify_offboarding_last_day()
-    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag morgen"]
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag am {_de(1)} (morgen)"]
 
 
 def test_nach_der_wochen_erinnerung_folgt_die_tages_erinnerung(client, monkeypatch):
@@ -541,7 +545,7 @@ def test_nach_der_wochen_erinnerung_folgt_die_tages_erinnerung(client, monkeypat
         db.save_offboardings(items)
     sent = _fake_teams(monkeypatch)
     jobs.notify_offboarding_last_day()
-    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag morgen"]
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag am {_de(1)} (morgen)"]
     assert _entry(case_id)["erinnert"] == {"woche": _in_days(1), "tag": _in_days(1)}
 
 
@@ -560,8 +564,8 @@ def test_verpasste_erinnerung_wird_nachgeholt(client, monkeypatch):
     _, nr_heute = _case_due_in(client, 0)
     sent = _fake_teams(monkeypatch)
     jobs.notify_offboarding_last_day()
-    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag in 5 Tagen"]
-    assert _reminders(sent, nr_heute) == [f"Offboarding #{nr_heute}: letzter Arbeitstag heute"]
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag am {_de(5)} (in 5 Tagen)"]
+    assert _reminders(sent, nr_heute) == [f"Offboarding #{nr_heute}: letzter Arbeitstag am {_de(0)} (heute)"]
 
 
 def test_fall_ohne_letzten_arbeitstag_bekommt_keine_erinnerung(client, monkeypatch):
@@ -585,8 +589,8 @@ def test_geaenderter_letzter_arbeitstag_erinnert_neu(client, monkeypatch):
     jobs.notify_offboarding_last_day()
     client.patch(f"/api/offboarding/{case_id}", json={"letzter_arbeitstag": _in_days(6)})
     jobs.notify_offboarding_last_day()
-    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag in 7 Tagen",
-                                    f"Offboarding #{nr}: letzter Arbeitstag in 6 Tagen"]
+    assert _reminders(sent, nr) == [f"Offboarding #{nr}: letzter Arbeitstag am {_de(7)} (in 7 Tagen)",
+                                    f"Offboarding #{nr}: letzter Arbeitstag am {_de(6)} (in 6 Tagen)"]
 
 
 def test_fehlgeschlagene_offboarding_erinnerung_wird_wiederholt(client, monkeypatch):

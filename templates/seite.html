@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{#- Page frame after DESIGN.md: left sidebar with logo, navigation and sign-in,
+    title area with the Identity Mark top right, work area to the right.
+    Pages fill the blocks seite_css, aktiv (key of the current nav entry),
+    titel, unterzeile and inhalt; dialogs and scripts go after the frame. -#}
+{% block css %}<link rel="stylesheet" href="/static/css/geruest.css">{% block seiten_css %}{% endblock %}{% endblock %}
+{% block body %}
+    {%- if false %}{% block aktiv %}{% endblock %}{% endif %}
+    {%- set aktiv = self.aktiv() | trim %}
+    {%- macro nav_link(key, href, label, zaehler=None) -%}
+    <a href="{{ href }}" class="btn-nav"{% if key == aktiv %} aria-current="page"{% endif %}>{{ label }}{% if zaehler %}<span class="cnt" id="{{ zaehler }}"></span>{% endif %}</a>
+    {%- endmacro %}
+    <div class="container">
+        <aside class="leiste">
+            <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
+            <nav class="header-nav" aria-label="Hauptnavigation">
+                {{ nav_link('start', '/', 'Startseite') }}
+                {% if nav.team %}
+                {{ nav_link('dashboard', '/dashboard', 'Tickets') }}
+                {{ nav_link('archiv', '/archiv', 'Nicht lösbar') }}
+                {{ nav_link('wissen', '/wissen', 'Wissensdatenbank') }}
+                {{ nav_link('aufgaben', '/aufgaben', 'Erledigte Aufgaben') }}
+                {{ nav_link('onboarding', '/onboarding', 'Onboarding', 'count-onboarding') }}
+                {% else %}
+                {{ nav_link('melden', '/mitarbeiter', 'Ticket erstellen') }}
+                {{ nav_link('meine', '/mytickets', 'Meine Tickets') }}
+                {% endif %}
+                {% if nav.team or nav.hr %}
+                {{ nav_link('offboarding', '/offboarding', 'Offboarding', 'count-offboarding') }}
+                {% endif %}
+            </nav>
+            <div class="user-bar">
+                {% if nav.name %}Angemeldet als <strong>{{ nav.name }}</strong>{% endif %}
+                {% if nav.admin %}<a href="/benutzer">Verwaltung</a>{% endif %}
+                {% if auth_logout_url %}<a href="{{ auth_logout_url }}">Abmelden</a>{% endif %}
+            </div>
+        </aside>
+        <div class="titel">
+            <div>
+                <h1>{% block titel %}{% endblock %}</h1>
+                <p>{% block unterzeile %}{% endblock %}</p>
+            </div>
+            <img class="mark" src="/static/img/IdentityMark_AMC_Light.png" alt="Applied Motor Controls">
+        </div>
+        <main class="main-content{% block main_klasse %}{% endblock %}" id="mainContent">
+            {% block inhalt %}{% endblock %}
+        </main>
+    </div>
+    {% block nach_inhalt %}{% endblock %}
+    <script>
+        // Open on-/offboarding cases next to the nav entries. Taken from the
+        // pop-up module's poll (ticket-notify.js) on the pages that load it,
+        // so new and closed cases show without reloading. A failed poll
+        // shows "–", not 0.
+        document.addEventListener('tn:vorgaenge', ev => {
+            const data = ev.detail;
+            [['count-onboarding', data && data.onboarding],
+             ['count-offboarding', data && data.offboarding]].forEach(([id, list]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const ok = Array.isArray(list);
+                el.textContent = ok ? list.filter(x => x.status !== 'Erledigt').length : '–';
+                el.title = ok ? '' : 'Anzahl konnte nicht geladen werden';
+            });
+        });
+    </script>
+{% endblock %}

@@ -353,3 +353,69 @@ def test_feld_hinter_verborgenem_ausloeser_gilt_nicht(client):
     assert r.status_code == 201
     entry = next(o for o in dev.db.get_onboardings() if o["id"] == r.get_json()["id"])
     assert entry["antworten"] == {"headset": "Nein"}
+
+
+# --- Erinnerung vor dem Startdatum (30, 14 und 7 Tage vorher) ---
+
+def _start_in(client, days):
+    """New onboarding whose start date is `days` away -> nr. Create it
+    BEFORE the Teams mock: the card for the new case must not count."""
+    from datetime import timedelta
+    start = (dev.core.berlin_now().date() + timedelta(days=days)).isoformat()
+    r = _post(client, _valid_answers(vorname="Olga", nachname=f"Start{days}", startdatum=start))
+    assert r.status_code == 201
+    return r.get_json()
+
+
+def _onboarding_reminders(monkeypatch, nr, runs=1):
+    import jobs
+    import notify
+    sent = []
+    monkeypatch.setattr(notify, "TEAMS_WEBHOOK_URL", "https://example.invalid/hook")
+    monkeypatch.setattr(notify, "_post_teams", lambda url, payload: sent.append(payload) or True)
+    for _ in range(runs):
+        jobs.notify_onboarding_start()
+    titles = [p["attachments"][0]["content"]["body"][0]["text"] for p in sent]
+    return [t for t in titles if t.startswith(f"Onboarding #{nr}:")]
+
+
+def _de(days):
+    from datetime import timedelta
+    return (dev.core.berlin_now().date() + timedelta(days=days)).strftime("%d.%m.%Y")
+
+
+@pytest.mark.parametrize("days, when", [
+    (30, "in 30 Tagen"), (20, "in 20 Tagen"), (14, "in 14 Tagen"),
+    (7, "in 7 Tagen"), (1, "morgen"), (0, "heute")])
+def test_onboarding_erinnerung_im_zeitfenster_einmal(client, monkeypatch, days, when):
+    nr = _start_in(client, days)["nr"]
+    assert _onboarding_reminders(monkeypatch, nr, runs=2) == [
+        f"Onboarding #{nr}: Start am {_de(days)} ({when})"]
+
+
+@pytest.mark.parametrize("days", [31, -1])
+def test_onboarding_keine_erinnerung_ausserhalb_der_fristen(client, monkeypatch, days):
+    nr = _start_in(client, days)["nr"]
+    assert _onboarding_reminders(monkeypatch, nr) == []
+
+
+def test_onboarding_naechstes_zeitfenster_erinnert_erneut(client, monkeypatch):
+    body = _start_in(client, 7)
+    with dev.core._data_lock:
+        items = dev.db.get_onboardings()
+        o = next(x for x in items if x["id"] == body["id"])
+        o["erinnert"] = {"30": o["antworten"]["startdatum"], "14": o["antworten"]["startdatum"]}
+        dev.db.save_onboardings(items)
+    assert _onboarding_reminders(monkeypatch, body["nr"]) == [
+        f"Onboarding #{body['nr']}: Start am {_de(7)} (in 7 Tagen)"]
+    o = next(x for x in dev.db.get_onboardings() if x["id"] == body["id"])
+    assert set(o["erinnert"]) == {"30", "14", "7"}
+
+
+def test_erledigtes_onboarding_bekommt_keine_erinnerung(client, monkeypatch):
+    body = _start_in(client, 7)
+    with dev.core._data_lock:
+        items = dev.db.get_onboardings()
+        next(x for x in items if x["id"] == body["id"])["status"] = "Erledigt"
+        dev.db.save_onboardings(items)
+    assert _onboarding_reminders(monkeypatch, body["nr"]) == []

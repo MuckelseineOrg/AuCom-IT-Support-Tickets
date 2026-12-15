@@ -1,199 +1,53 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}Ticket erstellen – IT Support Tickets{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/formular.css">{% endblock %}
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/formular.css">{% endblock %}
 {% block style %}
-
-
-        body {
-            font-family: 'DIN Round Pro', Arial, sans-serif;
-            background: var(--aucom-light);
-            color: var(--black);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        .card {
-            background: var(--white);
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            padding: 40px;
-            width: 100%;
-            max-width: 480px;
-        }
-
-        .card img.logo {
-            display: block;
-            height: 70px;
-            width: auto;
-            margin: 0 auto 22px;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            color: var(--aucom-grey);
-            font-weight: 500;
-            font-size: 13px;
-        }
-
-        .form-group input,
-        .form-group select,
-        .form-group .editor {
-            width: 100%;
-            padding: 10px;
-            border: 1px solid #cfcac3;
-            border-radius: 4px;
-            font-family: inherit;
-            font-size: 14px;
-            background: var(--white);
-        }
-
         /* Ihr Anliegen: Text mit Screenshots an ihrer Stelle. */
         .form-group .editor { min-height: 170px; max-height: 420px; overflow-y: auto;
             white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; cursor: text; }
         .form-group .editor:empty::before { content: attr(data-placeholder); color: #a39c94;
             pointer-events: none; }
         .editor .att-thumb { display: inline-block; vertical-align: bottom; margin: 4px 6px 0 0; }
-        .form-group select { height: 40px; }
-        .feldhinweis { color: var(--aucom-grey); font-size: 12px; margin-top: 5px; }
 
         /* Fragezeichen neben dem Feldnamen, Erklärung bei Maus oder Tastatur. */
-        .hilfe {
-            position: relative;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            width: 16px; height: 16px;
-            margin-left: 6px;
-            border: 1px solid var(--aucom-grey);
-            border-radius: 50%;
-            font-size: 11px;
-            line-height: 1;
-            color: var(--aucom-grey);
-            cursor: help;
-            vertical-align: middle;
-        }
-        .hilfe:hover, .hilfe:focus {
-            background: var(--aucom-orange);
-            border-color: var(--aucom-orange);
-            color: var(--white);
-            outline: none;
-        }
-        .hilfe .tipp {
-            display: none;
-            position: absolute;
-            left: 50%;
-            top: 24px;
-            transform: translateX(-50%);
-            width: 260px;
-            padding: 10px 12px;
-            background: var(--white);
-            border: 1px solid #cfcac3;
-            border-radius: 4px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-            color: var(--black);
-            font-size: 12px;
-            font-weight: 400;
-            line-height: 1.45;
-            text-align: left;
-            cursor: auto;
-            z-index: 10;
-        }
+        .hilfe { position: relative; display: inline-flex; align-items: center; justify-content: center;
+            width: 16px; height: 16px; margin-left: 6px; border: 1px solid var(--aucom-grey);
+            border-radius: 50%; font-size: 11px; line-height: 1; color: var(--aucom-grey);
+            cursor: help; vertical-align: middle; }
+        .hilfe:hover, .hilfe:focus { background: var(--aucom-grey); color: var(--white); outline: none; }
+        .hilfe .tipp { display: none; position: absolute; left: 50%; top: 24px; transform: translateX(-50%);
+            width: 260px; padding: 10px 12px; background: var(--white); border: 1px solid var(--line);
+            border-radius: 5px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); color: var(--black);
+            font-size: 12px; font-weight: 400; line-height: 1.45; text-align: left; cursor: auto; z-index: 10; }
         .hilfe:hover .tipp, .hilfe:focus .tipp { display: block; }
 
         /* Grey hint of the field being typed in, beside it (updateFeldHinweis). */
-        .feldpopup {
-            position: absolute;
-            max-width: 260px;
-            padding: 10px 12px;
-            background: var(--white);
-            border: 1px solid #cfcac3;
-            border-radius: 4px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-            color: #8a837b;
-            font-size: 12px;
-            line-height: 1.45;
-            white-space: pre-line;
-            pointer-events: none;
-            z-index: 10;
-        }
+        .feldpopup { position: fixed; max-width: 260px; padding: 10px 12px; background: var(--white);
+            border: 1px solid var(--line); border-radius: 5px; box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+            color: var(--aucom-grey); font-size: 12px; line-height: 1.45; white-space: pre-line;
+            pointer-events: none; z-index: 10; }
 
-        .btn {
-            width: 100%;
-            background: var(--aucom-orange);
-            color: var(--white);
-            padding: 11px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-family: inherit;
-            font-size: 15px;
-            font-weight: 700;
-            transition: opacity 0.2s;
-            margin-top: 4px;
-        }
-
-        /* Bestätigung nach dem Absenden */
-        .success h1 { margin-bottom: 10px; }
-        .success p { color: var(--aucom-grey); font-size: 14px; margin-bottom: 24px; }
-        .success .ticket-nr-line { font-weight: 700; font-size: 18px; color: var(--aucom-grey); margin-top: -8px; }
-        .success .actions { display: flex; flex-direction: column; gap: 12px; }
-        .btn-secondary {
-            display: block;
-            text-decoration: none;
-            text-align: center;
-            background: var(--white);
-            color: var(--aucom-grey);
-            border: 1px solid #cfcac3;
-            padding: 11px;
-            border-radius: 4px;
-            font-weight: 700;
-            font-size: 15px;
-        }
+        .success .ticket-nr-line { font-weight: 700; font-size: 18px; color: var(--aucom-grey); }
 
         /* Checkliste vor dem Ausfüllen: deckt das Formular ab, bis bestätigt. */
-        dialog.overlay { position: fixed; inset: 0; background: rgba(40,36,32,0.55);
-            align-items: center; justify-content: center; padding: 20px; }
-        .hinweis {
-            background: var(--white);
-            border-radius: 4px;
-            padding: 32px;
-            width: 100%;
-            max-width: 560px;
-            max-height: 90vh;
-            overflow-y: auto;
-        }
-        .hinweis h2 { color: var(--aucom-grey); font-size: 20px; margin-bottom: 6px; }
-        .hinweis .kurz {
-            color: var(--aucom-grey); font-size: 14px; font-weight: 700;
-            margin-bottom: 18px;
-        }
+        dialog.overlay { align-items: center; }
+        .hinweis { max-width: 560px; max-height: 90vh; overflow-y: auto; }
+        .hinweis .kurz { color: var(--aucom-grey); font-size: 14px; font-weight: 700; margin-bottom: 18px; }
         .hinweis ul { list-style: none; margin-bottom: 24px; }
-        .hinweis li {
-            font-size: 14px; color: var(--black); line-height: 1.5;
-            padding-left: 16px; text-indent: -16px; margin-bottom: 10px;
-        }
-        .hinweis li::before { content: "– "; color: var(--aucom-orange); font-weight: 700; }
+        .hinweis li { font-size: 14px; line-height: 1.5; padding-left: 16px; text-indent: -16px; margin-bottom: 10px; }
+        .hinweis li::before { content: "– "; color: var(--aucom-grey); font-weight: 700; }
 
         .att-thumb { position: relative; }
-        .att-thumb img {
-            width: 64px; height: 64px; object-fit: cover;
-            border: 1px solid #cfcac3; border-radius: 4px;
-        }
-        .att-thumb button {
-            position: absolute; top: -6px; right: -6px;
-            background: var(--aucom-grey); color: var(--white);
-            border: none; border-radius: 50%; width: 18px; height: 18px;
-            font-size: 11px; line-height: 18px; cursor: pointer; padding: 0;
-        }
-
+        .att-thumb img { width: 64px; height: 64px; object-fit: cover; border: 1px solid var(--line); border-radius: 4px; }
+        .att-thumb button { position: absolute; top: -6px; right: -6px; background: var(--aucom-grey); color: var(--white);
+            border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; line-height: 18px; cursor: pointer; padding: 0; }
 {% endblock %}
-{% block body %}
+{% block aktiv %}melden{% endblock %}
+{% block titel %}Ticket erstellen{% endblock %}
+{% block unterzeile %}Beschreiben Sie Ihr Anliegen – die IT kümmert sich darum{% endblock %}
+{% block inhalt %}
     <dialog class="overlay" id="hinweisDialog" aria-label="Checkliste: Was gehört in ein Ticket?">
-        <div class="hinweis">
+        <div class="dialog hinweis">
             <h2>Checkliste: Was gehört in ein Ticket?</h2>
             <p class="kurz">Ein gutes Ticket beantwortet: Was ist passiert, seit wann,
                wen betrifft es und wie dringend ist es?</p>
@@ -210,18 +64,13 @@
                 <li>Bei Anforderungen (Software, Zugang, Hardware): wofür, ab wann, wer genehmigt?</li>
                 <li>Ein Anliegen pro Ticket. Zwei Probleme bedeuten zwei Tickets.</li>
             </ul>
-            <button class="btn" id="hinweisOk" style="margin-top:0;">Alles verstanden!</button>
+            <button class="btn" id="hinweisOk">Alles verstanden!</button>
         </div>
     </dialog>
 
-    <div class="card">
-        <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
-
+    <div class="formular">
         <!-- Formular -->
         <div id="formView">
-            <h1>Ticket erstellen</h1>
-            <p class="subtitle">Beschreiben Sie Ihr Anliegen – die IT kümmert sich darum</p>
-
             <div id="errorBox" class="error"></div>
 
             <div class="form-group">
@@ -274,37 +123,33 @@ Fehlermeldung als Screenshot einfügen, Fehlertext oder -code zusätzlich als Te
             </div>
             <div class="form-group">
                 <label>Screenshots oder PDF (optional, max. {{ limits.bilder_meldung }} Dateien à {{ limits.bild_mb }} MB) <span class="hilfe" tabindex="0" role="note" aria-label="Hinweis">?<span class="tipp">Fehlermeldungen als Bild anhängen statt abzutippen. Erlaubt sind PNG, JPG, WebP, GIF und PDF, bis zu {{ limits.bilder_meldung }} Dateien mit je {{ limits.bild_mb }} MB. Einen Screenshot aus der Zwischenablage fügen Sie mit Strg+V direkt ein. Bilder erscheinen im Text an der Stelle des Cursors.</span></span></label>
-                <button type="button" class="btn-secondary" style="width:100%;"
+                <button type="button" class="btn-anhaengen"
                         onclick="document.getElementById('bilder').click()">
-                    📎 Bild oder PDF auswählen – oder Screenshot mit Strg+V einfügen
+                    Bild oder PDF auswählen – oder Screenshot mit Strg+V einfügen
                 </button>
                 <input type="file" id="bilder" multiple style="display:none;"
                        accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
                        onchange="addFiles(this.files); this.value='';">
             </div>
             <button class="btn" id="submitBtn" onclick="submitTicket()">Ticket absenden</button>
-
-            <div class="links">
-                <a href="/">← Startseite</a>
-                {% if auth_logout_url %}<a href="{{ auth_logout_url }}">Abmelden</a>{% endif %}
-            </div>
         </div>
 
         <!-- Bestätigung -->
         <div id="successView" class="success hidden">
             <div class="check">✓</div>
-            <h1>Vielen Dank!</h1>
+            <h2>Vielen Dank!</h2>
             <p>Ihr Ticket wurde übermittelt. Unter „Meine Tickets" sehen Sie den Stand und können nachfragen.</p>
             <p id="ticketNrLine" class="ticket-nr-line hidden"></p>
-            <div class="actions">
+            <div class="aktionen">
                 <a class="btn" href="/mytickets">Meine Tickets ansehen</a>
-                <button class="btn-secondary" onclick="resetForm()">Weiteres Ticket erstellen</button>
-                <a class="btn-secondary" href="/">Zur Startseite</a>
+                <button class="btn-action" onclick="resetForm()">Weiteres Ticket erstellen</button>
+                <a class="btn-action" href="/">Zur Startseite</a>
             </div>
         </div>
     </div>
     <div id="feldHinweis" class="feldpopup" hidden></div>
-
+{% endblock %}
+{% block nach_inhalt %}
     <script>
         // Checkliste beim Öffnen des Formulars: einmal im Monat je Anmeldung.
         // Nur der Knopf schließt sie, Escape und Klick auf den Hintergrund nicht.
@@ -444,13 +289,14 @@ Fehlermeldung als Screenshot einfügen, Fehlertext oder -code zusätzlich als Te
             feldHinweis.hidden = false;
             const r = f.getBoundingClientRect();
             const right = r.right + 12 + feldHinweis.offsetWidth <= document.documentElement.clientWidth;
-            feldHinweis.style.left = (right ? r.right + 12 : r.left) + scrollX + 'px';
-            feldHinweis.style.top = (right ? r.top : r.top - feldHinweis.offsetHeight - 6) + scrollY + 'px';
+            feldHinweis.style.left = (right ? r.right + 12 : r.left) + 'px';
+            feldHinweis.style.top = (right ? r.top : r.top - feldHinweis.offsetHeight - 6) + 'px';
         }
         document.addEventListener('focusin', updateFeldHinweis);
         document.addEventListener('focusout', updateFeldHinweis);
         document.addEventListener('input', updateFeldHinweis);
         addEventListener('resize', updateFeldHinweis);
+        document.addEventListener('scroll', updateFeldHinweis, true);  // the work area scrolls itself
 
         editor.addEventListener('input', tidyEditor);
         editor.addEventListener('keydown', (ev) => {

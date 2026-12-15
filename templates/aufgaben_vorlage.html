@@ -1,24 +1,23 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}{{ art }}-Vorlage bearbeiten – IT Support Tickets{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/editor.css">{% endblock %}
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/editor.css">{% endblock %}
 {% block style %}
         .field .full { grid-column: 1 / -1; }
 
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <h1>{{ art }}-Vorlage bearbeiten</h1>
-            <p>Aufgaben pflegen. Änderungen gelten für neu angelegte Fälle.</p>
-            <a href="{{ pfad }}" class="btn-nav">← Zurück zur Übersicht</a>
-        </header>
+{% block aktiv %}{{ pfad | trim('/') }}{% endblock %}
+{% block titel %}{{ art }}-Vorlage bearbeiten{% endblock %}
+{% block unterzeile %}Aufgaben pflegen. Änderungen gelten für neu angelegte Fälle.{% endblock %}
+{% block inhalt %}
+        <div class="werkzeugleiste"><a href="{{ pfad }}" class="text-link">Zurück zur Übersicht</a></div>
         <div id="msg" class="msg"></div>
         <div id="tasks"></div>
         <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
             <button class="mini" onclick="addTask()">+ Aufgabe hinzufügen</button>
             <button class="btn" onclick="save()">Speichern</button>
         </div>
-    </div>
+{% endblock %}
+{% block nach_inhalt %}
     <script>
         const BUCKETS = {{ buckets|tojson }};
         const API = {{ (pfad ~ '/vorlage')|tojson }};

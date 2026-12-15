@@ -188,6 +188,14 @@ def user_can_onboard():
     return user_in_team() or user_is_department_head()
 
 
+@app.context_processor
+def _inject_nav():
+    """Roles and name for the left sidebar of the page frame
+    (templates/seite.html): it only links pages the user may open."""
+    return {"nav": {"team": user_in_team(), "hr": user_is_hr(),
+                    "admin": user_is_admin(), "name": assignee_name()}}
+
+
 def display_name(identity):
     """Short UI name / assignee match: first segment of the UPN's local part,
     capitalized ('moritz.fleuter@aucom.com' -> 'Moritz'). Non-UPN values

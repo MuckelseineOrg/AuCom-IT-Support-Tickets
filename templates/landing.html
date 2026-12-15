@@ -1,138 +1,59 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}IT-Support Tickets{% endblock %}
 {% block style %}
-        /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
-
-        body {
-            font-family: 'DIN Round Pro', Arial, sans-serif;
-            background: var(--aucom-light);
-            color: var(--black);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        .start-card {
-            background: var(--white);
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            padding: 40px;
-            width: 100%;
-            max-width: 420px;
-            text-align: center;
-        }
-
-        .start-card img.logo {
-            display: block;
-            height: 80px;
-            width: auto;
-            margin: 0 auto 24px;
-        }
-
-        h1 {
-            color: var(--aucom-grey);
-            font-weight: 700;
-            font-size: 22px;
-            margin-bottom: 6px;
-        }
-
-        .subtitle {
-            color: var(--aucom-grey);
-            font-size: 13px;
-            margin-bottom: 28px;
-        }
-
-        .choices { display: flex; flex-direction: column; gap: 14px; }
-
-        .choice {
-            display: block;
-            text-decoration: none;
-            border-radius: 4px;
-            padding: 18px 16px;
-            font-size: 16px;
-            font-weight: 700;
-            transition: opacity 0.2s, transform 0.15s;
-        }
-        .choice:hover { opacity: 0.92; transform: translateY(-1px); }
-
-        .choice .desc {
-            display: block;
-            font-weight: 400;
-            font-size: 12px;
-            margin-top: 4px;
-            opacity: 0.9;
-        }
-
-        .choice.primary { background: var(--aucom-orange); color: var(--white); }
-        .choice.secondary {
-            background: var(--white);
-            color: var(--aucom-grey);
-            border: 1px solid #cfcac3;
-        }
-        .choice.secondary:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
-
-        .hint {
-            margin-top: 24px;
-            padding-top: 18px;
-            border-top: 1px solid var(--aucom-light);
-            color: var(--aucom-grey);
-            font-size: 12px;
-            line-height: 1.5;
-        }
-        .hint strong { font-weight: 700; }
-
-        .app-version {
-            position: fixed;
-            bottom: 10px;
-            left: 0;
-            right: 0;
-            text-align: center;
-            color: var(--aucom-grey);
-            font-size: 11px;
-            opacity: 0.6;
-        }
+        /* Choices as rows between lines, like the lists (DESIGN.md) */
+        .choices { max-width: 640px; margin-top: 22px; border-top: 1px solid var(--line); }
+        .choice { display: block; padding: 14px 12px; border-bottom: 1px solid var(--line);
+            color: var(--black); font-size: 16px; font-weight: 700; text-decoration: none; }
+        .choice:hover { background: #F8F7F6; }
+        .choice .desc { display: block; margin-top: 3px; font-size: 13px; font-weight: 400;
+            color: var(--aucom-grey); }
+        .hint { max-width: 640px; margin-top: 20px; color: var(--aucom-grey); font-size: 13px; line-height: 1.5; }
+        .app-version { margin-top: 28px; color: var(--aucom-grey); font-size: 11px; }
 {% endblock %}
-{% block body %}
-    <div class="start-card">
-        <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
-        <h1>IT-Support Tickets</h1>
-        <p class="subtitle">Bitte wählen Sie eine Option</p>
+{% block aktiv %}start{% endblock %}
+{% block titel %}IT-Support Tickets{% endblock %}
+{% block unterzeile %}Bitte wählen Sie eine Option{% endblock %}
+{% block inhalt %}
+    <nav class="choices" aria-label="Optionen">
+        <a class="choice" href="/mitarbeiter">
+            Ticket erstellen
+            <span class="desc">Anliegen melden – die IT kümmert sich darum</span>
+        </a>
+        <a class="choice" href="/mytickets">
+            Meine Tickets
+            <span class="desc">Status &amp; Rückmeldungen zu eigenen Anliegen</span>
+        </a>
+        {% if show_onboarding %}
+        <a class="choice" href="{{ onboarding_href }}">
+            Onboarding
+            <span class="desc">Neue Mitarbeiter für die IT anmelden</span>
+        </a>
+        {% endif %}
+        {% if show_offboarding %}
+        <a class="choice" href="/offboarding">
+            Offboarding
+            <span class="desc">Austretende Mitarbeiter für die IT abmelden</span>
+        </a>
+        {% endif %}
+        {% if show_dashboard %}
+        <a class="choice" href="/dashboard">
+            Dashboard
+            <span class="desc">Für das IT-Support-Team</span>
+        </a>
+        {% endif %}
+    </nav>
 
-        <div class="choices">
-            <a class="choice primary" href="/mitarbeiter">
-                Ticket erstellen
-                <span class="desc">Anliegen melden – die IT kümmert sich darum</span>
-            </a>
-            <a class="choice secondary" href="/mytickets">
-                Meine Tickets
-                <span class="desc">Status &amp; Rückmeldungen zu eigenen Anliegen</span>
-            </a>
-            {% if show_onboarding %}
-            <a class="choice secondary" href="{{ onboarding_href }}">
-                Onboarding
-                <span class="desc">Neue Mitarbeiter für die IT anmelden</span>
-            </a>
-            {% endif %}
-            {% if show_offboarding %}
-            <a class="choice secondary" href="/offboarding">
-                Offboarding
-                <span class="desc">Austretende Mitarbeiter für die IT abmelden</span>
-            </a>
-            {% endif %}
-            {% if show_dashboard %}
-            <a class="choice secondary" href="/dashboard">
-                Dashboard
-                <span class="desc">Für das IT-Support-Team</span>
-            </a>
-            {% endif %}
-        </div>
-
-        <p class="hint">
-            Ihr Ticket landet direkt beim IT-Support. In dringenden Fällen
-            zusätzlich über <strong>Teams</strong> melden.
-        </p>
-    </div>
+    <p class="hint">
+        Ihr Ticket landet direkt beim IT-Support. In dringenden Fällen
+        zusätzlich über <strong>Teams</strong> melden.
+    </p>
     <div class="app-version">Version {{ app_version }}</div>
+{% endblock %}
+{% block nach_inhalt %}
+    {% if nav.team %}
+    <!-- Pop-up bei neuen Tickets, Onboardings und Offboardings (nicht zugewiesen oder mir zugewiesen) -->
+    <script src="/static/js/ticket-notify.js" data-current-user="{{ nav.name }}"
+            data-kinds="ticket onboarding offboarding"></script>
+    {% endif %}
 {% endblock %}

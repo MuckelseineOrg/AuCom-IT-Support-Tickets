@@ -1,6 +1,6 @@
 """The daily job: sweep into the long-term archive, cleanup of orphaned
-images, reminders for overdue deadlines and for the last working day of
-offboarding cases.
+images, reminders for overdue deadlines, for the start date of onboardings
+and for the last working day of offboarding cases.
 """
 from flask import request
 from datetime import datetime, timedelta, timezone
@@ -11,7 +11,8 @@ import db
 import notify
 from core import app, _data_lock, berlin_now
 from auth import audit
-from notify import _base_url, _offboarding_reminder_payload, _overdue_teams_payload
+from notify import (_base_url, _offboarding_reminder_payload,
+                    _onboarding_reminder_payload, _overdue_teams_payload)
 from tickets import ARCHIVE_STATUS, normalize_ticket
 
 
@@ -134,7 +135,7 @@ def run_backup(day):
             old.unlink()
 
 
-DAILY_JOBS = ("deadline", "offboarding", "backup")
+DAILY_JOBS = ("deadline", "onboarding", "offboarding", "backup")
 _jobs_thread = None  # the running background thread of the daily jobs
 
 
@@ -147,12 +148,13 @@ def _pending_jobs(today):
 
 def _run_daily_jobs(base_url, today, pending):
     """Thread target of the daily background work: reminders for overdue
-    deadlines and for offboarding cases, then the backup. Each job is
+    deadlines and for on- and offboarding cases, then the backup. Each job is
     stamped done on its own; a failed or interrupted one is tried again
     after a pause on the same day, the finished ones are skipped (reminders
     already delivered are flagged and never sent twice). Never raises."""
     global _sweep_retry_at
     steps = {"deadline": lambda: notify_overdue(base_url),
+             "onboarding": lambda: notify_onboarding_start(base_url),
              "offboarding": lambda: notify_offboarding_last_day(base_url),
              "backup": lambda: run_backup(today)}
     failed = False
@@ -263,55 +265,75 @@ def notify_overdue(base_url=None):
     return sent
 
 
-def _offboarding_reminder_due(entry, today):
-    """(key, days) of the reminder that is due for this open case, else None.
-    'woche' from seven days before the last working day, 'tag' from one day
-    before, each once per date. Not only on the exact day: the job runs on
-    the first request of a day, and a weekend may bring none."""
-    day = entry.get('letzter_arbeitstag')
+# Reminders before the date of an open case: key -> days before. The
+# narrowest window reached counts, each once per date. Not only on the exact
+# day: the job runs on the first request of a day, and a weekend may bring
+# none. A window missed entirely is not sent late (a case created 10 days
+# ahead gets the 14-day reminder, not the 30-day one).
+ONBOARDING_REMINDERS = {"30": 30, "14": 14, "7": 7}   # before the start date
+OFFBOARDING_REMINDERS = {"woche": 7, "tag": 1}        # before the last working day
+
+
+def _reminder_due(entry, day, windows, today):
+    """(key, days) of the reminder that is due for this open case whose date
+    is `day`, else None."""
     if not day or entry.get('status') == "Erledigt":
         return None
     parsed = _parse_day(day)
     if parsed is None:
         return None
     days = (parsed - today).days
-    if not 0 <= days <= 7:
+    reached = [k for k, before in windows.items() if 0 <= days <= before]
+    if not reached:
         return None
-    key = "tag" if days <= 1 else "woche"
+    key = min(reached, key=windows.get)
     if (entry.get('erinnert') or {}).get(key) == day:
         return None
     return key, days
 
 
-def notify_offboarding_last_day(base_url=None):
-    """Daily job: Teams reminders for open offboarding cases, one week and
-    one day before the last working day. A case is flagged (erinnert, with
-    the date) only AFTER its reminder went through, so a failed delivery is
-    retried and a changed date is reminded again. No-op without a webhook
-    URL. Returns the cases a reminder was sent for."""
+def _remind(get_items, save_items, date_of, windows, payload, art, base_url):
+    """Teams reminders for the open cases of one kind. A case is flagged
+    (erinnert, with the date) only AFTER its reminder went through, so a
+    failed delivery is retried and a changed date is reminded again. No-op
+    without a webhook URL. Returns the cases a reminder was sent for."""
     if not notify.TEAMS_WEBHOOK_URL:
         return []
     today = berlin_now().date()
     if base_url is None:
         base_url = _base_url()
     with _data_lock:
-        items = db.get_offboardings()
+        items = get_items()
     sent, delivered = [], {}
     for o in items:
-        due = _offboarding_reminder_due(o, today)
-        if due and notify._post_teams(notify.TEAMS_WEBHOOK_URL,
-                                      _offboarding_reminder_payload(o, due[1], base_url)):
+        due = _reminder_due(o, date_of(o), windows, today)
+        if due and notify._post_teams(notify.TEAMS_WEBHOOK_URL, payload(o, due[1], base_url)):
             sent.append(o)
-            delivered[o['id']] = (due[0], o['letzter_arbeitstag'])
+            delivered[o['id']] = (due[0], date_of(o))
     if sent:
         with _data_lock:
-            items = db.get_offboardings()
+            items = get_items()
             for o in items:
                 key, day = delivered.get(o['id'], (None, None))
-                if key and o.get('letzter_arbeitstag') == day:
+                if key and date_of(o) == day:
                     o.setdefault('erinnert', {})[key] = day
-            db.save_offboardings(items)
+            save_items(items)
         nrs = ", ".join(f"#{o['nr']}" for o in sent)
-        audit("Offboarding-Erinnerung", f"{len(sent)} Erinnerung(en) ({nrs})",
-              actor="System")
+        audit(f"{art}-Erinnerung", f"{len(sent)} Erinnerung(en) ({nrs})", actor="System")
     return sent
+
+
+def notify_onboarding_start(base_url=None):
+    """Daily job: Teams reminders for open onboardings 30, 14 and 7 days
+    before the start date (see _remind)."""
+    return _remind(db.get_onboardings, db.save_onboardings,
+                   lambda o: (o.get('antworten') or {}).get('startdatum'),
+                   ONBOARDING_REMINDERS, _onboarding_reminder_payload, "Onboarding", base_url)
+
+
+def notify_offboarding_last_day(base_url=None):
+    """Daily job: Teams reminders for open offboarding cases, one week and
+    one day before the last working day (see _remind)."""
+    return _remind(db.get_offboardings, db.save_offboardings,
+                   lambda o: o.get('letzter_arbeitstag'),
+                   OFFBOARDING_REMINDERS, _offboarding_reminder_payload, "Offboarding", base_url)

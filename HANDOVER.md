@@ -5,7 +5,7 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-14 · `main` = v1.5.5 plus vier Änderungen (PR #28,
+**Stand:** 2026-12-15 · `main` = v1.5.5 plus vier Änderungen (PR #28,
 Merge-Commit `1929c24`, deployt, Deploy-Lauf grün) · `Ready-to-publish`
 bei `7e7ea36` (gleicher Inhalt wie `main`) ·
 `work-in-progress` bei `f2f3d59` (gepusht) · `AGENTS.md` liegt im
@@ -13,6 +13,24 @@ Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
 `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **15.12.: Plan für das neue Dashboard-Layout** (kein Code geändert, kein
+  Commit auf einem Code-Branch). Moritz will Entwurf C (Tabelle mit linker
+  Leiste) als Grundansicht. Ein Klick auf ein Ticket dockt die Details rechts
+  neben der Liste an wie in Entwurf D, ein zweiter Klick auf dasselbe Ticket
+  schließt sie wieder.
+  - Plan und Kontrollansicht liegen bei Moritz im Arbeitsordner von
+    `work-in-progress`, **ungetrackt und nicht gepusht**:
+    `docs/superpowers/plans/2026-12-15-dashboard-entwurf-c-detailbereich.md`
+    und die gleichnamige `.html` (eine Datei, neun erfundene Tickets, per
+    Doppelklick im Browser zu öffnen).
+  - Die Kontrollansicht ist in Edge per Klicktest geprüft (Öffnen, Wechseln,
+    Schließen, Rückfrage bei ungesendetem Kommentar, Dialog unter 1280 px).
+  - Offen bei Moritz: die Kontrollansicht durchklicken, die sieben Annahmen
+    im Plan bestätigen und zwei Dinge entscheiden. Erstens, ob `DESIGN.md`
+    dem Entwurf folgt (5 px Radius, graue statt orange Schaltflächen).
+    Zweitens, ob zuerst nur Dashboard und „Nicht lösbar“ umgestellt werden
+    oder alle zehn Templates mit Kopf und Navigation.
 
 - **14.12., nach v1.5.5** (Commits `dd38a09`, `3ab1408`, `d6eb396`, `f2f3d59`, gepusht,
   über `7e7ea36` in `Ready-to-publish`, über PR #28 in `main` und deployt, Version noch
@@ -680,6 +698,10 @@ hat am 12.11. bestätigt, dass beide stimmen.
     kommen zusätzlich über die Rollenlisten in den App-Settings.
 
 ## Als Nächstes
+
+**Zuerst (Stand 15.12.):** Moritz prüft die Kontrollansicht zum neuen
+Dashboard-Layout und entscheidet die offenen Punkte im Plan (siehe oben).
+Erst danach wird gebaut.
 
 **Zuerst (Stand 14.12.):** v1.5.5 ist über PR #28 in `main` und deployt.
 

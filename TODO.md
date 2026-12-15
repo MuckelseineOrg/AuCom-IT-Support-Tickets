@@ -10,6 +10,24 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
 
 ## Offen
 
+- [ ] **Dashboard: Entwurf C (Tabelle) mit andockendem Detailbereich**
+  *(2026-12-15)*
+  - Wunsch Moritz (15.12.): Entwurf C wird die Grundansicht. Ein Klick auf
+    ein Ticket öffnet die Details rechts neben der Liste wie in Entwurf D,
+    beim Wechsel des Tickets bleibt die geteilte Ansicht stehen, ein zweiter
+    Klick auf das geöffnete Ticket schließt sie.
+  - Plan mit Schritten und Prüfliste:
+    `docs/superpowers/plans/2026-12-15-dashboard-entwurf-c-detailbereich.md`,
+    Kontrollansicht zum Anklicken in der gleichnamigen `.html`. Beide liegen
+    bisher nur ungetrackt bei Moritz im Arbeitsordner von `work-in-progress`.
+  - [ ] Moritz: Kontrollansicht prüfen und die sieben Annahmen im Plan
+    bestätigen oder ändern.
+  - [ ] Klären: Folgt `DESIGN.md` dem Entwurf (5 px Radius, graue gefüllte
+    Schaltflächen) oder der Entwurf `DESIGN.md`.
+  - [ ] Klären: Zuerst nur Dashboard und „Nicht lösbar“, oder alle zehn
+    Templates mit Kopf und Navigation in einem Zug.
+  - [ ] Umsetzung nach Plan mit Browsertests.
+
 - [x] **Onboarding: Checkboxen zum Abarbeiten wie beim Offboarding**
   *(2026-11-26, erledigt 14.12.2026)*
   - Wunsch Moritz (26.11.): Öffnet ein Team-Mitglied in der

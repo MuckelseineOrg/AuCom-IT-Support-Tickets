@@ -17,7 +17,7 @@
         /* ---- Toolbar: search, sort and "Neues Ticket erstellen" on top,
                 filters as drop-downs below ---- */
         .filter-panel { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center;
-            gap: 6px 8px; margin: 0 28px; padding: 12px 0 10px; border-block: 1px solid var(--line); }
+            gap: 6px 8px; padding: 12px 28px 10px; background: var(--abschnitt); border-block: 1px solid var(--line); }
         .filter-panel::before { content: ""; order: 3; flex-basis: 100%; }
         div.filter-section { order: 1; display: flex; align-items: center; gap: 8px; }
         div.filter-section h3 { font-size: 13px; font-weight: 400; color: var(--aucom-grey); white-space: nowrap; }
@@ -111,7 +111,7 @@
         .main-content:not(.split) .prio-legend { float: right; height: 34px; }
         .main-content:not(.split) :is(.col-head, .ticket) { display: grid; column-gap: 14px; padding-left: 26px; padding-right: 8px; }
         .col-head { position: sticky; top: -14px; z-index: 2; grid-template-columns: minmax(0, 1fr) 132px 168px 312px;
-            align-items: center; height: 30px; margin-top: 12px; background: var(--white);
+            align-items: center; height: 30px; margin-top: 12px; background: var(--abschnitt);
             border-bottom: 1px solid var(--edge); font-size: 12px; font-weight: 700; color: var(--aucom-grey); }
         .col-head span:last-child { text-align: right; }
         .main-content:not(.split) .ticket { grid-template-columns: fit-content(300px) minmax(0, 1fr) 132px 168px 312px;
@@ -171,14 +171,16 @@
         dialog.modal-overlay:not(.docked)[open] { display: flex; align-items: flex-start; justify-content: center; }
         dialog.modal-overlay:not(.docked) .modal { width: 100%; max-width: 736px; border-radius: 6px;
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.28); }
-        .modal { background: var(--white); padding: 0 28px 28px; }
+        /* The detail area in a light grey tone, fields stay white: sets it
+           off from the white list next to it. */
+        .modal { background: var(--abschnitt); padding: 0 28px 28px; }
         .modal:focus { outline: none; }
         /* Docked, the panel fills the area: a click below its content must
            not land on the dialog element (that closes it). */
         .docked .modal { min-height: 100%; max-width: none; border-radius: 0; box-shadow: none; }
         .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
             padding: 16px 0 10px; border-bottom: 1px solid var(--line); }
-        .docked .modal-head { position: sticky; top: 0; z-index: 1; background: var(--white); }
+        .docked .modal-head { position: sticky; top: 0; z-index: 1; background: var(--abschnitt); }
         .modal-head > div { flex: 1; min-width: 0; max-width: 680px; }
         .modal-head .ticket-nr { margin-right: 8px; }
         .modal-head .ticket-typ { display: inline-block; margin-right: 8px; padding: 0 9px; border: 1px solid var(--aucom-grey);
@@ -232,7 +234,7 @@
         .comment-ro { white-space: pre-wrap; font-size: 14px; padding: 2px 0; }
         .comment-ro-box { border-radius: 4px; padding: 8px 10px; }
         .comment-ro-box.extern { border-left: 4px solid var(--aucom-orange); background: var(--orange-tint); }
-        .comment-ro-box.intern { border-left: 4px solid var(--line); background: #F5F4F2; }
+        .comment-ro-box.intern { border-left: 4px solid var(--line); background: var(--white); }
         .comment-ro-box.melder { border-left: 4px solid var(--aucom-grey); background: #EBE8E4; }
         .comment-meta.top { margin-top: 0; margin-bottom: 4px; }
         /* Input row: tick left, attach in the middle, send right */
@@ -256,7 +258,7 @@
             border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; line-height: 18px; padding: 0; }
 
         /* "Nicht lösbar": read-only */
-        .modal.readonly input, .modal.readonly textarea { background: #F4F3F1; color: #555; }
+        .modal.readonly input, .modal.readonly textarea { background: var(--aucom-light); color: #555; }
 
         /* Toast: confirmation, undo, error on inline changes */
         .toast-wrap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex;
@@ -294,7 +296,7 @@
         /* Below 1024px the page scrolls as a whole (frame in geruest.css). */
         @media (max-width: 1023px) {
             .main-content { overflow: visible; }
-            .filter-panel { margin: 0 16px; }
+            .filter-panel { padding-inline: 16px; }
             .tickets-panel { overflow: visible; padding: 14px 16px 24px; }
             .main-content:not(.split) .prio-legend { float: none; flex-wrap: wrap; margin-top: 10px; height: auto; }
             .col-head { top: 0; }

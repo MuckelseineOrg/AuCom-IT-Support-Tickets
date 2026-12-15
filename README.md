@@ -38,8 +38,10 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   wieder öffnen.
 - **Erledigte Aufgaben** (`/aufgaben`): Tickets der Art „Aufgabe" lassen sich
   ohne Lösungstext erledigen und stehen danach in einer eigenen Ansicht,
-  getrennt von der Wissensdatenbank. Suche, Detail-Dialog und „Wieder öffnen"
-  funktionieren wie dort, eine Notiz zur Erledigung ist freiwillig.
+  getrennt von der Wissensdatenbank. Die Ansicht ist wie „Nicht lösbar"
+  aufgebaut und zeigt auch Aufgaben aus dem Langzeitarchiv. Eine Notiz zur
+  Erledigung ist freiwillig; ein offener Status im Detailbereich öffnet die
+  Aufgabe wieder.
 - **Automatische Priorität** in vier Stufen, aus Betreff und Nachricht: Was
   der Melder zur Dringlichkeit sagt, gilt für Fehler und Aufgaben („nicht
   eilig", „bei Gelegenheit" → „Niedrig"; „dringend", „zeitnah" → „Hoch";

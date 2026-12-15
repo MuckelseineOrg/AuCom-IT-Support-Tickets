@@ -1,5 +1,5 @@
 {% extends "seite.html" %}
-{% block title %}{{ 'Erledigte Aufgaben' if aufgaben else 'Wissensdatenbank' }} – IT Support Tickets{% endblock %}
+{% block title %}Wissensdatenbank – IT Support Tickets{% endblock %}
 {% block seiten_css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/wissen.css">{% endblock %}
 {% block style %}
         .row .loesung { font-size: 14px; white-space: pre-wrap; margin: 4px 0 2px; }
@@ -8,12 +8,12 @@
         .dialog .loesung-edit { width: 100%; min-height: 120px; padding: 8px 10px;
                                 border: 1px solid var(--edge); border-radius: 5px; font-size: 14px; }
 {% endblock %}
-{% block aktiv %}{{ 'aufgaben' if aufgaben else 'wissen' }}{% endblock %}
-{% block titel %}{{ 'Erledigte Aufgaben' if aufgaben else 'Wissensdatenbank' }}{% endblock %}
-{% block unterzeile %}{% if aufgaben %}Erledigte Tickets der Art „Aufgabe" – aktuell und im Langzeitarchiv. Eine Notiz dazu ist freiwillig.{% else %}Durchsucht gelöste Fehler samt Lösungstext – aktuell und im Langzeitarchiv.{% endif %}{% endblock %}
+{% block aktiv %}wissen{% endblock %}
+{% block titel %}Wissensdatenbank{% endblock %}
+{% block unterzeile %}Durchsucht gelöste Fehler samt Lösungstext – aktuell und im Langzeitarchiv.{% endblock %}
 {% block inhalt %}
         <div class="werkzeugleiste">
-            <input class="search" id="search" aria-label="Suche" placeholder="Stichwörter, z. B. {{ 'Laptop einrichten' if aufgaben else 'Drucker Papierstau' }} oder #57"
+            <input class="search" id="search" aria-label="Suche" placeholder="Stichwörter, z. B. Drucker Papierstau oder #57"
                    oninput="onSearch()" autofocus>
         </div>
         <div id="list"><div class="empty">Lade…</div></div>
@@ -27,12 +27,9 @@
     <script>
 
         const IS_ADMIN = {{ is_admin|tojson }};
-        // Same page for the knowledge base and the finished tasks (/aufgaben).
-        // A task's text is an optional note, not a solution.
-        const AUFGABEN = {{ aufgaben|tojson }};
-        const API = {{ ('/api/aufgaben' if aufgaben else '/api/wissen')|tojson }};
-        const FELD = AUFGABEN ? 'Notiz' : 'Lösung';
-        const GELOEST = AUFGABEN ? 'erledigt' : 'gelöst';
+        const API = '/api/wissen';
+        const FELD = 'Lösung';
+        const GELOEST = 'gelöst';
         let HITS = [];        // letzte Trefferliste
         let current = null;   // Eintrag im geöffneten Dialog
 
@@ -46,7 +43,7 @@
             const box = document.getElementById('list');
             box.textContent = '';
             if (!hits.length) {
-                box.innerHTML = `<div class="empty">${AUFGABEN ? 'Keine erledigten Aufgaben gefunden.' : 'Keine gelösten Tickets gefunden.'}</div>`;
+                box.innerHTML = `<div class="empty">Keine gelösten Tickets gefunden.</div>`;
                 return;
             }
             for (const t of hits) {

@@ -43,6 +43,12 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Priorität und Bearbeiter stehen beschriftet statt hinter Symbolen. Ein
   Symbol tragen dort nur die drei offenen Status.
 - Altersanzeige ab 7 Tagen als helle Marke in Fett statt in oranger Schrift.
+- „Erledigte Aufgaben“ ist wie „Nicht lösbar“ aufgebaut: Tabelle mit
+  andockendem Detailbereich, Filter und Sortierung. Aufgaben aus dem
+  Langzeitarchiv stehen mit in der Liste und tragen den Hinweis
+  „Langzeitarchiv“. Die Notiz bleibt bearbeitbar, im Langzeitarchiv nur für
+  Admins. Die Suche läuft wie im Dashboard über die geladene Liste statt
+  über die Stichwortsuche der Wissensdatenbank.
 - „Meine Tickets“: eigene Beiträge rechts in Orange-Tönung, Antworten der
   IT links in Grau.
 
@@ -59,6 +65,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Meldeformular: Der graue Hinweistext eines Feldes steht, sobald man darin
   schreibt, als Pop-up neben dem Feld, bis man das Feld verlässt. Bei
   schmalem Fenster erscheint er über dem Feld.
+
+### Entfernt
+
+- Endpunkt `/api/aufgaben`: „Erledigte Aufgaben“ lädt jetzt über
+  `/api/tickets?bucket=aufgaben`.
 
 ## [1.5.5] – 2026-12-14
 

@@ -1,6 +1,11 @@
 """Tests fuer erledigte Aufgaben: Tickets der Art 'Aufgabe' brauchen fuer
 'Erledigt' keinen Loesungstext und stehen in einer eigenen Ansicht
 (/aufgaben), getrennt von der Wissensdatenbank (geloeste Fehler)."""
+from datetime import datetime, timedelta
+
+import core
+import db
+import jobs
 
 
 def _create(client, typ, **kw):
@@ -12,7 +17,11 @@ def _create(client, typ, **kw):
 
 
 def _ids(client, url):
-    return {t["id"] for t in client.get(url).get_json()}
+    data = client.get(url).get_json()
+    return {t["id"] for t in (sum(data.values(), []) if isinstance(data, dict) else data)}
+
+
+AUFGABEN = "/api/tickets?bucket=aufgaben"
 
 
 def test_aufgabe_ohne_loesung_erledigen_ok(client):
@@ -38,22 +47,37 @@ def test_erledigte_aufgabe_steht_unter_aufgaben_nicht_im_wissen(client):
     client.patch(f"/api/tickets/{fehler['id']}",
                  json={"status": "Erledigt", "loesung": "Neu gestartet."})
 
-    aufgaben, wissen = _ids(client, "/api/aufgaben"), _ids(client, "/api/wissen")
+    aufgaben, wissen = _ids(client, AUFGABEN), _ids(client, "/api/wissen")
     assert {ohne["id"], mit["id"]} <= aufgaben and fehler["id"] not in aufgaben
     assert fehler["id"] in wissen and not {ohne["id"], mit["id"]} & wissen
 
 
-def test_aufgaben_suche_findet_ueber_betreff(client):
-    a = _create(client, "Aufgabe", fehler="Beamer Zebrastreifen einrichten")
-    b = _create(client, "Aufgabe", fehler="Konto anlegen")
-    for t in (a, b):
+def test_aufgaben_aus_dem_langzeitarchiv_einmal_und_markiert(client):
+    alt = _create(client, "Aufgabe", fehler="Alter Laptop")
+    neu = _create(client, "Aufgabe", fehler="Neuer Laptop")
+    for t in (alt, neu):
         client.patch(f"/api/tickets/{t['id']}", json={"status": "Erledigt"})
-    assert _ids(client, "/api/aufgaben?q=zebrastreifen") == {a["id"]}
+    with core._data_lock:
+        tickets = db.get_tickets()
+        next(x for x in tickets if x["id"] == alt["id"])["geloest_am"] = (
+            datetime.now() - timedelta(days=91)).isoformat()
+        db.save_tickets(tickets)
+    jobs.run_sweep()
+    db.copy_to_archive([neu])  # an archived copy of a live ticket stays hidden
+
+    rows = sum(client.get(AUFGABEN).get_json().values(), [])
+    by_id = {}
+    for r in rows:
+        by_id.setdefault(r["id"], []).append(r)
+    assert len(by_id[alt["id"]]) == 1 and by_id[alt["id"]][0]["archiviert"] is True
+    assert len(by_id[neu["id"]]) == 1 and "archiviert" not in by_id[neu["id"]][0]
+    summary = client.get("/api/tickets/summary?bucket=aufgaben").get_json()
+    assert summary["by_status"] == {"Erledigt": 2}
 
 
 def test_offene_aufgabe_steht_nicht_unter_aufgaben(client):
     t = _create(client, "Aufgabe")
-    assert t["id"] not in _ids(client, "/api/aufgaben")
+    assert t["id"] not in _ids(client, AUFGABEN)
 
 
 def test_erledigte_aufgabe_ohne_loesung_wird_nicht_zum_fehler(client):
@@ -63,10 +87,9 @@ def test_erledigte_aufgabe_ohne_loesung_wird_nicht_zum_fehler(client):
     assert r.status_code == 400
 
 
-def test_aufgaben_seite_hat_eigenen_titel_und_endpunkt(client):
+def test_aufgaben_seite_ist_wie_das_dashboard_gebaut(client):
     html = client.get("/aufgaben").get_data(as_text=True)
     assert "<h1>Erledigte Aufgaben</h1>" in html
-    assert '"/api/aufgaben"' in html and '"/api/wissen"' not in html
+    assert 'const PAGE = "aufgaben"' in html and 'id="ticketModal"' in html
     wissen = client.get("/wissen").get_data(as_text=True)
-    assert "<h1>Wissensdatenbank</h1>" in wissen
-    assert '"/api/wissen"' in wissen and '"/api/aufgaben"' not in wissen
+    assert "<h1>Wissensdatenbank</h1>" in wissen and "'/api/wissen'" in wissen

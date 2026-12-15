@@ -238,7 +238,7 @@
             border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; line-height: 18px; padding: 0; }
 
         /* "Nicht lösbar": read-only */
-        .modal.readonly input, .modal.readonly textarea { background: var(--aucom-light); color: #555; }
+        .modal.readonly :is(input, textarea, select):disabled { background: var(--aucom-light); color: #555; }
 
         /* Toast: confirmation, undo, error on inline changes */
         .toast-wrap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex;
@@ -281,15 +281,15 @@
             .add-ticket-form { width: min(360px, calc(100vw - 32px)); }
         }
 {% endblock %}
-{% block aktiv %}{{ 'archiv' if page == 'archiv' else 'dashboard' }}{% endblock %}
-{% block titel %}{{ 'Nicht lösbar' if page == 'archiv' else 'IT-Support Tickets' }}{% endblock %}
-{% block unterzeile %}{{ 'Als nicht lösbar markierte Tickets' if page == 'archiv' else 'Automatische Erfassung von Support-Anfragen aus Teams' }}{% endblock %}
+{% block aktiv %}{{ 'dashboard' if page == 'main' else page }}{% endblock %}
+{% block titel %}{{ {'archiv': 'Nicht lösbar', 'aufgaben': 'Erledigte Aufgaben'}.get(page, 'IT-Support Tickets') }}{% endblock %}
+{% block unterzeile %}{{ {'archiv': 'Als nicht lösbar markierte Tickets', 'aufgaben': 'Erledigte Tickets der Art „Aufgabe“ – aktuell und im Langzeitarchiv'}.get(page, 'Automatische Erfassung von Support-Anfragen aus Teams') }}{% endblock %}
 {% block main_klasse %}{% if page == 'archiv' %} archiv{% endif %}{% endblock %}
 {% block inhalt %}
             <div class="filter-panel">
-                {% if page == 'archiv' %}<h3 class="panel-title">Filter</h3>{% else %}<h3 class="panel-title">Aktionen &amp; Filter</h3>{% endif %}
+                {% if page != 'main' %}<h3 class="panel-title">Filter</h3>{% else %}<h3 class="panel-title">Aktionen &amp; Filter</h3>{% endif %}
 
-                {% if page != 'archiv' %}
+                {% if page == 'main' %}
                 <details class="add-ticket-details">
                     <summary>Neues Ticket erstellen</summary>
                     <div class="add-ticket-form">
@@ -375,7 +375,7 @@
             </div>
 
             <div class="tickets-panel">
-                {% if page != 'archiv' %}
+                {% if page == 'main' %}
                 <div class="quick-chips" id="quickChips">
                     <button class="chip active" data-chip="alle" onclick="setQuickFilter('alle')">Alle<span class="cnt" id="chip-count-alle"></span></button>
                     <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">Meine<span class="cnt" id="chip-count-mine"></span></button>
@@ -396,7 +396,7 @@
 
             <!-- Ticket details: docked next to the list from 1280px, a dialog below -->
             <dialog class="modal-overlay" id="ticketModal" aria-label="Ticket-Details">
-                <div class="modal{% if page == 'archiv' %} readonly{% endif %}" tabindex="-1">
+                <div class="modal{% if page != 'main' %} readonly{% endif %}" tabindex="-1">
                     <div class="modal-head" id="modalHead"></div>
                     <div class="modal-body" id="modalBody"></div>
                 </div>
@@ -420,7 +420,10 @@
 
         // Seiten-Modus (von Flask gesetzt) und zugehöriger Bucket
         const PAGE = "{{ page }}";
-        const BUCKET = PAGE === 'archiv' ? 'archiv' : 'offen';
+        const BUCKET = PAGE === 'main' ? 'offen' : PAGE;
+        // Status every ticket of "Nicht lösbar" and "Erledigte Aufgaben" has.
+        const PAGE_STATUS = { archiv: 'Nicht lösbar', aufgaben: 'Erledigt' }[PAGE];
+        const IS_ADMIN = {{ is_admin|tojson }};
         // Anzeigename des angemeldeten Supporters ("Moritz") für
         // "Mir zuweisen" / Quick-Filter; leer im Mitarbeiter-Kontext.
         const CURRENT_USER_NAME = {{ (current_user or '')|tojson }};
@@ -452,6 +455,12 @@
 
         // Aktions-Buttons je nach Seite. Löschen NUR im Archiv (Sicherheit).
         function renderActions(ticket) {
+            // Finished tasks: the long-term archive is not reopened, only
+            // an admin removes an entry from it.
+            if (PAGE === 'aufgaben') {
+                if (!ticket.archiviert) return `<button class="btn-action" onclick="moveTicket('${ticket.id}', 'Offen')">↩ Wieder öffnen</button>`;
+                return IS_ADMIN ? `<button class="btn-action" onclick="deleteTicket('${ticket.id}', true)">✕ Löschen</button>` : '';
+            }
             if (PAGE === 'archiv') {
                 return `<button class="btn-action" onclick="moveTicket('${ticket.id}', 'Offen')">↩ Wieder öffnen</button>` +
                        `<button class="btn-action" onclick="deleteTicket('${ticket.id}')">✕ Löschen</button>`;
@@ -633,7 +642,7 @@
             const statusEl = document.getElementById('statusFilters');
             if (statusEl) {
                 const byStatus = summary.by_status || {};
-                const statusList = PAGE === 'archiv' ? ['Nicht lösbar'] : OPEN_STATUS;
+                const statusList = PAGE === 'main' ? OPEN_STATUS : [PAGE_STATUS];
                 statusEl.innerHTML = statusList.map(s => {
                     const checked = activeFilters.status.has(s) ? ' checked' : '';
                     const e = escapeHtml(s);
@@ -735,7 +744,7 @@
 
         // Ab 24 h ohne Aenderung: unbearbeitet ab Erstellung, sonst ab letzter Aenderung
         function renderAge(ticket) {
-            if (PAGE === 'archiv') return '';
+            if (PAGE !== 'main') return '';
             const days = ticketAgeDays(ticket.geaendert_am || ticket.datum);
             if (days < 1) return '';
             const old = days >= AGE_HIGHLIGHT_DAYS;
@@ -862,9 +871,10 @@
         function ticketInfos(t) {
             const info = (name, value) => `<span>${name}: <strong>${escapeHtml(value)}</strong></span>`;
             return [
-                t.status && t.status !== (PAGE === 'archiv' ? 'Nicht lösbar' : 'Offen') ? info('Status', t.status) : '',
+                t.archiviert ? '<span>Langzeitarchiv</span>' : '',
+                t.status && t.status !== (PAGE_STATUS || 'Offen') ? info('Status', t.status) : '',
                 t.bearbeiter ? info('Bearbeiter', t.bearbeiter) : '',
-                (t.typ || 'Fehler') !== 'Fehler' ? info('Art', t.typ) : '',
+                (t.typ || 'Fehler') !== (PAGE === 'aufgaben' ? 'Aufgabe' : 'Fehler') ? info('Art', t.typ) : '',
                 (t.prioritaet || 'Mittel') !== 'Mittel' ? info('Priorität', t.prioritaet) : '',
                 (t.mitbearbeiter || []).length ? info('Mitbearbeiter', t.mitbearbeiter.join(', ')) : ''
             ].join('');
@@ -992,11 +1002,12 @@
             }
         }
 
-        async function deleteTicket(id) {
-            if (!confirm('Ticket wirklich löschen?')) return;
+        async function deleteTicket(id, archived) {
+            if (!confirm(archived ? 'Archiveintrag samt Bildern endgültig löschen? Das lässt sich nicht rückgängig machen.'
+                                  : 'Ticket wirklich löschen?')) return;
 
             try {
-                const response = await apiFetch(`${API_BASE}/tickets/${id}`, {
+                const response = await apiFetch(`${API_BASE}/${archived ? 'archiv/' : ''}tickets/${id}`, {
                     method: 'DELETE'
                 });
 
@@ -1014,7 +1025,7 @@
         // Eigener Arbeitszustand (modalState), unabhängig vom 5-Sekunden-Refresh.
         // Timestamps/IDs setzt der Server; nach jedem Speichern gleichen wir die
         // betroffenen Zeilen per ID ab (in-progress-Eingaben bleiben erhalten).
-        const READONLY = PAGE === 'archiv';
+        const READONLY = PAGE !== 'main';
         let modalState = null;
 
         function uid() {
@@ -1067,17 +1078,19 @@
         }
 
         // Status, Bearbeiter, Art and Priorität: edited in the detail view, on
-        // "Nicht lösbar" too. There a new status reopens the ticket.
+        // "Nicht lösbar" and "Erledigte Aufgaben" too. There a new status
+        // reopens the ticket. The long-term archive stays as it is.
         function fillFelder() {
             const el = document.getElementById('sec-felder');
             if (!el) return;
             const t = modalState.ticket;
+            const dis = t.archiviert ? ' disabled' : '';
             const feld = (name, field, list, value, empty) => `
                 <label class="control"><span>${name}</span>
-                    <select data-feld="${field}" onchange="setFeld('${field}', this.value)">${buildOptions(list, value, empty)}</select>
+                    <select data-feld="${field}"${dis} onchange="setFeld('${field}', this.value)">${buildOptions(list, value, empty)}</select>
                 </label>`;
             el.innerHTML = `<div class="control-group">
-                ${feld('Status', 'status', PAGE === 'archiv' ? ['Nicht lösbar', ...OPEN_STATUS] : OPEN_STATUS, t.status, null)}
+                ${feld('Status', 'status', PAGE === 'main' ? OPEN_STATUS : [PAGE_STATUS, ...OPEN_STATUS], t.status, null)}
                 ${feld('Bearbeiter', 'bearbeiter', config.bearbeiter, t.bearbeiter, 'Nicht zugewiesen')}
                 ${feld('Art', 'typ', config.typen, t.typ || 'Fehler', null)}
                 ${feld('Priorität', 'prioritaet', config.prioritaeten, t.prioritaet, null)}
@@ -1085,7 +1098,7 @@
         }
 
         function setFeld(field, value) {
-            if (PAGE === 'archiv' && field === 'status') moveTicket(modalState.id, value);
+            if (PAGE !== 'main' && field === 'status') moveTicket(modalState.id, value);
             else updateTicket(modalState.id, field, value);
         }
 
@@ -1270,7 +1283,7 @@
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     ${READONLY
-                        ? `<div class="modal-message">${messageWithImages(t.nachricht || '', t.bilder, '/api/bilder/')}</div>`
+                        ? `<div class="modal-message">${messageWithImages(t.nachricht || '', t.bilder, imageBase())}</div>`
                         : `<textarea id="modalNachricht" class="note-input" style="min-height:90px;resize:vertical;"
                             maxlength="{{ limits.nachricht }}" placeholder="Beschreibung des Anliegens"
                             oninput="modalState.nachricht = this.value" onchange="saveModal()">${escapeHtml(modalState.nachricht || '')}</textarea>`}
@@ -1386,7 +1399,10 @@
         initDialog('vorschlagModal', closeVorschlag);
 
         function fillLoesung() {
-            const dis = READONLY ? 'disabled' : '';
+            // Finished tasks keep their note editable, in the long-term
+            // archive for admins only.
+            const notiz = PAGE === 'aufgaben' && (!modalState.ticket.archiviert || IS_ADMIN);
+            const dis = READONLY && !notiz ? 'disabled' : '';
             // Tasks need no solution: they go to "Erledigte Aufgaben", not
             // into the knowledge base.
             const aufgabe = modalState.ticket.typ === 'Aufgabe';
@@ -1404,8 +1420,27 @@
                 ${warn}
                 <textarea class="note-input${warnCls}" style="min-height:70px;resize:vertical;"
                     maxlength="{{ limits.loesung }}" placeholder="${aufgabe ? 'Notiz zur Erledigung (freiwillig)' : 'Wie wurde das Problem gelöst?'}" ${dis}
-                    oninput="modalState.loesung = this.value; clearLoesungWarnung()" onchange="saveModal()">${escapeHtml(modalState.loesung || '')}</textarea>
+                    oninput="modalState.loesung = this.value; clearLoesungWarnung()" onchange="${notiz ? 'saveNotiz()' : 'saveModal()'}">${escapeHtml(modalState.loesung || '')}</textarea>
                 ${doneBtn}`;
+        }
+
+        async function saveNotiz() {
+            const t = modalState.ticket, text = (modalState.loesung || '').trim();
+            try {
+                const r = await apiFetch(`${API_BASE}/${t.archiviert ? 'archiv/' : ''}tickets/${modalState.id}`, {
+                    method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ loesung: text }) });
+                if (!r.ok) {
+                    const d = await r.json().catch(() => ({}));
+                    showToast(d.error || 'Nicht gespeichert.', { error: true });
+                    return;
+                }
+                t.loesung = text;
+                showToast('Gespeichert.');
+                loadTickets();
+            } catch (e) {
+                showToast('Netzwerkfehler – nicht gespeichert.', { error: true });
+            }
         }
 
         // Führt den Nutzer zum Lösungsfeld, wenn „Erledigt" ohne Lösung versucht
@@ -1543,7 +1578,12 @@
         // base: Bilder eines Eintrags aus dem Langzeitarchiv liegen unter
         // /api/archiv/bilder/ (Vorschläge). numbered: "Bild 1" ... unter den
         // Bildern, passend zu den Marken in der Nachricht.
-        function renderThumbs(ids, commentId, base = '/api/bilder/', numbered = false) {
+        // Images of the open ticket: archived ones have their own endpoint.
+        function imageBase() {
+            return modalState && modalState.ticket.archiviert ? '/api/archiv/bilder/' : '/api/bilder/';
+        }
+
+        function renderThumbs(ids, commentId, base = imageBase(), numbered = false) {
             if (!ids.length) return '';
             const del = (attId) => (READONLY || commentId === null) ? '' :
                 `<button class="att-del" title="Bild entfernen"
@@ -1992,7 +2032,7 @@
             if (!id) return;
             history.replaceState(null, '', location.pathname);
             if (findTicket(id)) openTicketModal(id);
-            else if (PAGE !== 'archiv') location.replace('/archiv?ticket=' + encodeURIComponent(id));
+            else if (PAGE === 'main') location.replace('/archiv?ticket=' + encodeURIComponent(id));
             else showToast('Das verlinkte Ticket ist weder offen noch im Archiv. Erledigte Tickets '
                            + 'stehen in der Wissensdatenbank oder unter „Erledigte Aufgaben“.', { error: true });
         }

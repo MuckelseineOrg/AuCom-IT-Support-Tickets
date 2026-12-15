@@ -394,6 +394,26 @@ def test_nicht_loesbar_felder_im_detail_und_wieder_oeffnen(base_url, page):
     page.wait_for_selector(_row(a["id"]), state="detached")
 
 
+def test_erledigte_aufgaben_wie_nicht_loesbar(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Konto anlegen", "typ": "Aufgabe"})
+    _api(base_url, "PATCH", f"/api/tickets/{a['id']}", {"status": "Erledigt"})
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(base_url + "/aufgaben")
+    page.wait_for_selector(_row(a["id"]))
+    # "Erledigt" and "Aufgabe" are the defaults here: no infos in the row.
+    assert page.inner_text(_row(a["id"]) + " .ticket-infos") == ""
+    page.click(_row(a["id"]) + " .ticket-subject")
+    page.wait_for_selector("#ticketModal.docked")
+    assert page.locator("#sec-felder select").count() == 4
+    page.fill("#sec-loesung textarea", "Lizenz zugewiesen")
+    page.press("#sec-loesung textarea", "Tab")
+    _until(lambda: _ticket(base_url, a["id"], "aufgaben")["loesung"] == "Lizenz zugewiesen")
+    page.select_option('#sec-felder [data-feld="status"]', "Offen")
+    _until(lambda: _ticket(base_url, a["id"])["status"] == "Offen")
+    page.wait_for_function("!modalState")
+    page.wait_for_selector(_row(a["id"]), state="detached")
+
+
 def test_rueckfrage_bei_ungesendetem_kommentar_beim_wechsel(base_url, page):
     a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A"})
     b = _api(base_url, "POST", "/api/tickets", {"message": "B", "fehler": "Monitor B"})

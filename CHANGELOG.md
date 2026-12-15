@@ -16,7 +16,7 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Detailbereich. Unter 1280 px Fensterbreite öffnet das Ticket wie bisher
   als Dialog. Liste und Detailbereich scrollen einzeln. „Nicht lösbar“
   nutzt dieselbe Ansicht, dort schreibgeschützt.
-- Linke Leiste auf allen Seiten mit Anmeldung: Logo, Navigation (nur die
+- Linke Leiste auf allen Seiten: Logo, Navigation (nur die
   Seiten, die die Rolle öffnen darf), Anmeldung, „Verwaltung“ und
   „Abmelden“. Die Identity Mark steht oben rechts in 68 px. Unter 1024 px
   wird die Leiste zu einer Zeile über dem Inhalt.
@@ -29,7 +29,13 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Schrift auf Orange kommt nicht mehr vor. Betroffen sind Dashboard,
   „Nicht lösbar“, Langzeitarchiv, Wissensdatenbank, Erledigte Aufgaben,
   On- und Offboarding samt Vorlagen und Formular-Editor, Protokoll,
-  Verwaltung und „Meine Tickets“.
+  Verwaltung, „Meine Tickets“, Startseite und die Formulare „Ticket
+  erstellen“, „IT-Onboarding“ und „Neues Offboarding“.
+- Startseite: die Optionen stehen als Zeilen zwischen Linien statt als
+  Kacheln. Formulare ohne Karte, Titel und Hinweis im Kopf der Seite.
+- Hellgraue Abschnitte: die Werkzeugleiste als Band über die volle Breite,
+  der Spaltenkopf der Tabelle und der Detailbereich (eine Stufe dunkler)
+  heben sich von der weißen Liste ab.
 - Filter im Dashboard sind Aufklappfelder in einer Werkzeugleiste. Ein
   gesetzter Filter bleibt am geschlossenen Feld erkennbar. „Neues Ticket
   erstellen“ klappt sein Formular unter der Schaltfläche aus.

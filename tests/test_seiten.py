@@ -73,6 +73,7 @@ def test_buttons_der_startseite_je_rolle(client, prod_mode, role):
               heads=[ROLES["leitung"]], hr=[ROLES["personal"]])
     upn = ROLES[role]
     html = client.get("/", headers={PRINCIPAL: upn} if upn else {}).get_data(as_text=True)
+    html = html.split('id="mainContent"', 1)[1]  # the choices, not the sidebar
     for link, rollen in BUTTONS.items():
         assert (link in html) == (role in rollen), link
 

@@ -120,10 +120,9 @@ components:
 
 Stand 15.12.2026. Dieses Dokument beschreibt das Zielbild nach Entwurf C
 (Tabelle mit linker Leiste und andockendem Detailbereich). Umgesetzt ist es
-auf allen Seiten mit linker Leiste (`templates/seite.html`, Stile in
-`static/css/geruest.css`). Startseite und die drei Formulare (Ticket
-erstellen, Onboarding und Offboarding anlegen) haben keine Leiste und folgen
-noch dem vorigen Stand. Plan und Kontrollansicht liegen unter
+auf allen Seiten (`templates/seite.html`, Stile in
+`static/css/geruest.css`, Formulare zusätzlich `static/css/formular.css`).
+Plan und Kontrollansicht liegen unter
 `docs/superpowers/plans/2026-12-15-dashboard-entwurf-c-detailbereich.md` und
 der gleichnamigen `.html`.
 
@@ -175,7 +174,11 @@ Auswahlton und Orange-Tönung sind abgeleitete UI-Farben.
   Schaltflächen und der Prioritätsbalken für Mittel.
 - **AuCom-Hell** (`#ECEBE9`): Linke Leiste, Tagesband, aktiver Filter, Hover der
   Zeilenaktionen, getönte Innenflächen.
-- **Weiß** (`#FFFFFF`): Arbeitsfläche, Detailbereich, Eingabefelder, Zeilenaktionen.
+- **Weiß** (`#FFFFFF`): Arbeitsfläche, Eingabefelder, Zeilenaktionen.
+- **Abschnitt** (`#F5F4F2`): Werkzeugleiste als Band über die volle Breite,
+  Spaltenkopf der Tabelle.
+- **Detail** (`#EFEDEA`): Detailbereich des Tickets, eine Stufe dunkler als der
+  Abschnitt; Eingabefelder darin bleiben weiß.
 - **Schwarz** (`#000000`): Betreff, Nachricht im Detailbereich, Kommentare, Werte
   hinter Beschriftungen.
 - **Kontur** (`#8C857C`): Rahmen von Eingaben, Zeilenaktionen, Filterfeldern und

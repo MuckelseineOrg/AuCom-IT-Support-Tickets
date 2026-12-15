@@ -7,19 +7,20 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 
 **Stand:** 2026-12-15 · `main` = v1.5.5 plus vier Änderungen (PR #28,
 Merge-Commit `1929c24`, deployt, Deploy-Lauf grün) · `Ready-to-publish`
-bei `7e7ea36` (gleicher Inhalt wie `main`) ·
-`work-in-progress` bei `4a1b78a` (ein Commit vor `origin`, nicht
-gepusht) · neuer Branch `design-entwurf-c` bei `f0d2f65` (von
-`work-in-progress` abgezweigt, lokal, nicht gepusht) · `AGENTS.md` liegt im
+bei `ef72914` (gepusht, Entwurf C und alles vom 15.12., 14 Commits vor
+`main`, nicht deployt) · `work-in-progress` bei `799a13b` (gepusht, gleich
+`origin`) · der Branch `design-entwurf-c` existiert nicht mehr, seine
+Commits liegen auf `work-in-progress` · `AGENTS.md` liegt im
 Arbeitsordner ungetrackt (auf `main` ist sie seit
 `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
-- **15.12.: Entwurf C umgesetzt** (Commit `f0d2f65` auf dem neuen Branch
-  `design-entwurf-c`, lokal, **nicht gepusht**, Version nicht erhöht,
-  CHANGELOG unter „Unreleased“). 758 Tests grün, einer übersprungen;
-  17 Browsertests in Edge grün.
+- **15.12.: Entwurf C umgesetzt** (ab `f0d2f65`, jetzt auf
+  `work-in-progress` bis `799a13b`, gepusht und über `ef72914` in
+  `Ready-to-publish`, nicht in `main`, Version nicht erhöht, CHANGELOG unter
+  „Unreleased“). 768 Tests grün, einer übersprungen; 21 Browsertests in
+  Edge grün (Playwright-venv im Scratchpad, siehe Memory).
   - Neues Seitengerüst `templates/seite.html` mit
     `static/css/geruest.css`: linke Leiste (Navigation je Rolle über den
     Kontext `nav` aus `auth._inject_nav`), Identity Mark oben rechts in
@@ -28,8 +29,7 @@ Arbeitsordner ungetrackt (auf `main` ist sie seit
   - Dashboard und „Nicht lösbar“: Tabelle, Detailbereich ab 1280 px
     angedockt (`placeModal`, `leaveModal` in `dashboard.html`), darunter
     Dialog. Kopf beschriftet, Filter als Aufklappfelder.
-  - Nachgezogen am 15.12. (alles lokal auf `design-entwurf-c`, nicht
-    gepusht): hellgraue Abschnitte (`76bd82b`, `0d4c21f`), Startseite und
+  - Nachgezogen am 15.12.: hellgraue Abschnitte (`76bd82b`, `0d4c21f`), Startseite und
     die drei Formulare im Gerüst (`773d742`, neues `static/css/formular.css`).
     Damit nutzen alle Seiten die Leiste.
   - **Testlauf** `db36123`: Status, Bearbeiter, Art und Priorität nur in
@@ -46,16 +46,25 @@ Arbeitsordner ungetrackt (auf `main` ist sie seit
     Moritz als Nächstes anders auf. Der Plan dazu steht seit 15.12. in
     [TODO.md](TODO.md) unter „Wissensdatenbank: Vorschläge im Ticket
     verbessern“ (nur Plan, nichts umgesetzt, zwei Klärungen offen).
-  - **Pop-up** nur auf der eigenen Seite (`bc0b3a8`): `data-kinds` am
-    Skript, gesehene IDs je Art (`tn_seen_<art>`).
+  - **Pop-up** (`bc0b3a8`, geändert in `ecefd4d`): `data-kinds` am Skript.
+    Startseite (nur Team) und Dashboard melden Tickets, Onboardings und
+    Offboardings, „Onboarding“ und „Offboarding“ ihre eigenen Fälle,
+    „Nicht lösbar“, „Erledigte Aufgaben“, Protokoll und Verwaltung nichts.
+    Gesehene IDs je Art in `tn_seen_<art>`, von allen Seiten geteilt: Ein
+    Fall meldet sich nur einmal.
+  - **Meine Tickets** (`799a13b`): „Neue Antwort der IT vom …“ mit orangem
+    Punkt in der Zeile, bis der Melder das Ticket öffnet (Entscheidung
+    Moritz). Gemerkt je Ticket in `localStorage` (`mt_gelesen_<id>` = ID des
+    letzten IT-Kommentars). Lokal nicht zu sehen, weil im Dev-Modus Melder
+    und Kommentator beide „lokal“ sind und der Kommentar als eigener zählt.
   - **Onboarding-Erinnerung** 30, 14 und 7 Tage vor dem Startdatum
     (`f99921a`), Datum im Titel beider Erinnerungen (`f7acf8f`). Gemeinsame
     Funktion `_remind` in `jobs.py`. Offboarding bleibt bewusst bei 7 Tagen
     und 1 Tag (Entscheidung Moritz, 15.12.).
-  - Nächster Schritt: Moritz klickt in Edge mit echten Daten durch, dann
-    Version (Vorschlag Minor, 1.6.0) und der übliche Weg über
-    `Ready-to-publish`. Ob `design-entwurf-c` zurück in `work-in-progress`
-    fließt oder selbst der Arbeits-Branch wird, entscheidet Moritz.
+  - Nächster Schritt: Moritz klickt in Edge mit echten Daten durch,
+    entscheidet über den Testlauf (Felder nur im Detail), dann Version
+    (Vorschlag Minor, 1.6.0) und Merge `Ready-to-publish` nach `main` nur
+    auf seine Ansage.
 
 - **15.12.: Plan für das neue Dashboard-Layout** (App-Code unverändert,
   Commit `4a1b78a` auf `work-in-progress`, lokal, **nicht gepusht**, Tests

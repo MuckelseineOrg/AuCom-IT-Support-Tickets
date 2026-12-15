@@ -6,6 +6,14 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.6.0] – 2026-12-15
+
+Neues Seitengerüst mit linker Leiste auf allen Seiten und das Dashboard
+nach Entwurf C: Tabelle mit andockendem Detailbereich, auch für „Nicht
+lösbar“ und „Erledigte Aufgaben“. Dazu die Onboarding-Erinnerung vor dem
+Startdatum, Pop-ups auf Startseite und Dashboard, der Hinweis auf neue
+Antworten in „Meine Tickets“ und Screenshots an ihrer Stelle im Anliegen.
+
 ### Hinzugefügt
 
 - **Dashboard nach Entwurf C.** Die Tickets stehen als Tabelle mit

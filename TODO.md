@@ -18,12 +18,16 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
     Klick auf das geöffnete Ticket schließt sie.
   - Plan mit Schritten und Prüfliste:
     `docs/superpowers/plans/2026-12-15-dashboard-entwurf-c-detailbereich.md`,
-    Kontrollansicht zum Anklicken in der gleichnamigen `.html`. Beide liegen
-    bisher nur ungetrackt bei Moritz im Arbeitsordner von `work-in-progress`.
+    Kontrollansicht zum Anklicken in der gleichnamigen `.html`. Beide sind
+    mit `DESIGN.md` in `4a1b78a` auf `work-in-progress` committet.
   - [ ] Moritz: Kontrollansicht prüfen und die sieben Annahmen im Plan
     bestätigen oder ändern.
-  - [ ] Klären: Folgt `DESIGN.md` dem Entwurf (5 px Radius, graue gefüllte
+  - [x] Klären: Folgt `DESIGN.md` dem Entwurf (5 px Radius, graue gefüllte
     Schaltflächen) oder der Entwurf `DESIGN.md`.
+    Entscheidung Moritz (15.12.): `DESIGN.md` folgt Entwurf C, umgesetzt in
+    `4a1b78a`.
+  - [ ] Klären: Wie wird die Altersanzeige ab 7 Tagen hervorgehoben, wenn
+    orange Schrift auf Weiß entfällt (`.ticket-age.old`).
   - [ ] Klären: Zuerst nur Dashboard und „Nicht lösbar“, oder alle zehn
     Templates mit Kopf und Navigation in einem Zug.
   - [ ] Umsetzung nach Plan mit Browsertests.

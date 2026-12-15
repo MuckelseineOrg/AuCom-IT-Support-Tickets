@@ -69,8 +69,8 @@ def _api(base_url, method, path, body=None):
         return json.loads(r.read() or b"null")
 
 
-def _ticket(base_url, ticket_id):
-    for day in _api(base_url, "GET", "/api/tickets").values():
+def _ticket(base_url, ticket_id, bucket="offen"):
+    for day in _api(base_url, "GET", "/api/tickets?bucket=" + bucket).values():
         for t in day:
             if t["id"] == ticket_id:
                 return t
@@ -371,6 +371,27 @@ def test_felder_in_der_detailansicht_und_angaben_in_der_zeile(base_url, page):
     page.fill("#ticketSearch", "Monitor")
     assert page.locator(_row(a["id"])).count() == 0
     assert page.is_visible("#ticketModal.docked") and _open_id(page) == a["id"]
+
+
+def test_nicht_loesbar_felder_im_detail_und_wieder_oeffnen(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Scanner A"})
+    _api(base_url, "PATCH", f"/api/tickets/{a['id']}", {"status": "Nicht lösbar"})
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(base_url + "/archiv")
+    page.wait_for_selector(_row(a["id"]))
+    # Like the dashboard: no dropdowns in the row, "Nicht lösbar" is the default.
+    assert page.locator(_row(a["id"]) + " select").count() == 0
+    assert page.inner_text(_row(a["id"]) + " .ticket-infos") == ""
+    page.click(_row(a["id"]) + " .ticket-subject")
+    page.wait_for_function("!!modalState")
+    assert page.locator("#sec-felder select").count() == 4
+    page.select_option('#sec-felder [data-feld="prioritaet"]', "Hoch")
+    _until(lambda: _ticket(base_url, a["id"], "archiv")["prioritaet"] == "Hoch")
+    # A new status reopens the ticket: it leaves the page, the detail closes.
+    page.select_option('#sec-felder [data-feld="status"]', "In Arbeit")
+    _until(lambda: _ticket(base_url, a["id"])["status"] == "In Arbeit")
+    page.wait_for_function("!modalState")
+    page.wait_for_selector(_row(a["id"]), state="detached")
 
 
 def test_rueckfrage_bei_ungesendetem_kommentar_beim_wechsel(base_url, page):

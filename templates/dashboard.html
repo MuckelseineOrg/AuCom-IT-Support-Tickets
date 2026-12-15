@@ -78,8 +78,6 @@
         .ticket-date-header { background: var(--aucom-light); font-size: 13px; font-weight: 700;
             color: var(--aucom-grey); padding: 5px 26px; }
         .ticket-nr { font-weight: 700; color: var(--black); font-variant-numeric: tabular-nums; }
-        .ticket-status { border: 1px solid var(--edge); border-radius: 4px; padding: 0 6px; font-size: 12px;
-            line-height: 18px; color: var(--black); background: var(--white); white-space: nowrap; }
         .ticket-time { font-variant-numeric: tabular-nums; }
         .ticket-user strong { color: var(--black); font-weight: 400; }
         .ticket-subject { font-size: 15px; font-weight: 700; }
@@ -92,7 +90,7 @@
             border-left: 3px solid var(--aucom-orange); border-radius: 4px; padding: 0 6px; font-weight: 700; }
         .ticket-melder button { background: none; border: none; color: inherit; font-size: 14px;
             line-height: 1; padding: 0 0 0 8px; }
-        /* Dashboard row: only the fields that differ from their default */
+        /* Row: only the fields that differ from their default */
         .ticket-infos { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--aucom-grey); }
         .ticket-infos:empty { display: none; }
         .ticket-infos strong { color: var(--black); }
@@ -118,24 +116,14 @@
         .col-head .span2 { grid-column: span 2; }
         .main-content:not(.split) .ticket { grid-template-columns: fit-content(300px) minmax(0, 1fr) 132px 168px 312px;
             row-gap: 3px; align-items: center; padding-top: 9px; padding-bottom: 9px; }
-        .main-content:not(.split) :is(.ticket-header, .ticket-controls) { display: contents; }
+        .main-content:not(.split) .ticket-header { display: contents; }
         .main-content:not(.split) .ticket-subject { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .main-content:not(.split) .ticket-message { grid-area: 1 / 2; }
         .main-content:not(.split) .ticket-header > div:first-child { grid-area: 2 / 1 / 3 / 3; align-self: start;
             display: flex; align-items: center; gap: 10px; overflow: hidden; font-size: 13px;
             color: var(--aucom-grey); white-space: nowrap; }
-        .main-content:not(.split) .ticket-controls > .control:nth-of-type(1) { grid-area: 1 / 3; }
-        .main-content:not(.split) .ticket-controls > .control:nth-of-type(2) { grid-area: 1 / 4; }
-        .main-content:not(.split) .ticket-controls > .control > span { position: absolute; left: 0; top: 0; width: 1px; height: 1px;
-            overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-        .main-content:not(.split) .ticket-controls > .control select { width: 100%; height: 30px; padding: 0 6px; }
         .main-content:not(.split) .ticket-infos { grid-area: 1 / 3 / 3 / 5; }
         .main-content:not(.split) .ticket-actions { grid-area: 1 / 5 / 3 / 6; display: flex; justify-content: flex-end; gap: 6px; }
-        /* "Nicht lösbar": Art, Priorität and Bearbeiter as fields, no "Mehr" */
-        .archiv .col-head { grid-template-columns: minmax(0, 1fr) 120px 120px 168px 250px; }
-        .archiv:not(.split) .ticket { grid-template-columns: fit-content(300px) minmax(0, 1fr) 120px 120px 168px 250px; }
-        .archiv:not(.split) .ticket-controls > .control:nth-of-type(3) { grid-area: 1 / 5; }
-        .archiv:not(.split) .ticket-actions { grid-area: 1 / 6 / 3 / 7; }
 
         /* ---- State 2: a ticket is open. List in the inbox form of design D,
                 the docked detail area to its right ---- */
@@ -153,12 +141,6 @@
         .split .ticket-time { order: 1; margin-left: auto; }
         .split .ticket-user { order: 2; flex-basis: 100%; }
         .split :is(.ticket-deadline, .ticket-melder) { order: 3; }
-        .split .ticket-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 3px; }
-        .split .ticket-controls > .control { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--aucom-grey); }
-        .split .ticket-controls > .control select { appearance: none; height: 24px; padding: 0 20px 0 5px;
-            border-color: transparent; font-size: 13px;
-            background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23696158' stroke-width='1.5'/%3E%3C/svg%3E") right 5px center no-repeat; }
-        .split .ticket.active .ticket-controls > .control select { border-color: var(--edge); background-color: var(--white); }
         .split .ticket-actions { display: none; }
         .split .ticket-infos { margin-top: 3px; font-size: 12px; }
         .split .ticket:is(.active, :focus-within) .ticket-actions { order: 5; display: flex; gap: 6px; margin-top: 8px; }
@@ -185,10 +167,6 @@
         .docked .modal-head { position: sticky; top: 0; z-index: 1; background: var(--detail); }
         .modal-head > div { flex: 1; min-width: 0; max-width: 680px; }
         .modal-head .ticket-nr { margin-right: 8px; }
-        .modal-head .ticket-typ { display: inline-block; margin-right: 8px; padding: 0 9px; border: 1px solid var(--aucom-grey);
-            border-radius: 10px; background: var(--aucom-grey); color: var(--white); font-size: 11px; font-weight: 700;
-            line-height: 18px; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 1px; }
-        .modal-head .ticket-typ.typ-aufgabe { background: var(--white); color: var(--aucom-grey); }
         .modal-head h2 { margin: 8px 0 0; font-size: 21px; }
         .modal-title-edit { display: block; width: 100%; margin: 8px 0 0 -7px; padding: 2px 6px;
             border: 1px solid transparent; border-radius: 5px; background: transparent; font-size: 21px; font-weight: 700; }
@@ -287,13 +265,7 @@
             .main-content:not(.split) .ticket-message { grid-area: 2 / 1; }
             .main-content:not(.split) .ticket-header > div:first-child { grid-area: 3 / 1; }
             .main-content:not(.split) .ticket-actions { grid-area: 2 / 2 / 3 / 4; }
-            .main-content:not(.split) .ticket-controls > .control:nth-of-type(1) { grid-area: 1 / 2; }
-            .main-content:not(.split) .ticket-controls > .control:nth-of-type(2) { grid-area: 1 / 3; }
             .main-content:not(.split) .ticket-infos { grid-area: 1 / 2 / 2 / 4; }
-            .archiv .col-head { grid-template-columns: minmax(0, 1fr) 120px 120px 168px; }
-            .archiv:not(.split) .ticket { grid-template-columns: minmax(0, 1fr) 120px 120px 168px; }
-            .archiv:not(.split) .ticket-controls > .control:nth-of-type(3) { grid-area: 1 / 4; }
-            .archiv:not(.split) .ticket-actions { grid-area: 2 / 2 / 3 / 5; }
         }
         /* Below 1024px the page scrolls as a whole (frame in geruest.css). */
         @media (max-width: 1023px) {
@@ -304,12 +276,8 @@
             .col-head { top: 0; }
             .main-content:not(.split) .ticket { grid-template-columns: minmax(0, 1fr); }
             .main-content:not(.split) .col-head { display: none; }
-            .main-content:not(.split) .ticket-controls { display: flex; flex-wrap: wrap; gap: 6px 10px; grid-area: 4 / 1; }
-            .main-content:not(.split) .ticket-controls > .control,
-            .archiv:not(.split) .ticket-controls > .control:nth-of-type(3) { grid-area: auto; flex: 1 1 140px; }
             .main-content:not(.split) .ticket-infos { grid-area: 4 / 1; }
-            .main-content:not(.split) .ticket-actions,
-            .archiv:not(.split) .ticket-actions { grid-area: 5 / 1; justify-content: flex-start; flex-wrap: wrap; }
+            .main-content:not(.split) .ticket-actions { grid-area: 5 / 1; justify-content: flex-start; flex-wrap: wrap; }
             .add-ticket-form { width: min(360px, calc(100vw - 32px)); }
         }
 {% endblock %}
@@ -419,10 +387,8 @@
                     <span class="item"><span class="bar hoch"></span>Hoch</span>
                     <span class="item"><span class="bar dringend"></span>Dringend</span>
                 </div>
-                <div class="col-head" aria-hidden="true"><span>Ticket</span><span class="span2">Angaben</span><span>Aktionen</span></div>
-                {% else %}
-                <div class="col-head" aria-hidden="true"><span>Ticket</span><span>Art</span><span>Priorität</span><span>Bearbeiter</span><span>Aktionen</span></div>
                 {% endif %}
+                <div class="col-head" aria-hidden="true"><span>Ticket</span><span class="span2">Angaben</span><span>Aktionen</span></div>
                 <div id="ticketsContainer">
                     <p class="empty">Keine Tickets vorhanden...</p>
                 </div>
@@ -480,7 +446,6 @@
         // Icons je Art / Status
         const TYP_ICON = { 'Fehler': '⚠️', 'Aufgabe': '🗒️' };
         const STATUS_ICON = { 'Offen': '🟠', 'In Arbeit': '🔧', 'Wartet': '⏸', 'Erledigt': '✅', 'Nicht lösbar': '⊘' };
-        const STATUS_CLASS = { 'Offen': 'offen', 'In Arbeit': 'inarbeit', 'Wartet': 'wartet', 'Erledigt': 'erledigt', 'Nicht lösbar': 'nichtloesbar' };
         const ARCHIV_STATUS = ['Erledigt', 'Nicht lösbar'];
         const OPEN_STATUS = ['Offen', 'In Arbeit', 'Wartet'];
         const PRIO_ORDER = ['Dringend', 'Hoch', 'Mittel', 'Niedrig'];
@@ -785,11 +750,6 @@
             const typClass = typ.toLowerCase();
             const prioClass = escapeHtml((ticket.prioritaet || 'Mittel').toLowerCase());
             const nrBadge = Number.isInteger(ticket.nr) ? `<span class="ticket-nr">#${ticket.nr}</span>` : '';
-            // Status badge only in the archive; the dashboard shows the status
-            // among the row's infos (ticketInfos).
-            const statusBadge = PAGE === 'archiv'
-                ? `<span class="ticket-status status-${STATUS_CLASS[ticket.status] || ''}">${STATUS_ICON[ticket.status] || ''} ${escapeHtml(ticket.status || '')}</span>`
-                : '';
             // The ticket open in the detail area stays marked across the
             // re-render every five seconds.
             const isOpen = !!modalState && modalState.id === ticket.id;
@@ -798,7 +758,6 @@
                         <div class="ticket-header">
                             <div>
                                 ${nrBadge}
-                                ${statusBadge}
                                 <div class="ticket-user">Ticketersteller: <strong>${escapeHtml(ticket.nutzer)}</strong>${ticket.ansprechpartner ? ` · Ansprechpartner: <strong>${escapeHtml(ticket.ansprechpartner)}</strong>` : ''}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
                                 ${deadlineBadge(ticket)}
@@ -808,22 +767,7 @@
                         </div>
                         <div class="ticket-subject">${escapeHtml(ticket.fehler)}</div>
                         <div class="ticket-message">${escapeHtml(ticket.nachricht)}</div>
-                        ${PAGE === 'archiv' ? `
-                        <div class="ticket-controls">
-                            <label class="control">
-                                <span>Art</span>
-                                <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">${buildOptions(config.typen, typ, null)}</select>
-                            </label>
-                            <label class="control">
-                                <span>Priorität</span>
-                                <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">${buildOptions(config.prioritaeten, ticket.prioritaet, null)}</select>
-                            </label>
-                            <label class="control">
-                                <span>Bearbeiter</span>
-                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}</select>
-                            </label>
-                        </div>` : `
-                        <div class="ticket-infos">${ticketInfos(ticket)}</div>`}
+                        <div class="ticket-infos">${ticketInfos(ticket)}</div>
                     </div>`;
         }
 
@@ -918,7 +862,7 @@
         function ticketInfos(t) {
             const info = (name, value) => `<span>${name}: <strong>${escapeHtml(value)}</strong></span>`;
             return [
-                t.status && t.status !== 'Offen' ? info('Status', t.status) : '',
+                t.status && t.status !== (PAGE === 'archiv' ? 'Nicht lösbar' : 'Offen') ? info('Status', t.status) : '',
                 t.bearbeiter ? info('Bearbeiter', t.bearbeiter) : '',
                 (t.typ || 'Fehler') !== 'Fehler' ? info('Art', t.typ) : '',
                 (t.prioritaet || 'Mittel') !== 'Mittel' ? info('Priorität', t.prioritaet) : '',
@@ -1122,23 +1066,27 @@
                     onchange="modalState.deadline = this.value; saveModal()">`;
         }
 
-        // Status, Bearbeiter, Art and Priorität: edited in the detail view on
-        // the dashboard; "Nicht lösbar" keeps them in its rows.
-        const FELDER = PAGE !== 'archiv' && !READONLY;
+        // Status, Bearbeiter, Art and Priorität: edited in the detail view, on
+        // "Nicht lösbar" too. There a new status reopens the ticket.
         function fillFelder() {
             const el = document.getElementById('sec-felder');
             if (!el) return;
             const t = modalState.ticket;
             const feld = (name, field, list, value, empty) => `
                 <label class="control"><span>${name}</span>
-                    <select data-feld="${field}" onchange="updateTicket(modalState.id, '${field}', this.value)">${buildOptions(list, value, empty)}</select>
+                    <select data-feld="${field}" onchange="setFeld('${field}', this.value)">${buildOptions(list, value, empty)}</select>
                 </label>`;
             el.innerHTML = `<div class="control-group">
-                ${feld('Status', 'status', OPEN_STATUS, t.status, null)}
+                ${feld('Status', 'status', PAGE === 'archiv' ? ['Nicht lösbar', ...OPEN_STATUS] : OPEN_STATUS, t.status, null)}
                 ${feld('Bearbeiter', 'bearbeiter', config.bearbeiter, t.bearbeiter, 'Nicht zugewiesen')}
                 ${feld('Art', 'typ', config.typen, t.typ || 'Fehler', null)}
                 ${feld('Priorität', 'prioritaet', config.prioritaeten, t.prioritaet, null)}
             </div>`;
+        }
+
+        function setFeld(field, value) {
+            if (PAGE === 'archiv' && field === 'status') moveTicket(modalState.id, value);
+            else updateTicket(modalState.id, field, value);
         }
 
         function fillMitbearbeiter() {
@@ -1203,7 +1151,7 @@
         // switches over: first saved and asked as when closing.
         async function openTicketModal(id, ev) {
             // Klicks auf die Inline-Bedienelemente (Buttons/Dropdowns) nicht abfangen
-            if (ev && ev.target.closest('.ticket-actions, .ticket-controls, .ticket-melder button')) return;
+            if (ev && ev.target.closest('.ticket-actions, .ticket-melder button')) return;
             if (ev && modalState && modalState.id === id) return closeModal();
             if (modalState && modalState.id !== id && !(await leaveModal())) return;
             const ticket = findTicket(id);
@@ -1300,18 +1248,13 @@
         function renderModal() {
             if (!modalState) return;
             const t = modalState.ticket;
-            const typ = t.typ || 'Fehler';
-            // Head in four lines, the details labelled like in the list. Only
-            // the three open statuses keep their symbol.
+            // Head in four lines, the details labelled like in the list.
             const label = (name, value) => `${name}: <strong>${escapeHtml(value)}</strong>`;
-            const statusIcon = OPEN_STATUS.includes(t.status) ? STATUS_ICON[t.status] + ' ' : '';
             document.getElementById('modalHead').innerHTML = `
                 <div>
                     ${Number.isInteger(t.nr) ? `<span class="ticket-nr">#${t.nr}</span>` : ''}
-                    ${FELDER ? '' : `<span class="ticket-typ typ-${escapeHtml(typ.toLowerCase())}">${escapeHtml(typ)}</span>`}
-                    ${t.status && !FELDER ? `<span class="ticket-status">${statusIcon}${escapeHtml(t.status)}</span>` : ''}
                     <div class="modal-meta">${label('Ticketersteller', t.nutzer || '')}${t.ansprechpartner ? ' · ' + label('Ansprechpartner', t.ansprechpartner) : ''}</div>
-                    <div class="modal-meta">${escapeHtml(fmtStamp(t.datum))}${FELDER ? '' : ` · ${label('Priorität', t.prioritaet || '')} · ${label('Bearbeiter', t.bearbeiter || 'Nicht zugewiesen')}`}</div>
+                    <div class="modal-meta">${escapeHtml(fmtStamp(t.datum))}</div>
                     ${t.geraet ? `<div class="modal-meta">${label('Gerät', t.geraet)}</div>` : ''}
                     ${t.einschraenkung ? `<div class="modal-meta">${label('Melder eingeschränkt', t.einschraenkung)}</div>` : ''}
                     ${READONLY
@@ -1323,7 +1266,7 @@
                 <button class="modal-close" onclick="closeModal()" title="Schließen" aria-label="Dialog schließen">×</button>`;
 
             document.getElementById('modalBody').innerHTML = `
-                ${FELDER ? '<div class="modal-section" id="sec-felder"></div>' : ''}
+                <div class="modal-section" id="sec-felder"></div>
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     ${READONLY

@@ -51,8 +51,14 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
     zugewiesen, Fehler, Mittel, keine Mitbearbeiter). Eigener Commit
     `db36123`. Auf „Nicht lösbar“ genauso (`1befbf1`, Standard dort
     „Nicht lösbar“; ein neuer Status im Detail öffnet das Ticket wieder).
-    Rücknahme: `git revert 1befbf1 db36123`. Bleibt er, CHANGELOG und
-    DESIGN.md nachtragen.
+    Rücknahme: `git revert 1befbf1 db36123`; „Erledigte Aufgaben“ (`6bf0ecb`)
+    baut darauf auf und müsste dann mit angepasst werden. Bleibt er,
+    CHANGELOG und DESIGN.md nachtragen.
+  - [x] „Erledigte Aufgaben“ wie „Nicht lösbar“ (`6bf0ecb`): Dashboard-Vorlage,
+    Bucket `aufgaben` samt Langzeitarchiv, `/api/aufgaben` entfernt.
+    Wunsch Moritz (15.12.).
+  - [ ] Wissensdatenbank neu aufbauen; Moritz plant einen eigenen Aufbau
+    (15.12.). Bis dahin unverändert.
 
 - [x] **Onboarding: Checkboxen zum Abarbeiten wie beim Offboarding**
   *(2026-11-26, erledigt 14.12.2026)*

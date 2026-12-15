@@ -38,6 +38,12 @@ Arbeitsordner ungetrackt (auf `main` ist sie seit
     er bleibt; sonst `git revert 1befbf1 db36123`. „Nicht lösbar“ seit
     `1befbf1` genauso; dort öffnet ein neuer Status im Detail das Ticket
     wieder.
+  - **Erledigte Aufgaben** (`6bf0ecb`) laufen jetzt über `dashboard.html`
+    (`page='aufgaben'`, Bucket `aufgaben` in `bucket_tickets`, inkl.
+    Langzeitarchiv mit `archiviert`). Langzeitarchiv-Einträge: Felder
+    gesperrt, Notiz und Löschen nur für Admins. `/api/aufgaben` und der
+    Aufgabenmodus in `wissen.html` sind weg. Die Wissensdatenbank baut
+    Moritz als Nächstes anders auf.
   - Nächster Schritt: Moritz klickt in Edge mit echten Daten durch, dann
     Version (Vorschlag Minor, 1.6.0) und der übliche Weg über
     `Ready-to-publish`. Ob `design-entwurf-c` zurück in `work-in-progress`

@@ -74,12 +74,12 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   schreibt, als Pop-up neben dem Feld, bis man das Feld verlässt. Bei
   schmalem Fenster erscheint er über dem Feld.
 
-- Pop-up bei neuen Vorgängen nur noch auf der eigenen Seite: neue Tickets
-  im Dashboard, neue Onboardings auf „Onboarding“, neue Offboardings auf
-  „Offboarding“ (dort nur für das Team). „Nicht lösbar“, „Erledigte
-  Aufgaben“, Protokoll und Verwaltung zeigen kein Pop-up mehr. Gemerkt wird
-  je Art, ein Vorgang meldet sich also auf seiner Seite, auch wenn eine
-  andere Seite ihn schon geladen hat.
+- Pop-up bei neuen Vorgängen: Startseite (für das Team) und Dashboard
+  melden neue Tickets, Onboardings und Offboardings, „Onboarding“ und
+  „Offboarding“ zusätzlich ihre eigenen Fälle (dort nur für das Team).
+  „Nicht lösbar“, „Erledigte Aufgaben“, Protokoll und Verwaltung zeigen
+  kein Pop-up mehr. Ein Vorgang meldet sich nur einmal, egal auf welcher
+  dieser Seiten.
 
 ### Entfernt
 

@@ -218,32 +218,35 @@ def _seen(page, kind):
     page.wait_for_function(f"localStorage.getItem('tn_seen_{kind}') !== null")
 
 
-def test_popup_nur_auf_der_eigenen_seite(base_url, page):
-    # Every page has taken its stock once.
-    for path, kind in (("/dashboard", "ticket"), ("/onboarding", "onboarding")):
-        page.goto(base_url + path)
+def test_popup_auf_startseite_und_dashboard(base_url, page):
+    # The dashboard has taken the stock of every kind once.
+    page.goto(base_url + "/dashboard")
+    for kind in ("ticket", "onboarding", "offboarding"):
         _seen(page, kind)
-    _api(base_url, "POST", "/api/tickets", {"message": "x", "fehler": "Nur im Dashboard"})
+    _api(base_url, "POST", "/api/tickets", {"message": "x", "fehler": "Neues Ticket"})
     _api(base_url, "POST", "/api/onboarding", {"antworten": {
         "vorname": "Nur", "nachname": "Onboarding", "geburtsdatum": "1990-01-01",
         "startdatum": "2027-02-01", "job_titel": "Engineer", "abteilung": "Marketing",
         "vorgesetzter": "Chef", "epicor_ref": "x", "notebook": ["Normales office Notebook"],
         "zubehoer": ["Maus"], "headset": "Nein", "arbeitsplatz": "Bestehend",
         "m365_lizenz": "Exchange Online (Nur Mailing)"}})
-    # Neither on "Nicht lösbar" and "Erledigte Aufgaben" nor for an
-    # onboarding on the dashboard.
+    # Not on "Nicht lösbar" and "Erledigte Aufgaben".
     for path in ("/archiv", "/aufgaben"):
         page.goto(base_url + path)
         page.wait_for_timeout(6000)
         assert not page.locator("#tn-overlay[open]").count()
+    # The start page announces tickets and onboardings alike.
+    page.goto(base_url + "/")
+    page.wait_for_selector("#tn-overlay[open]", timeout=12000)
+    text = page.inner_text("#tn-overlay")
+    assert "Neues Ticket" in text and "Nur Onboarding" in text
+    # The dashboard announces an offboarding, and not again what the start
+    # page already showed.
+    _api(base_url, "POST", "/api/offboarding", {"name": "Nur Offboarding", "austrittsdatum": "2027-01-01"})
     page.goto(base_url + "/dashboard")
     page.wait_for_selector("#tn-overlay[open]", timeout=12000)
     text = page.inner_text("#tn-overlay")
-    assert "Nur im Dashboard" in text and "Onboarding" not in text
-    page.goto(base_url + "/onboarding")
-    page.wait_for_selector("#tn-overlay[open]", timeout=12000)
-    text = page.inner_text("#tn-overlay")
-    assert "Nur Onboarding" in text and "Nur im Dashboard" not in text
+    assert "Nur Offboarding" in text and "Neues Ticket" not in text
 
 
 def test_onboarding_bedingte_felder(base_url, page):

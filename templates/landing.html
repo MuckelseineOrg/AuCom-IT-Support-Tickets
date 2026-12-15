@@ -50,3 +50,10 @@
     </p>
     <div class="app-version">Version {{ app_version }}</div>
 {% endblock %}
+{% block nach_inhalt %}
+    {% if nav.team %}
+    <!-- Pop-up bei neuen Tickets, Onboardings und Offboardings (nicht zugewiesen oder mir zugewiesen) -->
+    <script src="/static/js/ticket-notify.js" data-current-user="{{ nav.name }}"
+            data-kinds="ticket onboarding offboarding"></script>
+    {% endif %}
+{% endblock %}

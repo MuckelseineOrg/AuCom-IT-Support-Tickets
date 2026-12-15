@@ -2051,8 +2051,8 @@
         });
 
     </script>
-    <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen),
-         nur im Dashboard selbst -->
+    <!-- Pop-up bei neuen Tickets, Onboardings und Offboardings (nicht zugewiesen
+         oder mir zugewiesen), nur im Dashboard selbst -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"
-            data-kinds="{{ 'ticket' if page == 'main' else '' }}"></script>
+            data-kinds="{{ 'ticket onboarding offboarding' if page == 'main' else '' }}"></script>
 {% endblock %}

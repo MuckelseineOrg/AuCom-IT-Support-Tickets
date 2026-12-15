@@ -4,9 +4,9 @@
      <script src="/static/js/ticket-notify.js" data-current-user="..."
              data-kinds="ticket"></script>
    eingebunden und pollt die Listen selbst. data-kinds nennt, was die Seite
-   meldet: Tickets nur im Dashboard, Onboardings und Offboardings nur auf
-   ihrer eigenen Seite. Ohne data-kinds meldet die Seite nichts und nutzt den
-   Abruf nur für die Zähler in der Leiste.
+   meldet: Startseite und Dashboard alles, Onboardings und Offboardings
+   zusätzlich ihre eigene Seite. Ohne data-kinds meldet die Seite nichts und
+   nutzt den Abruf nur für die Zähler in der Leiste.
 
    Gemeldet wird ein Vorgang nur, wenn
      1. er NEU erstellt wurde: unbekannte ID über ALLE Buckets hinweg – ein aus
@@ -32,8 +32,8 @@
     const KINDS = ((document.currentScript &&
         document.currentScript.getAttribute('data-kinds')) || '').split(/\s+/);
     const POLL_MS = 5000;
-    // One store per kind: a page remembers only what it announces, so an
-    // onboarding seen on the dashboard still pops up on the onboarding page.
+    // One store per kind, shared by all pages that announce it: a case
+    // announced on one page does not pop up again on another.
     const STORE_KEY = 'tn_seen_';
 
     // Datum aus "JJJJ-MM-TT" für die Anzeige

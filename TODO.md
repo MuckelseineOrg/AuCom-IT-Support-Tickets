@@ -39,9 +39,18 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
     `design-entwurf-c` (lokal, nicht gepusht).
   - [ ] Moritz: Klicktest in Edge mit echten Daten (Plan, Schritt 8), danach
     Version und Release.
-  - [ ] Offen, nicht Teil des Plans: Startseite und die drei Formulare
-    (Ticket erstellen, On- und Offboarding anlegen) haben keine Leiste und
-    noch orange Schaltflächen mit weißer Schrift.
+  - [x] Startseite und die drei Formulare (Ticket erstellen, On- und
+    Offboarding anlegen) ins Seitengerüst mit Leiste, graue Schaltflächen.
+    Wunsch Moritz (15.12.), umgesetzt `773d742`.
+  - [x] Hellgraue Abschnitte (Werkzeugleiste, Spaltenkopf `#F5F4F2`,
+    Detailbereich eine Stufe dunkler `#EFEDEA`). Wunsch Moritz (15.12.),
+    `76bd82b`, `0d4c21f`.
+  - [ ] Testlauf, Moritz entscheidet, ob er bleibt: Status, Bearbeiter, Art
+    und Priorität nur noch in der Detailansicht; die Zeile im Dashboard
+    zeigt nur abweichende Angaben als Text (Standard: Offen, nicht
+    zugewiesen, Fehler, Mittel, keine Mitbearbeiter). Eigener Commit
+    `db36123`, rücknehmbar mit `git revert db36123`. „Nicht lösbar“ ist
+    unverändert. Bleibt er, CHANGELOG und DESIGN.md nachtragen.
 
 - [x] **Onboarding: Checkboxen zum Abarbeiten wie beim Offboarding**
   *(2026-11-26, erledigt 14.12.2026)*

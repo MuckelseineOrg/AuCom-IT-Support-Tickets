@@ -28,8 +28,14 @@ Arbeitsordner ungetrackt (auf `main` ist sie seit
   - Dashboard und „Nicht lösbar“: Tabelle, Detailbereich ab 1280 px
     angedockt (`placeModal`, `leaveModal` in `dashboard.html`), darunter
     Dialog. Kopf beschriftet, Filter als Aufklappfelder.
-  - Nicht umgestellt: Startseite und die drei Formulare (keine Leiste,
-    noch orange Schaltflächen mit weißer Schrift).
+  - Nachgezogen am 15.12. (alles lokal auf `design-entwurf-c`, nicht
+    gepusht): hellgraue Abschnitte (`76bd82b`, `0d4c21f`), Startseite und
+    die drei Formulare im Gerüst (`773d742`, neues `static/css/formular.css`).
+    Damit nutzen alle Seiten die Leiste.
+  - **Testlauf** `db36123`: Status, Bearbeiter, Art und Priorität nur in
+    der Detailansicht (`fillFelder`, Abschnitt `#sec-felder`), die Zeile
+    zeigt nur abweichende Angaben (`ticketInfos`). Moritz entscheidet, ob
+    er bleibt; sonst `git revert db36123`. „Nicht lösbar“ unverändert.
   - Nächster Schritt: Moritz klickt in Edge mit echten Daten durch, dann
     Version (Vorschlag Minor, 1.6.0) und der übliche Weg über
     `Ready-to-publish`. Ob `design-entwurf-c` zurück in `work-in-progress`

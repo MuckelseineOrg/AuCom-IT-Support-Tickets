@@ -511,3 +511,28 @@ def test_erledigt_im_detailbereich_schliesst_ihn(base_url, page):
     page.wait_for_function("!modalState")
     assert page.locator("#mainContent.split").count() == 0
     _until(lambda: _ticket(base_url, a["id"]) is None)  # moved out of the open list
+
+
+def test_meine_tickets_zeigt_neue_antwort_bis_zum_oeffnen(base_url, page):
+    comment = {"id": "c1", "text": "Bitte neu starten", "bilder": [],
+               "zeit": "2026-12-15T13:00:00+00:00", "autor": "Moritz",
+               "extern": True, "mine": False, "reaktionen": {}}
+    ticket = {"id": "t1", "nr": 7, "fehler": "Drucker", "status": "In Arbeit",
+              "datum": "2026-12-15T12:00:00+00:00", "nachricht": "x", "bilder": [],
+              "bearbeiter": "Moritz", "mitbearbeiter": [], "loesung": "",
+              "kommentare": [comment]}
+    page.route("**/api/meine/tickets", lambda r: r.fulfill(
+        status=200, content_type="application/json", body=json.dumps([ticket])))
+    page.goto(base_url + "/mytickets")
+    page.wait_for_selector(".row .antwort")
+    assert "Neue Antwort der IT" in page.inner_text(".row")
+    page.click(".row")
+    page.wait_for_selector("#overlay[open]")
+    assert not page.locator(".row .antwort").count()
+    # Stays read after reloading, until the IT answers again.
+    page.reload()
+    page.wait_for_selector(".row")
+    assert not page.locator(".row .antwort").count()
+    ticket["kommentare"].append(dict(comment, id="c2"))
+    page.reload()
+    page.wait_for_selector(".row .antwort")

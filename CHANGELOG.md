@@ -74,6 +74,10 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   schreibt, als Pop-up neben dem Feld, bis man das Feld verlässt. Bei
   schmalem Fenster erscheint er über dem Feld.
 
+- „Meine Tickets“: Eine neue Antwort der IT steht mit orangem Punkt als
+  „Neue Antwort der IT vom …“ in der Zeile, bis der Melder das Ticket
+  öffnet. Gemerkt wird das im Browser. Bisher stand der Hinweis, solange
+  die letzte Nachricht von der IT war.
 - Pop-up bei neuen Vorgängen: Startseite (für das Team) und Dashboard
   melden neue Tickets, Onboardings und Offboardings, „Onboarding“ und
   „Offboarding“ zusätzlich ihre eigenen Fälle (dort nur für das Team).

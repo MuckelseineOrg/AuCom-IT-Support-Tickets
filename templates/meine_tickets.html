@@ -4,6 +4,8 @@
 {% block style %}
         .row .betreff { font-weight:700; }
         .row .antwort { font-weight:700; color:var(--black); }
+        .row .antwort::before { content:''; display:inline-block; width:8px; height:8px; margin-right:6px;
+                                border-radius:50%; background:var(--aucom-orange); }
         .msg, .loesung { white-space:pre-wrap; font-size:14px; line-height:1.45; }
         .verlauf { display:flex; flex-direction:column; gap:8px; }
         .msg-bubble { border-radius:8px; padding:8px 12px; max-width:85%; font-size:14px; }
@@ -39,16 +41,30 @@
     <script>
         let TICKETS = [];
         function thumbs(ids){ return attThumbs(ids, '/api/meine/bilder/'); }
+        // Latest IT comment the reporter has not opened yet. Remembered per
+        // ticket in this browser; opening the ticket marks it as read.
+        const SEEN_KEY='mt_gelesen_';
+        function unreadAnswer(t){
+            const last=(t.kommentare||[]).filter(c=>!c.mine).slice(-1)[0];
+            if(!last) return null;
+            try{ return localStorage.getItem(SEEN_KEY+t.id)===last.id ? null : last; }
+            catch(e){ return last; }
+        }
+        function markRead(t){
+            const last=unreadAnswer(t); if(!last) return;
+            try{ localStorage.setItem(SEEN_KEY+t.id, last.id); } catch(e){ /* not stored */ }
+            render();
+        }
         function render(){
             const box=document.getElementById('list'); box.textContent='';
             if(!TICKETS.length){ box.innerHTML='<div class="empty">Noch keine eigenen Tickets.</div>'; return; }
             for(const t of TICKETS){
                 const row=document.createElement('div'); row.className='row';
                 row.onclick=()=>openDetail(t.id);
-                // Letzte Nachricht im Verlauf stammt von der IT: der Melder ist dran.
-                const last=(t.kommentare||[]).slice(-1)[0];
-                const antwort=last&&!last.mine
-                    ? ` · <span class="antwort">Antwort der IT${last.zeit?' vom '+escapeHtml(fmtStamp(last.zeit)):''}</span>` : '';
+                // Neue Antwort der IT, bis der Melder das Ticket öffnet.
+                const last=unreadAnswer(t);
+                const antwort=last
+                    ? ` · <span class="antwort">Neue Antwort der IT${last.zeit?' vom '+escapeHtml(fmtStamp(last.zeit)):''}</span>` : '';
                 row.innerHTML=`<div class="betreff">${Number.isInteger(t.nr)?'#'+t.nr+' · ':''}${escapeHtml(t.fehler||'')}</div>
                     <div class="meta"><span class="status-badge">${escapeHtml(t.status||'')}</span> · ${escapeHtml(fmtStamp(t.datum))}${antwort}</div>`;
                 box.appendChild(row);
@@ -141,6 +157,7 @@
                 <button type="button" class="btn-action attach"
                         onclick="document.getElementById('commentFiles').click()">Screenshot anhängen (oder Strg+V)</button>`;
             openDialog('overlay');
+            markRead(t);
         }
         function closeDetail(){ closeDialog('overlay'); }
         initDialog('overlay', closeDetail);

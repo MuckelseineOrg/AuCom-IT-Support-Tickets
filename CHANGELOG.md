@@ -4,6 +4,56 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+### Hinzugefügt
+
+- **Dashboard nach Entwurf C.** Die Tickets stehen als Tabelle mit
+  Spaltenkopf (Ticket, Status, Bearbeiter, Aktionen). Ein Klick auf ein
+  Ticket öffnet die Details rechts neben der Liste, die Liste wird dabei
+  schmal. Ein Klick auf ein anderes Ticket wechselt den Inhalt, ein zweiter
+  Klick auf das geöffnete Ticket, × oder Escape schließen den
+  Detailbereich. Unter 1280 px Fensterbreite öffnet das Ticket wie bisher
+  als Dialog. Liste und Detailbereich scrollen einzeln. „Nicht lösbar“
+  nutzt dieselbe Ansicht, dort schreibgeschützt.
+- Linke Leiste auf allen Seiten mit Anmeldung: Logo, Navigation (nur die
+  Seiten, die die Rolle öffnen darf), Anmeldung, „Verwaltung“ und
+  „Abmelden“. Die Identity Mark steht oben rechts in 68 px. Unter 1024 px
+  wird die Leiste zu einer Zeile über dem Inhalt.
+
+### Geändert
+
+- Aussehen nach `DESIGN.md`: weiße Arbeitsfläche, Listen als Zeilen mit
+  Trennlinie statt Karten, 5 px Radius, graue statt orange gefüllte
+  Schaltflächen, orange Fokuslinie, schmalere Prioritätsbalken. Weiße
+  Schrift auf Orange kommt nicht mehr vor. Betroffen sind Dashboard,
+  „Nicht lösbar“, Langzeitarchiv, Wissensdatenbank, Erledigte Aufgaben,
+  On- und Offboarding samt Vorlagen und Formular-Editor, Protokoll,
+  Verwaltung und „Meine Tickets“.
+- Filter im Dashboard sind Aufklappfelder in einer Werkzeugleiste. Ein
+  gesetzter Filter bleibt am geschlossenen Feld erkennbar. „Neues Ticket
+  erstellen“ klappt sein Formular unter der Schaltfläche aus.
+- Kopf des Detailbereichs: Ticketersteller, Ansprechpartner, Datum,
+  Priorität und Bearbeiter stehen beschriftet statt hinter Symbolen. Ein
+  Symbol tragen dort nur die drei offenen Status.
+- Altersanzeige ab 7 Tagen als helle Marke in Fett statt in oranger Schrift.
+- „Meine Tickets“: eigene Beiträge rechts in Orange-Tönung, Antworten der
+  IT links in Grau.
+
+- Meldeformular: Screenshots stehen im Feld „Ihr Anliegen“ an der Stelle,
+  an der sie eingefügt wurden. Gespeichert wird im Text eine Marke
+  `[Bild 1]`. „Meine Tickets“, Wissensdatenbank, Langzeitarchiv und die
+  Vorschläge im Dashboard zeigen das Bild an dieser Stelle. Im bearbeitbaren
+  Ticketdialog steht die Marke im Text, die Miniaturen darunter tragen
+  „Bild 1“, „Bild 2“. Betreff und Stichwörter ignorieren die Marken.
+- Meldeformular: Checkliste und Platzhalter bitten neben dem Screenshot auch
+  um den Fehlertext oder Fehlercode als Text.
+- Anhänge öffnen sich als Pop-up über der Seite statt in einem neuen Tab,
+  PDFs im Browser-Viewer. „In neuem Tab öffnen“ bleibt als Link im Pop-up.
+- Meldeformular: Der graue Hinweistext eines Feldes steht, sobald man darin
+  schreibt, als Pop-up neben dem Feld, bis man das Feld verlässt. Bei
+  schmalem Fenster erscheint er über dem Feld.
+
 ## [1.5.5] – 2026-12-14
 
 Onboarding mit Checkliste wie beim Offboarding, Uhrzeiten in der Ortszeit

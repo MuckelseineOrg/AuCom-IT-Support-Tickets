@@ -20,17 +20,28 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
     `docs/superpowers/plans/2026-12-15-dashboard-entwurf-c-detailbereich.md`,
     Kontrollansicht zum Anklicken in der gleichnamigen `.html`. Beide sind
     mit `DESIGN.md` in `4a1b78a` auf `work-in-progress` committet.
-  - [ ] Moritz: Kontrollansicht prüfen und die sieben Annahmen im Plan
+  - [x] Moritz: Kontrollansicht prüfen und die sieben Annahmen im Plan
     bestätigen oder ändern.
+    Entscheidung Moritz (15.12.): alle sieben Annahmen gelten.
   - [x] Klären: Folgt `DESIGN.md` dem Entwurf (5 px Radius, graue gefüllte
     Schaltflächen) oder der Entwurf `DESIGN.md`.
     Entscheidung Moritz (15.12.): `DESIGN.md` folgt Entwurf C, umgesetzt in
     `4a1b78a`.
-  - [ ] Klären: Wie wird die Altersanzeige ab 7 Tagen hervorgehoben, wenn
+  - [x] Klären: Wie wird die Altersanzeige ab 7 Tagen hervorgehoben, wenn
     orange Schrift auf Weiß entfällt (`.ticket-age.old`).
-  - [ ] Klären: Zuerst nur Dashboard und „Nicht lösbar“, oder alle zehn
+    Entscheidung Moritz (15.12.): helle Marke (AuCom-Hell) mit fetter
+    schwarzer Schrift.
+  - [x] Klären: Zuerst nur Dashboard und „Nicht lösbar“, oder alle zehn
     Templates mit Kopf und Navigation in einem Zug.
-  - [ ] Umsetzung nach Plan mit Browsertests.
+    Entscheidung Moritz (15.12.): alle zehn, auf einem neuen Branch. Unter
+    1024 px wird die Leiste zu einer einfachen Zeile über dem Inhalt.
+  - [x] Umsetzung nach Plan mit Browsertests. `f0d2f65` auf Branch
+    `design-entwurf-c` (lokal, nicht gepusht).
+  - [ ] Moritz: Klicktest in Edge mit echten Daten (Plan, Schritt 8), danach
+    Version und Release.
+  - [ ] Offen, nicht Teil des Plans: Startseite und die drei Formulare
+    (Ticket erstellen, On- und Offboarding anlegen) haben keine Leiste und
+    noch orange Schaltflächen mit weißer Schrift.
 
 - [x] **Onboarding: Checkboxen zum Abarbeiten wie beim Offboarding**
   *(2026-11-26, erledigt 14.12.2026)*

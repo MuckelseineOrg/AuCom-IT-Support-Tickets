@@ -9,11 +9,31 @@ ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases
 Merge-Commit `1929c24`, deployt, Deploy-Lauf grün) · `Ready-to-publish`
 bei `7e7ea36` (gleicher Inhalt wie `main`) ·
 `work-in-progress` bei `4a1b78a` (ein Commit vor `origin`, nicht
-gepusht) · `AGENTS.md` liegt im
-Arbeitsordner von `work-in-progress` ungetrackt (auf `main` ist sie seit
+gepusht) · neuer Branch `design-entwurf-c` bei `f0d2f65` (von
+`work-in-progress` abgezweigt, lokal, nicht gepusht) · `AGENTS.md` liegt im
+Arbeitsordner ungetrackt (auf `main` ist sie seit
 `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **15.12.: Entwurf C umgesetzt** (Commit `f0d2f65` auf dem neuen Branch
+  `design-entwurf-c`, lokal, **nicht gepusht**, Version nicht erhöht,
+  CHANGELOG unter „Unreleased“). 758 Tests grün, einer übersprungen;
+  17 Browsertests in Edge grün.
+  - Neues Seitengerüst `templates/seite.html` mit
+    `static/css/geruest.css`: linke Leiste (Navigation je Rolle über den
+    Kontext `nav` aus `auth._inject_nav`), Identity Mark oben rechts in
+    68 px, unter 1024 px eine Zeile über dem Inhalt. Alle zehn Seiten mit
+    Kopf und Navigation erben davon.
+  - Dashboard und „Nicht lösbar“: Tabelle, Detailbereich ab 1280 px
+    angedockt (`placeModal`, `leaveModal` in `dashboard.html`), darunter
+    Dialog. Kopf beschriftet, Filter als Aufklappfelder.
+  - Nicht umgestellt: Startseite und die drei Formulare (keine Leiste,
+    noch orange Schaltflächen mit weißer Schrift).
+  - Nächster Schritt: Moritz klickt in Edge mit echten Daten durch, dann
+    Version (Vorschlag Minor, 1.6.0) und der übliche Weg über
+    `Ready-to-publish`. Ob `design-entwurf-c` zurück in `work-in-progress`
+    fließt oder selbst der Arbeits-Branch wird, entscheidet Moritz.
 
 - **15.12.: Plan für das neue Dashboard-Layout** (App-Code unverändert,
   Commit `4a1b78a` auf `work-in-progress`, lokal, **nicht gepusht**, Tests

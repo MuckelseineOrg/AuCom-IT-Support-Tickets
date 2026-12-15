@@ -92,11 +92,12 @@
             border-left: 3px solid var(--aucom-orange); border-radius: 4px; padding: 0 6px; font-weight: 700; }
         .ticket-melder button { background: none; border: none; color: inherit; font-size: 14px;
             line-height: 1; padding: 0 0 0 8px; }
-        .more-controls { font-size: 12px; color: var(--aucom-grey); }
-        .more-controls > summary::before { content: ""; display: inline-block; width: 5px; height: 5px;
-            margin: 0 9px 2px 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
-            transform: rotate(-45deg); }
-        .more-controls[open] > summary::before { transform: rotate(45deg); }
+        /* Dashboard row: only the fields that differ from their default */
+        .ticket-infos { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--aucom-grey); }
+        .ticket-infos:empty { display: none; }
+        .ticket-infos strong { color: var(--black); }
+        #sec-felder .control > span { font-size: 13px; font-weight: 700; color: var(--aucom-grey); }
+        #sec-felder select { height: 34px; min-width: 150px; font-size: 14px; }
         .control-group { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
         .control-group .control { display: flex; flex-direction: column; gap: 2px; }
         .control-group select { height: 28px; padding: 0 6px; font-size: 13px; }
@@ -114,6 +115,7 @@
             align-items: center; height: 30px; margin-top: 12px; background: var(--abschnitt);
             border-bottom: 1px solid var(--edge); font-size: 12px; font-weight: 700; color: var(--aucom-grey); }
         .col-head span:last-child { text-align: right; }
+        .col-head .span2 { grid-column: span 2; }
         .main-content:not(.split) .ticket { grid-template-columns: fit-content(300px) minmax(0, 1fr) 132px 168px 312px;
             row-gap: 3px; align-items: center; padding-top: 9px; padding-bottom: 9px; }
         .main-content:not(.split) :is(.ticket-header, .ticket-controls) { display: contents; }
@@ -127,7 +129,7 @@
         .main-content:not(.split) .ticket-controls > .control > span { position: absolute; left: 0; top: 0; width: 1px; height: 1px;
             overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
         .main-content:not(.split) .ticket-controls > .control select { width: 100%; height: 30px; padding: 0 6px; }
-        .main-content:not(.split) .more-controls { grid-area: 2 / 3 / 3 / 5; align-self: start; }
+        .main-content:not(.split) .ticket-infos { grid-area: 1 / 3 / 3 / 5; }
         .main-content:not(.split) .ticket-actions { grid-area: 1 / 5 / 3 / 6; display: flex; justify-content: flex-end; gap: 6px; }
         /* "Nicht lösbar": Art, Priorität and Bearbeiter as fields, no "Mehr" */
         .archiv .col-head { grid-template-columns: minmax(0, 1fr) 120px 120px 168px 250px; }
@@ -157,8 +159,8 @@
             border-color: transparent; font-size: 13px;
             background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23696158' stroke-width='1.5'/%3E%3C/svg%3E") right 5px center no-repeat; }
         .split .ticket.active .ticket-controls > .control select { border-color: var(--edge); background-color: var(--white); }
-        .split :is(.more-controls, .ticket-actions) { display: none; }
-        .split .ticket:is(.active, :focus-within) .more-controls { display: block; flex-basis: 100%; margin-top: 3px; }
+        .split .ticket-actions { display: none; }
+        .split .ticket-infos { margin-top: 3px; font-size: 12px; }
         .split .ticket:is(.active, :focus-within) .ticket-actions { order: 5; display: flex; gap: 6px; margin-top: 8px; }
 
         /* ---- Detail area: the <dialog>, docked or as a dialog ---- */
@@ -287,7 +289,7 @@
             .main-content:not(.split) .ticket-actions { grid-area: 2 / 2 / 3 / 4; }
             .main-content:not(.split) .ticket-controls > .control:nth-of-type(1) { grid-area: 1 / 2; }
             .main-content:not(.split) .ticket-controls > .control:nth-of-type(2) { grid-area: 1 / 3; }
-            .main-content:not(.split) .more-controls { grid-area: 3 / 2 / 4 / 4; }
+            .main-content:not(.split) .ticket-infos { grid-area: 1 / 2 / 2 / 4; }
             .archiv .col-head { grid-template-columns: minmax(0, 1fr) 120px 120px 168px; }
             .archiv:not(.split) .ticket { grid-template-columns: minmax(0, 1fr) 120px 120px 168px; }
             .archiv:not(.split) .ticket-controls > .control:nth-of-type(3) { grid-area: 1 / 4; }
@@ -305,7 +307,7 @@
             .main-content:not(.split) .ticket-controls { display: flex; flex-wrap: wrap; gap: 6px 10px; grid-area: 4 / 1; }
             .main-content:not(.split) .ticket-controls > .control,
             .archiv:not(.split) .ticket-controls > .control:nth-of-type(3) { grid-area: auto; flex: 1 1 140px; }
-            .main-content:not(.split) .more-controls { grid-area: auto; flex-basis: 100%; }
+            .main-content:not(.split) .ticket-infos { grid-area: 4 / 1; }
             .main-content:not(.split) .ticket-actions,
             .archiv:not(.split) .ticket-actions { grid-area: 5 / 1; justify-content: flex-start; flex-wrap: wrap; }
             .add-ticket-form { width: min(360px, calc(100vw - 32px)); }
@@ -417,7 +419,7 @@
                     <span class="item"><span class="bar hoch"></span>Hoch</span>
                     <span class="item"><span class="bar dringend"></span>Dringend</span>
                 </div>
-                <div class="col-head" aria-hidden="true"><span>Ticket</span><span>Status</span><span>Bearbeiter</span><span>Aktionen</span></div>
+                <div class="col-head" aria-hidden="true"><span>Ticket</span><span class="span2">Angaben</span><span>Aktionen</span></div>
                 {% else %}
                 <div class="col-head" aria-hidden="true"><span>Ticket</span><span>Art</span><span>Priorität</span><span>Bearbeiter</span><span>Aktionen</span></div>
                 {% endif %}
@@ -783,27 +785,19 @@
             const typClass = typ.toLowerCase();
             const prioClass = escapeHtml((ticket.prioritaet || 'Mittel').toLowerCase());
             const nrBadge = Number.isInteger(ticket.nr) ? `<span class="ticket-nr">#${ticket.nr}</span>` : '';
-            // Status-Badge: im Archiv immer, im Dashboard nur wenn nicht "Offen"
-            const showStatus = PAGE === 'archiv' || (ticket.status && ticket.status !== 'Offen');
-            const statusBadge = showStatus
+            // Status badge only in the archive; the dashboard shows the status
+            // among the row's infos (ticketInfos).
+            const statusBadge = PAGE === 'archiv'
                 ? `<span class="ticket-status status-${STATUS_CLASS[ticket.status] || ''}">${STATUS_ICON[ticket.status] || ''} ${escapeHtml(ticket.status || '')}</span>`
                 : '';
             // The ticket open in the detail area stays marked across the
             // re-render every five seconds.
             const isOpen = !!modalState && modalState.id === ticket.id;
-            const statusControl = PAGE === 'archiv' ? '' : `
-                            <label class="control">
-                                <span>Status</span>
-                                <select onchange="updateTicket('${ticket.id}', 'status', this.value)">
-                                    ${buildOptions(OPEN_STATUS, ticket.status, null)}
-                                </select>
-                            </label>`;
             return `
                     <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}${isOpen ? ' active' : ''}" data-id="${escapeHtml(ticket.id)}"${isOpen ? ' aria-current="true"' : ''} title="Für Details klicken" role="button" tabindex="0" aria-label="Ticket ${Number.isInteger(ticket.nr) ? '#' + ticket.nr : ''} ${escapeHtml(ticket.fehler || '')} – Details öffnen" onclick="openTicketModal('${ticket.id}', event)" onkeydown="cardKey(event, '${ticket.id}')">
                         <div class="ticket-header">
                             <div>
                                 ${nrBadge}
-                                ${PAGE === 'archiv' ? '' : `<span class="ticket-typ typ-${escapeHtml(typClass)}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>`}
                                 ${statusBadge}
                                 <div class="ticket-user">Ticketersteller: <strong>${escapeHtml(ticket.nutzer)}</strong>${ticket.ansprechpartner ? ` · Ansprechpartner: <strong>${escapeHtml(ticket.ansprechpartner)}</strong>` : ''}</div>
                                 <div class="ticket-time">${withDate ? fmtStamp(ticket.datum) : formatTime(ticket.datum)}${renderAge(ticket)}</div>
@@ -814,7 +808,8 @@
                         </div>
                         <div class="ticket-subject">${escapeHtml(ticket.fehler)}</div>
                         <div class="ticket-message">${escapeHtml(ticket.nachricht)}</div>
-                        <div class="ticket-controls">${PAGE === 'archiv' ? `
+                        ${PAGE === 'archiv' ? `
+                        <div class="ticket-controls">
                             <label class="control">
                                 <span>Art</span>
                                 <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">${buildOptions(config.typen, typ, null)}</select>
@@ -826,31 +821,9 @@
                             <label class="control">
                                 <span>Bearbeiter</span>
                                 <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}</select>
-                            </label>` : `
-                            ${statusControl}
-                            <label class="control">
-                                <span>Bearbeiter</span>
-                                <select onchange="updateTicket('${ticket.id}', 'bearbeiter', this.value)">${buildOptions(config.bearbeiter, ticket.bearbeiter, 'Nicht zugewiesen')}</select>
                             </label>
-                            <details class="more-controls">
-                                <summary>Mehr (Art, Priorität, Mitbearbeiter)</summary>
-                                <div class="control-group">
-                                    <label class="control">
-                                        <span>Art</span>
-                                        <select onchange="updateTicket('${ticket.id}', 'typ', this.value)">${buildOptions(config.typen, typ, null)}</select>
-                                    </label>
-                                    <label class="control">
-                                        <span>Priorität</span>
-                                        <select onchange="updateTicket('${ticket.id}', 'prioritaet', this.value)">${buildOptions(config.prioritaeten, ticket.prioritaet, null)}</select>
-                                    </label>
-                                    <label class="control">
-                                        <span>Mitbearbeiter</span>
-                                        <select onchange="addMitbearbeiter('${ticket.id}', this.value); this.value='';">${buildAddOptions(config.bearbeiter, ticket.mitbearbeiter)}</select>
-                                    </label>
-                                    ${(ticket.mitbearbeiter || []).length ? `<div class="mb-chips">${mitbearbeiterChips(ticket)}</div>` : ''}
-                                </div>
-                            </details>`}
-                        </div>
+                        </div>` : `
+                        <div class="ticket-infos">${ticketInfos(ticket)}</div>`}
                     </div>`;
         }
 
@@ -940,27 +913,17 @@
             return opts;
         }
 
-        function mitbearbeiterChips(ticket) {
-            return (ticket.mitbearbeiter || []).map((m, i) =>
-                `<span class="mb-chip">${escapeHtml(m)}<button type="button" ` +
-                `aria-label="Mitbearbeiter ${escapeHtml(m)} entfernen" ` +
-                `onclick="event.stopPropagation(); removeMitbearbeiterAt('${ticket.id}', ${i})">×</button></span>`
-            ).join('');
-        }
-
-        function addMitbearbeiter(id, name) {
-            if (!name) return;
-            const t = findTicket(id);
-            const cur = (t && t.mitbearbeiter) || [];
-            if (cur.includes(name)) return;
-            updateTicket(id, 'mitbearbeiter', [...cur, name]);
-        }
-
-        function removeMitbearbeiterAt(id, idx) {
-            const t = findTicket(id);
-            const cur = ((t && t.mitbearbeiter) || []).slice();
-            cur.splice(idx, 1);
-            updateTicket(id, 'mitbearbeiter', cur);
+        // Dashboard row: only what differs from the default. A ticket with
+        // all fields at their default shows nothing here.
+        function ticketInfos(t) {
+            const info = (name, value) => `<span>${name}: <strong>${escapeHtml(value)}</strong></span>`;
+            return [
+                t.status && t.status !== 'Offen' ? info('Status', t.status) : '',
+                t.bearbeiter ? info('Bearbeiter', t.bearbeiter) : '',
+                (t.typ || 'Fehler') !== 'Fehler' ? info('Art', t.typ) : '',
+                (t.prioritaet || 'Mittel') !== 'Mittel' ? info('Priorität', t.prioritaet) : '',
+                (t.mitbearbeiter || []).length ? info('Mitbearbeiter', t.mitbearbeiter.join(', ')) : ''
+            ].join('');
         }
 
         // Enter/Space auf einer Ticketkarte oeffnet das Detail-Modal – aber nur,
@@ -1159,6 +1122,25 @@
                     onchange="modalState.deadline = this.value; saveModal()">`;
         }
 
+        // Status, Bearbeiter, Art and Priorität: edited in the detail view on
+        // the dashboard; "Nicht lösbar" keeps them in its rows.
+        const FELDER = PAGE !== 'archiv' && !READONLY;
+        function fillFelder() {
+            const el = document.getElementById('sec-felder');
+            if (!el) return;
+            const t = modalState.ticket;
+            const feld = (name, field, list, value, empty) => `
+                <label class="control"><span>${name}</span>
+                    <select data-feld="${field}" onchange="updateTicket(modalState.id, '${field}', this.value)">${buildOptions(list, value, empty)}</select>
+                </label>`;
+            el.innerHTML = `<div class="control-group">
+                ${feld('Status', 'status', OPEN_STATUS, t.status, null)}
+                ${feld('Bearbeiter', 'bearbeiter', config.bearbeiter, t.bearbeiter, 'Nicht zugewiesen')}
+                ${feld('Art', 'typ', config.typen, t.typ || 'Fehler', null)}
+                ${feld('Priorität', 'prioritaet', config.prioritaeten, t.prioritaet, null)}
+            </div>`;
+        }
+
         function fillMitbearbeiter() {
             const el = document.getElementById('sec-mitbearbeiter');
             if (!el) return;
@@ -1326,10 +1308,10 @@
             document.getElementById('modalHead').innerHTML = `
                 <div>
                     ${Number.isInteger(t.nr) ? `<span class="ticket-nr">#${t.nr}</span>` : ''}
-                    <span class="ticket-typ typ-${escapeHtml(typ.toLowerCase())}">${escapeHtml(typ)}</span>
-                    ${t.status ? `<span class="ticket-status">${statusIcon}${escapeHtml(t.status)}</span>` : ''}
+                    ${FELDER ? '' : `<span class="ticket-typ typ-${escapeHtml(typ.toLowerCase())}">${escapeHtml(typ)}</span>`}
+                    ${t.status && !FELDER ? `<span class="ticket-status">${statusIcon}${escapeHtml(t.status)}</span>` : ''}
                     <div class="modal-meta">${label('Ticketersteller', t.nutzer || '')}${t.ansprechpartner ? ' · ' + label('Ansprechpartner', t.ansprechpartner) : ''}</div>
-                    <div class="modal-meta">${escapeHtml(fmtStamp(t.datum))} · ${label('Priorität', t.prioritaet || '')} · ${label('Bearbeiter', t.bearbeiter || 'Nicht zugewiesen')}</div>
+                    <div class="modal-meta">${escapeHtml(fmtStamp(t.datum))}${FELDER ? '' : ` · ${label('Priorität', t.prioritaet || '')} · ${label('Bearbeiter', t.bearbeiter || 'Nicht zugewiesen')}`}</div>
                     ${t.geraet ? `<div class="modal-meta">${label('Gerät', t.geraet)}</div>` : ''}
                     ${t.einschraenkung ? `<div class="modal-meta">${label('Melder eingeschränkt', t.einschraenkung)}</div>` : ''}
                     ${READONLY
@@ -1341,6 +1323,7 @@
                 <button class="modal-close" onclick="closeModal()" title="Schließen" aria-label="Dialog schließen">×</button>`;
 
             document.getElementById('modalBody').innerHTML = `
+                ${FELDER ? '<div class="modal-section" id="sec-felder"></div>' : ''}
                 <div class="modal-section">
                     <h3>Nachricht</h3>
                     ${READONLY
@@ -1358,6 +1341,7 @@
                 <div class="modal-section" id="sec-ruecksprache"></div>
                 <div class="modal-section" id="sec-steps"></div>
                 <div class="modal-section" id="sec-comments"></div>`;
+            fillFelder();
             fillDeadline();
             fillMitbearbeiter();
             fillLoesung();
@@ -1978,6 +1962,18 @@
             if (!modalState) return;
             const t = findTicket(modalState.id);
             if (!t) return;
+            // Fields changed from elsewhere or refused by the server: take the
+            // server's values, keep the focus on its field.
+            const felder = {};
+            ['status', 'bearbeiter', 'typ', 'prioritaet'].forEach(k => {
+                if ((t[k] || '') !== (modalState.ticket[k] || '')) felder[k] = t[k];
+            });
+            if (Object.keys(felder).length) {
+                modalState.ticket = Object.assign({}, modalState.ticket, felder);
+                const fokus = document.activeElement && document.activeElement.dataset.feld;
+                fillFelder();
+                if (fokus) document.querySelector(`#sec-felder [data-feld="${fokus}"]`).focus();
+            }
             const haveStep = new Set(modalState.schritte.map(s => s.id));
             let stepsAdded = false;
             (t.schritte || []).forEach(s => {

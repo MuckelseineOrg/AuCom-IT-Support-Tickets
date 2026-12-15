@@ -320,8 +320,10 @@ def test_detailbereich_dockt_an_wechselt_und_schliesst(base_url, page):
     assert page.evaluate("!document.querySelector('#ticketModal').matches(':modal')")
     assert page.get_attribute(_row(a["id"]), "aria-current") == "true"
     head = page.inner_text("#modalHead")
-    for text in ("Ticketersteller:", "Ansprechpartner: Ole Brandt", "Priorität:", "Bearbeiter: Nicht zugewiesen"):
+    for text in ("Ticketersteller:", "Ansprechpartner: Ole Brandt"):
         assert text in head
+    # Status, Bearbeiter, Art and Priorität are fields in the detail view.
+    assert page.locator("#sec-felder select").count() == 4
     assert not page.locator(".col-head").is_visible()
 
     page.click(_row(b["id"]) + " .ticket-subject")  # another ticket: content changes
@@ -347,14 +349,23 @@ def test_detailbereich_dockt_an_wechselt_und_schliesst(base_url, page):
     page.wait_for_function("!modalState")
 
 
-def test_inline_bedienung_oeffnet_nichts_und_offenes_ticket_bleibt(base_url, page):
+def test_felder_in_der_detailansicht_und_angaben_in_der_zeile(base_url, page):
     a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A"})
     b = _api(base_url, "POST", "/api/tickets", {"message": "B", "fehler": "Monitor B"})
     _dashboard(base_url, page)
+    # All fields at their default: the row shows no infos and no dropdowns.
+    assert page.locator(_row(a["id"]) + " select").count() == 0
+    assert page.inner_text(_row(a["id"]) + " .ticket-infos") == ""
     page.click(_row(a["id"]) + " .ticket-subject")
     page.wait_for_function("!!modalState")
-    page.select_option(_row(b["id"]) + " .ticket-controls select", "In Arbeit")
-    _until(lambda: _ticket(base_url, b["id"])["status"] == "In Arbeit")
+    page.select_option('#sec-felder [data-feld="status"]', "In Arbeit")
+    _until(lambda: _ticket(base_url, a["id"])["status"] == "In Arbeit")
+    page.select_option('#sec-felder [data-feld="prioritaet"]', "Hoch")
+    _until(lambda: _ticket(base_url, a["id"])["prioritaet"] == "Hoch")
+    page.wait_for_function(
+        f"document.querySelector('{_row(a['id'])} .ticket-infos').innerText.includes('Hoch')")
+    infos = page.inner_text(_row(a["id"]) + " .ticket-infos")
+    assert "Status: In Arbeit" in infos and "Priorität: Hoch" in infos and "Bearbeiter" not in infos
     assert _open_id(page) == a["id"]
     # A filter that hides the open ticket leaves the detail area open.
     page.fill("#ticketSearch", "Monitor")

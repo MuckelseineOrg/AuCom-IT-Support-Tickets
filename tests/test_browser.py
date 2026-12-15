@@ -204,7 +204,7 @@ def test_anhang_oeffnet_als_popup(base_url, page):
 
 
 def test_popup_und_zaehler_melden_neuen_fall_ohne_neuladen(base_url, page):
-    page.goto(base_url + "/dashboard")
+    page.goto(base_url + "/offboarding")
     page.wait_for_function("/^\\d+$/.test(document.getElementById('count-offboarding').textContent)")
     before = int(page.inner_text("#count-offboarding"))
     _api(base_url, "POST", "/api/offboarding", {"name": "Popup Test", "austrittsdatum": "2027-01-01"})
@@ -212,6 +212,38 @@ def test_popup_und_zaehler_melden_neuen_fall_ohne_neuladen(base_url, page):
                            f" === '{before + 1}'", timeout=15000)
     page.wait_for_selector("#tn-overlay[open]", timeout=15000)
     assert "Popup Test" in page.inner_text("#tn-overlay")
+
+
+def _seen(page, kind):
+    page.wait_for_function(f"localStorage.getItem('tn_seen_{kind}') !== null")
+
+
+def test_popup_nur_auf_der_eigenen_seite(base_url, page):
+    # Every page has taken its stock once.
+    for path, kind in (("/dashboard", "ticket"), ("/onboarding", "onboarding")):
+        page.goto(base_url + path)
+        _seen(page, kind)
+    _api(base_url, "POST", "/api/tickets", {"message": "x", "fehler": "Nur im Dashboard"})
+    _api(base_url, "POST", "/api/onboarding", {"antworten": {
+        "vorname": "Nur", "nachname": "Onboarding", "geburtsdatum": "1990-01-01",
+        "startdatum": "2027-02-01", "job_titel": "Engineer", "abteilung": "Marketing",
+        "vorgesetzter": "Chef", "epicor_ref": "x", "notebook": ["Normales office Notebook"],
+        "zubehoer": ["Maus"], "headset": "Nein", "arbeitsplatz": "Bestehend",
+        "m365_lizenz": "Exchange Online (Nur Mailing)"}})
+    # Neither on "Nicht lösbar" and "Erledigte Aufgaben" nor for an
+    # onboarding on the dashboard.
+    for path in ("/archiv", "/aufgaben"):
+        page.goto(base_url + path)
+        page.wait_for_timeout(6000)
+        assert not page.locator("#tn-overlay[open]").count()
+    page.goto(base_url + "/dashboard")
+    page.wait_for_selector("#tn-overlay[open]", timeout=12000)
+    text = page.inner_text("#tn-overlay")
+    assert "Nur im Dashboard" in text and "Onboarding" not in text
+    page.goto(base_url + "/onboarding")
+    page.wait_for_selector("#tn-overlay[open]", timeout=12000)
+    text = page.inner_text("#tn-overlay")
+    assert "Nur Onboarding" in text and "Nur im Dashboard" not in text
 
 
 def test_onboarding_bedingte_felder(base_url, page):
@@ -280,8 +312,8 @@ def test_popup_bleibt_bei_grossem_unveraendertem_bestand_still(base_url, page):
              "onboarding": [], "offboarding": []}
     page.route("**/api/vorgaenge/kurz", lambda r: r.fulfill(
         status=200, content_type="application/json", body=json.dumps(stock)))
-    page.goto(base_url + "/benutzer")
-    page.wait_for_function("localStorage.getItem('tn_seen_ids_v2') !== null")
+    page.goto(base_url + "/dashboard")
+    _seen(page, "ticket")
     page.wait_for_timeout(11000)  # two more polls
     assert not page.locator("#tn-overlay[open]").count()
 

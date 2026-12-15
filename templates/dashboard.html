@@ -2051,6 +2051,8 @@
         });
 
     </script>
-    <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
-    <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>
+    <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen),
+         nur im Dashboard selbst -->
+    <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"
+            data-kinds="{{ 'ticket' if page == 'main' else '' }}"></script>
 {% endblock %}

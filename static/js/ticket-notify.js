@@ -1,8 +1,12 @@
 /* Pop-up bei neuen Vorgängen: Tickets, Onboardings und Offboardings (egal ob
    manuell oder automatisch angelegt).
    Eigenständiges Modul – wird per
-     <script src="/static/js/ticket-notify.js" data-current-user="..."></script>
-   in alle angemeldeten Seiten eingebunden und pollt die Listen selbst.
+     <script src="/static/js/ticket-notify.js" data-current-user="..."
+             data-kinds="ticket"></script>
+   eingebunden und pollt die Listen selbst. data-kinds nennt, was die Seite
+   meldet: Tickets nur im Dashboard, Onboardings und Offboardings nur auf
+   ihrer eigenen Seite. Ohne data-kinds meldet die Seite nichts und nutzt den
+   Abruf nur für die Zähler in der Leiste.
 
    Gemeldet wird ein Vorgang nur, wenn
      1. er NEU erstellt wurde: unbekannte ID über ALLE Buckets hinweg – ein aus
@@ -10,11 +14,11 @@
      2. der Bearbeiter "Nicht zugewiesen" (leer) ist ODER dem angemeldeten
         Benutzer entspricht (Vergleich wie der Login: ohne Groß-/Kleinschreibung).
 
-   Die gesehenen IDs werden in localStorage gehalten. Dadurch löst ein Vorgang,
+   Die gesehenen IDs werden je Art in localStorage gehalten. Dadurch löst ein Vorgang,
    der bei GESCHLOSSENEM Browser entstanden ist, beim nächsten Aufruf ein
    Pop-up aus (wichtig für automatisch erstellte Tickets, z.B. nachts) – und
    ein bloßer Seitenwechsel verschluckt nichts. Nur beim ALLERERSTEN Aufruf
-   (noch kein gespeicherter Stand) gilt der Bestand als bekannt und löst keine
+   einer Art (noch kein gespeicherter Stand) gilt ihr Bestand als bekannt und löst keine
    Pop-ups aus. Sämtliche Inhalte werden ausschließlich per textContent in die
    Seite geschrieben (kein HTML aus fremden Texten). */
 (function () {
@@ -25,10 +29,12 @@
     const CURRENT_USER_RAW = ((document.currentScript &&
         document.currentScript.getAttribute('data-current-user')) || '').trim();
     const CURRENT_USER = CURRENT_USER_RAW.toLowerCase();
+    const KINDS = ((document.currentScript &&
+        document.currentScript.getAttribute('data-kinds')) || '').split(/\s+/);
     const POLL_MS = 5000;
-    // v2: die gemerkten IDs tragen seit den Boarding-Quellen ein Präfix
-    // ("ticket:", "onboarding:", "offboarding:").
-    const STORE_KEY = 'tn_seen_ids_v2';
+    // One store per kind: a page remembers only what it announces, so an
+    // onboarding seen on the dashboard still pops up on the onboarding page.
+    const STORE_KEY = 'tn_seen_';
 
     // Datum aus "JJJJ-MM-TT" für die Anzeige
     function fmtDate(iso) {
@@ -80,7 +86,10 @@
         }
     ];
 
-    let knownIds = loadSeen();  // Set oder null (= noch nie ein Bestand gespeichert)
+    const ANNOUNCED = SOURCES.filter(source => KINDS.includes(source.kind));
+    // Per kind: Set, or null (= no stock stored yet)
+    const known = {};
+    ANNOUNCED.forEach(source => { known[source.kind] = loadSeen(source.kind); });
     let stopped = false;   // 401 -> Polling beenden (Anmeldung abgelaufen)
     let polling = false;   // verhindert überlappende Abrufe bei langsamem Netz
     let queue = [];        // gemeldete, noch nicht bestätigte Vorgänge
@@ -88,9 +97,9 @@
 
     // ---- Persistenz der gesehenen IDs (localStorage) -----------------------
 
-    function loadSeen() {
+    function loadSeen(kind) {
         try {
-            const raw = window.localStorage.getItem(STORE_KEY);
+            const raw = window.localStorage.getItem(STORE_KEY + kind);
             if (raw === null) return null;            // erster Aufruf überhaupt
             const arr = JSON.parse(raw);
             return Array.isArray(arr) ? new Set(arr.map(String)) : null;
@@ -99,9 +108,9 @@
         }
     }
 
-    function saveSeen(set) {
+    function saveSeen(kind, set) {
         try {
-            window.localStorage.setItem(STORE_KEY, JSON.stringify(Array.from(set)));
+            window.localStorage.setItem(STORE_KEY + kind, JSON.stringify(Array.from(set)));
         } catch (error) {
             /* localStorage nicht verfügbar/voll – Persistenz entfällt still,
                die In-Memory-Erkennung läuft weiter */
@@ -115,11 +124,6 @@
             .trim().toLowerCase();
         return bearbeiter === '' ||
             (CURRENT_USER !== '' && bearbeiter === CURRENT_USER);
-    }
-
-    // Ein Eintrag im Pop-up: { source, raw }
-    function keyOf(entry) {
-        return entry.source.kind + ':' + entry.raw.id;
     }
 
     async function fetchBrief() {
@@ -155,39 +159,25 @@
             // counts) instead of fetching it again. null = failed.
             document.dispatchEvent(new CustomEvent('tn:vorgaenge', { detail: data }));
             if (stopped) return;
-            const lists = SOURCES.map(source => {
+            // An entry of the pop-up: { source, raw }
+            const fresh = [];
+            for (const source of ANNOUNCED) {
                 const list = data ? source.list(data) : null;
-                return Array.isArray(list) ? list : null;
-            });
-
-            const entries = [];
-            lists.forEach((list, i) => {
-                if (list) {
-                    for (const raw of list) entries.push({ source: SOURCES[i], raw });
-                }
-            });
-
-            if (knownIds === null) {
-                // Allererster Aufruf (kein gespeicherter Stand) = Bestand
-                // aufnehmen, keine Pop-ups. Fehlt eine Quelle, wird nichts
-                // gemerkt – sonst gälte ihr Bestand beim nächsten Abruf als neu.
-                if (lists.some(list => list === null)) return;
-                knownIds = new Set(entries.map(keyOf));
-                saveSeen(knownIds);
-                return;
+                // A failed source keeps its stock: its cases must not count
+                // as new later.
+                if (!Array.isArray(list)) continue;
+                const seen = known[source.kind];
+                // Remember exactly the cases loaded now: the list stays as
+                // large as the live stock, so an unchanged stock announces
+                // nothing, however big. A case that left the stock (archived)
+                // does not come back. The very first call only takes the stock.
+                const current = new Set(list.map(raw => String(raw.id)));
+                known[source.kind] = current;
+                if (seen === null) { saveSeen(source.kind, current); continue; }
+                const added = list.filter(raw => !seen.has(String(raw.id)));
+                if (added.length || current.size !== seen.size) saveSeen(source.kind, current);
+                added.filter(isRelevant).forEach(raw => fresh.push({ source, raw }));
             }
-
-            const fresh = entries.filter(e => !knownIds.has(keyOf(e)) && isRelevant(e.raw));
-            // Remember exactly the cases loaded now: the list stays as large
-            // as the live stock and never forgets a case that is still there,
-            // so an unchanged stock announces nothing, however big (no cap).
-            // A case that left the stock (archived) does not come back. If a
-            // source failed, only add: its cases must not count as new later.
-            const current = new Set(entries.map(keyOf));
-            const changed = current.size !== knownIds.size || entries.some(e => !knownIds.has(keyOf(e)));
-            if (lists.every(list => list !== null)) knownIds = current;
-            else current.forEach(key => knownIds.add(key));
-            if (changed) saveSeen(knownIds);
             // Neueste zuerst anzeigen
             fresh.sort((a, b) => String(b.raw.datum).localeCompare(String(a.raw.datum)));
             if (fresh.length) showPopup(fresh);

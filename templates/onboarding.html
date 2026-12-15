@@ -50,6 +50,10 @@
         };
     </script>
     <script src="/static/js/boarding.js"></script>
+    {% if nav.team %}
+    <!-- Pop-up bei neuen Onboardings (nicht zugewiesen oder mir zugewiesen) -->
+    <script src="/static/js/ticket-notify.js" data-current-user="{{ nav.name }}" data-kinds="onboarding"></script>
+    {% endif %}
     <script>
         function openModal(id) {
             const o = items.find(x => x.id === id);

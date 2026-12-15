@@ -16,6 +16,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   Detailbereich. Unter 1280 px Fensterbreite öffnet das Ticket wie bisher
   als Dialog. Liste und Detailbereich scrollen einzeln. „Nicht lösbar“
   nutzt dieselbe Ansicht, dort schreibgeschützt.
+- Teams-Erinnerung vor dem Start eines Onboardings, wie beim Offboarding:
+  30, 14 und 7 Tage vor dem Startdatum eines offenen Onboardings erinnert
+  der tägliche Job das IT-Team im Kanal, mit Person, Startdatum, Abteilung,
+  Stand der Aufgaben und Bearbeiter. Wird ein Zeitfenster verpasst, kommt
+  die Erinnerung des nächsten, nicht beide.
 - Linke Leiste auf allen Seiten: Logo, Navigation (nur die
   Seiten, die die Rolle öffnen darf), Anmeldung, „Verwaltung“ und
   „Abmelden“. Die Identity Mark steht oben rechts in 68 px. Unter 1024 px

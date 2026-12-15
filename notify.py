@@ -252,22 +252,48 @@ def _de_date(iso):
     return ".".join(reversed(iso.split("-"))) if iso else "–"
 
 
-def _offboarding_reminder_payload(entry, days, base_url):
-    """Card: the last working day of an open offboarding case is `days` days
-    away. Tags the whole IT team, like the card for a new case."""
-    when = {0: "heute", 1: "morgen"}.get(days, f"in {days} Tagen")
+def _when(days):
+    return {0: "heute", 1: "morgen"}.get(days, f"in {days} Tagen")
+
+
+def _tasks_fact(entry):
     tasks = entry.get('tasks') or []
+    return {"title": "Aufgaben",
+            "value": f"{sum(1 for t in tasks if t.get('erledigt'))}/{len(tasks)} erledigt"}
+
+
+def _onboarding_reminder_payload(entry, days, base_url):
+    """Card: the start date of an open onboarding is `days` days away. Tags
+    the whole IT team, like the offboarding reminder."""
+    answers = entry.get('antworten') or {}
     facts = [
-        {"title": "Person", "value": str(entry.get('name') or '')},
-        {"title": "Letzter Arbeitstag", "value": _de_date(entry['letzter_arbeitstag'])},
-        {"title": "Austritt", "value": _de_date(entry.get('austrittsdatum') or '')},
-        {"title": "Aufgaben",
-         "value": f"{sum(1 for t in tasks if t.get('erledigt'))}/{len(tasks)} erledigt"},
+        {"title": "Person",
+         "value": f"{answers.get('vorname', '')} {answers.get('nachname', '')}".strip()},
+        {"title": "Startdatum", "value": _de_date(answers.get('startdatum') or '')},
+        {"title": "Abteilung", "value": str(answers.get('abteilung') or '')},
+        _tasks_fact(entry),
     ]
     if entry.get('bearbeiter'):
         facts.append({"title": "Bearbeiter", "value": str(entry['bearbeiter'])})
     return _card_payload(
-        f"Offboarding #{entry['nr']}: letzter Arbeitstag {when}", facts,
+        f"Onboarding #{entry['nr']}: Start {_when(days)}", facts,
+        {'mitbearbeiter': list(auth.ASSIGNEES)}, ": bitte die offenen Aufgaben prüfen.",
+        link=_link(base_url, "/onboarding"), link_title="Öffnen")
+
+
+def _offboarding_reminder_payload(entry, days, base_url):
+    """Card: the last working day of an open offboarding case is `days` days
+    away. Tags the whole IT team, like the card for a new case."""
+    facts = [
+        {"title": "Person", "value": str(entry.get('name') or '')},
+        {"title": "Letzter Arbeitstag", "value": _de_date(entry['letzter_arbeitstag'])},
+        {"title": "Austritt", "value": _de_date(entry.get('austrittsdatum') or '')},
+        _tasks_fact(entry),
+    ]
+    if entry.get('bearbeiter'):
+        facts.append({"title": "Bearbeiter", "value": str(entry['bearbeiter'])})
+    return _card_payload(
+        f"Offboarding #{entry['nr']}: letzter Arbeitstag {_when(days)}", facts,
         {'mitbearbeiter': list(auth.ASSIGNEES)}, ": bitte die offenen Aufgaben prüfen.",
         link=_link(base_url, "/offboarding"), link_title="Öffnen")
 

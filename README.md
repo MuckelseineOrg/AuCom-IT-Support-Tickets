@@ -54,7 +54,8 @@ Datenhaltung in **SQLite** (SQLAlchemy). Betrieb als **Azure App Service**
   wird per @Mention markiert, wenn in `ASSIGNEE_UPNS` hinterlegt. Neue
   On- und Offboardings landen im selben Kanal, dort wird das ganze IT-Team
   getaggt. Eine Woche und einen Tag vor dem letzten Arbeitstag eines offenen
-  Offboardings erinnert der tägliche Job das IT-Team im selben Kanal.
+  Offboardings erinnert der tägliche Job das IT-Team im selben Kanal,
+  ebenso 30, 14 und 7 Tage vor dem Startdatum eines offenen Onboardings.
 - **Direktnachricht an den Melder** in Teams über einen zweiten
   Workflows-Webhook (`TEAMS_DM_WEBHOOK_URL`, optional): bei einer Antwort der
   IT, bei einem neuen Haupt-Bearbeiter und bei „Erledigt". Die Karte schickt

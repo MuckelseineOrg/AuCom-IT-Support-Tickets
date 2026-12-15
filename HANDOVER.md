@@ -43,7 +43,9 @@ Arbeitsordner ungetrackt (auf `main` ist sie seit
     Langzeitarchiv mit `archiviert`). Langzeitarchiv-Einträge: Felder
     gesperrt, Notiz und Löschen nur für Admins. `/api/aufgaben` und der
     Aufgabenmodus in `wissen.html` sind weg. Die Wissensdatenbank baut
-    Moritz als Nächstes anders auf.
+    Moritz als Nächstes anders auf. Der Plan dazu steht seit 15.12. in
+    [TODO.md](TODO.md) unter „Wissensdatenbank: Vorschläge im Ticket
+    verbessern“ (nur Plan, nichts umgesetzt, zwei Klärungen offen).
   - **Pop-up** nur auf der eigenen Seite (`bc0b3a8`): `data-kinds` am
     Skript, gesehene IDs je Art (`tn_seen_<art>`).
   - **Onboarding-Erinnerung** 30, 14 und 7 Tage vor dem Startdatum

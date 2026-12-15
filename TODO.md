@@ -58,7 +58,76 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
     Bucket `aufgaben` samt Langzeitarchiv, `/api/aufgaben` entfernt.
     Wunsch Moritz (15.12.).
   - [ ] Wissensdatenbank neu aufbauen; Moritz plant einen eigenen Aufbau
-    (15.12.). Bis dahin unverändert.
+    (15.12.). Bis dahin unverändert. Plan im eigenen Punkt
+    „Wissensdatenbank: Vorschläge im Ticket verbessern“ direkt darunter.
+
+- [ ] **Wissensdatenbank: Vorschläge im Ticket verbessern** *(2026-12-15)*
+  - Fernziel Moritz (15.12.): Wissen sammeln, damit auf lange Sicht ein Bot
+    Tickets allein löst und den Meldern Rückmeldung gibt. Erste Idee war ein
+    geteiltes Claude-Projekt mit eigener Datenbank und ein MCP am
+    Ticketsystem (Ticket per Nummer oder Name holen, erst Wissensdatenbank,
+    dann Internetrecherche).
+  - Entscheidung Moritz (15.12.): Das Wissen bleibt in der Datenbank des
+    Ticketsystems. Zuerst kommt ein einfacherer Weg, die vorgeschlagenen
+    Lösungswege sollen besser werden. MCP, Claude-Projekt und Bot sind
+    zurückgestellt. Bisher ist nur geplant, nichts umgesetzt.
+  - Heute (`work-in-progress` bei `f7acf8f`): Die Wissensdatenbank hat keinen
+    eigenen Bestand, sie ist eine Lesesicht auf gelöste Fehler-Tickets mit
+    Lösung, live und aus dem Langzeitarchiv (`wissen_entries`,
+    `wissen.py:67`). Der Abschnitt „Ähnliche gelöste Tickets“ im
+    Ticket-Dialog zeigt bis zu drei Einträge (`api_ticket_suggestions`,
+    `wissen.py:175`, Anzeige `fillVorschlaege` in `dashboard.html`).
+  - Schwächen laut Code (`_wissen_score`, `wissen_search`,
+    `wissen.py:115–155`, Aufruf `wissen.py:199`):
+    - Die Suche prüft Teilzeichenketten, „rot“ trifft „Protokoll“.
+    - Jedes Wort zählt gleich viel, seltene Wörter wiegen nicht mehr.
+    - Die ganze Nachricht geht als Suchtext ein. Je länger sie ist, desto
+      mehr Zufallstreffer erreichen die Schwelle von 2 Punkten.
+    - Bei gleicher Punktzahl gewinnt das neuere Ticket.
+    - Der Bonus aus den Bewertungen summiert sich ohne Grenze.
+    - Gezeigt wird ein altes Ticket mit Freitext im Lösungsfeld, kein
+      Lösungsweg.
+  - [ ] Klären: Meint „vorgeschlagene Lösungswege“ den Abschnitt „Ähnliche
+    gelöste Tickets“? Der Plan unten geht davon aus (Lesart Claude, von
+    Moritz noch nicht bestätigt).
+  - [ ] Klären: Lösungsfeld beim Schließen in Ursache und Lösungsweg teilen
+    (Schritt 3), oder bleibt es bei einem Feld.
+  - [ ] Schritt 1, Ausgangswert: Bewertungen „Sinnvoll“ und „Nicht sinnvoll“
+    aus der Produktion auszählen, dazu 15 bis 20 echte Tickets sammeln, bei
+    denen der Vorschlag daneben lag oder fehlte. Prüfung: Die Quote steht
+    fest, die Fälle liegen als Testdaten vor.
+  - [ ] Schritt 2, Treffer verbessern ohne KI: ganze Wörter statt
+    Teilzeichenketten, seltene Wörter höher gewichten, den Betreff des
+    offenen Tickets stärker werten als die Nachricht, den Bewertungsbonus
+    deckeln. Prüfung: Die Fälle aus Schritt 1 laufen als pytest und liefern
+    den erwarteten Eintrag unter den ersten drei.
+  - [ ] Schritt 3, Lösung beim Schließen besser erfassen: zwei Felder,
+    Ursache und Lösungsweg, beim Typ Fehler mit Mindestlänge. Alte Einträge
+    bleiben unverändert. Prüfung: Ein neu gelöstes Ticket zeigt im Vorschlag
+    Ursache und Lösungsweg getrennt.
+  - [ ] Schritt 4, Vorschlag als Lösungsweg zeigen: Ursache und Schritte
+    stehen direkt im Abschnitt, das alte Ticket bleibt einen Klick entfernt.
+    Prüfung: Klicktest im Dialog.
+  - [ ] Schritt 5, nach vier Wochen neu auszählen. Prüfung: Die Quote
+    „Sinnvoll“ liegt über dem Ausgangswert. Danach Entscheidung über
+    Recherche und Claude.
+  - Zurückgestellt, erst nach Schritt 5 entscheiden:
+    - Internetrecherche auf dem einfachsten Weg: Knopf „Für Claude kopieren“
+      im Ticket-Dialog (Ticket mit den besten Wissenseinträgen als Text) und
+      ein Feld „Recherche“ am Ticket für das Ergebnis mit Quellen und Datum.
+      Braucht weder MCP noch Anmeldung. Recherchen zählen erst als Wissen,
+      wenn das Ticket damit gelöst wurde.
+    - MCP am Ticketsystem. Größtes Risiko ist die Anmeldung: Der
+      Claude-Connector ruft von Anthropics Servern aus an, Easy Auth weist
+      ihn ab. Der Weg wäre Entra-OAuth über die MCP-Autorisierung von App
+      Service (Preview) mit vorregistriertem Client. Vorher ein Versuch mit
+      Jonathan (ein Werkzeug `whoami`), dann zuerst nur lesend.
+    - Bot: serverseitig bei Ticketeingang, zuerst als Antwortentwurf, den
+      das Team freigibt. Vorher messen, welcher Anteil der Tickets mit
+      Wissen lösbar ist (Passwort, Lizenz und Hardware brauchen Aktionen).
+    - Für jede Anbindung an Claude gilt: Suchanfragen im Netz ohne Namen
+      und Hostnamen (AuCom-Grundregel 3), und Tickettext ist fremde Eingabe,
+      Schreibzugriffe deshalb nur anhängend.
 
 - [x] **Onboarding: Checkboxen zum Abarbeiten wie beim Offboarding**
   *(2026-11-26, erledigt 14.12.2026)*

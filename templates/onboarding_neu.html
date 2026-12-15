@@ -1,51 +1,18 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}IT-Onboarding – IT Support Tickets{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/formular.css">{% endblock %}
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/formular.css">{% endblock %}
 {% block style %}
-        body {
-            font-family: 'DIN Round Pro', Arial, sans-serif;
-            background: var(--aucom-light); color: var(--black);
-            min-height: 100vh; padding: 30px 16px;
-        }
-        .card {
-            background: var(--white); border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            padding: 36px; width: 100%; max-width: 640px; margin: 0 auto;
-        }
-        .card img.logo { display: block; height: 60px; width: auto; margin: 0 auto 22px; }
-        .form-group > label { display: block; margin-bottom: 5px; color: var(--aucom-grey); font-weight: 500; font-size: 13px; }
-        .form-group .req { color: var(--aucom-orange); }
-        .form-group .hint { font-weight: 400; color: #8a847b; }
-        .form-group input[type=text], .form-group input[type=date], .form-group textarea {
-            width: 100%; padding: 10px; border: 1px solid #cfcac3; border-radius: 4px;
-            font-family: inherit; font-size: 14px; background: var(--white);
-        }
-        .form-group textarea { min-height: 90px; resize: vertical; }
-        .choice { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 4px 0; color: var(--black); }
-        .choice input { width: 16px; height: 16px; }
-        .btn {
-            width: 100%; background: var(--aucom-orange); color: var(--white);
-            padding: 11px; border: none; border-radius: 4px; cursor: pointer;
-            font-family: inherit; font-size: 15px; font-weight: 700; margin-top: 8px;
-        }
-        .success p { color: var(--aucom-grey); font-size: 14px; margin-bottom: 12px; }
-        .success .ob-nr { font-weight: 700; font-size: 18px; color: var(--aucom-grey); margin-bottom: 24px; }
-        .btn-secondary {
-            display: block; text-decoration: none; text-align: center; background: var(--white);
-            color: var(--aucom-grey); border: 1px solid #cfcac3; padding: 11px; border-radius: 4px;
-            font-weight: 700; font-size: 15px; margin-top: 12px;
-        }
-
+        .form-group > .choice { display: flex; align-items: center; gap: 8px; margin: 4px 0;
+            font-size: 14px; font-weight: 400; color: var(--black); }
+        .choice input { width: 16px; height: 16px; accent-color: var(--aucom-grey); }
+        .success .ob-nr { font-weight: 700; font-size: 18px; color: var(--aucom-grey); margin-bottom: 20px; }
 {% endblock %}
-{% block body %}
-    <div class="card">
-        <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
-
+{% block aktiv %}onboarding{% endblock %}
+{% block titel %}IT-Onboarding{% endblock %}
+{% block unterzeile %}Bitte spätestens 4 Wochen vor dem ersten Tag einreichen. Die Benutzer werden anhand dieser Angaben erstellt.{% endblock %}
+{% block inhalt %}
+    <div class="formular">
         <div id="formView">
-            <h1>IT-Onboarding</h1>
-            <p class="subtitle">Bitte spätestens 4 Wochen vor dem ersten Tag einreichen.
-               Die Benutzer werden anhand dieser Angaben erstellt.</p>
-
             <div id="errorBox" class="error"></div>
 
             {% for field in form %}
@@ -72,26 +39,23 @@
             {% endfor %}
 
             <button class="btn" id="submitBtn" onclick="submitOnboarding()">Onboarding absenden</button>
-            <div class="links">
-                <a href="/">← Startseite</a>
-                {% if auth_logout_url %}<a href="{{ auth_logout_url }}">Abmelden</a>{% endif %}
-            </div>
         </div>
 
         <div id="successView" class="success hidden">
             <div class="check">✓</div>
-            <h1>Vielen Dank!</h1>
+            <h2>Vielen Dank!</h2>
             <p>Das Onboarding wurde übermittelt. Die IT kümmert sich darum.</p>
             <p id="obNr" class="ob-nr"></p>
-            <a class="btn-secondary" href="/">Zur Startseite</a>
+            <a class="btn" href="/">Zur Startseite</a>
         </div>
     </div>
-
+{% endblock %}
+{% block nach_inhalt %}
     <script>
         function showError(text) {
             const el = document.getElementById('errorBox');
             el.textContent = text; el.style.display = 'block';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
         function hideError() { document.getElementById('errorBox').style.display = 'none'; }
 
@@ -161,6 +125,7 @@
                     document.getElementById('formView').classList.add('hidden');
                     document.getElementById('successView').classList.remove('hidden');
                     document.getElementById('obNr').textContent = data.nr ? ('Onboarding #' + data.nr) : '';
+                    document.getElementById('mainContent').scrollTo({ top: 0 });
                     window.scrollTo({ top: 0 });
                 } else {
                     showError(data.error || 'Absenden fehlgeschlagen.');

@@ -6,9 +6,8 @@ import re
 
 import db
 from core import app, _data_lock
-from auth import admin_required, audit, team_required, user_is_admin
-from tickets import (_fold, _image_response, forget_votes, is_done_task,
-                     is_wissen_entry, MAX_LOESUNG_LEN, normalize_ticket,
+from auth import admin_required, assignee_name, audit, team_required, user_is_admin
+from tickets import (_fold, _image_response, forget_votes, is_wissen_entry, MAX_LOESUNG_LEN, normalize_ticket,
                      solution_missing, SOLUTION_REQUIRED, ticket_summary,
                      VOTES_KEY)
 
@@ -23,23 +22,24 @@ def langzeitarchiv():
 @team_required
 def wissen():
     """Knowledge base page: search over resolved tickets and their solutions."""
-    return render_template('wissen.html', is_admin=user_is_admin(), aufgaben=False)
+    return render_template('wissen.html', is_admin=user_is_admin())
 
 
 @app.route('/aufgaben')
 @team_required
 def aufgaben():
-    """Finished tasks: the knowledge base page with the other selection rule."""
-    return render_template('wissen.html', is_admin=user_is_admin(), aufgaben=True)
+    """Finished tasks, live and from the long-term archive: built like the
+    dashboard (bucket 'aufgaben')."""
+    return render_template('dashboard.html', page='aufgaben',
+                           current_user=assignee_name(),
+                           is_admin=user_is_admin())
 
 
 # ---------------------------------------------------------------------------
 # Knowledge base read model. An entry is a resolved ticket that carries a
 # solution, from the live DB or the long-term archive. One selection rule
 # (is_wissen_entry), one search (wissen_search) - the search page and the
-# suggestions in the ticket dialog both go through them. Finished tasks
-# (is_done_task) use the same read model and search; their solution text is
-# optional.
+# suggestions in the ticket dialog both go through them.
 # ---------------------------------------------------------------------------
 
 WISSEN_MAX_HITS = 50       # entries per search response; the total goes along
@@ -64,9 +64,8 @@ _WISSEN_STOPWORDS = frozenset("""
 """.split())
 
 
-def wissen_entries(select=is_wissen_entry):
-    """All entries picked by `select` (knowledge base by default, is_done_task
-    for the finished tasks). Live tickets come first so they win the
+def wissen_entries():
+    """All knowledge base entries. Live tickets come first so they win the
     dedup over their archived copy (also when the live one was reopened);
     'archiviert' tells the client which image endpoint to call. The archive
     is read outside the lock so a search never holds up a save - a ticket the
@@ -80,7 +79,7 @@ def wissen_entries(select=is_wissen_entry):
             if tid in seen:
                 continue
             seen.add(tid)
-            if not select(t):
+            if not is_wissen_entry(t):
                 continue
             entries.append({
                 "id": t.get('id'), "nr": t.get('nr'), "typ": t.get('typ'),
@@ -171,13 +170,6 @@ def _search_response(entries):
 def api_wissen():
     """Knowledge base search: resolved errors with their solution."""
     return _search_response(wissen_entries())
-
-
-@app.route('/api/aufgaben')
-@team_required
-def api_aufgaben():
-    """Finished tasks, searched like the knowledge base."""
-    return _search_response(wissen_entries(is_done_task))
 
 
 @app.route('/api/tickets/<ticket_id>/vorschlaege')

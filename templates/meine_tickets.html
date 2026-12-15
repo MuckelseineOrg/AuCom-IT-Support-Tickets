@@ -1,92 +1,72 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}Meine Tickets – IT Support{% endblock %}
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/listen.css">{% endblock %}
 {% block style %}
-        body { font-family: 'DIN Round Pro', Arial, sans-serif;
-               background: var(--aucom-light); color:#000; padding:24px; }
-        .container { max-width:900px; margin:0 auto; }
-        header { margin-bottom:18px; }
-        h1 { color:var(--aucom-grey); font-size:22px; margin-bottom:4px; }
-        header p { color:var(--aucom-grey); font-size:13px; }
-        .btn-nav { display:inline-block; margin-top:10px; background:var(--white);
-                   color:var(--aucom-grey); border:1px solid #cfcac3; border-radius:4px;
-                   padding:8px 14px; text-decoration:none; font-size:13px; }
-        .btn-nav:hover { border-color:var(--aucom-orange); color:var(--aucom-orange); }
-        .row { background:var(--white); border-left:3px solid var(--aucom-orange);
-               border-radius:4px; padding:12px 14px; margin-bottom:8px; cursor:pointer; }
-        .row.erledigt { border-left-color:#2e7d32; }
-        .row.nichtloesbar { border-left-color:#c62828; }
-        .row:hover { border-left-color:var(--aucom-grey); }
         .row .betreff { font-weight:700; }
-        .row .meta { color:var(--aucom-grey); font-size:12px; margin-top:3px; }
-        .row .antwort { font-weight:700; }
-        .empty { color:var(--aucom-grey); text-align:center; padding:40px 0; }
-        .overlay { position:fixed; inset:0; background:rgba(0,0,0,0.45);
-                   display:none; align-items:center; justify-content:center; padding:20px; }
-        .dialog { background:var(--white); border-top:4px solid var(--aucom-orange);
-                  border-radius:4px; width:100%; max-width:640px; max-height:85vh;
-                  overflow-y:auto; padding:22px; }
-        .dialog h2 { color:var(--aucom-grey); font-size:18px; margin-bottom:6px; }
-        .dialog h3 { color:var(--aucom-grey); font-size:13px; text-transform:uppercase;
-                     margin:16px 0 6px; }
-        .dialog .meta { color:var(--aucom-grey); font-size:12px; }
-        .msg, .loesung { background:var(--aucom-light); border-radius:4px;
-                         padding:10px 12px; white-space:pre-wrap; font-size:14px; }
+        .row .antwort { font-weight:700; color:var(--black); }
+        .row .antwort::before { content:''; display:inline-block; width:8px; height:8px; margin-right:6px;
+                                border-radius:50%; background:var(--aucom-orange); }
+        .msg, .loesung { white-space:pre-wrap; font-size:14px; line-height:1.45; }
         .verlauf { display:flex; flex-direction:column; gap:8px; }
         .msg-bubble { border-radius:8px; padding:8px 12px; max-width:85%; font-size:14px; }
         .msg-bubble .who { font-weight:700; font-size:12px; margin-bottom:2px; }
         .msg-bubble .txt { white-space:pre-wrap; }
         .msg-bubble .meta { color:var(--aucom-grey); font-size:11px; margin-top:4px; }
-        .msg-bubble.it { background:#fdf1e9; border-left:4px solid var(--aucom-orange); align-self:flex-start; }
-        .msg-bubble.mine { background:#ebe8e4; border-left:4px solid var(--aucom-grey); align-self:flex-end; }
-        .msg-bubble.intern { background:#f4f3f1; border:1px dashed #a39d95; }
-        .msg-bubble .intern-tag { display:inline-block; background:#d9d5cf; color:var(--aucom-grey);
-                                  border-radius:3px; padding:1px 6px; font-size:11px; font-weight:700;
+        /* Own posts right in orange tint, answers of the IT left in grey */
+        .msg-bubble.mine { background:var(--orange-tint); border-right:4px solid var(--aucom-orange); align-self:flex-end; }
+        .msg-bubble.it { background:#F5F4F2; border-left:4px solid var(--aucom-grey); align-self:flex-start; }
+        .msg-bubble.intern { background:#f4f3f1; border:1px dashed var(--edge); }
+        .msg-bubble .intern-tag { display:inline-block; background:var(--aucom-light); color:var(--aucom-grey);
+                                  border-radius:4px; padding:1px 6px; font-size:11px; font-weight:700;
                                   margin-bottom:4px; }
-        .att-thumbs { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0; }
-        .att-thumbs img { width:72px; height:72px; object-fit:cover; border-radius:4px;
-                          border:1px solid #cfcac3; cursor:pointer; }
-        .close-btn { float:right; background:none; border:none; font-size:22px;
-                     color:var(--aucom-grey); cursor:pointer; }
-        .cbox { width:100%; min-height:60px; padding:8px; border:1px solid #cfcac3;
-                border-radius:4px; font-family:inherit; font-size:14px; margin-top:6px; box-sizing:border-box; }
-        .send { margin-top:8px; background:var(--aucom-orange); color:#fff; border:none;
-                border-radius:4px; padding:8px 14px; cursor:pointer; font-family:inherit; }
-        .attach { margin:8px 0 0 6px; background:var(--white); color:var(--aucom-grey);
-                  border:1px solid #cfcac3; border-radius:4px; padding:7px 14px; cursor:pointer;
-                  font-family:inherit; }
+        .cbox { width:100%; min-height:64px; padding:8px 10px; border:1px solid var(--edge);
+                border-radius:5px; font-size:14px; margin-top:6px; }
+        .send { margin-top:8px; }
+        .attach { margin:8px 0 0 6px; }
         .att-thumb { position:relative; display:inline-block; }
         .att-thumb button { position:absolute; top:-6px; right:-6px; width:20px; height:20px;
                             border-radius:50%; border:none; background:var(--aucom-grey); color:#fff;
                             cursor:pointer; font-size:13px; line-height:20px; padding:0; }
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <h1>Meine Tickets</h1>
-            <p>Status und Rückmeldungen zu Ihren gemeldeten Anliegen.</p>
-            <a href="/" class="btn-nav">← Zur Startseite</a>
-        </header>
+{% block aktiv %}meine{% endblock %}
+{% block titel %}Meine Tickets{% endblock %}
+{% block unterzeile %}Status und Rückmeldungen zu Ihren gemeldeten Anliegen.{% endblock %}
+{% block inhalt %}
         <div id="list"><div class="empty">Lade…</div></div>
-    </div>
+{% endblock %}
+{% block nach_inhalt %}
     <dialog class="overlay" id="overlay">
         <div class="dialog" id="dialog"></div>
     </dialog>
     <script>
         let TICKETS = [];
         function thumbs(ids){ return attThumbs(ids, '/api/meine/bilder/'); }
+        // Latest IT comment the reporter has not opened yet. Remembered per
+        // ticket in this browser; opening the ticket marks it as read.
+        const SEEN_KEY='mt_gelesen_';
+        function unreadAnswer(t){
+            const last=(t.kommentare||[]).filter(c=>!c.mine).slice(-1)[0];
+            if(!last) return null;
+            try{ return localStorage.getItem(SEEN_KEY+t.id)===last.id ? null : last; }
+            catch(e){ return last; }
+        }
+        function markRead(t){
+            const last=unreadAnswer(t); if(!last) return;
+            try{ localStorage.setItem(SEEN_KEY+t.id, last.id); } catch(e){ /* not stored */ }
+            render();
+        }
         function render(){
             const box=document.getElementById('list'); box.textContent='';
             if(!TICKETS.length){ box.innerHTML='<div class="empty">Noch keine eigenen Tickets.</div>'; return; }
             for(const t of TICKETS){
-                const row=document.createElement('div'); row.className='row'
-                    +({'Erledigt':' erledigt','Nicht lösbar':' nichtloesbar'}[t.status]||'');
+                const row=document.createElement('div'); row.className='row';
                 row.onclick=()=>openDetail(t.id);
-                // Letzte Nachricht im Verlauf stammt von der IT: der Melder ist dran.
-                const last=(t.kommentare||[]).slice(-1)[0];
-                const antwort=last&&!last.mine
-                    ? ` · <span class="antwort">Antwort der IT${last.zeit?' vom '+escapeHtml(fmtStamp(last.zeit)):''}</span>` : '';
+                // Neue Antwort der IT, bis der Melder das Ticket öffnet.
+                const last=unreadAnswer(t);
+                const antwort=last
+                    ? ` · <span class="antwort">Neue Antwort der IT${last.zeit?' vom '+escapeHtml(fmtStamp(last.zeit)):''}</span>` : '';
                 row.innerHTML=`<div class="betreff">${Number.isInteger(t.nr)?'#'+t.nr+' · ':''}${escapeHtml(t.fehler||'')}</div>
-                    <div class="meta">${escapeHtml(t.status||'')} · ${escapeHtml(fmtStamp(t.datum))}${antwort}</div>`;
+                    <div class="meta"><span class="status-badge">${escapeHtml(t.status||'')}</span> · ${escapeHtml(fmtStamp(t.datum))}${antwort}</div>`;
                 box.appendChild(row);
             }
         }
@@ -148,7 +128,7 @@
                 // eigenes Ticket ansehen. Sie sind hier deutlich markiert.
                 const cls = (c.mine ? 'msg-bubble mine' : 'msg-bubble it') + (c.extern ? '' : ' intern');
                 const intern = c.extern ? ''
-                    : '<div class="intern-tag">🔒 Intern · nur für das IT-Team sichtbar</div>';
+                    : '<div class="intern-tag">Intern · nur für das IT-Team sichtbar</div>';
                 return `<div class="${cls}">
                     ${intern}<div class="who">${who}</div>
                     <div class="txt">${escapeHtml(c.text||'')}</div>${thumbs(c.bilder)}
@@ -173,10 +153,11 @@
                 <input type="file" id="commentFiles" multiple style="display:none;"
                        accept="image/png,image/jpeg,image/webp,image/gif"
                        onchange="addFiles(this.files); this.value='';">
-                <button class="send" onclick="sendComment('${escapeHtml(t.id)}')">Senden</button>
-                <button type="button" class="attach"
-                        onclick="document.getElementById('commentFiles').click()">📎 Screenshot anhängen (oder Strg+V)</button>`;
+                <button class="btn send" onclick="sendComment('${escapeHtml(t.id)}')">Senden</button>
+                <button type="button" class="btn-action attach"
+                        onclick="document.getElementById('commentFiles').click()">Screenshot anhängen (oder Strg+V)</button>`;
             openDialog('overlay');
+            markRead(t);
         }
         function closeDetail(){ closeDialog('overlay'); }
         initDialog('overlay', closeDetail);

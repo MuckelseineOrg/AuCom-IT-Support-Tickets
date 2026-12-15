@@ -7,7 +7,10 @@ colors:
   aucom-light: "#ECEBE9"
   white: "#FFFFFF"
   black: "#000000"
-  stroke: "#cfcac3"
+  edge: "#8C857C"
+  line: "#D9D5CF"
+  selected: "#F3F2F0"
+  orange-tint: "#FDF1E9"
 typography:
   display:
     fontFamily: "DIN Round Pro, Arial, sans-serif"
@@ -17,21 +20,27 @@ typography:
     letterSpacing: "normal"
   title:
     fontFamily: "DIN Round Pro, Arial, sans-serif"
-    fontSize: "18px"
+    fontSize: "21px"
     fontWeight: 700
-    lineHeight: 1.3
+    lineHeight: 1.25
+    letterSpacing: "normal"
+  subject:
+    fontFamily: "DIN Round Pro, Arial, sans-serif"
+    fontSize: "15px"
+    fontWeight: 700
+    lineHeight: 1.4
     letterSpacing: "normal"
   section:
     fontFamily: "DIN Round Pro, Arial, sans-serif"
     fontSize: "13px"
     fontWeight: 700
     lineHeight: 1.3
-    letterSpacing: "0.02em"
+    letterSpacing: "normal"
   body:
     fontFamily: "DIN Round Pro, Arial, sans-serif"
     fontSize: "14px"
     fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.45
     letterSpacing: "normal"
   label:
     fontFamily: "DIN Round Pro, Arial, sans-serif"
@@ -40,10 +49,11 @@ typography:
     lineHeight: 1.4
     letterSpacing: "normal"
 rounded:
-  chip: "3px"
-  sm: "4px"
+  chip: "4px"
+  sm: "5px"
+  md: "6px"
   bubble: "8px"
-  pill: "12px"
+  pill: "10px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -52,32 +62,55 @@ spacing:
   xl: "24px"
 components:
   button-primary:
-    backgroundColor: "{colors.aucom-orange}"
+    backgroundColor: "{colors.aucom-grey}"
     textColor: "{colors.white}"
     rounded: "{rounded.sm}"
-    padding: "8px 14px"
-  button-nav:
+    padding: "0 16px"
+    height: "34px"
+  button-row:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.black}"
+    rounded: "{rounded.sm}"
+    padding: "0 10px"
+    height: "30px"
+  nav-item:
+    backgroundColor: "transparent"
+    textColor: "{colors.black}"
+    rounded: "{rounded.sm}"
+    padding: "0 12px"
+    height: "36px"
+  input:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.black}"
+    rounded: "{rounded.sm}"
+    padding: "0 10px"
+    height: "34px"
+  row-ticket:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.black}"
+    padding: "9px 8px 9px 26px"
+  badge-status:
+    backgroundColor: "{colors.white}"
+    textColor: "{colors.black}"
+    rounded: "{rounded.chip}"
+    padding: "0 6px"
+  badge-typ-fehler:
+    backgroundColor: "{colors.aucom-grey}"
+    textColor: "{colors.white}"
+    rounded: "{rounded.pill}"
+    padding: "0 9px"
+  badge-typ-aufgabe:
     backgroundColor: "{colors.white}"
     textColor: "{colors.aucom-grey}"
-    rounded: "{rounded.sm}"
-    padding: "8px 14px"
-  input-search:
-    backgroundColor: "{colors.white}"
-    textColor: "{colors.black}"
-    rounded: "{rounded.sm}"
-    padding: "10px"
-  card-ticket:
-    backgroundColor: "{colors.white}"
-    textColor: "{colors.black}"
-    rounded: "{rounded.sm}"
-    padding: "12px 14px"
+    rounded: "{rounded.pill}"
+    padding: "0 9px"
   badge-extern:
-    backgroundColor: "{colors.aucom-orange}"
-    textColor: "{colors.white}"
+    backgroundColor: "{colors.orange-tint}"
+    textColor: "{colors.black}"
     rounded: "{rounded.chip}"
     padding: "1px 6px"
   badge-intern:
-    backgroundColor: "{colors.stroke}"
+    backgroundColor: "{colors.aucom-light}"
     textColor: "{colors.aucom-grey}"
     rounded: "{rounded.chip}"
     padding: "1px 6px"
@@ -85,20 +118,28 @@ components:
 
 # Design System: AuCom IT-Support Tickets
 
+Stand 15.12.2026. Dieses Dokument beschreibt das Zielbild nach Entwurf C
+(Tabelle mit linker Leiste und andockendem Detailbereich). Umgesetzt ist es
+auf allen Seiten (`templates/seite.html`, Stile in
+`static/css/geruest.css`, Formulare zusätzlich `static/css/formular.css`).
+Plan und Kontrollansicht liegen unter
+`docs/superpowers/plans/2026-12-15-dashboard-entwurf-c-detailbereich.md` und
+der gleichnamigen `.html`.
+
 ## 1. Overview
 
 **Creative North Star: "Die Werkbank"**
 
 Das System ist eine aufgeräumte Werkbank: Werkzeuge liegen griffbereit, aber die
-Arbeitsfläche bleibt frei. Weiße Flächen (`#FFFFFF`) schweben auf einem gedeckten
-hellen Grund (`#ECEBE9`); Struktur entsteht durch Tonwert-Schichtung und dünne
-Konturen (`#cfcac3`), nicht durch Schatten oder Rahmen-Deko. Das gedeckte AuCom-Grau
-(`#696158`) ist der Anker für Überschriften, Logo und ruhige Sekundärinformation;
-das AuCom-Orange (`#EB5D0B`) ist der einzige Akzent und wird bewusst sparsam gesetzt
-— es markiert das eine, worauf es gerade ankommt.
+Arbeitsfläche bleibt frei. Die Arbeitsfläche ist weiß (`#FFFFFF`), Leiste,
+Tagesbänder und getönte Innenflächen sind AuCom-Hell (`#ECEBE9`). Struktur
+entsteht durch Tonwert-Schichtung und 1px-Linien (`#D9D5CF`), nicht durch Karten,
+Schatten oder Rahmen-Deko. Das gedeckte AuCom-Grau (`#696158`) ist der Anker für
+Überschriften, Logo, gefüllte Schaltflächen und ruhige Sekundärinformation; das
+AuCom-Orange (`#EB5D0B`) ist der einzige Akzent und wird bewusst sparsam gesetzt.
 
-Zwei Publika teilen sich die Fläche. Das Team arbeitet täglich in dichten
-Übersichten (Dashboard-Karten, Filter, Detail-Dialog); der gelegentliche Melder
+Zwei Publika teilen sich die Fläche. Das Team arbeitet täglich in einer dichten
+Tabelle mit Filtern und einem Detailbereich daneben; der gelegentliche Melder
 bekommt eine reduzierte, unmissverständliche Ansicht. Beide sprechen dieselbe
 visuelle Sprache, aber die Dichte skaliert mit der Rolle: Team-Tiefe hier,
 Melder-Klarheit dort.
@@ -109,133 +150,227 @@ generischen Bootstrap-/Admin-Template-Look von der Stange. Es sieht nach AuCom a
 nicht nach Framework-Default.
 
 **Key Characteristics:**
-- Heller, gedeckter Arbeitsgrund; weiße Karten als Werkstücke darauf.
-- Orange nur als seltener Akzent — Rarität ist der Punkt.
-- Flach im Ruhezustand; Tiefe nur als Reaktion (Hover, Dialog).
-- Durchgängig 4px-Radius; DIN Round Pro als einzige Schriftfamilie.
+- Weiße Arbeitsfläche, hellgraue Leiste; Tickets als Tabellenzeilen mit Trennlinie.
+- Orange nur als Prioritätsbalken, Legende und Fokuslinie. Nie Fläche unter weißer Schrift.
+- Flach im Ruhezustand; Schatten nur an Aufklappern und am Dialog.
+- 5px-Radius für Eingaben und Schaltflächen; DIN Round Pro als einzige Schriftfamilie.
+- Beschriftete Angaben statt Symbolen. Symbole tragen nur die drei offenen Status.
 - Dichte folgt der Rolle: Team dicht, Melder ruhig.
 
 ## 2. Colors
 
-Ein gedeckter, warmneutraler Grund mit genau einem sättigungsstarken Akzent.
+Ein gedeckter, warmneutraler Grund mit genau einem sättigungsstarken Akzent. Die
+Farbwerte folgen dem AuCom-Brandguide (Visual Identity, Mai 2026). Kontur, Linie,
+Auswahlton und Orange-Tönung sind abgeleitete UI-Farben.
 
 ### Primary
-- **AuCom-Orange** (`#EB5D0B`): Der einzige Akzent. Primär-Buttons, Fokus-Ränder,
-  aktive Zustände, linker Karten-Streifen, „extern"-Badge, hohe/dringende
-  Priorität. Auf ≤10 % jeder Ansicht begrenzt.
+- **AuCom-Orange** (`#EB5D0B`): Der einzige Akzent. Prioritätsbalken für Hoch und
+  Dringend, Prioritätslegende, Fokuslinie, Kante des „Für Melder sichtbar"-Badges.
+  Auf ≤10 % jeder Ansicht begrenzt.
 
 ### Neutral
-- **AuCom-Grau** (`#696158`): Anker für Überschriften, Logo, Sekundärtext, Meta-
-  Angaben und ruhige Badges. Nicht für lange Fließtexte auf hellem Grund.
-- **AuCom-Hell** (`#ECEBE9`): Seiten-Hintergrund und getönte Innenflächen
-  (Nachrichten-/Lösungsboxen).
-- **Weiß** (`#FFFFFF`): Karten, Dialoge, Eingabefelder — die „Werkstücke".
-- **Schwarz** (`#000000`): Fließtext auf weißem/hellem Grund.
-- **Kontur-Grau** (`#cfcac3`): Ränder von Eingaben, Karten-Trennlinien, dezente
-  Umrandungen.
+- **AuCom-Grau** (`#696158`): Seitentitel, Abschnittsüberschriften, Meta-Angaben,
+  Feldbeschriftungen, die einzeilige Nachrichtenvorschau in der Liste, gefüllte
+  Schaltflächen und der Prioritätsbalken für Mittel.
+- **AuCom-Hell** (`#ECEBE9`): Linke Leiste, Tagesband, aktiver Filter, Hover der
+  Zeilenaktionen, getönte Innenflächen.
+- **Weiß** (`#FFFFFF`): Arbeitsfläche, Eingabefelder, Zeilenaktionen.
+- **Abschnitt** (`#F5F4F2`): Werkzeugleiste als Band über die volle Breite,
+  Spaltenkopf der Tabelle.
+- **Detail** (`#EFEDEA`): Detailbereich des Tickets, eine Stufe dunkler als der
+  Abschnitt; Eingabefelder darin bleiben weiß.
+- **Schwarz** (`#000000`): Betreff, Nachricht im Detailbereich, Kommentare, Werte
+  hinter Beschriftungen.
+- **Kontur** (`#8C857C`): Rahmen von Eingaben, Zeilenaktionen, Filterfeldern und
+  Statuskennzeichen; Prioritätsbalken für Niedrig; Linie unter dem Spaltenkopf.
+- **Linie** (`#D9D5CF`): Trennlinien zwischen Zeilen und Bereichen. Trägt keine
+  Information und darf deshalb unter 3:1 liegen.
+- **Auswahl** (`#F3F2F0`): Hintergrund des geöffneten Tickets in der Liste.
+- **Orange-Tönung** (`#FDF1E9`): Badge „Für Melder sichtbar", eigene Reaktion,
+  eigene Beiträge im Melder-Verlauf.
+
+### Kontraste
+
+| Paarung | Kontrast |
+| --- | --- |
+| Schwarz auf Weiß | 21:1 |
+| AuCom-Grau auf Weiß | 6,08:1 |
+| AuCom-Grau auf AuCom-Hell | 5,11:1 |
+| AuCom-Grau auf Auswahl | 5,44:1 |
+| Kontur auf Weiß | 3,65:1 |
+| Orange auf Weiß (Balken, Fokus) | 3,44:1 |
 
 ### Named Rules
 **Die Ein-Akzent-Regel.** Orange trägt höchstens ~10 % einer Ansicht. Wird alles
 orange, ist nichts mehr betont. Im Zweifel Grau oder eine getönte Fläche nehmen.
 
-**Die Fließtext-Regel.** Längerer Text ist Schwarz auf Weiß/Hell, niemals Grau —
-Grau ist für Überschriften, Meta und Labels. Grauer Fließtext verfehlt 4,5:1.
+**Die Kein-Weiß-auf-Orange-Regel.** Weiße Schrift auf Orange erreicht nur 3,44:1
+und kommt nicht vor. Gefüllte Schaltflächen sind grau, Badges auf Orange-Tönung
+tragen schwarze Schrift.
+
+**Die Fließtext-Regel.** Längerer Text ist Schwarz auf Weiß. Grau ist für
+Überschriften, Meta, Beschriftungen und die einzeilige Vorschau in der Liste.
 
 ## 3. Typography
 
 **Display/Body Font:** DIN Round Pro (Fallback Arial, sans-serif) — eine einzige
-Familie in den Schnitten 400, 500 (Medium) und 700.
+Familie in den Schnitten 400, 500 (Medium) und 700. Der Brandguide sieht Arial für
+interne Dokumente vor; Web-Anwendungen nennt er nicht. Die App bleibt bei
+DIN Round Pro, die Schriftdateien liegen unter `static/fonts/`.
 
 **Character:** Humanistisch-runde Grotesk aus dem AuCom-Corporate-Design; sachlich,
 freundlich, gut lesbar bei kleinen Größen. Kein Font-Pairing — Hierarchie entsteht
 über Gewicht und Größe, nicht über eine zweite Familie.
 
+**Grundgröße:** 15px bei Zeilenhöhe 1,4 für Bedienelemente und Navigation.
+
 ### Hierarchy
 - **Display** (700, 22px, 1.2): Seitentitel (`h1`), in Grau. Es gibt bewusst keine
   Hero-Größe — dies ist ein Werkzeug, kein Marketing.
-- **Title** (700, 18px, 1.3): Dialog-/Modal-Titel, in Grau.
-- **Section** (700, 13px, leicht gesperrt): Abschnittsüberschriften (`h3`), oft in
-  Versalien, in Grau — gliedern den Detail-Dialog und die Seitenbereiche.
-- **Body** (400, 14px, 1.5): Nachrichten, Lösungen, Kommentare, in Schwarz.
-- **Label** (400, 12px) / **Meta** (11px): Autor, Zeitstempel, Zähler, in Grau.
+- **Title** (700, 21px, 1.25): Betreff im Detailbereich, in Schwarz.
+- **Subject** (700, 15px, 1.4): Betreff in der Ticketliste, in Schwarz.
+- **Section** (700, 13px): Abschnittsüberschriften im Detailbereich, in Grau.
+- **Body** (400, 14px, 1.45): Nachricht, Lösung, Kommentare, in Schwarz.
+- **Label** (400, 12–13px): Meta, Feldbeschriftungen, Tagesband, Zähler, in Grau.
+  Nummer und Uhrzeit mit tabellarischen Ziffern.
 
 ### Named Rules
 **Die Eine-Familie-Regel.** Nur DIN Round Pro. Keine zweite Schrift einführen;
 Betonung kommt aus Gewicht (700) und Größe, nicht aus einem neuen Font.
 
-## 4. Elevation
+**Die Satzschreibung-Regel.** Titel, Überschriften und Beschriftungen in normaler
+Groß- und Kleinschreibung. Versalien nur für sehr kurze Marken über einem größeren
+Titel, wie die Art („FEHLER", „AUFGABE") im Kopf des Detailbereichs.
 
-Flach im Ruhezustand. Tiefe wird über Tonwert-Schichtung erzeugt — weiße Flächen
-auf hellem Grund, getönte Boxen (`#ECEBE9`) innerhalb weißer Karten — und nur
-sparsam über weiche Schatten. Schatten sind ambient, nie hart.
+## 4. Layout
+
+### Seitengerüst (Team-Ansichten)
+- **Linke Leiste** (216px, AuCom-Hell, rechts 1px Linie): oben das Primary Logo in
+  64px Höhe, darunter die Navigationsziele untereinander mit Zählern am rechten
+  Rand, unten Anmeldung, „Verwaltung" und „Abmelden".
+- **Titelbereich** (92px): Seitentitel und Unterzeile links, die Identity Mark oben
+  rechts in mindestens 68px (Mindestgröße laut Brandguide).
+- **Werkzeugleiste** in zwei Zeilen zwischen 1px Linien: oben Suche, Sortierung
+  und rechts „Neues Ticket erstellen"; darunter „Aktionen & Filter", die Filter als
+  Aufklappfelder und rechts „Protokoll".
+- Leiste und Werkzeugleiste stehen fest. Liste und Detailbereich scrollen einzeln.
+
+### Ticketliste als Tabelle
+- Spaltenkopf (Ticket, Status, Bearbeiter, Aktionen) in 12px fett, Grau, mit 1px
+  Kontur darunter; er bleibt beim Scrollen stehen.
+- Zeilenraster bei 1440px: `fit-content(300px) minmax(0,1fr) 132px 168px 312px`,
+  14px Spaltenabstand. Oben Betreff und einzeilige Nachricht, Status und
+  Bearbeiter als Auswahlfelder; darunter Nummer, Art, Status, Ticketersteller,
+  Ansprechpartner, Uhrzeit und „Mehr". Aktionen rechtsbündig über beide Zeilen.
+- Tagesband 28px hoch in AuCom-Hell. Zwischen den Zeilen 1px Linie.
+- Unter 1280px rückt die Nachricht unter den Betreff, die Aktionen stehen unter
+  den Auswahlfeldern.
+
+### Detailbereich
+- Ab 1280px dockt das geöffnete Ticket rechts an. Die Liste wird 452px breit und
+  zeigt Einträge in Postfach-Form; das geöffnete Ticket ist in Auswahl-Grau
+  hinterlegt und trägt als einziges die Zeilenaktionen.
+- Ein zweiter Klick auf das geöffnete Ticket, × oder Escape schließen ihn; die
+  Tabelle steht dann wieder über die volle Breite.
+- Unter 1280px öffnet das Ticket als Dialog über der abgedunkelten Seite.
+- Textspalte höchstens 680px breit.
+- **Kopf in vier Zeilen:** Nummer, Art als Marke, Status mit Symbol; „Ticketersteller:
+  **Name** · Ansprechpartner: **Name**"; „Datum, Uhrzeit · Priorität: **Wert** ·
+  Bearbeiter: **Name**"; darunter der bearbeitbare Betreff. Beschriftung in Grau,
+  Werte in Schwarz.
+
+## 5. Elevation
+
+Flach im Ruhezustand. Tiefe entsteht über Tonwert-Schichtung — weiße Arbeitsfläche
+neben hellgrauer Leiste, Tagesbänder und Auswahl in Grau — und über Linien.
 
 ### Shadow Vocabulary
-- **Ruhe-Schatten** (`box-shadow: 0 1px 3px rgba(0,0,0,0.08)`): Karten, Dialoge,
-  die Landing-Karte — kaum sichtbare Abhebung vom Grund.
-- **Hover-Schatten** (`box-shadow: 0 2px 8px rgba(0,0,0,0.1)`): Ticket-Karte beim
-  Überfahren, zusammen mit leichtem `translateY`.
+- **Aufklapp-Schatten** (`box-shadow: 0 4px 12px rgba(0,0,0,0.12)`): geöffnete
+  Filterfelder und das Formular „Neues Ticket erstellen".
+- **Dialog-Schatten** (`box-shadow: 0 10px 40px rgba(0,0,0,0.28)`): Ticket als
+  Dialog unter 1280px, Vorschlags- und Bestätigungsdialoge.
 
 ### Named Rules
-**Die Flach-im-Ruhezustand-Regel.** Flächen liegen ruhig. Ein stärkerer Schatten
-erscheint nur als Antwort auf einen Zustand (Hover, geöffneter Dialog), nie als
-Dauer-Deko.
+**Die Flach-im-Ruhezustand-Regel.** Zeilen und Flächen haben keinen Schatten.
+Hover ändert nur den Hintergrund (`#F8F7F6` an Zeilen, `#E1DFDB` an der Navigation,
+AuCom-Hell an Zeilenaktionen), ohne Bewegung.
 
-## 5. Components
+## 6. Components
 
 ### Buttons
-- **Shape:** Sanft gerundet (4px), durchgehend.
-- **Primary** (`button-primary`): Orange Fläche, weißer Text, Padding `8px 14px` —
-  Senden/Bestätigen (Melder-Kommentar, Team-Senden, Landing-CTA). Hover:
-  `opacity: 0.9`.
-- **Nav/Sekundär** (`button-nav`): Weiße Fläche, grauer Text, 1px Kontur (`#cfcac3`).
-  Hover: Rand und Text wechseln auf Orange. Für Navigation und ruhige Aktionen.
+- **Shape:** 5px Radius, durchgehend.
+- **Primary** (`button-primary`): Graue Fläche, weiße Schrift, 34px hoch, 14px fett.
+  „Neues Ticket erstellen", „Ticket hinzufügen", „Senden". Hover: `opacity: 0.9`.
+- **Zeilenaktion** (`button-row`): Weiß mit 1px Kontur, schwarze Schrift, 30px hoch,
+  13px fett. „Mir zuweisen", „Erledigt", „Nicht lösbar". Immer sichtbar in der
+  Tabelle, in der geteilten Liste nur am geöffneten Ticket.
+- **Hinzufügen** („+ Schritt hinzufügen", „Bild anhängen"): gestrichelte Kontur,
+  graue Schrift, ohne Fläche.
 
 ### Inputs / Fields
-- **Style:** Weiße Fläche, 1px Kontur (`#cfcac3`), 4px Radius (`input-search`).
-- **Focus:** Rand wechselt auf Orange, `outline: none` — der einzige Fokus-Akzent.
+- **Style:** Weiße Fläche, 1px Kontur (`#8C857C`), 5px Radius, 34px hoch; in
+  Tabellenzeilen 30px.
+- **Filterfeld:** Aufklappfeld mit 30px Höhe und Pfeil; die Checkboxen liegen in
+  einer weißen Liste mit Aufklapp-Schatten darunter. Ein gesetzter Filter färbt das
+  geschlossene Feld AuCom-Hell und setzt es fett.
+- **Schnellfilter:** zusammenhängende Gruppe „Alle / Meine / Nicht zugewiesen" mit
+  Zähler, 6px Radius; die aktive Auswahl ist grau gefüllt mit weißer Schrift.
 
-### Cards / Containers
-- **Corner Style:** 4px.
-- **Background:** Weiß auf hellem Grund; getönte Innenboxen (`#ECEBE9`) für
-  Nachricht/Lösung.
-- **Shadow Strategy:** Ruhe-Schatten; Hover-Schatten nur bei klickbaren Karten
-  (siehe Elevation).
-- **Signature — der Prioritäts-Streifen.** Ticket-Karten tragen links einen
-  farbigen Streifen, dessen **Breite** die Priorität kodiert: 4px grau (niedrig),
-  9px grau (mittel), 15px orange (hoch), 22px orange (dringend). Breite = Dringlichkeit,
-  auf einen Blick lesbar.
+### Focus
+2px Linie in AuCom-Orange mit 2px Abstand (`:focus-visible`), an allen
+Bedienelementen und an Ticketzeilen. Ersetzt den bisherigen orangen Rand.
+
+### Signature — der Prioritätsbalken
+Jede Ticketzeile trägt links einen Balken, dessen **Breite** die Priorität kodiert:
+3px Kontur-Grau (niedrig), 6px AuCom-Grau (mittel), 10px Orange (hoch), 15px Orange
+(dringend). Die Legende über der Liste zeigt dieselben Balken. Die Priorität steht
+zusätzlich als Wort im Detailbereich und für Screenreader.
 
 ### Chips / Badges
-- **Typ-Pill** (`.ticket-typ`, 12px Radius): „Fehler" grau gefüllt, „Aufgabe" weiß
-  mit grauer Kontur.
-- **Sichtbarkeits-Badge** (3px Radius): „🌐 Für Melder sichtbar" orange gefüllt
-  (`badge-extern`), „🔒 intern" grau gefüllt (`badge-intern`).
+- **Status** (`badge-status`, 4px Radius): weiße Fläche, 1px Kontur, schwarze
+  Schrift, mit Symbol (🟠 Offen, 🔧 In Arbeit, ⏸ Wartet). Keine Farbflächen.
+- **Art** (`badge-typ-*`, 10px Radius, Versalien 11px): „Fehler" grau gefüllt,
+  „Aufgabe" weiß mit grauer Kontur. In der Liste steht die Art als Text.
+- **Sichtbarkeit von Kommentaren:** „Für Melder sichtbar" auf Orange-Tönung mit
+  oranger Kante und schwarzer Schrift (`badge-extern`), „intern" auf AuCom-Hell in
+  Grau (`badge-intern`). Ohne Symbol.
 
 ### Navigation
-- Header-Nav aus `button-nav`-Buttons (Startseite, Nicht lösbar, Wissensdatenbank).
-  Text-Links (Verwaltung/Abmelden) in Grau, Hover Orange.
+- Linke Leiste mit `nav-item`: schwarze Schrift 15px, 36px hoch, Zähler grau am
+  rechten Rand, Hover `#E1DFDB`. Text-Links (Verwaltung, Abmelden, Protokoll)
+  unterstrichen.
+
+### Symbole
+Im Detailbereich tragen nur die drei offenen Status ein Symbol. Art, Ticketersteller,
+Bearbeiter und Anhänge stehen als Wort. Liste und Werkzeugleiste behalten vorerst
+die Symbole vor der Art und an der Sortierung.
 
 ### Signature — Melder-Verlauf (Chat-Bubbles)
 In „Meine Tickets" wird der Kommentarverlauf als Chat dargestellt: eigene Beiträge
-rechts, orange getönt (`#fdf1e9`) mit orangem Kantenstreifen; IT-Antworten links,
-grau getönt (`#f5f4f2`). 8px Radius. Trennt die zwei Stimmen ohne Worte.
+rechts, orange getönt (`#FDF1E9`) mit orangem Kantenstreifen; IT-Antworten links,
+grau getönt (`#F5F4F2`). 8px Radius. Trennt die zwei Stimmen ohne Worte.
 
-## 6. Do's and Don'ts
+## 7. Do's and Don'ts
 
 ### Do:
-- **Do** Orange als seltenen Akzent einsetzen (≤10 % je Ansicht) — Primär-Aktion,
+- **Do** Orange als seltenen Akzent einsetzen (≤10 % je Ansicht) — Priorität,
   Fokus, das eine Wichtige.
-- **Do** Fließtext in Schwarz auf Weiß/Hell setzen; Grau nur für Überschriften,
-  Meta und Labels (Kontrast ≥4,5:1).
-- **Do** Flächen flach lassen; Schatten nur als Zustandsantwort (Hover/Dialog).
+- **Do** Fließtext in Schwarz auf Weiß setzen; Grau nur für Überschriften, Meta,
+  Beschriftungen und die einzeilige Vorschau.
+- **Do** Angaben beschriften („Priorität: Hoch") statt sie hinter Symbolen aufzureihen.
+- **Do** Flächen flach lassen; Schatten nur an Aufklappern und Dialogen.
 - **Do** DIN Round Pro als einzige Familie verwenden; Hierarchie über Gewicht/Größe.
-- **Do** 4px-Radius durchhalten (12px nur für Typ-Pills, 8px nur für Chat-Bubbles).
+- **Do** 5px Radius für Eingaben und Schaltflächen halten (4px Statuskennzeichen,
+  6px Aufklapper und Schnellfilter, 10px Art-Marke, 8px Chat-Bubbles).
+- **Do** die Identity Mark oben rechts in mindestens 68px setzen.
 
 ### Don't:
 - **Don't** den überladenen Jira/ServiceNow-Enterprise-Look bauen — keine Feld-
-  und Menüwust, keine gleichförmigen Karten-Raster endlos gestapelt.
+  und Menüwust, keine Spalten über Status, Bearbeiter und Aktionen hinaus.
+- **Don't** weiße Schrift auf Orange setzen.
+- **Don't** Tickets wieder als Karten mit Schatten oder Hover-Versatz stapeln.
 - **Don't** verspielt-buntes Consumer-Design einführen; es ist ein Arbeitswerkzeug.
 - **Don't** den generischen Bootstrap-/Admin-Template-Look übernehmen.
-- **Don't** eine zweite Schriftfamilie oder graue Fließtexte einführen.
-- **Don't** Orange großflächig fluten — das zerstört die Ein-Akzent-Regel.
+- **Don't** eine zweite Schriftfamilie oder grauen Fließtext einführen.
+- **Don't** Aktionen nur per Hover zeigen.
 - **Don't** dekorative Glas-/Blur-Effekte oder Verlaufstext verwenden.

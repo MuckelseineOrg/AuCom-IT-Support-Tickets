@@ -6,7 +6,67 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+## [1.6.0] – 2026-12-15
+
+Neues Seitengerüst mit linker Leiste auf allen Seiten und das Dashboard
+nach Entwurf C: Tabelle mit andockendem Detailbereich, auch für „Nicht
+lösbar“ und „Erledigte Aufgaben“. Dazu die Onboarding-Erinnerung vor dem
+Startdatum, Pop-ups auf Startseite und Dashboard, der Hinweis auf neue
+Antworten in „Meine Tickets“ und Screenshots an ihrer Stelle im Anliegen.
+
+### Hinzugefügt
+
+- **Dashboard nach Entwurf C.** Die Tickets stehen als Tabelle mit
+  Spaltenkopf (Ticket, Status, Bearbeiter, Aktionen). Ein Klick auf ein
+  Ticket öffnet die Details rechts neben der Liste, die Liste wird dabei
+  schmal. Ein Klick auf ein anderes Ticket wechselt den Inhalt, ein zweiter
+  Klick auf das geöffnete Ticket, × oder Escape schließen den
+  Detailbereich. Unter 1280 px Fensterbreite öffnet das Ticket wie bisher
+  als Dialog. Liste und Detailbereich scrollen einzeln. „Nicht lösbar“
+  nutzt dieselbe Ansicht, dort schreibgeschützt.
+- Teams-Erinnerung vor dem Start eines Onboardings, wie beim Offboarding:
+  30, 14 und 7 Tage vor dem Startdatum eines offenen Onboardings erinnert
+  der tägliche Job das IT-Team im Kanal, mit Person, Startdatum, Abteilung,
+  Stand der Aufgaben und Bearbeiter. Wird ein Zeitfenster verpasst, kommt
+  die Erinnerung des nächsten, nicht beide.
+- Die Erinnerungen nennen das Datum direkt im Titel, zum Beispiel
+  „Onboarding #12: Start am 01.02.2027 (in 14 Tagen)“ und „Offboarding #5:
+  letzter Arbeitstag am 22.12.2026 (morgen)“.
+- Linke Leiste auf allen Seiten: Logo, Navigation (nur die
+  Seiten, die die Rolle öffnen darf), Anmeldung, „Verwaltung“ und
+  „Abmelden“. Die Identity Mark steht oben rechts in 68 px. Unter 1024 px
+  wird die Leiste zu einer Zeile über dem Inhalt.
+
 ### Geändert
+
+- Aussehen nach `DESIGN.md`: weiße Arbeitsfläche, Listen als Zeilen mit
+  Trennlinie statt Karten, 5 px Radius, graue statt orange gefüllte
+  Schaltflächen, orange Fokuslinie, schmalere Prioritätsbalken. Weiße
+  Schrift auf Orange kommt nicht mehr vor. Betroffen sind Dashboard,
+  „Nicht lösbar“, Langzeitarchiv, Wissensdatenbank, Erledigte Aufgaben,
+  On- und Offboarding samt Vorlagen und Formular-Editor, Protokoll,
+  Verwaltung, „Meine Tickets“, Startseite und die Formulare „Ticket
+  erstellen“, „IT-Onboarding“ und „Neues Offboarding“.
+- Startseite: die Optionen stehen als Zeilen zwischen Linien statt als
+  Kacheln. Formulare ohne Karte, Titel und Hinweis im Kopf der Seite.
+- Hellgraue Abschnitte: die Werkzeugleiste als Band über die volle Breite,
+  der Spaltenkopf der Tabelle und der Detailbereich (eine Stufe dunkler)
+  heben sich von der weißen Liste ab.
+- Filter im Dashboard sind Aufklappfelder in einer Werkzeugleiste. Ein
+  gesetzter Filter bleibt am geschlossenen Feld erkennbar. „Neues Ticket
+  erstellen“ klappt sein Formular unter der Schaltfläche aus.
+- Kopf des Detailbereichs: Ticketersteller, Ansprechpartner, Datum,
+  Priorität und Bearbeiter stehen beschriftet statt hinter Symbolen. Ein
+  Symbol tragen dort nur die drei offenen Status.
+- Altersanzeige ab 7 Tagen als helle Marke in Fett statt in oranger Schrift.
+- „Erledigte Aufgaben“ ist wie „Nicht lösbar“ aufgebaut: Tabelle mit
+  andockendem Detailbereich, Filter und Sortierung. Aufgaben aus dem
+  Langzeitarchiv stehen mit in der Liste und tragen den Hinweis
+  „Langzeitarchiv“. Die Notiz bleibt bearbeitbar, im Langzeitarchiv nur für
+  Admins. Die Suche läuft wie im Dashboard über die geladene Liste statt
+  über die Stichwortsuche der Wissensdatenbank.
+- „Meine Tickets“: eigene Beiträge rechts in Orange-Tönung, Antworten der
+  IT links in Grau.
 
 - Meldeformular: Screenshots stehen im Feld „Ihr Anliegen“ an der Stelle,
   an der sie eingefügt wurden. Gespeichert wird im Text eine Marke
@@ -21,6 +81,22 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Meldeformular: Der graue Hinweistext eines Feldes steht, sobald man darin
   schreibt, als Pop-up neben dem Feld, bis man das Feld verlässt. Bei
   schmalem Fenster erscheint er über dem Feld.
+
+- „Meine Tickets“: Eine neue Antwort der IT steht mit orangem Punkt als
+  „Neue Antwort der IT vom …“ in der Zeile, bis der Melder das Ticket
+  öffnet. Gemerkt wird das im Browser. Bisher stand der Hinweis, solange
+  die letzte Nachricht von der IT war.
+- Pop-up bei neuen Vorgängen: Startseite (für das Team) und Dashboard
+  melden neue Tickets, Onboardings und Offboardings, „Onboarding“ und
+  „Offboarding“ zusätzlich ihre eigenen Fälle (dort nur für das Team).
+  „Nicht lösbar“, „Erledigte Aufgaben“, Protokoll und Verwaltung zeigen
+  kein Pop-up mehr. Ein Vorgang meldet sich nur einmal, egal auf welcher
+  dieser Seiten.
+
+### Entfernt
+
+- Endpunkt `/api/aufgaben`: „Erledigte Aufgaben“ lädt jetzt über
+  `/api/tickets?bucket=aufgaben`.
 
 ## [1.5.5] – 2026-12-14
 

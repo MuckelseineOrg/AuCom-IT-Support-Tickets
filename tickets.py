@@ -972,18 +972,26 @@ def api_acknowledge_reporter(ticket_id):
     return jsonify({"ok": True})
 
 
+def bucket_tickets(bucket):
+    """The normalized tickets of a bucket. 'aufgaben' (finished tasks) also
+    takes them from the long-term archive, marked 'archiviert'; a live ticket
+    wins over its archived copy."""
+    with _data_lock:  # do not read against a concurrent save_tickets() operation
+        tickets = [normalize_ticket(t) for t in db.get_tickets()]
+    if bucket == "aufgaben":
+        live = {str(t['id']) for t in tickets}
+        tickets += [dict(normalize_ticket(t), archiviert=True)
+                    for t in db.get_archive_tickets() if str(t.get('id')) not in live]
+        return [t for t in tickets if is_done_task(t)]
+    allowed = bucket_status(bucket)
+    return [t for t in tickets if t['status'] in allowed]
+
+
 @app.route('/api/tickets')
 @team_required
 def get_tickets():
-    allowed = bucket_status(request.args.get('bucket', 'offen'))
-    with _data_lock:  # do not read against a concurrent save_tickets() operation
-        tickets = db.get_tickets()
-
     grouped = {}
-    for ticket in tickets:
-        normalize_ticket(ticket)
-        if ticket['status'] not in allowed:
-            continue
+    for ticket in bucket_tickets(request.args.get('bucket', 'offen')):
         ticket['melder_wartet'] = _reporter_waiting(ticket)
         _with_reaction_view(ticket)
         date = ticket['datum'].split('T')[0]
@@ -996,9 +1004,7 @@ def get_tickets():
 @app.route('/api/tickets/summary')
 @team_required
 def get_summary():
-    allowed = bucket_status(request.args.get('bucket', 'offen'))
-    with _data_lock:  # do not read against a concurrent save_tickets() operation
-        tickets = [t for t in db.get_tickets() if normalize_ticket(t)['status'] in allowed]
+    tickets = bucket_tickets(request.args.get('bucket', 'offen'))
 
     summary = {
         "total": len(tickets),

@@ -1,74 +1,16 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}Verwaltung – IT Support Tickets{% endblock %}
 {% block style %}
-
-
-        body {
-            font-family: 'DIN Round Pro', Arial, sans-serif;
-            background: var(--aucom-light);
-            color: #000;
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .container { max-width: 900px; margin: 0 auto; }
-
-        header {
-            background: var(--white);
-            padding: 25px 30px;
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            margin-bottom: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        h1 { color: var(--aucom-grey); font-weight: 700; font-size: 22px; }
-        header p { color: var(--aucom-grey); font-size: 13px; margin-top: 4px; }
-
-        .btn-nav {
-            background: var(--aucom-grey); color: var(--white); text-decoration: none;
-            padding: 9px 16px; border-radius: 4px; font-size: 13px; font-weight: 700;
-            transition: opacity 0.2s; white-space: nowrap;
-        }
-        .btn-nav:hover { opacity: 0.9; }
-
-        .panel {
-            background: var(--white);
-            padding: 20px 24px;
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            margin-bottom: 20px;
-        }
-
-        .panel h2 {
-            color: var(--aucom-grey); font-size: 13px; text-transform: uppercase;
-            letter-spacing: 0.04em; margin-bottom: 16px;
-        }
-
-        .btn {
-            background: var(--aucom-orange); color: var(--white); padding: 9px 18px; border: none;
-            border-radius: 4px; cursor: pointer; font-family: inherit; font-weight: 700; transition: opacity 0.2s;
-        }
-
+        .panel { padding: 18px 0 22px; border-top: 1px solid var(--line); }
+        .panel h2 { color: var(--aucom-grey); font-size: 15px; margin-bottom: 10px; }
+        .panel p { max-width: 680px; }
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <div>
-                <h1>Verwaltung</h1>
-                <p>Datensicherung. Konten und Rollen werden in
-                   Entra bzw. über die App-Settings <code>ADMIN_USERS</code>/<code>TEAM_USERS</code> gepflegt.</p>
-            </div>
-            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
-        </header>
-
+{% block titel %}Verwaltung{% endblock %}
+{% block unterzeile %}Datensicherung. Konten und Rollen werden in Entra bzw. über die App-Settings <code>ADMIN_USERS</code>/<code>TEAM_USERS</code> gepflegt.{% endblock %}
+{% block inhalt %}
         <div class="panel">
             <h2>Datensicherung</h2>
-            <p style="color: var(--aucom-grey); font-size: 13px; margin-bottom: 14px;">
+            <p style="margin-bottom: 14px;">
                 Die App sichert beide Datenbanken täglich auf dem Server und
                 behält sieben Tage. Für eine Kopie außerhalb von Azure laden
                 die Knöpfe je einen konsistenten Schnappschuss herunter
@@ -76,14 +18,12 @@
                 ausführen und die Dateien sicher ablegen.
                 Jeder Download wird im Protokoll vermerkt.
             </p>
-            <a class="btn" style="display: inline-block; text-decoration: none;"
-               href="/api/backup" download>Backup herunterladen</a>
-            <a class="btn" style="display: inline-block; text-decoration: none; margin-left: 8px;"
-               href="/api/backup?archiv=1" download>Langzeitarchiv sichern</a>
+            <a class="btn" href="/api/backup" download>Backup herunterladen</a>
+            <a class="btn" style="margin-left: 8px;" href="/api/backup?archiv=1" download>Langzeitarchiv sichern</a>
         </div>
-    </div>
+{% endblock %}
+{% block nach_inhalt %}
 
-
-    <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
+    <!-- Abruf für die Zähler in der Leiste, ohne Pop-up -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>
 {% endblock %}

@@ -4,7 +4,7 @@
    in the page's own <style> block. */
 
 :root { --line: #D9D5CF; --edge: #8C857C; --selected: #F3F2F0; --orange-tint: #FDF1E9;
-        --abschnitt: #F5F4F2; }
+        --abschnitt: #F5F4F2; --detail: #EFEDEA; }
 
 html, body { height: 100%; }
 body { background: var(--white); color: var(--black);

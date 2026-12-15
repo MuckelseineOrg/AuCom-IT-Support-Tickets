@@ -173,14 +173,14 @@
             box-shadow: 0 10px 40px rgba(0, 0, 0, 0.28); }
         /* The detail area in a light grey tone, fields stay white: sets it
            off from the white list next to it. */
-        .modal { background: var(--abschnitt); padding: 0 28px 28px; }
+        .modal { background: var(--detail); padding: 0 28px 28px; }
         .modal:focus { outline: none; }
         /* Docked, the panel fills the area: a click below its content must
            not land on the dialog element (that closes it). */
         .docked .modal { min-height: 100%; max-width: none; border-radius: 0; box-shadow: none; }
         .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
             padding: 16px 0 10px; border-bottom: 1px solid var(--line); }
-        .docked .modal-head { position: sticky; top: 0; z-index: 1; background: var(--abschnitt); }
+        .docked .modal-head { position: sticky; top: 0; z-index: 1; background: var(--detail); }
         .modal-head > div { flex: 1; min-width: 0; max-width: 680px; }
         .modal-head .ticket-nr { margin-right: 8px; }
         .modal-head .ticket-typ { display: inline-block; margin-right: 8px; padding: 0 9px; border: 1px solid var(--aucom-grey);

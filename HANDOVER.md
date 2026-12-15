@@ -44,6 +44,12 @@ Arbeitsordner ungetrackt (auf `main` ist sie seit
     gesperrt, Notiz und Löschen nur für Admins. `/api/aufgaben` und der
     Aufgabenmodus in `wissen.html` sind weg. Die Wissensdatenbank baut
     Moritz als Nächstes anders auf.
+  - **Pop-up** nur auf der eigenen Seite (`bc0b3a8`): `data-kinds` am
+    Skript, gesehene IDs je Art (`tn_seen_<art>`).
+  - **Onboarding-Erinnerung** 30, 14 und 7 Tage vor dem Startdatum
+    (`f99921a`), Datum im Titel beider Erinnerungen (`f7acf8f`). Gemeinsame
+    Funktion `_remind` in `jobs.py`. Offboarding bleibt bewusst bei 7 Tagen
+    und 1 Tag (Entscheidung Moritz, 15.12.).
   - Nächster Schritt: Moritz klickt in Edge mit echten Daten durch, dann
     Version (Vorschlag Minor, 1.6.0) und der übliche Weg über
     `Ready-to-publish`. Ob `design-entwurf-c` zurück in `work-in-progress`

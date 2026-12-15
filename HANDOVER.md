@@ -35,7 +35,9 @@ Arbeitsordner ungetrackt (auf `main` ist sie seit
   - **Testlauf** `db36123`: Status, Bearbeiter, Art und Priorität nur in
     der Detailansicht (`fillFelder`, Abschnitt `#sec-felder`), die Zeile
     zeigt nur abweichende Angaben (`ticketInfos`). Moritz entscheidet, ob
-    er bleibt; sonst `git revert db36123`. „Nicht lösbar“ unverändert.
+    er bleibt; sonst `git revert 1befbf1 db36123`. „Nicht lösbar“ seit
+    `1befbf1` genauso; dort öffnet ein neuer Status im Detail das Ticket
+    wieder.
   - Nächster Schritt: Moritz klickt in Edge mit echten Daten durch, dann
     Version (Vorschlag Minor, 1.6.0) und der übliche Weg über
     `Ready-to-publish`. Ob `design-entwurf-c` zurück in `work-in-progress`

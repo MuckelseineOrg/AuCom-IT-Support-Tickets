@@ -49,8 +49,10 @@ steht in der Git-Historie dieses Branches, zuletzt in Commit `d43bcaf`.
     und Priorität nur noch in der Detailansicht; die Zeile im Dashboard
     zeigt nur abweichende Angaben als Text (Standard: Offen, nicht
     zugewiesen, Fehler, Mittel, keine Mitbearbeiter). Eigener Commit
-    `db36123`, rücknehmbar mit `git revert db36123`. „Nicht lösbar“ ist
-    unverändert. Bleibt er, CHANGELOG und DESIGN.md nachtragen.
+    `db36123`. Auf „Nicht lösbar“ genauso (`1befbf1`, Standard dort
+    „Nicht lösbar“; ein neuer Status im Detail öffnet das Ticket wieder).
+    Rücknahme: `git revert 1befbf1 db36123`. Bleibt er, CHANGELOG und
+    DESIGN.md nachtragen.
 
 - [x] **Onboarding: Checkboxen zum Abarbeiten wie beim Offboarding**
   *(2026-11-26, erledigt 14.12.2026)*

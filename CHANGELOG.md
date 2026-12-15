@@ -21,6 +21,9 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
   der tägliche Job das IT-Team im Kanal, mit Person, Startdatum, Abteilung,
   Stand der Aufgaben und Bearbeiter. Wird ein Zeitfenster verpasst, kommt
   die Erinnerung des nächsten, nicht beide.
+- Die Erinnerungen nennen das Datum direkt im Titel, zum Beispiel
+  „Onboarding #12: Start am 01.02.2027 (in 14 Tagen)“ und „Offboarding #5:
+  letzter Arbeitstag am 22.12.2026 (morgen)“.
 - Linke Leiste auf allen Seiten: Logo, Navigation (nur die
   Seiten, die die Rolle öffnen darf), Anmeldung, „Verwaltung“ und
   „Abmelden“. Die Identity Mark steht oben rechts in 68 px. Unter 1024 px

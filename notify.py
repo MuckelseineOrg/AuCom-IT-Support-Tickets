@@ -276,7 +276,7 @@ def _onboarding_reminder_payload(entry, days, base_url):
     if entry.get('bearbeiter'):
         facts.append({"title": "Bearbeiter", "value": str(entry['bearbeiter'])})
     return _card_payload(
-        f"Onboarding #{entry['nr']}: Start {_when(days)}", facts,
+        f"Onboarding #{entry['nr']}: Start am {_de_date(answers.get('startdatum') or '')} ({_when(days)})", facts,
         {'mitbearbeiter': list(auth.ASSIGNEES)}, ": bitte die offenen Aufgaben prüfen.",
         link=_link(base_url, "/onboarding"), link_title="Öffnen")
 
@@ -293,7 +293,8 @@ def _offboarding_reminder_payload(entry, days, base_url):
     if entry.get('bearbeiter'):
         facts.append({"title": "Bearbeiter", "value": str(entry['bearbeiter'])})
     return _card_payload(
-        f"Offboarding #{entry['nr']}: letzter Arbeitstag {_when(days)}", facts,
+        f"Offboarding #{entry['nr']}: letzter Arbeitstag am {_de_date(entry['letzter_arbeitstag'])} ({_when(days)})",
+        facts,
         {'mitbearbeiter': list(auth.ASSIGNEES)}, ": bitte die offenen Aufgaben prüfen.",
         link=_link(base_url, "/offboarding"), link_title="Öffnen")
 

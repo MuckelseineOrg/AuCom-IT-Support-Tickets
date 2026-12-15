@@ -379,12 +379,18 @@ def _onboarding_reminders(monkeypatch, nr, runs=1):
     return [t for t in titles if t.startswith(f"Onboarding #{nr}:")]
 
 
-@pytest.mark.parametrize("days, title", [
-    (30, "Start in 30 Tagen"), (20, "Start in 20 Tagen"), (14, "Start in 14 Tagen"),
-    (7, "Start in 7 Tagen"), (1, "Start morgen"), (0, "Start heute")])
-def test_onboarding_erinnerung_im_zeitfenster_einmal(client, monkeypatch, days, title):
+def _de(days):
+    from datetime import timedelta
+    return (dev.core.berlin_now().date() + timedelta(days=days)).strftime("%d.%m.%Y")
+
+
+@pytest.mark.parametrize("days, when", [
+    (30, "in 30 Tagen"), (20, "in 20 Tagen"), (14, "in 14 Tagen"),
+    (7, "in 7 Tagen"), (1, "morgen"), (0, "heute")])
+def test_onboarding_erinnerung_im_zeitfenster_einmal(client, monkeypatch, days, when):
     nr = _start_in(client, days)["nr"]
-    assert _onboarding_reminders(monkeypatch, nr, runs=2) == [f"Onboarding #{nr}: {title}"]
+    assert _onboarding_reminders(monkeypatch, nr, runs=2) == [
+        f"Onboarding #{nr}: Start am {_de(days)} ({when})"]
 
 
 @pytest.mark.parametrize("days", [31, -1])
@@ -400,7 +406,8 @@ def test_onboarding_naechstes_zeitfenster_erinnert_erneut(client, monkeypatch):
         o = next(x for x in items if x["id"] == body["id"])
         o["erinnert"] = {"30": o["antworten"]["startdatum"], "14": o["antworten"]["startdatum"]}
         dev.db.save_onboardings(items)
-    assert _onboarding_reminders(monkeypatch, body["nr"]) == [f"Onboarding #{body['nr']}: Start in 7 Tagen"]
+    assert _onboarding_reminders(monkeypatch, body["nr"]) == [
+        f"Onboarding #{body['nr']}: Start am {_de(7)} (in 7 Tagen)"]
     o = next(x for x in dev.db.get_onboardings() if x["id"] == body["id"])
     assert set(o["erinnert"]) == {"30", "14", "7"}
 

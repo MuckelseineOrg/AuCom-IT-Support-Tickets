@@ -120,10 +120,12 @@ components:
 
 Stand 15.12.2026. Dieses Dokument beschreibt das Zielbild nach Entwurf C
 (Tabelle mit linker Leiste und andockendem Detailbereich). Umgesetzt ist es
-noch nicht. Plan und Kontrollansicht liegen unter
+auf allen Seiten mit linker Leiste (`templates/seite.html`, Stile in
+`static/css/geruest.css`). Startseite und die drei Formulare (Ticket
+erstellen, Onboarding und Offboarding anlegen) haben keine Leiste und folgen
+noch dem vorigen Stand. Plan und Kontrollansicht liegen unter
 `docs/superpowers/plans/2026-12-15-dashboard-entwurf-c-detailbereich.md` und
-der gleichnamigen `.html`. Bis zur Umsetzung sehen die Seiten noch nach dem
-vorigen Stand aus, mit weißen Karten, orangen Primärschaltflächen und 4px-Radius.
+der gleichnamigen `.html`.
 
 ## 1. Overview
 

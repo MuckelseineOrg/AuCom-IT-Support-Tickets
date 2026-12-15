@@ -261,21 +261,18 @@
             cursor: pointer;
             transition: color 0.15s, border-color 0.15s;
         }
-        .tn-claim:hover:enabled {
-            color: var(--aucom-orange, #EB5D0B);
-            border-color: var(--aucom-orange, #EB5D0B);
-        }
+        .tn-claim:hover:enabled { background: var(--aucom-light, #ECEBE9); }
         .tn-claim:disabled { opacity: 0.6; cursor: default; }
         .tn-claimed {
             display: inline-block; margin-top: 8px;
             font-size: 12px; font-weight: 700;
-            color: var(--aucom-orange, #EB5D0B);
+            color: var(--black, #000000);
         }
         .tn-footer { padding: 12px 20px 18px; text-align: right; }
         .tn-ok {
-            background: var(--aucom-orange, #EB5D0B);
+            background: var(--aucom-grey, #696158);
             color: var(--white, #FFFFFF);
-            border: none; border-radius: 4px;
+            border: none; border-radius: 5px;
             padding: 10px 24px;
             font-family: inherit; font-size: 14px; font-weight: 700;
             cursor: pointer;

@@ -1,791 +1,348 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}IT Support Tickets{% endblock %}
 {% block style %}
-        /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
-        @font-face {
-            font-family: 'DIN Round Pro';
-            src: url('/static/fonts/DINRoundPro-Light.woff2') format('woff2'),
-                 url('/static/fonts/DINRoundPro-Light.woff') format('woff');
-            font-weight: 300; font-style: normal; font-display: swap;
-        }
-
-        body {
-            font-family: 'DIN Round Pro', Arial, sans-serif;
-            background: var(--aucom-light);
-            color: var(--black);
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
-
-        header {
-            background: var(--white);
-            padding: 30px;
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            margin-bottom: 30px;
-        }
-
-        .header-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 20px;
-        }
-
-        .header-top img.logo { height: 100px; width: auto; }
-        .header-top img.mark { height: 80px; width: auto; }
-
-        .user-bar {
-            display: flex;
-            justify-content: flex-end;
-            align-items: center;
-            gap: 10px;
-            color: var(--aucom-grey);
-            font-size: 13px;
-            margin-bottom: 10px;
-        }
-
-        .user-bar a {
-            color: var(--aucom-orange);
-            text-decoration: none;
-            font-weight: 700;
-        }
-
-        .user-bar a:hover { text-decoration: underline; }
-
-        /* Bewusst dezent: kleiner Link zum Aktions-Protokoll */
-        .protokoll-link {
-            display: block;
-            margin-top: 16px;
-            text-align: right;
-            font-size: 11px;
-            color: var(--aucom-grey);
-            text-decoration: none;
-        }
-
-        .protokoll-link:hover { color: var(--aucom-grey); }
-
-        h1 {
-            color: var(--aucom-grey);
-            font-weight: 700;
-            font-size: 26px;
-            margin-bottom: 6px;
-        }
-
-        header p { color: var(--aucom-grey); font-size: 14px; }
-
-        .main-content {
-            display: grid;
-            grid-template-columns: 1fr 2fr;
-            gap: 20px;
-        }
-
-        .filter-panel {
-            background: var(--white);
-            padding: 20px;
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            height: fit-content;
-            /* Floor so long ticket content can never squeeze the create form */
-            min-width: 260px;
-        }
-
-        .filter-panel h3 {
-            color: var(--aucom-grey);
-            margin-bottom: 15px;
-            font-size: 13px;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-        }
-
-        /* Panel-Titel deutlich ueber den (eingeklappten) Filter-Sektionen */
-        .filter-panel h3.panel-title {
-            font-size: 15px;
-            border-bottom: 1px solid #cfcac3;
-            padding-bottom: 12px;
-        }
-
-        /* Neues-Ticket-Formular standardmaessig eingeklappt (Uebersicht vor Dichte) */
-        .add-ticket-details { margin-bottom: 20px; }
-        .add-ticket-details > summary { margin-bottom: 0; }
-        .add-ticket-details[open] > summary { margin-bottom: 15px; }
-
-        .filter-section {
-            margin-bottom: 20px;
-        }
-
-        /* Collapsible filter sections (native <details>): summary mimics the
-           h3 header, default collapsed. */
-        .filter-summary {
-            color: var(--aucom-grey);
-            font-size: 13px;
-            letter-spacing: 0.04em;
-            text-transform: uppercase;
-            cursor: pointer;
-            list-style: none;
-        }
-        .filter-summary::-webkit-details-marker { display: none; }
-        .filter-summary::before { content: "\25B8  "; }
-        details[open] > .filter-summary::before { content: "\25BE  "; }
-        details[open] > .filter-summary { margin-bottom: 15px; }
-
-        .search-input {
-            width: 100%;
-            padding: 8px 10px;
-            border: 1px solid #cfcac3;
-            border-radius: 4px;
-            font-family: inherit;
-            font-size: 14px;
-            background: var(--white);
-        }
-
-        .search-input:focus {
-            outline: none;
-            border-color: var(--aucom-orange);
-        }
-
-        .filter-section label {
-            display: block;
-            margin-bottom: 8px;
-            color: #666;
-            font-size: 13px;
-            cursor: pointer;
-        }
-
-        .filter-section input[type="checkbox"] {
-            margin-right: 8px;
-            cursor: pointer;
-        }
-
-        .tickets-panel {
-            background: var(--white);
-            padding: 20px;
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            /* Allow the grid track to shrink and long words to wrap instead of
-               forcing the column wider (which would squeeze the left panel). */
-            min-width: 0;
-            overflow-wrap: break-word;
-        }
-
-        .ticket-date {
-            margin-bottom: 25px;
-        }
-
-        .ticket-date-header {
-            background: var(--aucom-grey);
-            color: var(--white);
-            padding: 12px;
-            border-radius: 4px;
-            margin-bottom: 12px;
-            font-weight: 700;
-        }
-
-        .ticket {
-            background: var(--aucom-light);
-            border-left: 3px solid var(--aucom-orange);
-            padding: 15px;
-            margin-bottom: 12px;
-            border-radius: 4px;
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        .ticket:hover {
-            transform: translateX(4px);
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-        }
-
-        .ticket-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: start;
-            margin-bottom: 8px;
-        }
-
-        .ticket-user {
-            color: var(--aucom-grey);
-            font-size: 12px;
-        }
-
-        .ticket-time {
-            color: var(--aucom-grey);
-            font-size: 12px;
-        }
-
-        .ticket-subject {
-            color: var(--black);
-            font-size: 16px;
-            font-weight: 700;
-            line-height: 1.3;
-            margin-bottom: 4px;
-        }
-
-        /* Short form only; the full message is in the detail dialog. */
-        .ticket-message {
-            color: var(--aucom-grey);
-            font-size: 14px;
-            line-height: 1.5;
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        /* Art-Badge je Ticket */
-        .ticket-typ {
-            display: inline-block;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 12px;
-            margin-bottom: 6px;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-        }
-        .ticket-typ.typ-fehler  { background: var(--aucom-grey); color: var(--white); }
-        .ticket-typ.typ-aufgabe { background: var(--white); color: var(--aucom-grey); border: 1px solid var(--aucom-grey); }
-
-        .ticket-nr {
-            display: inline-block;
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--aucom-grey);
-            margin-right: 6px;
-            margin-bottom: 6px;
-            font-variant-numeric: tabular-nums;
-        }
-
-        .ticket-controls {
-            display: flex;
-            gap: 16px;
-            margin-top: 12px;
-            padding-top: 12px;
-            border-top: 1px solid #d8d4ce;
-            flex-wrap: wrap;
-        }
-
-        .ticket-controls .control {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            font-size: 11px;
-            color: var(--aucom-grey);
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-        }
-
-        .ticket-controls select {
-            font-family: inherit;
-            font-size: 13px;
-            text-transform: none;
-            letter-spacing: 0;
-            color: var(--black);
-            background: var(--white);
-            border: 1px solid #cfcac3;
-            border-radius: 4px;
-            padding: 5px 8px;
-            cursor: pointer;
-            min-width: 150px;
-        }
-
-        .ticket-controls select:focus {
-            outline: none;
-            border-color: var(--aucom-orange);
-        }
-
-        /* Prioritäts-Akzent: Balken wird breiter je höher die Priorität.
-           Farbe steigt von hell-grau über AuCom-Grey zu Orange (sparsam). */
-        .ticket.prio-niedrig  { border-left-width: 4px;  border-left-color: #cfcac3; }
-        .ticket.prio-mittel   { border-left-width: 9px;  border-left-color: var(--aucom-grey); }
-        .ticket.prio-hoch     { border-left-width: 15px; border-left-color: var(--aucom-orange); }
-        .ticket.prio-dringend { border-left-width: 22px; border-left-color: var(--aucom-orange); }
-
-        .add-ticket-form {
-            background: var(--aucom-light);
-            padding: 20px;
-            border-radius: 4px;
-            margin-bottom: 20px;
-        }
-
-        .form-group {
-            margin-bottom: 12px;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 5px;
-            color: var(--aucom-grey);
-            font-weight: 500;
-            font-size: 13px;
-        }
-
-        .form-group input,
-        .form-group textarea,
-        .form-group select {
-            width: 100%;
-            padding: 8px;
-            border: 1px solid #cfcac3;
-            border-radius: 4px;
-            font-family: inherit;
-            font-size: 14px;
-            background: var(--white);
-            cursor: pointer;
-        }
-
-        .form-group input:focus,
-        .form-group textarea:focus,
-        .form-group select:focus {
-            outline: none;
-            border-color: var(--aucom-orange);
-        }
-
-        .form-group textarea {
-            resize: vertical;
-            min-height: 80px;
-        }
-
-        .btn {
-            background: var(--aucom-orange);
-            color: var(--white);
-            padding: 10px 20px;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-            font-family: inherit;
-            font-weight: 700;
-            transition: opacity 0.2s;
-        }
-
-        .ticket-actions {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            justify-content: flex-end;
-        }
-
-        .btn-action {
-            background: transparent;
-            color: var(--aucom-grey);
-            border: 1px solid #cfcac3;
-            border-radius: 4px;
-            padding: 4px 8px;
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: 500;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: color 0.15s, border-color 0.15s;
-        }
-
-        .btn-action:hover {
-            color: var(--aucom-orange);
-            border-color: var(--aucom-orange);
-        }
-
-        .btn-nav {
-            display: inline-block;
-            margin-top: 16px;
-            background: var(--aucom-grey);
-            color: var(--white);
-            text-decoration: none;
-            padding: 9px 16px;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 700;
-            transition: opacity 0.2s;
-        }
-        .btn-nav:hover { opacity: 0.9; }
-
-        /* Status-Badge (Archiv) */
-        .ticket-status {
-            display: inline-block;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 12px;
-            margin-bottom: 6px;
-            margin-left: 6px;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-        }
-        .ticket-status.status-erledigt     { background: var(--white); color: var(--aucom-orange); border: 1px solid var(--aucom-orange); }
-        .ticket-status.status-nichtloesbar { background: var(--aucom-grey); color: var(--white); }
-        .ticket-status.status-inarbeit     { background: var(--aucom-orange); color: var(--white); }
-        .ticket-status.status-wartet      { background: var(--white); color: var(--aucom-grey); border: 1px dashed var(--aucom-grey); }
-
-        /* Quick-Filter-Chips über der Ticketliste (v0.9.0) */
-        .quick-chips {
-            display: flex; gap: 8px; flex-wrap: wrap;
-            margin-bottom: 16px;
-        }
-        .chip {
-            background: var(--white); color: var(--aucom-grey);
-            border: 1px solid #cfcac3; border-radius: 12px;
-            padding: 6px 14px;
-            font-family: inherit; font-size: 13px; font-weight: 700;
-            cursor: pointer;
-            transition: color 0.15s, border-color 0.15s, background 0.15s;
-        }
-        .chip:hover { color: var(--aucom-orange); border-color: var(--aucom-orange); }
-        .chip.active {
-            background: var(--aucom-orange); color: var(--white);
-            border-color: var(--aucom-orange);
-        }
-        .chip.active:hover { color: var(--white); }
-
-        /* Zaehler-Badge auf Chips und Nav-Buttons (statt separater KPI-Kacheln) */
-        .cnt {
-            display: inline-block; margin-left: 7px;
-            border-radius: 10px; padding: 0 7px;
-            font-size: 12px; font-weight: 700;
-            min-width: 18px; text-align: center;
-            font-variant-numeric: tabular-nums;
-        }
-        .btn-nav .cnt { background: rgba(255,255,255,0.22); color: var(--white); }
-        .chip .cnt { background: var(--aucom-light); color: var(--aucom-grey); }
-        .chip.active .cnt { background: rgba(255,255,255,0.28); color: var(--white); }
-
-        /* Sichtbarer Fokusring fuer Tastaturbedienung (a11y) */
-        .ticket:focus-visible, .chip:focus-visible,
-        .btn:focus-visible, .btn-action:focus-visible, .btn-nav:focus-visible,
-        .search-input:focus-visible, select:focus-visible, summary:focus-visible,
-        input:focus-visible, textarea:focus-visible, a:focus-visible {
-            outline: 2px solid var(--aucom-orange);
-            outline-offset: 2px;
-        }
-
-        /* Sekundaere Kartensteuerung einklappbar ("Mehr") -> ruhige Ruheliste */
-        .more-controls { flex-basis: 100%; }
-        .more-controls > summary {
-            list-style: none; cursor: pointer;
-            font-size: 11px; color: var(--aucom-grey);
-            text-transform: uppercase; letter-spacing: 0.04em;
-        }
-        .more-controls > summary::-webkit-details-marker { display: none; }
-        .more-controls > summary::before { content: "\25B8  "; }
-        .more-controls[open] > summary::before { content: "\25BE  "; }
-        .more-controls[open] > summary { margin-bottom: 10px; }
-        .more-controls .control-group {
-            display: flex; gap: 16px; flex-wrap: wrap;
-        }
-
-        /* Prioritaets-Legende: der Streifen-Breitencode erklaert sich sonst nicht */
-        .prio-legend {
-            display: flex; gap: 14px; flex-wrap: wrap; align-items: center;
-            margin-bottom: 16px; font-size: 12px; color: var(--aucom-grey);
-        }
-        .prio-legend .item { display: flex; align-items: center; gap: 6px; }
-        .prio-legend .bar { display: inline-block; height: 14px; border-radius: 2px; }
-        .prio-legend .bar.niedrig  { width: 4px;  background: #cfcac3; }
-        .prio-legend .bar.mittel   { width: 9px;  background: var(--aucom-grey); }
-        .prio-legend .bar.hoch     { width: 15px; background: var(--aucom-orange); }
-        .prio-legend .bar.dringend { width: 22px; background: var(--aucom-orange); }
-
-        /* Toast: Bestaetigung/Undo/Fehler bei Inline-Aenderungen (harden) */
-        .toast-wrap {
-            position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
-            display: flex; flex-direction: column; gap: 8px; z-index: 1100;  /* above the ticket dialog */
-            align-items: center;
-        }
-        .toast {
-            background: var(--aucom-grey); color: var(--white);
-            border-radius: 4px; padding: 10px 14px; font-size: 13px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-            display: flex; align-items: center; gap: 12px;
-        }
-        .toast.error { background: var(--aucom-orange); }
-        .toast button {
-            background: transparent; color: var(--white);
-            border: 1px solid rgba(255,255,255,0.6); border-radius: 4px;
-            padding: 3px 10px; font-family: inherit; font-size: 12px;
-            font-weight: 700; cursor: pointer;
-        }
-        @media (prefers-reduced-motion: no-preference) {
-            .toast { animation: toast-in 0.2s ease-out; }
-        }
-        @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
-
-        /* Alters-Anzeige (v0.9.0): dezent, ab 7 Tagen orange */
-        .ticket-age { color: var(--aucom-grey); font-size: 12px; }
-        .ticket-age.old { color: var(--aucom-orange); font-weight: 700; }
-
-        @media (max-width: 768px) {
-            .main-content {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        /* ---- Ticket-Detail-Popup (v0.1.4) ---------------------------------- */
-        .modal-overlay {
-            position: fixed; inset: 0;
-            background: rgba(40, 36, 32, 0.5);
-            display: none;
-            align-items: flex-start; justify-content: center;
-            padding: 40px 16px;
-            z-index: 1000;
-            overflow-y: auto;
-        }
-
-        .modal {
-            background: var(--white);
-            border-radius: 4px;
-            width: 100%; max-width: 680px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.28);
-            overflow: hidden;
-            animation: modalIn 0.15s ease-out;
-        }
-        @keyframes modalIn {
-            from { transform: translateY(-12px); opacity: 0; }
-            to   { transform: none; opacity: 1; }
-        }
-
-        .modal-head {
-            display: flex; justify-content: space-between; align-items: flex-start;
-            gap: 12px;
-            padding: 18px 20px;
-            background: var(--aucom-light);
-            border-bottom: 1px solid #e2ddd6;
-        }
-        .modal-head h2 {
-            color: var(--aucom-grey);
-            font-size: 18px; font-weight: 700;
-            margin-top: 6px;
-        }
-        /* Editierbarer Betreff im Detail-Dialog: sieht aus wie h2, wird beim
-           Hover/Fokus als Eingabefeld erkennbar. */
-        .modal-title-edit {
-            width: 100%; font-family: inherit; box-sizing: border-box;
-            color: var(--aucom-grey); font-size: 18px; font-weight: 700;
-            margin-top: 6px; padding: 3px 6px;
-            border: 1px solid transparent; border-radius: 4px; background: transparent;
-        }
-        .modal-title-edit:hover { border-color: #cfcac3; background: var(--white); }
-        .modal-title-edit:focus { outline: none; border-color: var(--aucom-orange); background: var(--white); }
-        .modal-meta { font-size: 13px; color: var(--aucom-grey); margin-top: 4px; }
-
-        .modal-close {
-            background: transparent; border: none;
-            font-size: 24px; line-height: 1;
-            color: var(--aucom-grey); cursor: pointer;
-            padding: 0 4px; flex: none;
-        }
-        .modal-close:hover { color: var(--aucom-orange); }
-
-        .modal-body { padding: 20px; }
-
-        .modal-section { margin-bottom: 22px; }
-        .vorschlag { background: var(--aucom-light); border-left: 3px solid var(--aucom-orange);
-                     border-radius: 4px; padding: 6px 10px; margin-bottom: 6px; font-size: 14px; }
-        .vorschlag summary { cursor: pointer; font-weight: 600; }
+        /* Dashboard after DESIGN.md, design C: table with column head; a
+           click on a ticket docks the detail area to the right of the list
+           (from 1280px), below that it opens as a dialog. */
+        .main-content { display: grid; grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto minmax(0, 1fr); overflow: hidden; padding: 0; }
+        select, .search-input, .note-input, .step-text, .comment-text, .form-group :is(input, select, textarea) {
+            background: var(--white); border: 1px solid var(--edge); border-radius: 5px;
+            height: 34px; padding: 0 10px; font-size: 14px; max-width: 100%; }
+        textarea.note-input, .comment-text, .form-group textarea {
+            display: block; width: 100%; height: auto; padding: 8px 10px; line-height: 1.45; }
+        input[type=checkbox] { flex: none; cursor: pointer; }
+        label:has(> input[type=checkbox]) { cursor: pointer; }
+
+        /* ---- Toolbar: search, sort and "Neues Ticket erstellen" on top,
+                filters as drop-downs below ---- */
+        .filter-panel { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center;
+            gap: 6px 8px; margin: 0 28px; padding: 12px 0 10px; border-block: 1px solid var(--line); }
+        .filter-panel::before { content: ""; order: 3; flex-basis: 100%; }
+        div.filter-section { order: 1; display: flex; align-items: center; gap: 8px; }
+        div.filter-section h3 { font-size: 13px; font-weight: 400; color: var(--aucom-grey); white-space: nowrap; }
+        div.filter-section:first-of-type { flex: 0 1 480px; margin-right: 14px; }
+        div.filter-section:first-of-type .search-input { flex: 1; min-width: 0; }
+        .add-ticket-details { order: 2; margin-left: auto; position: relative; }
+        .add-ticket-details > summary { display: flex; align-items: center; height: 34px; padding: 0 16px;
+            border-radius: 5px; background: var(--aucom-grey); color: var(--white); font-size: 14px; font-weight: 700; }
+        .add-ticket-form { position: absolute; top: 40px; right: 0; z-index: 6; display: grid; gap: 10px;
+            width: 360px; padding: 14px; background: var(--white); border: 1px solid var(--edge);
+            border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+        .form-group { display: grid; gap: 3px; }
+        .form-group label { font-size: 13px; color: var(--aucom-grey); }
+        .form-group :is(input, select, textarea) { width: 100%; }
+        .form-group textarea { min-height: 80px; resize: vertical; }
+        .add-ticket-form .btn { justify-self: start; }
+        .panel-title { order: 4; margin-right: 6px; font-size: 13px; font-weight: 400; color: var(--aucom-grey); }
+        details.filter-section { order: 5; position: relative; }
+        details.filter-section > summary { display: flex; align-items: center; height: 30px; padding: 0 10px;
+            border: 1px solid var(--edge); border-radius: 5px; background: var(--white); font-size: 13px; }
+        details.filter-section > summary::after { content: ""; width: 5px; height: 5px; margin: 0 2px 3px 9px;
+            border-right: 1.5px solid var(--aucom-grey); border-bottom: 1.5px solid var(--aucom-grey); transform: rotate(45deg); }
+        /* A set filter stays visible on the closed field. */
+        details.filter-section:has(input:checked) > summary { background: var(--aucom-light); font-weight: 700; }
+        details.filter-section > div { position: absolute; top: 34px; left: 0; z-index: 5; min-width: 200px;
+            max-height: 320px; overflow-y: auto; padding: 8px 12px; background: var(--white);
+            border: 1px solid var(--edge); border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); }
+        details.filter-section label { display: flex; align-items: center; gap: 7px; min-height: 28px;
+            font-size: 14px; white-space: nowrap; }
+        details.filter-section p { font-size: 13px; color: var(--aucom-grey); }
+        .panel-links { order: 6; margin-left: auto; display: flex; gap: 14px; }
+        .protokoll-link { font-size: 13px; color: var(--aucom-grey); text-decoration: underline; }
+
+        /* ---- Ticket list, shared parts ---- */
+        .tickets-panel { min-width: 0; overflow-y: auto; padding: 14px 28px 32px; overflow-wrap: break-word; }
+        .quick-chips { display: inline-flex; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+        .chip { border: 0; border-left: 1px solid var(--edge); background: var(--white); height: 32px;
+            padding: 0 14px; font-size: 14px; font-weight: 700; color: var(--aucom-grey); }
+        .chip:first-child { border-left: 0; }
+        .chip.active { background: var(--aucom-grey); color: var(--white); }
+        .chip:focus-visible { outline-offset: -3px; }
+        .prio-legend, .prio-legend .item { display: flex; align-items: center; }
+        .prio-legend { gap: 16px; font-size: 13px; color: var(--aucom-grey); }
+        .prio-legend .item { gap: 6px; }
+        .bar { display: inline-block; height: 14px; width: 3px; background: var(--edge); border-radius: 1px; }
+        .bar.mittel { width: 6px; background: var(--aucom-grey); }
+        .bar.hoch { width: 10px; background: var(--aucom-orange); }
+        .bar.dringend { width: 15px; background: var(--aucom-orange); }
+        .ticket { position: relative; border-bottom: 1px solid var(--line); cursor: pointer; }
+        .ticket:hover { background: #F8F7F6; }
+        .ticket:focus-visible { outline-offset: -2px; }
+        /* Priority bar: its width codes the priority */
+        .ticket::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px;
+            background: var(--edge); border-radius: 1px; }
+        .ticket.prio-mittel::before { width: 6px; background: var(--aucom-grey); }
+        .ticket.prio-hoch::before { width: 10px; background: var(--aucom-orange); }
+        .ticket.prio-dringend::before { width: 15px; background: var(--aucom-orange); }
+        .ticket-date-header { background: var(--aucom-light); font-size: 13px; font-weight: 700;
+            color: var(--aucom-grey); padding: 5px 26px; }
+        .ticket-nr { font-weight: 700; color: var(--black); font-variant-numeric: tabular-nums; }
+        .ticket-status { border: 1px solid var(--edge); border-radius: 4px; padding: 0 6px; font-size: 12px;
+            line-height: 18px; color: var(--black); background: var(--white); white-space: nowrap; }
+        .ticket-time { font-variant-numeric: tabular-nums; }
+        .ticket-user strong { color: var(--black); font-weight: 400; }
+        .ticket-subject { font-size: 15px; font-weight: 700; }
+        .ticket-message { font-size: 14px; color: var(--aucom-grey); white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; }
+        /* Age from 7 days: a light mark in bold instead of orange text */
+        .ticket-age.old { background: var(--aucom-light); color: var(--black); font-weight: 700;
+            border-radius: 4px; padding: 0 6px; }
+        .ticket-deadline.overdue, .ticket-melder { background: var(--orange-tint); color: var(--black);
+            border-left: 3px solid var(--aucom-orange); border-radius: 4px; padding: 0 6px; font-weight: 700; }
+        .ticket-melder button { background: none; border: none; color: inherit; font-size: 14px;
+            line-height: 1; padding: 0 0 0 8px; }
+        .more-controls { font-size: 12px; color: var(--aucom-grey); }
+        .more-controls > summary::before { content: ""; display: inline-block; width: 5px; height: 5px;
+            margin: 0 9px 2px 2px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+            transform: rotate(-45deg); }
+        .more-controls[open] > summary::before { transform: rotate(45deg); }
+        .control-group { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 6px; }
+        .control-group .control { display: flex; flex-direction: column; gap: 2px; }
+        .control-group select { height: 28px; padding: 0 6px; font-size: 13px; }
+        .mb-chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-top: 6px; }
+        .mb-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--aucom-light);
+            border-radius: 4px; padding: 1px 4px 1px 8px; font-size: 12px; color: var(--black); }
+        .mb-chip button { background: none; border: none; color: var(--aucom-grey); font-size: 14px;
+            line-height: 1; padding: 0 4px; }
+        .tickets-panel .empty { padding: 40px 0; text-align: center; color: var(--aucom-grey); }
+
+        /* ---- State 1: table (design C) while no ticket is open ---- */
+        .main-content:not(.split) .prio-legend { float: right; height: 34px; }
+        .main-content:not(.split) :is(.col-head, .ticket) { display: grid; column-gap: 14px; padding-left: 26px; padding-right: 8px; }
+        .col-head { position: sticky; top: -14px; z-index: 2; grid-template-columns: minmax(0, 1fr) 132px 168px 312px;
+            align-items: center; height: 30px; margin-top: 12px; background: var(--white);
+            border-bottom: 1px solid var(--edge); font-size: 12px; font-weight: 700; color: var(--aucom-grey); }
+        .col-head span:last-child { text-align: right; }
+        .main-content:not(.split) .ticket { grid-template-columns: fit-content(300px) minmax(0, 1fr) 132px 168px 312px;
+            row-gap: 3px; align-items: center; padding-top: 9px; padding-bottom: 9px; }
+        .main-content:not(.split) :is(.ticket-header, .ticket-controls) { display: contents; }
+        .main-content:not(.split) .ticket-subject { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .main-content:not(.split) .ticket-message { grid-area: 1 / 2; }
+        .main-content:not(.split) .ticket-header > div:first-child { grid-area: 2 / 1 / 3 / 3; align-self: start;
+            display: flex; align-items: center; gap: 10px; overflow: hidden; font-size: 13px;
+            color: var(--aucom-grey); white-space: nowrap; }
+        .main-content:not(.split) .ticket-controls > .control:nth-of-type(1) { grid-area: 1 / 3; }
+        .main-content:not(.split) .ticket-controls > .control:nth-of-type(2) { grid-area: 1 / 4; }
+        .main-content:not(.split) .ticket-controls > .control > span { position: absolute; left: 0; top: 0; width: 1px; height: 1px;
+            overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+        .main-content:not(.split) .ticket-controls > .control select { width: 100%; height: 30px; padding: 0 6px; }
+        .main-content:not(.split) .more-controls { grid-area: 2 / 3 / 3 / 5; align-self: start; }
+        .main-content:not(.split) .ticket-actions { grid-area: 1 / 5 / 3 / 6; display: flex; justify-content: flex-end; gap: 6px; }
+        /* "Nicht lösbar": Art, Priorität and Bearbeiter as fields, no "Mehr" */
+        .archiv .col-head { grid-template-columns: minmax(0, 1fr) 120px 120px 168px 250px; }
+        .archiv:not(.split) .ticket { grid-template-columns: fit-content(300px) minmax(0, 1fr) 120px 120px 168px 250px; }
+        .archiv:not(.split) .ticket-controls > .control:nth-of-type(3) { grid-area: 1 / 5; }
+        .archiv:not(.split) .ticket-actions { grid-area: 1 / 6 / 3 / 7; }
+
+        /* ---- State 2: a ticket is open. List in the inbox form of design D,
+                the docked detail area to its right ---- */
+        .main-content.split { grid-template-columns: 452px minmax(0, 1fr); }
+        .split .tickets-panel { padding: 0; border-right: 1px solid var(--line); }
+        .split .quick-chips { margin: 14px 14px 0; }
+        .split .prio-legend { margin: 10px 14px 12px; }
+        .split .col-head { display: none; }
+        .split .ticket-date-header { padding-left: 14px; }
+        .split .ticket { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 11px 28px; }
+        .split .ticket.active { background: var(--selected); }
+        .split .ticket-header { display: contents; }
+        .split .ticket-header > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px;
+            font-size: 13px; color: var(--aucom-grey); }
+        .split .ticket-time { order: 1; margin-left: auto; }
+        .split .ticket-user { order: 2; flex-basis: 100%; }
+        .split :is(.ticket-deadline, .ticket-melder) { order: 3; }
+        .split .ticket-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 3px; }
+        .split .ticket-controls > .control { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--aucom-grey); }
+        .split .ticket-controls > .control select { appearance: none; height: 24px; padding: 0 20px 0 5px;
+            border-color: transparent; font-size: 13px;
+            background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23696158' stroke-width='1.5'/%3E%3C/svg%3E") right 5px center no-repeat; }
+        .split .ticket.active .ticket-controls > .control select { border-color: var(--edge); background-color: var(--white); }
+        .split :is(.more-controls, .ticket-actions) { display: none; }
+        .split .ticket:is(.active, :focus-within) .more-controls { display: block; flex-basis: 100%; margin-top: 3px; }
+        .split .ticket:is(.active, :focus-within) .ticket-actions { order: 5; display: flex; gap: 6px; margin-top: 8px; }
+
+        /* ---- Detail area: the <dialog>, docked or as a dialog ---- */
+        dialog.modal-overlay { margin: 0; padding: 0; border: 0; max-width: none; max-height: none;
+            color: inherit; background: var(--white); }
+        dialog.modal-overlay.docked { position: static; width: auto; height: auto; min-width: 0; overflow-y: auto; }
+        dialog.modal-overlay.docked[open] { display: block; }
+        dialog.modal-overlay:not(.docked) { position: fixed; inset: 0; width: 100%; height: 100%;
+            padding: 40px 16px; overflow-y: auto; background: rgba(40, 36, 32, 0.5); }
+        dialog.modal-overlay:not(.docked)[open] { display: flex; align-items: flex-start; justify-content: center; }
+        dialog.modal-overlay:not(.docked) .modal { width: 100%; max-width: 736px; border-radius: 6px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.28); }
+        .modal { background: var(--white); padding: 0 28px 28px; }
+        .modal:focus { outline: none; }
+        /* Docked, the panel fills the area: a click below its content must
+           not land on the dialog element (that closes it). */
+        .docked .modal { min-height: 100%; max-width: none; border-radius: 0; box-shadow: none; }
+        .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+            padding: 16px 0 10px; border-bottom: 1px solid var(--line); }
+        .docked .modal-head { position: sticky; top: 0; z-index: 1; background: var(--white); }
+        .modal-head > div { flex: 1; min-width: 0; max-width: 680px; }
+        .modal-head .ticket-nr { margin-right: 8px; }
+        .modal-head .ticket-typ { display: inline-block; margin-right: 8px; padding: 0 9px; border: 1px solid var(--aucom-grey);
+            border-radius: 10px; background: var(--aucom-grey); color: var(--white); font-size: 11px; font-weight: 700;
+            line-height: 18px; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 1px; }
+        .modal-head .ticket-typ.typ-aufgabe { background: var(--white); color: var(--aucom-grey); }
+        .modal-head h2 { margin: 8px 0 0; font-size: 21px; }
+        .modal-title-edit { display: block; width: 100%; margin: 8px 0 0 -7px; padding: 2px 6px;
+            border: 1px solid transparent; border-radius: 5px; background: transparent; font-size: 21px; font-weight: 700; }
+        .modal-title-edit:is(:hover, :focus) { border-color: var(--edge); background: var(--white); }
+        .modal-meta { font-size: 13px; color: var(--aucom-grey); }
+        .modal-head .modal-meta { margin-top: 4px; }
+        .modal-head .modal-meta strong { color: var(--black); }
+        .modal-close { padding: 0 4px; border: 0; background: none; font-size: 26px; line-height: 1; color: var(--aucom-grey); flex: none; }
+        .modal-body { max-width: 680px; padding: 18px 0 0; }
+        .modal-section { margin-bottom: 20px; }
+        .modal-section:last-child { margin-bottom: 0; }
+        .modal-section > h3 { margin-bottom: 6px; font-size: 13px; color: var(--aucom-grey); }
+        .modal-message { font-size: 14px; line-height: 1.45; white-space: pre-wrap; }
+        input.note-input { width: 100%; }
+        .vorschlag { border-left: 3px solid var(--edge); padding: 6px 10px; margin-bottom: 6px; font-size: 14px; }
+        .vorschlag summary { font-weight: 700; }
         .vorschlag .loesung { white-space: pre-wrap; margin: 8px 0; }
         .vorschlag.abgelehnt { opacity: 0.55; }
         .vorschlag-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
-        .vorschlag-actions [aria-pressed="true"] { background: var(--aucom-orange); color: var(--white);
-                                                   border-color: var(--aucom-orange); }
         #vorschlagBody a { font-size: 12px; color: var(--aucom-grey); margin-left: 10px; }
-        .modal-section:last-child { margin-bottom: 0; }
-        .modal-section > h3 {
-            font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em;
-            color: var(--aucom-grey); margin-bottom: 10px;
-        }
-        .modal-message {
-            background: var(--aucom-light); border-radius: 4px; padding: 12px;
-            font-size: 14px; line-height: 1.5; white-space: pre-wrap;
-        }
 
-        .note-input, .step-text, .comment-text {
-            width: 100%; font-family: inherit; font-size: 14px;
-            border: 1px solid #cfcac3; border-radius: 4px;
-            padding: 7px 9px; background: var(--white);
-        }
-        .note-input:focus, .step-text:focus, .comment-text:focus {
-            outline: none; border-color: var(--aucom-orange);
-        }
+        /* "Erledigt" without a solution: hint and marked field */
+        .loesung-hinweis { background: var(--orange-tint); color: var(--black); border-left: 3px solid var(--aucom-orange);
+            border-radius: 4px; padding: 8px 12px; margin-bottom: 10px; font-size: 14px; font-weight: 700; }
+        .note-input.loesung-warn { border-color: var(--aucom-orange); border-width: 2px; }
 
-        /* „Erledigt" ohne Lösung: auffälliger Hinweis + markiertes Feld */
-        .loesung-hinweis {
-            background: var(--aucom-orange); color: var(--white);
-            border-radius: 4px; padding: 10px 12px; margin-bottom: 10px;
-            font-size: 14px; font-weight: 600;
-        }
-        .note-input.loesung-warn {
-            border-color: var(--aucom-orange); border-width: 2px;
-            box-shadow: 0 0 0 3px rgba(235, 93, 11, 0.2);
-        }
-
-        /* Deadline auf Karten: dezent, ueberfaellig auffaellig hervorgehoben */
-        .ticket-deadline { font-size: 12px; color: var(--aucom-grey); margin-top: 4px; }
-        .ticket-melder { font-size: 12px; }
-        .ticket-deadline.overdue, .ticket-melder {
-            display: inline-block; margin-top: 6px;
-            background: var(--aucom-orange); color: var(--white);
-            padding: 2px 8px; border-radius: 4px; font-weight: 600;
-        }
-
-        /* Mitbearbeiter: gewählte als entfernbare Chips */
-        .mb-chips { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; margin-top: 6px; }
-        .mb-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--aucom-light);
-                   border: 1px solid #cfcac3; border-radius: 12px; padding: 2px 4px 2px 9px; font-size: 12px; }
-        .mb-chip button { background: none; border: none; cursor: pointer; color: var(--aucom-grey);
-                          font-size: 14px; line-height: 1; padding: 0 4px; }
-        .mb-chip button:hover { color: var(--aucom-orange); }
-        .ticket-melder button { background: none; border: none; cursor: pointer; color: inherit;
-                                font-size: 14px; line-height: 1; padding: 0 0 0 8px; }
-
-        /* Rücksprache */
-        .ruecksprache-row {
-            display: flex; align-items: center; gap: 8px;
-            font-size: 14px; color: var(--black); cursor: pointer;
-        }
-        .ruecksprache-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex: none; }
+        .ruecksprache-row { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+        .ruecksprache-row input[type=checkbox] { width: 16px; height: 16px; }
         .ruecksprache-time { font-size: 12px; color: var(--aucom-grey); }
-
-        /* Schritte */
         .step-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-        .step-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; flex: none; }
+        .step-row input[type=checkbox] { width: 16px; height: 16px; }
         .step-row .step-text { flex: 1; }
         .step-row.done .step-text { text-decoration: line-through; color: var(--aucom-grey); }
         .step-time { font-size: 11px; color: var(--aucom-grey); white-space: nowrap; flex: none; }
+        .row-del { background: transparent; border: none; color: var(--edge); font-size: 18px; line-height: 1; padding: 2px 6px; flex: none; }
+        .add-row, .att-add { border: 1px dashed var(--edge); border-radius: 5px; background: none; color: var(--aucom-grey); }
+        .add-row { height: 30px; margin-top: 6px; padding: 0 12px; font-size: 13px; }
+        .att-add { height: 28px; padding: 0 10px; font-size: 12px; }
 
-        .row-del {
-            background: transparent; border: none; color: #b9b3aa;
-            font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; flex: none;
-        }
-        .row-del:hover { color: var(--aucom-orange); }
-
-        .add-row {
-            background: transparent; color: var(--aucom-grey);
-            border: 1px dashed #cfcac3; border-radius: 4px;
-            padding: 6px 12px; font-family: inherit; font-size: 13px; font-weight: 500;
-            cursor: pointer; margin-top: 4px;
-        }
-        .add-row:hover { color: var(--aucom-orange); border-color: var(--aucom-orange); }
-
-        /* Kommentare */
+        /* Comments */
         .comment-box { margin-bottom: 12px; }
-        .comment-box .comment-text { min-height: 60px; resize: vertical; }
-        .comment-meta {
-            display: flex; justify-content: space-between; align-items: center;
-            font-size: 11px; color: var(--aucom-grey); margin-top: 3px;
-        }
+        .comment-box .comment-text { min-height: 64px; resize: vertical; }
+        .comment-meta { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            margin-top: 7px; font-size: 12px; color: var(--aucom-grey); }
         .comment-ro { white-space: pre-wrap; font-size: 14px; padding: 2px 0; }
-        /* Gespeicherte Kommentare klar nach Sichtbarkeit abheben */
         .comment-ro-box { border-radius: 4px; padding: 8px 10px; }
-        .comment-ro-box.extern { border-left: 4px solid var(--aucom-orange);
-                                 background: #fdf1e9; }
-        .comment-ro-box.intern { border-left: 4px solid #cfcac3;
-                                 background: #f5f4f2; }
-        .comment-ro-box.melder { border-left: 4px solid var(--aucom-grey);
-                                 background: #ebe8e4; }
+        .comment-ro-box.extern { border-left: 4px solid var(--aucom-orange); background: var(--orange-tint); }
+        .comment-ro-box.intern { border-left: 4px solid var(--line); background: #F5F4F2; }
+        .comment-ro-box.melder { border-left: 4px solid var(--aucom-grey); background: #EBE8E4; }
         .comment-meta.top { margin-top: 0; margin-bottom: 4px; }
-        /* Eingabezeile: Haken links, Bild anhängen mittig, Senden rechts */
+        /* Input row: tick left, attach in the middle, send right */
         .comment-meta.compose { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
         .comment-meta.compose > :last-child { justify-self: end; }
-        .cbadge { background: var(--aucom-orange); color: var(--white);
-                  border-radius: 3px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
-        .cbadge.mel { background: var(--aucom-grey); }
-        .cbadge.int { background: #cfcac3; color: var(--aucom-grey); font-weight: 400; }
-        .ext-toggle { font-size: 12px; color: var(--aucom-grey); cursor: pointer; }
-        .c-send { background: var(--aucom-orange); color: var(--white); border: none;
-                  border-radius: 4px; padding: 5px 12px; font-size: 12px; cursor: pointer;
-                  font-family: inherit; }
+        .cbadge { border-radius: 4px; font-size: 11px; padding: 1px 6px; font-weight: 700; }
+        .cbadge.ext { background: var(--orange-tint); color: var(--black); border: 1px solid var(--aucom-orange); }
+        .cbadge.mel { background: var(--aucom-grey); color: var(--white); }
+        .cbadge.int { background: var(--aucom-light); color: var(--aucom-grey); font-weight: 400; }
+        .ext-toggle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--aucom-grey); }
+        .c-send { height: 28px; padding: 0 14px; border: 0; border-radius: 5px; background: var(--aucom-grey);
+            color: var(--white); font-size: 13px; font-weight: 700; }
         .c-send:hover { opacity: 0.9; }
 
-        /* Bild-Anhänge */
+        /* Attachments */
         .att-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
         .att-thumb { position: relative; }
-        .att-thumb img {
-            width: 72px; height: 72px; object-fit: cover;
-            border: 1px solid #cfcac3; border-radius: 4px; cursor: pointer;
-        }
+        .att-thumb img { width: 72px; height: 72px; object-fit: cover; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
         .att-thumb .att-label { display: block; text-align: center; font-size: 11px; color: var(--aucom-grey); }
-        .att-thumb .att-del {
-            position: absolute; top: -6px; right: -6px;
-            background: var(--aucom-grey); color: var(--white);
-            border: none; border-radius: 50%; width: 18px; height: 18px;
-            font-size: 11px; line-height: 18px; cursor: pointer; padding: 0;
-        }
-        .att-add {
-            background: none; border: 1px dashed #cfcac3; border-radius: 4px;
-            color: var(--aucom-grey); font-family: inherit; font-size: 12px;
-            padding: 4px 10px; cursor: pointer;
-        }
-        .att-add:hover { border-color: var(--aucom-orange); color: var(--aucom-orange); }
+        .att-thumb .att-del { position: absolute; top: -6px; right: -6px; background: var(--aucom-grey); color: var(--white);
+            border: none; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; line-height: 18px; padding: 0; }
 
-        /* Archiv: read-only */
-        .modal.readonly input, .modal.readonly textarea { background: #f4f3f1; color: #555; }
+        /* "Nicht lösbar": read-only */
+        .modal.readonly input, .modal.readonly textarea { background: #F4F3F1; color: #555; }
+
+        /* Toast: confirmation, undo, error on inline changes */
+        .toast-wrap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex;
+            flex-direction: column; gap: 8px; z-index: 1100; align-items: center; }
+        .toast { background: #262421; color: var(--white); border-radius: 5px; padding: 10px 14px; font-size: 13px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12); display: flex; align-items: center; gap: 12px; }
+        .toast.error { border-left: 4px solid var(--aucom-orange); }
+        .toast button { background: transparent; color: var(--white); border: 1px solid rgba(255, 255, 255, 0.6);
+            border-radius: 5px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+        @media (prefers-reduced-motion: no-preference) {
+            .toast { animation: toast-in 0.2s ease-out; }
+            dialog.modal-overlay[open] .modal { animation: panel-in 0.15s ease-out; }
+        }
+        @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; } }
+        @keyframes panel-in { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; } }
+
+        /* ---- Below 1280px: message below the subject, actions below the
+                fields; the ticket opens as a dialog ---- */
+        @media (max-width: 1279px) {
+            .col-head { grid-template-columns: minmax(0, 1fr) 132px 168px; }
+            .col-head span:last-child { display: none; }
+            .main-content:not(.split) .ticket { grid-template-columns: minmax(0, 1fr) 132px 168px; }
+            .main-content:not(.split) .ticket-subject { grid-area: 1 / 1; }
+            .main-content:not(.split) .ticket-message { grid-area: 2 / 1; }
+            .main-content:not(.split) .ticket-header > div:first-child { grid-area: 3 / 1; }
+            .main-content:not(.split) .ticket-actions { grid-area: 2 / 2 / 3 / 4; }
+            .main-content:not(.split) .ticket-controls > .control:nth-of-type(1) { grid-area: 1 / 2; }
+            .main-content:not(.split) .ticket-controls > .control:nth-of-type(2) { grid-area: 1 / 3; }
+            .main-content:not(.split) .more-controls { grid-area: 3 / 2 / 4 / 4; }
+            .archiv .col-head { grid-template-columns: minmax(0, 1fr) 120px 120px 168px; }
+            .archiv:not(.split) .ticket { grid-template-columns: minmax(0, 1fr) 120px 120px 168px; }
+            .archiv:not(.split) .ticket-controls > .control:nth-of-type(3) { grid-area: 1 / 4; }
+            .archiv:not(.split) .ticket-actions { grid-area: 2 / 2 / 3 / 5; }
+        }
+        /* Below 1024px the page scrolls as a whole (frame in geruest.css). */
+        @media (max-width: 1023px) {
+            .main-content { overflow: visible; }
+            .filter-panel { margin: 0 16px; }
+            .tickets-panel { overflow: visible; padding: 14px 16px 24px; }
+            .main-content:not(.split) .prio-legend { float: none; flex-wrap: wrap; margin-top: 10px; height: auto; }
+            .col-head { top: 0; }
+            .main-content:not(.split) .ticket { grid-template-columns: minmax(0, 1fr); }
+            .main-content:not(.split) .col-head { display: none; }
+            .main-content:not(.split) .ticket-controls { display: flex; flex-wrap: wrap; gap: 6px 10px; grid-area: 4 / 1; }
+            .main-content:not(.split) .ticket-controls > .control,
+            .archiv:not(.split) .ticket-controls > .control:nth-of-type(3) { grid-area: auto; flex: 1 1 140px; }
+            .main-content:not(.split) .more-controls { grid-area: auto; flex-basis: 100%; }
+            .main-content:not(.split) .ticket-actions,
+            .archiv:not(.split) .ticket-actions { grid-area: 5 / 1; justify-content: flex-start; flex-wrap: wrap; }
+            .add-ticket-form { width: min(360px, calc(100vw - 32px)); }
+        }
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <div class="header-top">
-                <img class="logo" src="/static/img/Logo_Primary_Light.png" alt="AuCom">
-                <img class="mark" src="/static/img/IdentityMark_AMC_Light.png" alt="Applied Motor Controls">
-            </div>
-            {% if current_user or is_admin %}
-            <div class="user-bar">
-                {% if current_user %}Angemeldet als <strong>{{ current_user }}</strong>{% endif %}
-                {% if is_admin %}<a href="/benutzer">Verwaltung</a>{% endif %}
-                {% if auth_logout_url %}<a href="{{ auth_logout_url }}">Abmelden</a>{% endif %}
-            </div>
-            {% endif %}
-            {% if page == 'archiv' %}
-            <h1>Nicht lösbar</h1>
-            <p>Als nicht lösbar markierte Tickets</p>
-            <div class="header-nav">
-                <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
-                <a href="/langzeitarchiv" class="btn-nav">Langzeitarchiv</a>
-            </div>
-            {% else %}
-            <h1>IT-Support Tickets</h1>
-            <p>Automatische Erfassung von Support-Anfragen aus Teams</p>
-            <div class="header-nav">
-                <a href="/" class="btn-nav">Startseite</a>
-                <a href="/archiv" class="btn-nav">Nicht lösbar</a>
-                <a href="/wissen" class="btn-nav">Wissensdatenbank</a>
-                <a href="/aufgaben" class="btn-nav">Erledigte Aufgaben</a>
-                <a href="/onboarding" class="btn-nav">Onboarding<span class="cnt" id="count-onboarding">–</span></a>
-                <a href="/offboarding" class="btn-nav">Offboarding<span class="cnt" id="count-offboarding">–</span></a>
-            </div>
-            {% endif %}
-        </header>
-
-        <div class="main-content">
+{% block aktiv %}{{ 'archiv' if page == 'archiv' else 'dashboard' }}{% endblock %}
+{% block titel %}{{ 'Nicht lösbar' if page == 'archiv' else 'IT-Support Tickets' }}{% endblock %}
+{% block unterzeile %}{{ 'Als nicht lösbar markierte Tickets' if page == 'archiv' else 'Automatische Erfassung von Support-Anfragen aus Teams' }}{% endblock %}
+{% block main_klasse %}{% if page == 'archiv' %} archiv{% endif %}{% endblock %}
+{% block inhalt %}
             <div class="filter-panel">
                 {% if page == 'archiv' %}<h3 class="panel-title">Filter</h3>{% else %}<h3 class="panel-title">Aktionen &amp; Filter</h3>{% endif %}
 
                 {% if page != 'archiv' %}
                 <details class="add-ticket-details">
-                    <summary class="filter-summary">Neues Ticket erstellen</summary>
+                    <summary>Neues Ticket erstellen</summary>
                     <div class="add-ticket-form">
                     <div class="form-group">
-                        <label>Ansprechpartner (optional)</label>
+                        <label for="testAnsprechpartner">Ansprechpartner (optional)</label>
                         <input type="text" id="testAnsprechpartner" placeholder="Rückfrage-Kontakt, z.B. Name / Abteilung / Telefon">
                     </div>
                     <div class="form-group">
-                        <label>Art</label>
+                        <label for="testTyp">Art</label>
                         <select id="testTyp">
                             <option value="">Automatisch erkennen</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Bearbeiter</label>
+                        <label for="testBearbeiter">Bearbeiter</label>
                         <select id="testBearbeiter">
                             <option value="">Nicht zugewiesen</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label>Betreff (optional)</label>
+                        <label for="testFehler">Betreff (optional)</label>
                         <input type="text" id="testFehler" placeholder="z.B. Drucker offline – leer = automatisch erkannt">
                     </div>
                     <div class="form-group">
-                        <label>Nachricht</label>
+                        <label for="testMessage">Nachricht</label>
                         <textarea id="testMessage" placeholder="z.B. Das Programm läuft nicht..."></textarea>
                     </div>
                     <button class="btn" onclick="addTestTicket()">Ticket hinzufügen</button>
@@ -809,37 +366,40 @@
                     </select>
                 </div>
 
-                <details class="filter-section" open>
-                    <summary class="filter-summary">Nach Status</summary>
+                <details class="filter-section" name="filter">
+                    <summary>Nach Status</summary>
                     <div id="statusFilters"></div>
                 </details>
 
-                <details class="filter-section">
-                    <summary class="filter-summary">Nach Art</summary>
+                <details class="filter-section" name="filter">
+                    <summary>Nach Art</summary>
                     <div id="typFilters"></div>
                 </details>
 
-                <details class="filter-section">
-                    <summary class="filter-summary">Nach Priorität</summary>
+                <details class="filter-section" name="filter">
+                    <summary>Nach Priorität</summary>
                     <div id="prioFilters"></div>
                 </details>
 
-                <details class="filter-section">
-                    <summary class="filter-summary">Nach Bearbeiter</summary>
+                <details class="filter-section" name="filter">
+                    <summary>Nach Bearbeiter</summary>
                     <div id="bearbeiterFilters"></div>
                 </details>
 
-                <details class="filter-section">
-                    <summary class="filter-summary">Nach Ticketersteller</summary>
+                <details class="filter-section" name="filter">
+                    <summary>Nach Ticketersteller</summary>
                     <div id="userFilters"></div>
                 </details>
 
-                <details class="filter-section">
-                    <summary class="filter-summary">Nach Betreff</summary>
+                <details class="filter-section" name="filter">
+                    <summary>Nach Betreff</summary>
                     <div id="errorFilters"></div>
                 </details>
 
-                <a class="protokoll-link" href="/protokoll">Protokoll</a>
+                <span class="panel-links">
+                    {% if page == 'archiv' %}<a class="protokoll-link" href="/langzeitarchiv">Langzeitarchiv</a>{% endif %}
+                    <a class="protokoll-link" href="/protokoll">Protokoll</a>
+                </span>
             </div>
 
             <div class="tickets-panel">
@@ -849,29 +409,31 @@
                     <button class="chip" data-chip="meine" onclick="setQuickFilter('meine')">Meine<span class="cnt" id="chip-count-mine"></span></button>
                     <button class="chip" data-chip="frei" onclick="setQuickFilter('frei')">Nicht zugewiesen<span class="cnt" id="chip-count-frei"></span></button>
                 </div>
-                <div class="prio-legend" title="Der linke Balken einer Karte zeigt die Priorität – breiter = dringender">
+                <div class="prio-legend" title="Der linke Balken eines Tickets zeigt die Priorität – breiter = dringender">
                     <span class="item"><span class="bar niedrig"></span>Niedrig</span>
                     <span class="item"><span class="bar mittel"></span>Mittel</span>
                     <span class="item"><span class="bar hoch"></span>Hoch</span>
                     <span class="item"><span class="bar dringend"></span>Dringend</span>
                 </div>
+                <div class="col-head" aria-hidden="true"><span>Ticket</span><span>Status</span><span>Bearbeiter</span><span>Aktionen</span></div>
+                {% else %}
+                <div class="col-head" aria-hidden="true"><span>Ticket</span><span>Art</span><span>Priorität</span><span>Bearbeiter</span><span>Aktionen</span></div>
                 {% endif %}
                 <div id="ticketsContainer">
-                    <p style="text-align: center; color: var(--aucom-grey);">Keine Tickets vorhanden...</p>
+                    <p class="empty">Keine Tickets vorhanden...</p>
                 </div>
             </div>
-        </div>
-    </div>
 
+            <!-- Ticket details: docked next to the list from 1280px, a dialog below -->
+            <dialog class="modal-overlay" id="ticketModal" aria-label="Ticket-Details">
+                <div class="modal{% if page == 'archiv' %} readonly{% endif %}" tabindex="-1">
+                    <div class="modal-head" id="modalHead"></div>
+                    <div class="modal-body" id="modalBody"></div>
+                </div>
+            </dialog>
+{% endblock %}
+{% block nach_inhalt %}
     <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
-
-    <!-- Ticket-Detail-Popup (v0.1.4) -->
-    <dialog class="modal-overlay" id="ticketModal" aria-label="Ticket-Details">
-        <div class="modal{% if page == 'archiv' %} readonly{% endif %}" tabindex="-1">
-            <div class="modal-head" id="modalHead"></div>
-            <div class="modal-body" id="modalBody"></div>
-        </div>
-    </dialog>
 
     <!-- Gelöstes Ticket zu einem Vorschlag, liegt über dem Ticket-Dialog -->
     <dialog class="modal-overlay" id="vorschlagModal" aria-label="Gelöstes Ticket">
@@ -946,6 +508,7 @@
                     body: JSON.stringify({ status })
                 });
                 if (response.ok) {
+                    if (modalState && modalState.id === id) closeModal();
                     loadTickets();
                     loadSummary();
                 } else {
@@ -1223,6 +786,9 @@
             const statusBadge = showStatus
                 ? `<span class="ticket-status status-${STATUS_CLASS[ticket.status] || ''}">${STATUS_ICON[ticket.status] || ''} ${escapeHtml(ticket.status || '')}</span>`
                 : '';
+            // The ticket open in the detail area stays marked across the
+            // re-render every five seconds.
+            const isOpen = !!modalState && modalState.id === ticket.id;
             const statusControl = PAGE === 'archiv' ? '' : `
                             <label class="control">
                                 <span>Status</span>
@@ -1231,7 +797,7 @@
                                 </select>
                             </label>`;
             return `
-                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}" title="Für Details klicken" role="button" tabindex="0" aria-label="Ticket ${Number.isInteger(ticket.nr) ? '#' + ticket.nr : ''} ${escapeHtml(ticket.fehler || '')} – Details öffnen" onclick="openTicketModal('${ticket.id}', event)" onkeydown="cardKey(event, '${ticket.id}')">
+                    <div class="ticket prio-${prioClass} typ-${escapeHtml(typClass)}${isOpen ? ' active' : ''}" data-id="${escapeHtml(ticket.id)}"${isOpen ? ' aria-current="true"' : ''} title="Für Details klicken" role="button" tabindex="0" aria-label="Ticket ${Number.isInteger(ticket.nr) ? '#' + ticket.nr : ''} ${escapeHtml(ticket.fehler || '')} – Details öffnen" onclick="openTicketModal('${ticket.id}', event)" onkeydown="cardKey(event, '${ticket.id}')">
                         <div class="ticket-header">
                             <div>
                                 ${nrBadge}
@@ -1290,7 +856,7 @@
             const container = document.getElementById('ticketsContainer');
 
             if (Object.keys(grouped).length === 0) {
-                commitRender(container, '<p style="text-align: center; color: var(--aucom-grey);">Keine Tickets vorhanden...</p>');
+                commitRender(container, '<p class="empty">Keine Tickets vorhanden...</p>');
                 return;
             }
 
@@ -1330,7 +896,7 @@
             }
 
             commitRender(container, html ||
-                '<p style="text-align: center; color: var(--aucom-grey);">Keine Tickets für die gewählten Filter.</p>');
+                '<p class="empty">Keine Tickets für die gewählten Filter.</p>');
         }
 
         function formatDate(dateStr) {
@@ -1526,6 +1092,7 @@
                 });
 
                 if (response.ok) {
+                    if (modalState && modalState.id === id) closeModal();
                     loadTickets();
                     loadSummary();
                 }
@@ -1624,9 +1191,37 @@
             saveModal();
         }
 
-        function openTicketModal(id, ev) {
+        // From 1280px the ticket docks to the right of the list, below that it
+        // opens as a dialog above the page.
+        const DOCK_MIN = 1280;
+        const wide = matchMedia(`(min-width: ${DOCK_MIN}px)`);
+        const docked = () => document.getElementById('ticketModal').classList.contains('docked');
+
+        function placeModal() {
+            const dlg = document.getElementById('ticketModal');
+            const dock = wide.matches;
+            document.getElementById('mainContent').classList.toggle('split', dock);
+            dlg.classList.toggle('docked', dock);
+            document.body.style.overflow = dock ? '' : 'hidden';
+            if (dlg.open) return;
+            if (dock) dlg.show(); else openDialog('ticketModal');
+        }
+
+        // Crossing the width limit while a ticket is open switches between
+        // docked and dialog; the fields are not redrawn, typed text stays.
+        wide.addEventListener('change', () => {
+            if (!modalState) return;
+            closeDialog('ticketModal');
+            placeModal();
+        });
+
+        // A click (ev set) on the open ticket closes it, on another one it
+        // switches over: first saved and asked as when closing.
+        async function openTicketModal(id, ev) {
             // Klicks auf die Inline-Bedienelemente (Buttons/Dropdowns) nicht abfangen
             if (ev && ev.target.closest('.ticket-actions, .ticket-controls, .ticket-melder button')) return;
+            if (ev && modalState && modalState.id === id) return closeModal();
+            if (modalState && modalState.id !== id && !(await leaveModal())) return;
             const ticket = findTicket(id);
             if (!ticket) return;
             const rs = ticket.ruecksprache || {};
@@ -1648,11 +1243,19 @@
                     reaktionen: c.reaktionen || {} }))
             };
             renderModal();
-            lastFocused = document.activeElement;
-            openDialog('ticketModal');
-            document.body.style.overflow = 'hidden';
+            if (!document.getElementById('ticketModal').contains(document.activeElement)) {
+                lastFocused = document.activeElement;
+            }
+            placeModal();
+            document.getElementById('ticketModal').scrollTop = 0;
+            renderTickets(lastGrouped);  // mark the open ticket in the list
             focusModal();
+            const row = rowOf(id);
+            if (row) row.scrollIntoView({ block: 'nearest' });
         }
+
+        const rowOf = id => [...document.querySelectorAll('#ticketsContainer .ticket')]
+            .find(el => el.dataset.id === id);
 
         // Fokus-Verwaltung fuers Modal (a11y): Fokus hinein beim Oeffnen,
         // zurueck zum Ausloeser beim Schliessen; Tab-Trap im Keydown-Handler.
@@ -1671,40 +1274,67 @@
         // Schließt den Dialog. Vorher wird gespeichert, was noch nicht beim
         // Server ist: die Felder speichern sonst erst beim Verlassen, Escape
         // würde getippten Text verwerfen.
-        async function closeModal() {
+        // Asks about an unsent comment and saves; false = stay on the ticket.
+        // Used when closing and when switching to another ticket.
+        async function leaveModal() {
             if (modalState && !READONLY) {
                 const entwurf = modalState.kommentare.some(c =>
                     !c.zeit && ((c.text || '').trim() || (c.bilder || []).length));
-                if (entwurf && !confirm('Der Kommentar ist noch nicht gesendet. Dialog trotzdem schließen?')) return;
+                if (entwurf && !confirm('Der Kommentar ist noch nicht gesendet. Dialog trotzdem schließen?')) return false;
                 if (!(await saveModal()) &&
-                    !confirm('Speichern fehlgeschlagen. Dialog trotzdem schließen? Ungespeicherte Änderungen gehen verloren.')) return;
+                    !confirm('Speichern fehlgeschlagen. Dialog trotzdem schließen? Ungespeicherte Änderungen gehen verloren.')) return false;
             }
+            return true;
+        }
+
+        async function closeModal() {
+            if (!modalState || !(await leaveModal())) return;
+            const id = modalState.id;
             closeDialog('ticketModal');
             document.body.style.overflow = '';
             modalState = null;
-            if (lastFocused && lastFocused.focus) lastFocused.focus();
+            document.getElementById('mainContent').classList.remove('split');
+            document.getElementById('ticketModal').classList.remove('docked');
+            renderTickets(lastGrouped);
+            // Back to the ticket's row; a ticket opened from a link has none.
+            const row = rowOf(id);
+            const back = row || lastFocused;
+            if (back && back.focus) back.focus({ preventScroll: true });
+            if (row) row.scrollIntoView({ block: 'nearest' });
             lastFocused = null;
         }
         initDialog('ticketModal', closeModal);
+        // Docked there is no modal dialog to catch Escape. A dialog on top
+        // (solved ticket, attachment) handles its own Escape first.
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && modalState && docked() && !document.querySelector(':modal')) {
+                e.preventDefault();
+                closeModal();
+            }
+        });
 
         function renderModal() {
             if (!modalState) return;
             const t = modalState.ticket;
             const typ = t.typ || 'Fehler';
+            // Head in four lines, the details labelled like in the list. Only
+            // the three open statuses keep their symbol.
+            const label = (name, value) => `${name}: <strong>${escapeHtml(value)}</strong>`;
+            const statusIcon = OPEN_STATUS.includes(t.status) ? STATUS_ICON[t.status] + ' ' : '';
             document.getElementById('modalHead').innerHTML = `
                 <div>
                     ${Number.isInteger(t.nr) ? `<span class="ticket-nr">#${t.nr}</span>` : ''}
-                    <span class="ticket-typ typ-${escapeHtml(typ.toLowerCase())}">${TYP_ICON[typ] || ''} ${escapeHtml(typ)}</span>
-                    ${t.status ? `<span class="ticket-status status-${STATUS_CLASS[t.status] || ''}">${STATUS_ICON[t.status] || ''} ${escapeHtml(t.status)}</span>` : ''}
+                    <span class="ticket-typ typ-${escapeHtml(typ.toLowerCase())}">${escapeHtml(typ)}</span>
+                    ${t.status ? `<span class="ticket-status">${statusIcon}${escapeHtml(t.status)}</span>` : ''}
+                    <div class="modal-meta">${label('Ticketersteller', t.nutzer || '')}${t.ansprechpartner ? ' · ' + label('Ansprechpartner', t.ansprechpartner) : ''}</div>
+                    <div class="modal-meta">${escapeHtml(fmtStamp(t.datum))} · ${label('Priorität', t.prioritaet || '')} · ${label('Bearbeiter', t.bearbeiter || 'Nicht zugewiesen')}</div>
+                    ${t.geraet ? `<div class="modal-meta">${label('Gerät', t.geraet)}</div>` : ''}
+                    ${t.einschraenkung ? `<div class="modal-meta">${label('Melder eingeschränkt', t.einschraenkung)}</div>` : ''}
                     ${READONLY
                         ? `<h2>${escapeHtml(t.fehler || '')}</h2>`
-                        : `<input class="modal-title-edit" maxlength="{{ limits.betreff }}" placeholder="Betreff"
+                        : `<input class="modal-title-edit" maxlength="{{ limits.betreff }}" placeholder="Betreff" aria-label="Betreff"
                             value="${escapeHtml(modalState.fehler || '')}"
                             oninput="modalState.fehler = this.value" onchange="saveModal()">`}
-                    <div class="modal-meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.prioritaet || '')}${t.bearbeiter ? ' · 🛠 ' + escapeHtml(t.bearbeiter) : ''} · ${formatTime(t.datum)}</div>
-                    ${t.ansprechpartner ? `<div class="modal-meta">Ansprechpartner: ${escapeHtml(t.ansprechpartner)}</div>` : ''}
-                    ${t.geraet ? `<div class="modal-meta">Gerät: ${escapeHtml(t.geraet)}</div>` : ''}
-                    ${t.einschraenkung ? `<div class="modal-meta">Melder eingeschränkt: ${escapeHtml(t.einschraenkung)}</div>` : ''}
                 </div>
                 <button class="modal-close" onclick="closeModal()" title="Schließen" aria-label="Dialog schließen">×</button>`;
 
@@ -1802,7 +1432,7 @@
             document.getElementById('vorschlagHead').innerHTML = `
                 <div>
                     <h2>${Number.isInteger(v.nr) ? '#' + v.nr + ' · ' : ''}${escapeHtml(v.fehler || '')}</h2>
-                    <div class="modal-meta">👤 ${escapeHtml(v.nutzer || '')} · 🛠 ${escapeHtml(bearb)} · gelöst ${escapeHtml(fmtStamp(v.geloest_am || v.datum))}${v.archiviert ? ' · Langzeitarchiv' : ''}</div>
+                    <div class="modal-meta">Ticketersteller: <strong>${escapeHtml(v.nutzer || '')}</strong> · Bearbeiter: <strong>${escapeHtml(bearb)}</strong> · gelöst ${escapeHtml(fmtStamp(v.geloest_am || v.datum))}${v.archiviert ? ' · Langzeitarchiv' : ''}</div>
                 </div>
                 <button class="modal-close" onclick="closeVorschlag()" title="Schließen" aria-label="Dialog schließen">×</button>`;
             document.getElementById('vorschlagBody').innerHTML = `
@@ -1851,9 +1481,9 @@
 
         // Führt den Nutzer zum Lösungsfeld, wenn „Erledigt" ohne Lösung versucht
         // wird: Detail-Dialog öffnen, Feld markieren + fokussieren, Hinweis zeigen.
-        function promptLoesung(id) {
-            if (!modalState || modalState.id !== id) openTicketModal(id, null);
-            if (!modalState) return;
+        async function promptLoesung(id) {
+            if (!modalState || modalState.id !== id) await openTicketModal(id, null);
+            if (!modalState || modalState.id !== id) return;
             modalState.loesungWarnung = true;
             fillLoesung();
             const ta = document.querySelector('#sec-loesung textarea');
@@ -2002,8 +1632,8 @@
         // Gespeicherter Kommentar, unveränderlich (kein Edit/Löschen).
         function savedCommentHtml(c, base) {
             const badge = c.melder ? '<span class="cbadge mel">Vom Melder</span>'
-                        : c.extern ? '<span class="cbadge">🌐 Für Melder sichtbar</span>'
-                                   : '<span class="cbadge int">🔒 intern</span>';
+                        : c.extern ? '<span class="cbadge ext">Für Melder sichtbar</span>'
+                                   : '<span class="cbadge int">intern</span>';
             const stamp = (c.autor ? escapeHtml(c.autor) + ' · ' : '') + escapeHtml(fmtStamp(c.zeit));
             const cls = 'comment-ro-box ' + (c.melder ? 'melder' : c.extern ? 'extern' : 'intern');
             // Reaktionen nur am eigenen Ticket des Dialogs, nicht in der
@@ -2051,7 +1681,7 @@
                 const idE = escapeHtml(c.id);
                 if (c.zeit) return savedCommentHtml(c);
                 if (READONLY) return '';
-                const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">📎 Bild anhängen</button>`;
+                const attach = `<button class="att-add" onclick="pickCommentImage('${idE}')">Bild anhängen</button>`;
                 const toggle = `<label class="ext-toggle"><input type="checkbox" ${c.extern ? 'checked' : ''}
                                  onchange="setCommentExtern('${idE}', this.checked)"> für Melder sichtbar
                                  (${modalState.ticket.nutzer_upn ? escapeHtml(modalState.ticket.nutzer_upn) : 'kein Melder-Konto hinterlegt'})</label>`;
@@ -2390,7 +2020,7 @@
             () => setTimeout(redrawPendingSections, 0));
 
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Tab' && modalState) {
+            if (e.key === 'Tab' && modalState && !docked()) {  // docked: no focus trap
                 const f = modalFocusables();
                 if (!f.length) return;
                 const first = f[0], last = f[f.length - 1];
@@ -2426,26 +2056,19 @@
                            + 'stehen in der Wissensdatenbank oder unter „Erledigte Aufgaben“.', { error: true });
         }
 
+        // Filter drop-downs and the "Neues Ticket" form close on a click beside them.
+        document.addEventListener('click', e => {
+            for (const d of document.querySelectorAll('.filter-panel details[open]')) {
+                if (!d.contains(e.target)) d.open = false;
+            }
+        });
+
         // Config zuerst laden, damit die Dropdowns beim ersten Render gefüllt sind
         loadConfig().then(() => {
             loadTickets().then(openLinkedTicket);
             loadSummary();
         });
 
-        // Open on-/offboarding cases on the buttons (main page only). Taken
-        // from the pop-up module's poll every five seconds, so new and closed
-        // cases show without reloading. A failed poll shows "–", not 0.
-        document.addEventListener('tn:vorgaenge', ev => {
-            const data = ev.detail;
-            [['count-onboarding', data && data.onboarding],
-             ['count-offboarding', data && data.offboarding]].forEach(([id, list]) => {
-                const el = document.getElementById(id);
-                if (!el) return;
-                const ok = Array.isArray(list);
-                el.textContent = ok ? list.filter(x => x.status !== 'Erledigt').length : '–';
-                el.title = ok ? '' : 'Anzahl konnte nicht geladen werden';
-            });
-        });
     </script>
     <!-- Pop-up bei neu erstellten Tickets (nicht zugewiesen oder mir zugewiesen) -->
     <script src="/static/js/ticket-notify.js" data-current-user="{{ current_user or '' }}"></script>

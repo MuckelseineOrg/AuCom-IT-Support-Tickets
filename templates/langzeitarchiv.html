@@ -1,26 +1,18 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}Langzeitarchiv – IT Support Tickets{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/wissen.css">{% endblock %}
-{% block style %}
-        .day-head { color: var(--aucom-grey); font-size: 12px; font-weight: 700;
-                    text-transform: uppercase; margin: 18px 0 8px; }
-        .row { background: var(--white); border-left: 3px solid var(--aucom-grey);
-               border-radius: 4px; padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
-        .row:hover { border-left-color: var(--aucom-orange); }
-        .row .meta { color: var(--aucom-grey); font-size: 12px; margin-top: 3px; }
-
-{% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <h1>Langzeitarchiv</h1>
-            <p>Automatisch ausgelagerte Tickets (90 Tage nach Lösung). Löschen können nur Admins.</p>
-            <a href="/archiv" class="btn-nav">← Zurück zu „Nicht lösbar"</a>
-        </header>
-        <input class="search" id="search" placeholder="Suche nach Nr., Betreff, Ticketersteller, Text, Lösung…"
-               oninput="renderList()">
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/wissen.css">{% endblock %}
+{% block aktiv %}archiv{% endblock %}
+{% block titel %}Langzeitarchiv{% endblock %}
+{% block unterzeile %}Automatisch ausgelagerte Tickets (90 Tage nach Lösung). Löschen können nur Admins.{% endblock %}
+{% block inhalt %}
+        <div class="werkzeugleiste">
+            <input class="search" id="search" aria-label="Suche" placeholder="Suche nach Nr., Betreff, Ticketersteller, Text, Lösung…"
+                   oninput="renderList()">
+            <a href="/archiv" class="text-link rechts">Zurück zu „Nicht lösbar"</a>
+        </div>
         <div id="list"><div class="empty">Lade…</div></div>
-    </div>
+{% endblock %}
+{% block nach_inhalt %}
 
     <dialog class="overlay" id="overlay">
         <div class="dialog" id="dialog"></div>
@@ -61,9 +53,9 @@
                         <div class="head">
                             ${Number.isInteger(t.nr) ? `<span class="nr">#${t.nr}</span>` : ''}
                             <span class="betreff">${escapeHtml(t.fehler || '')}</span>
-                            <span class="meta">${escapeHtml(t.status || '')}</span>
+                            <span class="status-badge">${escapeHtml(t.status || '')}</span>
                         </div>
-                        <div class="meta">👤 ${escapeHtml(t.nutzer || '')} ·
+                        <div class="meta">Ticketersteller: ${escapeHtml(t.nutzer || '')} ·
                             gelöst ${escapeHtml(fmtStamp(t.geloest_am))}</div>`;
                     box.appendChild(row);
                 }
@@ -84,7 +76,7 @@
             document.getElementById('dialog').innerHTML = `
                 <button class="close-btn" onclick="closeDetail()" title="Schließen">×</button>
                 <h2>${Number.isInteger(t.nr) ? '#' + t.nr + ' · ' : ''}${escapeHtml(t.fehler || '')}</h2>
-                <div class="meta">👤 ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.typ || '')} ·
+                <div class="meta">Ticketersteller: ${escapeHtml(t.nutzer || '')} · ${escapeHtml(t.typ || '')} ·
                     ${escapeHtml(t.status || '')} · erstellt ${escapeHtml(fmtStamp(t.datum))} ·
                     gelöst ${escapeHtml(fmtStamp(t.geloest_am))}</div>
                 <h3>Nachricht</h3>
@@ -93,7 +85,7 @@
                 ${t.loesung ? `<h3>Lösung</h3><div class="msg">${escapeHtml(t.loesung)}</div>` : ''}
                 ${steps ? `<h3>Schritte</h3>${steps}` : ''}
                 ${comments ? `<h3>Kommentare</h3>${comments}` : ''}
-                ${IS_ADMIN ? '<h3>Verwaltung</h3><button class="btn-nav" style="margin-top:0;cursor:pointer;font-family:inherit;" onclick="deleteEntry()">Eintrag löschen</button>' : ''}`;
+                ${IS_ADMIN ? '<h3>Verwaltung</h3><button class="btn-action" onclick="deleteEntry()">Eintrag löschen</button>' : ''}`;
             openDialog('overlay');
         }
 

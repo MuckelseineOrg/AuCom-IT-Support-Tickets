@@ -290,3 +290,137 @@ def test_popup_bleibt_bei_grossem_unveraendertem_bestand_still(base_url, page):
     page.wait_for_selector("#tn-overlay[open]", timeout=12000)
     text = page.inner_text("#tn-overlay")
     assert "Ganz neu" in text and "F0" not in text
+
+
+# ---- Dashboard after design C: detail area docked next to the list ----
+
+def _dashboard(base_url, page, width=1440, query=""):
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(base_url + "/dashboard" + query)
+    page.wait_for_selector("#ticketsContainer .ticket")
+
+
+def _row(ticket_id):
+    return f'#ticketsContainer .ticket[data-id="{ticket_id}"]'
+
+
+def _open_id(page):
+    return page.evaluate("modalState && modalState.id")
+
+
+def test_detailbereich_dockt_an_wechselt_und_schliesst(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A",
+                                                 "ansprechpartner": "Ole Brandt"})
+    b = _api(base_url, "POST", "/api/tickets", {"message": "B", "fehler": "Monitor B"})
+    _dashboard(base_url, page)
+    assert page.locator(".col-head").is_visible()  # table while nothing is open
+
+    page.click(_row(a["id"]) + " .ticket-subject")
+    assert page.is_visible("#mainContent.split #ticketModal.docked")
+    assert page.evaluate("!document.querySelector('#ticketModal').matches(':modal')")
+    assert page.get_attribute(_row(a["id"]), "aria-current") == "true"
+    head = page.inner_text("#modalHead")
+    for text in ("Ticketersteller:", "Ansprechpartner: Ole Brandt", "Priorität:", "Bearbeiter: Nicht zugewiesen"):
+        assert text in head
+    assert not page.locator(".col-head").is_visible()
+
+    page.click(_row(b["id"]) + " .ticket-subject")  # another ticket: content changes
+    page.wait_for_function(f"modalState && modalState.id === '{b['id']}'")
+    assert page.is_visible("#mainContent.split")
+    assert "Ansprechpartner:" not in page.inner_text("#modalHead")
+    assert page.get_attribute(_row(a["id"]), "aria-current") is None
+
+    page.click(_row(b["id"]) + " .ticket-subject")  # same ticket again: closes
+    page.wait_for_function("!modalState")
+    assert not page.is_visible("#ticketModal")
+    assert page.locator("#mainContent.split").count() == 0
+
+    page.click(_row(a["id"]) + " .ticket-subject")
+    page.wait_for_function("!!modalState")
+    page.keyboard.press("Escape")
+    page.wait_for_function("!modalState")
+    assert page.evaluate("document.activeElement.dataset.id") == a["id"]
+
+    page.keyboard.press("Enter")  # on the focused row
+    page.wait_for_function(f"modalState && modalState.id === '{a['id']}'")
+    page.click("#modalHead .modal-close")
+    page.wait_for_function("!modalState")
+
+
+def test_inline_bedienung_oeffnet_nichts_und_offenes_ticket_bleibt(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A"})
+    b = _api(base_url, "POST", "/api/tickets", {"message": "B", "fehler": "Monitor B"})
+    _dashboard(base_url, page)
+    page.click(_row(a["id"]) + " .ticket-subject")
+    page.wait_for_function("!!modalState")
+    page.select_option(_row(b["id"]) + " .ticket-controls select", "In Arbeit")
+    _until(lambda: _ticket(base_url, b["id"])["status"] == "In Arbeit")
+    assert _open_id(page) == a["id"]
+    # A filter that hides the open ticket leaves the detail area open.
+    page.fill("#ticketSearch", "Monitor")
+    assert page.locator(_row(a["id"])).count() == 0
+    assert page.is_visible("#ticketModal.docked") and _open_id(page) == a["id"]
+
+
+def test_rueckfrage_bei_ungesendetem_kommentar_beim_wechsel(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A"})
+    b = _api(base_url, "POST", "/api/tickets", {"message": "B", "fehler": "Monitor B"})
+    _dashboard(base_url, page)
+    page.click(_row(a["id"]) + " .ticket-subject")
+    page.fill("#sec-comments .comment-text", "Noch nicht gesendet")
+    page.once("dialog", lambda d: d.dismiss())  # "Abbrechen"
+    page.click(_row(b["id"]) + " .ticket-subject")
+    page.wait_for_timeout(300)
+    assert _open_id(page) == a["id"]
+    assert page.input_value("#sec-comments .comment-text") == "Noch nicht gesendet"
+    page.once("dialog", lambda d: d.accept())
+    page.click(_row(b["id"]) + " .ticket-subject")
+    page.wait_for_function(f"modalState && modalState.id === '{b['id']}'")
+
+
+def test_schmales_fenster_oeffnet_dialog_und_dockt_beim_verbreitern(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A"})
+    _dashboard(base_url, page, width=1100)
+    page.click(_row(a["id"]) + " .ticket-subject")
+    page.wait_for_function("!!modalState")
+    assert page.evaluate("document.querySelector('#ticketModal').matches(':modal')")
+    assert page.locator("#mainContent.split").count() == 0
+    page.fill("#sec-comments .comment-text", "getippt")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.wait_for_selector("#ticketModal.docked")
+    assert page.evaluate("!document.querySelector('#ticketModal').matches(':modal')")
+    assert page.input_value("#sec-comments .comment-text") == "getippt"
+    page.set_viewport_size({"width": 1100, "height": 900})
+    page.wait_for_function("document.querySelector('#ticketModal').matches(':modal')")
+
+
+def test_statusfilter_als_aufklappfeld(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A"})
+    _api(base_url, "POST", "/api/tickets", {"message": "B", "fehler": "Monitor B"})
+    _api(base_url, "PATCH", f"/api/tickets/{a['id']}", {"status": "Wartet"})
+    _dashboard(base_url, page)
+    page.click("details.filter-section:has(#statusFilters) > summary")
+    page.check('#statusFilters input[data-value="Wartet"]')
+    assert page.locator("#ticketsContainer .ticket").count() == 1
+    page.click("h1")  # beside the drop-down
+    field = page.locator("details.filter-section:has(#statusFilters)")
+    assert field.get_attribute("open") is None
+    assert field.evaluate("d => getComputedStyle(d.querySelector('summary')).fontWeight") == "700"
+
+
+def test_link_aus_teams_oeffnet_angedockt(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A"})
+    _dashboard(base_url, page, query=f"?ticket={a['id']}")
+    page.wait_for_selector("#ticketModal.docked")
+    assert _open_id(page) == a["id"]
+
+
+def test_erledigt_im_detailbereich_schliesst_ihn(base_url, page):
+    a = _api(base_url, "POST", "/api/tickets", {"message": "A", "fehler": "Drucker A"})
+    _dashboard(base_url, page)
+    page.click(_row(a["id"]) + " .ticket-subject")
+    page.fill("#sec-loesung textarea", "Neu gestartet")
+    page.click("#sec-loesung .act-done")
+    page.wait_for_function("!modalState")
+    assert page.locator("#mainContent.split").count() == 0
+    _until(lambda: _ticket(base_url, a["id"]) is None)  # moved out of the open list

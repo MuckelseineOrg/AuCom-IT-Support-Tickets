@@ -1,26 +1,27 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}Onboarding – IT Support Tickets{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/boarding.css">{% endblock %}
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/boarding.css">{% endblock %}
 {% block style %}
-        .status-neu { background: var(--aucom-orange); color: var(--white); border-color: var(--aucom-orange); }
         .answer { margin-bottom: 12px; }
-        .answer .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--aucom-grey); }
+        .answer .lbl { font-size: 12px; color: var(--aucom-grey); }
         .answer .val { font-size: 14px; white-space: pre-wrap; }
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <h1>Onboarding</h1>
-            <p>Eingereichte IT-Onboarding-Formulare neuer Mitarbeiter.</p>
-            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
-            <a href="/onboarding/neu" class="btn-nav">+ Neues Onboarding</a>
-            <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">Langzeitarchiv</a>
-            {% if is_admin %}<a href="/onboarding/formular" class="btn-nav">Formular bearbeiten</a>
-            <a href="/onboarding/vorlage" class="btn-nav">Vorlage bearbeiten</a>{% endif %}
-        </header>
-        <div class="filters" id="filters"></div>
+{% block aktiv %}onboarding{% endblock %}
+{% block titel %}Onboarding{% endblock %}
+{% block unterzeile %}Eingereichte IT-Onboarding-Formulare neuer Mitarbeiter.{% endblock %}
+{% block inhalt %}
+        <div class="werkzeugleiste">
+            <div class="filters" id="filters"></div>
+            <span class="rechts seiten-links">
+                <a href="#" class="text-link" id="archiveToggle" onclick="toggleArchive(event)">Langzeitarchiv</a>
+                {% if is_admin %}<a href="/onboarding/formular" class="text-link">Formular bearbeiten</a>
+                <a href="/onboarding/vorlage" class="text-link">Vorlage bearbeiten</a>{% endif %}
+            </span>
+            <a href="/onboarding/neu" class="btn">Neues Onboarding</a>
+        </div>
         <div id="list"><div class="empty">Lade…</div></div>
-    </div>
+{% endblock %}
+{% block nach_inhalt %}
 
     <dialog class="modal-overlay" id="modal">
         <div class="modal">

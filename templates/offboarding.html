@@ -1,23 +1,25 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}Offboarding – IT Support Tickets{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/boarding.css">{% endblock %}
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/listen.css"><link rel="stylesheet" href="/static/css/boarding.css">{% endblock %}
 {% block style %}
-        .status-offen { background: var(--aucom-orange); color: var(--white); border-color: var(--aucom-orange); }
-        .lastday-warn { color: var(--aucom-orange); font-weight: 700; margin-top: 6px; }
+        .lastday-warn { background: var(--orange-tint); color: var(--black); border-left: 3px solid var(--aucom-orange);
+                        border-radius: 4px; padding: 4px 8px; font-weight: 700; margin-top: 6px; }
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <h1>Offboarding</h1>
-            <p>Checklisten für austretende Mitarbeiter.</p>
-            {% if show_dashboard %}<a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>{% else %}<a href="/" class="btn-nav">← Zur Startseite</a>{% endif %}
-            <a href="/offboarding/neu" class="btn-nav">+ Neues Offboarding</a>
-            <a href="#" class="btn-nav" id="archiveToggle" onclick="toggleArchive(event)">Langzeitarchiv</a>
-            {% if can_edit_vorlage %}<a href="/offboarding/vorlage" class="btn-nav">Vorlage bearbeiten</a>{% endif %}
-        </header>
-        <div class="filters" id="filters"></div>
+{% block aktiv %}offboarding{% endblock %}
+{% block titel %}Offboarding{% endblock %}
+{% block unterzeile %}Checklisten für austretende Mitarbeiter.{% endblock %}
+{% block inhalt %}
+        <div class="werkzeugleiste">
+            <div class="filters" id="filters"></div>
+            <span class="rechts seiten-links">
+                <a href="#" class="text-link" id="archiveToggle" onclick="toggleArchive(event)">Langzeitarchiv</a>
+                {% if can_edit_vorlage %}<a href="/offboarding/vorlage" class="text-link">Vorlage bearbeiten</a>{% endif %}
+            </span>
+            <a href="/offboarding/neu" class="btn">Neues Offboarding</a>
+        </div>
         <div id="list"><div class="empty">Lade…</div></div>
-    </div>
+{% endblock %}
+{% block nach_inhalt %}
 
     <dialog class="modal-overlay" id="modal">
         <div class="modal">

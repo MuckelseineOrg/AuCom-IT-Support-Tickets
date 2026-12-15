@@ -11,7 +11,7 @@ import notify
 from core import app, _data_lock, berlin_now, utc_stamp
 from auth import (admin_required, audit, current_user, hr_or, login_required,
                   reporter_name, team_required, _upn_titlecase,
-                  user_can_onboard, user_in_team, user_is_admin, user_is_hr)
+                  user_can_onboard, user_is_admin, user_is_hr)
 from notify import _de_date
 from tickets import UNASSIGNED, _valid_date, claim_conflict, normalize_ticket
 
@@ -686,7 +686,6 @@ def offboarding_overview():
     return render_template('offboarding.html',
                            status_list=OFFBOARDING_STATUS,
                            buckets=OFFBOARDING_BUCKETS,
-                           show_dashboard=user_in_team(),
                            can_edit_vorlage=user_is_admin() or user_is_hr(),
                            bearbeiter=auth.ASSIGNEES)
 

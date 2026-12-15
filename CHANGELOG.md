@@ -6,7 +6,39 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Hinzugefügt
+
+- **Dashboard nach Entwurf C.** Die Tickets stehen als Tabelle mit
+  Spaltenkopf (Ticket, Status, Bearbeiter, Aktionen). Ein Klick auf ein
+  Ticket öffnet die Details rechts neben der Liste, die Liste wird dabei
+  schmal. Ein Klick auf ein anderes Ticket wechselt den Inhalt, ein zweiter
+  Klick auf das geöffnete Ticket, × oder Escape schließen den
+  Detailbereich. Unter 1280 px Fensterbreite öffnet das Ticket wie bisher
+  als Dialog. Liste und Detailbereich scrollen einzeln. „Nicht lösbar“
+  nutzt dieselbe Ansicht, dort schreibgeschützt.
+- Linke Leiste auf allen Seiten mit Anmeldung: Logo, Navigation (nur die
+  Seiten, die die Rolle öffnen darf), Anmeldung, „Verwaltung“ und
+  „Abmelden“. Die Identity Mark steht oben rechts in 68 px. Unter 1024 px
+  wird die Leiste zu einer Zeile über dem Inhalt.
+
 ### Geändert
+
+- Aussehen nach `DESIGN.md`: weiße Arbeitsfläche, Listen als Zeilen mit
+  Trennlinie statt Karten, 5 px Radius, graue statt orange gefüllte
+  Schaltflächen, orange Fokuslinie, schmalere Prioritätsbalken. Weiße
+  Schrift auf Orange kommt nicht mehr vor. Betroffen sind Dashboard,
+  „Nicht lösbar“, Langzeitarchiv, Wissensdatenbank, Erledigte Aufgaben,
+  On- und Offboarding samt Vorlagen und Formular-Editor, Protokoll,
+  Verwaltung und „Meine Tickets“.
+- Filter im Dashboard sind Aufklappfelder in einer Werkzeugleiste. Ein
+  gesetzter Filter bleibt am geschlossenen Feld erkennbar. „Neues Ticket
+  erstellen“ klappt sein Formular unter der Schaltfläche aus.
+- Kopf des Detailbereichs: Ticketersteller, Ansprechpartner, Datum,
+  Priorität und Bearbeiter stehen beschriftet statt hinter Symbolen. Ein
+  Symbol tragen dort nur die drei offenen Status.
+- Altersanzeige ab 7 Tagen als helle Marke in Fett statt in oranger Schrift.
+- „Meine Tickets“: eigene Beiträge rechts in Orange-Tönung, Antworten der
+  IT links in Grau.
 
 - Meldeformular: Screenshots stehen im Feld „Ihr Anliegen“ an der Stelle,
   an der sie eingefügt wurden. Gespeichert wird im Text eine Marke

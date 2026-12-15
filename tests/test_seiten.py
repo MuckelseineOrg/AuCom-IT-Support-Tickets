@@ -92,3 +92,22 @@ def test_version_steht_nur_auf_der_startseite(client, path):
     import version
     html = client.get(path).get_data(as_text=True)
     assert (f"Version {version.__version__}" in html) == (path == "/")
+
+
+# Links der linken Leiste (templates/seite.html) -> Rollen, die sie sehen.
+LEISTE = {
+    'class="btn-nav">Tickets': _TEAM,
+    'href="/offboarding" class="btn-nav"': {"personal"} | _TEAM,
+    'href="/mytickets" class="btn-nav"': {"melder", "leitung", "personal"},
+    'href="/benutzer"': {"admin"},
+}
+
+
+@pytest.mark.parametrize("role", ["melder", "personal", "team", "admin"])
+def test_leiste_zeigt_nur_erlaubte_seiten(client, prod_mode, role):
+    prod_mode(admins=[ROLES["admin"]], team=[ROLES["team"]],
+              heads=[ROLES["leitung"]], hr=[ROLES["personal"]])
+    html = client.get("/mytickets", headers={PRINCIPAL: ROLES[role]}).get_data(as_text=True)
+    assert "IdentityMark_AMC_Light.png" in html
+    for link, rollen in LEISTE.items():
+        assert (link in html) == (role in rollen), link

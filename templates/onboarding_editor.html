@@ -1,18 +1,16 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}Onboarding-Formular bearbeiten – IT Support Tickets{% endblock %}
-{% block css %}<link rel="stylesheet" href="/static/css/editor.css">{% endblock %}
+{% block seiten_css %}<link rel="stylesheet" href="/static/css/editor.css">{% endblock %}
 {% block style %}
         .field .row2 { display: flex; align-items: center; gap: 14px; margin-top: 10px; flex-wrap: wrap; }
         .field .chk { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-        .cond-box { margin-top: 10px; padding: 10px; background: var(--aucom-light); border-radius: 4px; }
+        .cond-box { margin-top: 10px; padding: 10px; background: var(--aucom-light); border-radius: 5px; }
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <h1>Onboarding-Formular bearbeiten</h1>
-            <p>Felder für das Onboarding-Formular pflegen. Änderungen gelten für neue Einreichungen.</p>
-            <a href="/onboarding" class="btn-nav">← Zurück zur Übersicht</a>
-        </header>
+{% block aktiv %}onboarding{% endblock %}
+{% block titel %}Onboarding-Formular bearbeiten{% endblock %}
+{% block unterzeile %}Felder für das Onboarding-Formular pflegen. Änderungen gelten für neue Einreichungen.{% endblock %}
+{% block inhalt %}
+        <div class="werkzeugleiste"><a href="/onboarding" class="text-link">Zurück zur Übersicht</a></div>
 
         <div id="msg" class="msg"></div>
         <div id="fields"></div>
@@ -21,8 +19,8 @@
             <button class="mini" onclick="addField()">+ Feld hinzufügen</button>
             <button class="btn" onclick="save()">Speichern</button>
         </div>
-    </div>
-
+{% endblock %}
+{% block nach_inhalt %}
     <script>
         const TYPES = {{ feldtypen|tojson }};
         const TYPE_LABEL = {

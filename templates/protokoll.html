@@ -1,151 +1,47 @@
-{% extends "base.html" %}
+{% extends "seite.html" %}
 {% block title %}Protokoll – IT Support Tickets{% endblock %}
 {% block style %}
-        /* AuCom CI – DIN Round Pro (Web-Fonts, kein OS-Install nötig) */
-
-        body {
-            font-family: 'DIN Round Pro', Arial, sans-serif;
-            background: var(--aucom-light);
-            color: var(--black);
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .container { max-width: 1000px; margin: 0 auto; }
-
-        header {
-            background: var(--white);
-            padding: 25px 30px;
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-            margin-bottom: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 12px;
-        }
-
-        h1 {
-            color: var(--aucom-grey);
-            font-weight: 700;
-            font-size: 22px;
-        }
-
-        header p { color: var(--aucom-grey); font-size: 13px; margin-top: 4px; }
-
-        .btn-nav {
-            background: var(--aucom-grey);
-            color: var(--white);
-            text-decoration: none;
-            padding: 9px 16px;
-            border-radius: 4px;
-            font-size: 13px;
-            font-weight: 700;
-            transition: opacity 0.2s;
-            white-space: nowrap;
-        }
-        .btn-nav:hover { opacity: 0.9; }
-
-        .panel {
-            background: var(--white);
-            padding: 20px;
-            border-radius: 4px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-        }
-
-        .filter-row {
-            display: flex;
-            gap: 10px;
-            margin-bottom: 16px;
-            flex-wrap: wrap;
-        }
-
-        .filter-row select, .filter-row input {
-            font-family: inherit;
-            font-size: 13px;
-            border: 1px solid #cfcac3;
-            border-radius: 4px;
-            padding: 6px 10px;
-            background: var(--white);
-        }
-
-        .filter-row select:focus, .filter-row input:focus {
-            outline: none;
-            border-color: var(--aucom-orange);
-        }
-
+        .werkzeugleiste select, .werkzeugleiste input { height: 34px; padding: 0 10px; border: 1px solid var(--edge);
+            border-radius: 5px; background: var(--white); font-size: 14px; }
+        .werkzeugleiste input { flex: 0 1 320px; }
+        .tabelle { overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; }
-
-        th {
-            text-align: left;
-            color: var(--aucom-grey);
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            padding: 8px 10px;
-            border-bottom: 2px solid var(--aucom-light);
-            white-space: nowrap;
-        }
-
-        td {
-            padding: 8px 10px;
-            font-size: 13px;
-            border-bottom: 1px solid var(--aucom-light);
-            vertical-align: top;
-        }
-
-        td.zeit { white-space: nowrap; color: #8a847b; font-size: 12px; }
-        td.benutzer { font-weight: 700; color: var(--aucom-grey); white-space: nowrap; }
-
-        .aktion-badge {
-            display: inline-block;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 12px;
-            white-space: nowrap;
-            background: var(--aucom-light);
-            color: var(--aucom-grey);
-        }
+        th { position: sticky; top: 0; background: var(--white); text-align: left; color: var(--aucom-grey);
+            font-size: 12px; font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--edge); white-space: nowrap; }
+        td { padding: 8px 10px; font-size: 13px; border-bottom: 1px solid var(--line); vertical-align: top; }
+        td.zeit { white-space: nowrap; color: var(--aucom-grey); font-variant-numeric: tabular-nums; }
+        td.benutzer { font-weight: 700; white-space: nowrap; }
+        .aktion-badge { display: inline-block; font-size: 12px; padding: 0 6px; line-height: 18px; border-radius: 4px;
+            white-space: nowrap; background: var(--aucom-light); color: var(--aucom-grey); }
         .aktion-badge.akt-erstellt  { background: var(--aucom-grey); color: var(--white); }
-        .aktion-badge.akt-geloescht { background: var(--white); color: var(--aucom-orange); border: 1px solid var(--aucom-orange); }
-        .aktion-badge.akt-warnung   { background: var(--aucom-orange); color: var(--white); }
-
-        .leer { text-align: center; color: #999; padding: 30px 0; }
-
+        .aktion-badge.akt-geloescht { background: var(--white); color: var(--black); border: 1px solid var(--aucom-orange); }
+        .aktion-badge.akt-warnung   { background: var(--orange-tint); color: var(--black); border: 1px solid var(--aucom-orange); font-weight: 700; }
+        .leer { text-align: center; color: var(--aucom-grey); padding: 30px 0; }
 {% endblock %}
-{% block body %}
-    <div class="container">
-        <header>
-            <div>
-                <h1>Protokoll</h1>
-                <p>Wer hat wann was geändert (neueste zuerst, je Abfrage höchstens 500 Einträge)</p>
-            </div>
-            <a href="/dashboard" class="btn-nav">← Zurück zum Dashboard</a>
-        </header>
-
-        <div class="panel">
-            <div class="filter-row">
-                <select id="filterBenutzer" onchange="loadLog()">
+{% block titel %}Protokoll{% endblock %}
+{% block unterzeile %}Wer hat wann was geändert (neueste zuerst, je Abfrage höchstens 500 Einträge){% endblock %}
+{% block inhalt %}
+        <div>
+            <div class="werkzeugleiste">
+                <select id="filterBenutzer" aria-label="Benutzer" onchange="loadLog()">
                     <option value="">Alle Benutzer</option>
                 </select>
-                <select id="filterAktion" onchange="loadLog()">
+                <select id="filterAktion" aria-label="Aktion" onchange="loadLog()">
                     <option value="">Alle Aktionen</option>
                 </select>
-                <input type="text" id="filterText" placeholder="In Details suchen…" oninput="onFilterText()">
+                <input type="text" id="filterText" aria-label="In Details suchen" placeholder="In Details suchen…" oninput="onFilterText()">
             </div>
-            <table>
+            <div class="tabelle"><table>
                 <thead>
                     <tr><th>Zeit</th><th>Benutzer</th><th>Aktion</th><th>Details</th></tr>
                 </thead>
                 <tbody id="logBody">
                     <tr><td colspan="4" class="leer">Lade Protokoll…</td></tr>
                 </tbody>
-            </table>
+            </table></div>
         </div>
-    </div>
-
+{% endblock %}
+{% block nach_inhalt %}
     <script>
         // Badge-Stil je Aktion
         function aktionClass(aktion) {

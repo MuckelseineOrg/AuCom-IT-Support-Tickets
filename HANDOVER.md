@@ -5,21 +5,23 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-15 · `main` = v1.5.5 plus vier Änderungen (PR #28,
-Merge-Commit `1929c24`, deployt, Deploy-Lauf grün) · `Ready-to-publish`
-bei `ef72914` (gepusht, Entwurf C und alles vom 15.12., 14 Commits vor
-`main`, nicht deployt) · `work-in-progress` bei `799a13b` (gepusht, gleich
-`origin`) · der Branch `design-entwurf-c` existiert nicht mehr, seine
+**Stand:** 2026-12-15 · `main` = v1.6.0 (PR #29, Merge-Commit `a88ed32`,
+deployt, Deploy-Lauf grün) · `Ready-to-publish` bei `9d0c011` (gleicher Inhalt
+wie `main`) · `work-in-progress` bei `6e72c21` (Release-Commit, Tag
+`v1.6.0`, gepusht) · der Branch `design-entwurf-c` existiert nicht mehr, seine
 Commits liegen auf `work-in-progress` · `AGENTS.md` liegt im
 Arbeitsordner ungetrackt (auf `main` ist sie seit
 `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
 
-- **15.12.: Entwurf C umgesetzt** (ab `f0d2f65`, jetzt auf
-  `work-in-progress` bis `799a13b`, gepusht und über `ef72914` in
-  `Ready-to-publish`, nicht in `main`, Version nicht erhöht, CHANGELOG unter
-  „Unreleased“). 768 Tests grün, einer übersprungen; 21 Browsertests in
+- **15.12.: Release v1.6.0** (Release-Commit `6e72c21`, Tag `v1.6.0`,
+  über `9d0c011` in `Ready-to-publish`, über PR #29 in `main` und
+  deployt). Enthält alles unten vom 15.12. und die Änderungen nach v1.5.5
+  vom 14.12.
+
+- **15.12.: Entwurf C umgesetzt** (ab `f0d2f65` bis `799a13b` auf
+  `work-in-progress`, in v1.6.0). 768 Tests grün, einer übersprungen; 21 Browsertests in
   Edge grün (Playwright-venv im Scratchpad, siehe Memory).
   - Neues Seitengerüst `templates/seite.html` mit
     `static/css/geruest.css`: linke Leiste (Navigation je Rolle über den
@@ -61,10 +63,9 @@ Arbeitsordner ungetrackt (auf `main` ist sie seit
     (`f99921a`), Datum im Titel beider Erinnerungen (`f7acf8f`). Gemeinsame
     Funktion `_remind` in `jobs.py`. Offboarding bleibt bewusst bei 7 Tagen
     und 1 Tag (Entscheidung Moritz, 15.12.).
-  - Nächster Schritt: Moritz klickt in Edge mit echten Daten durch,
-    entscheidet über den Testlauf (Felder nur im Detail), dann Version
-    (Vorschlag Minor, 1.6.0) und Merge `Ready-to-publish` nach `main` nur
-    auf seine Ansage.
+  - Nächster Schritt: In der Produktion durchklicken und über den
+    Testlauf (Felder nur im Detail) entscheiden. Danach die
+    Wissensdatenbank nach dem Plan in [TODO.md](TODO.md).
 
 - **15.12.: Plan für das neue Dashboard-Layout** (App-Code unverändert,
   Commit `4a1b78a` auf `work-in-progress`, lokal, **nicht gepusht**, Tests

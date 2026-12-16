@@ -18,6 +18,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 - Liste und Detailbereich wachsen mit dem Fenster: Die schmale Liste ist
   30 % der Fensterbreite breit (mindestens 452 px, höchstens 680 px), der
   Detailbereich nutzt den Rest bis 1200 px statt fester 680 px.
+- Die Breite der Liste lässt sich am Rand zwischen Liste und Detailbereich
+  per Maus verschieben (Liste mindestens 380 px, Detailbereich mindestens
+  480 px). Der Browser merkt sich die Breite, ein Doppelklick auf den Rand
+  setzt sie zurück.
+- Das Symbol vor „Sortierung“ in der Filterleiste ist entfernt.
 
 ## [1.6.0] – 2026-12-15
 

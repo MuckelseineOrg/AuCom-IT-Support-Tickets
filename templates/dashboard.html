@@ -127,8 +127,13 @@
 
         /* ---- State 2: a ticket is open. List in the inbox form of design D,
                 the docked detail area to its right ---- */
-        /* List and detail grow with the window */
-        .main-content.split { grid-template-columns: clamp(452px, 30vw, 680px) minmax(0, 1fr); }
+        /* List and detail grow with the window; the handle between them sets
+           --list-w by hand (kept in localStorage, double click resets). */
+        .main-content.split { position: relative; grid-template-columns: min(var(--list-w, clamp(452px, 30vw, 680px)), calc(100% - 480px)) minmax(0, 1fr); }
+        .split-handle { display: none; }
+        .split .split-handle { display: block; position: absolute; grid-area: 2 / 1 / 3 / 2; top: 0; bottom: 0; right: -4px;
+            width: 8px; z-index: 3; cursor: col-resize; touch-action: none; }
+        .split .split-handle:hover, .split .split-handle.dragging { background: linear-gradient(var(--edge), var(--edge)) center / 2px 100% no-repeat; }
         .split .tickets-panel { padding: 0; border-right: 1px solid var(--line); }
         .split .quick-chips { margin: 14px 14px 0; }
         .split .prio-legend { margin: 10px 14px 12px; }
@@ -351,7 +356,7 @@
                 </div>
 
                 <div class="filter-section">
-                    <h3>↕️ Sortierung</h3>
+                    <h3>Sortierung</h3>
                     <select id="sortOrder" class="search-input" onchange="setSort(this.value)">
                         <option value="neu">Neueste zuerst</option>
                         <option value="alt">Älteste zuerst</option>
@@ -414,6 +419,8 @@
                     <p class="empty">Keine Tickets vorhanden...</p>
                 </div>
             </div>
+
+            <div class="split-handle" id="splitHandle" title="Ziehen ändert die Breite, Doppelklick setzt sie zurück"></div>
 
             <!-- Ticket details: docked next to the list from 1280px, a dialog below -->
             <dialog class="modal-overlay" id="ticketModal" aria-label="Ticket-Details">
@@ -1204,6 +1211,36 @@
             closeDialog('ticketModal');
             placeModal();
         });
+
+        // Width of the narrow list, set by dragging the handle next to it.
+        (function () {
+            const main = document.getElementById('mainContent');
+            const handle = document.getElementById('splitHandle');
+            const saved = localStorage.getItem('listWidth');
+            if (saved) main.style.setProperty('--list-w', saved + 'px');
+            handle.addEventListener('pointerdown', e => {
+                handle.setPointerCapture(e.pointerId);
+                handle.classList.add('dragging');
+                document.body.style.userSelect = 'none';
+            });
+            handle.addEventListener('pointermove', e => {
+                if (!handle.hasPointerCapture(e.pointerId)) return;
+                const box = main.getBoundingClientRect();
+                // List at least 380px, detail area at least 480px
+                const w = Math.round(Math.max(380, Math.min(e.clientX - box.left, box.width - 480)));
+                main.style.setProperty('--list-w', w + 'px');
+            });
+            handle.addEventListener('pointerup', () => {
+                handle.classList.remove('dragging');
+                document.body.style.userSelect = '';
+                const w = parseInt(main.style.getPropertyValue('--list-w'));
+                if (w) localStorage.setItem('listWidth', w);
+            });
+            handle.addEventListener('dblclick', () => {
+                main.style.removeProperty('--list-w');
+                localStorage.removeItem('listWidth');
+            });
+        })();
 
         // A click (ev set) on the open ticket closes it, on another one it
         // switches over: first saved and asked as when closing.

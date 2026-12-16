@@ -6,6 +6,16 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 
 ## [Unreleased]
 
+### Geändert
+
+- **Schmale Ticketliste neben dem geöffneten Ticket als Einzeiler.** Jede
+  Zeile zeigt Nummer, Betreff, Status, Bearbeiter als Kürzel (voller Name
+  und Mitbearbeiter im Tooltip) und die Tage seit der letzten Änderung.
+  Ticketersteller, Ansprechpartner, Beschreibung und Feldnamen stehen nur
+  noch im Detailbereich. Fälligkeit und „Melder wartet“ bleiben als zweite
+  Zeile sichtbar. Das geöffnete Ticket ist dunkelgrau mit weißer Schrift
+  hinterlegt.
+
 ## [1.6.0] – 2026-12-15
 
 Neues Seitengerüst mit linker Leiste auf allen Seiten und das Dashboard

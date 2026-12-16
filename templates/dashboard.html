@@ -127,7 +127,8 @@
 
         /* ---- State 2: a ticket is open. List in the inbox form of design D,
                 the docked detail area to its right ---- */
-        .main-content.split { grid-template-columns: 452px minmax(0, 1fr); }
+        /* List and detail grow with the window */
+        .main-content.split { grid-template-columns: clamp(452px, 30vw, 680px) minmax(0, 1fr); }
         .split .tickets-panel { padding: 0; border-right: 1px solid var(--line); }
         .split .quick-chips { margin: 14px 14px 0; }
         .split .prio-legend { margin: 10px 14px 12px; }
@@ -181,6 +182,7 @@
         /* Docked, the panel fills the area: a click below its content must
            not land on the dialog element (that closes it). */
         .docked .modal { min-height: 100%; max-width: none; border-radius: 0; box-shadow: none; }
+        .docked :is(.modal-body, .modal-head > div) { max-width: 1200px; }
         .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
             padding: 16px 0 10px; border-bottom: 1px solid var(--line); }
         .docked .modal-head { position: sticky; top: 0; z-index: 1; background: var(--detail); }

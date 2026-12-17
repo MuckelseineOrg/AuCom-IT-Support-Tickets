@@ -127,23 +127,48 @@
 
         /* ---- State 2: a ticket is open. List in the inbox form of design D,
                 the docked detail area to its right ---- */
-        .main-content.split { grid-template-columns: 452px minmax(0, 1fr); }
+        /* List and detail grow with the window; the handle between them sets
+           --list-w by hand (kept in localStorage, double click resets). */
+        .main-content.split { position: relative; grid-template-columns: min(var(--list-w, clamp(452px, 30vw, 680px)), calc(100% - 480px)) minmax(0, 1fr); }
+        .split-handle { display: none; }
+        .split .split-handle { display: block; position: absolute; grid-area: 2 / 1 / 3 / 2; top: 0; bottom: 0; right: -4px;
+            width: 8px; z-index: 3; cursor: col-resize; touch-action: none; }
+        .split .split-handle:hover, .split .split-handle.dragging { background: linear-gradient(var(--edge), var(--edge)) center / 2px 100% no-repeat; }
         .split .tickets-panel { padding: 0; border-right: 1px solid var(--line); }
         .split .quick-chips { margin: 14px 14px 0; }
         .split .prio-legend { margin: 10px 14px 12px; }
         .split .col-head { display: none; }
         .split .ticket-date-header { padding-left: 14px; }
-        .split .ticket { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px 11px 28px; }
-        .split .ticket.active { background: var(--selected); }
-        .split .ticket-header { display: contents; }
-        .split .ticket-header > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 8px;
-            font-size: 13px; color: var(--aucom-grey); }
-        .split .ticket-time { order: 1; margin-left: auto; }
-        .split .ticket-user { order: 2; flex-basis: 100%; }
-        .split :is(.ticket-deadline, .ticket-melder) { order: 3; }
-        .split .ticket-actions { display: none; }
-        .split .ticket-infos { margin-top: 3px; font-size: 12px; }
-        .split .ticket:is(.active, :focus-within) .ticket-actions { order: 5; display: flex; gap: 6px; margin-top: 8px; }
+        /* One line per ticket: number, subject, status, assignee initials, days */
+        .ticket-status, .ticket-ini, .ticket-days { display: none; }
+        .split .ticket { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 24px 38px;
+            align-items: center; gap: 4px 8px; padding: 8px 12px 8px 24px; }
+        .split .ticket::before { top: 7px; bottom: 7px; }
+        .split :is(.ticket-header, .ticket-header > div:first-child) { display: contents; }
+        .split :is(.ticket-user, .ticket-time, .ticket-message, .ticket-infos, .ticket-actions) { display: none; }
+        .split .ticket-nr { grid-area: 1 / 1; font-size: 13px; color: var(--aucom-grey); }
+        .split .ticket-subject { grid-area: 1 / 2; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .split .ticket-status { grid-area: 1 / 3; justify-self: end; display: inline-block; border-radius: 10px;
+            padding: 1px 8px; background: var(--aucom-light); color: var(--aucom-grey);
+            font-size: 12px; font-weight: 700; white-space: nowrap; }
+        .split .ticket-status.st-offen { background: var(--white); box-shadow: inset 0 0 0 1px var(--edge); }
+        .split .ticket-status.st-in-arbeit { background: var(--orange-tint); color: var(--black);
+            box-shadow: inset 0 0 0 1px var(--aucom-orange); }
+        .split .ticket-ini { grid-area: 1 / 4; display: inline-flex; align-items: center; justify-content: center;
+            width: 24px; height: 24px; border-radius: 50%; background: var(--aucom-grey); color: var(--white);
+            font-size: 11px; font-weight: 700; }
+        .split .ticket-ini.leer { background: var(--white); color: var(--edge); box-shadow: inset 0 0 0 1px var(--edge); }
+        .split .ticket-days { grid-area: 1 / 5; display: block; text-align: right; font-size: 12px; font-weight: 700;
+            color: var(--aucom-grey); font-variant-numeric: tabular-nums; }
+        .split .ticket-days.old { color: var(--black); }
+        .split :is(.ticket-deadline, .ticket-melder) { grid-column: 2 / -1; justify-self: start; font-size: 12px; }
+        .split .ticket:is(.active, :focus-within) .ticket-actions { grid-column: 2 / -1; display: flex; gap: 6px; margin: 4px 0 2px; }
+        /* The open ticket: dark grey row, white text */
+        .split .ticket.active { background: var(--aucom-grey); }
+        .split .ticket.active::before { background: var(--white); }
+        .split .ticket.active :is(.ticket-nr, .ticket-subject, .ticket-days) { color: var(--white); }
+        .split .ticket.active .ticket-status { background: rgba(255, 255, 255, 0.18); color: var(--white); box-shadow: none; }
+        .split .ticket.active .ticket-ini { background: var(--white); color: var(--aucom-grey); box-shadow: none; }
 
         /* ---- Detail area: the <dialog>, docked or as a dialog ---- */
         dialog.modal-overlay { margin: 0; padding: 0; border: 0; max-width: none; max-height: none;
@@ -162,6 +187,7 @@
         /* Docked, the panel fills the area: a click below its content must
            not land on the dialog element (that closes it). */
         .docked .modal { min-height: 100%; max-width: none; border-radius: 0; box-shadow: none; }
+        .docked :is(.modal-body, .modal-head > div) { max-width: 1200px; }
         .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
             padding: 16px 0 10px; border-bottom: 1px solid var(--line); }
         .docked .modal-head { position: sticky; top: 0; z-index: 1; background: var(--detail); }
@@ -330,7 +356,7 @@
                 </div>
 
                 <div class="filter-section">
-                    <h3>↕️ Sortierung</h3>
+                    <h3>Sortierung</h3>
                     <select id="sortOrder" class="search-input" onchange="setSort(this.value)">
                         <option value="neu">Neueste zuerst</option>
                         <option value="alt">Älteste zuerst</option>
@@ -393,6 +419,8 @@
                     <p class="empty">Keine Tickets vorhanden...</p>
                 </div>
             </div>
+
+            <div class="split-handle" id="splitHandle" title="Ziehen ändert die Breite, Doppelklick setzt sie zurück"></div>
 
             <!-- Ticket details: docked next to the list from 1280px, a dialog below -->
             <dialog class="modal-overlay" id="ticketModal" aria-label="Ticket-Details">
@@ -777,7 +805,31 @@
                         <div class="ticket-subject">${escapeHtml(ticket.fehler)}</div>
                         <div class="ticket-message">${escapeHtml(ticket.nachricht)}</div>
                         <div class="ticket-infos">${ticketInfos(ticket)}</div>
+                        ${compactCells(ticket)}
                     </div>`;
+        }
+
+        // Cells of the one-line card in the narrow list (only visible there).
+        function compactCells(t) {
+            const status = t.status || 'Offen';
+            const stClass = status.toLowerCase().replace(/\s+/g, '-');
+            const team = [t.bearbeiter, ...(t.mitbearbeiter || [])].filter(Boolean).join(', ');
+            const ini = t.bearbeiter
+                ? `<span class="ticket-ini" title="${escapeHtml(team)}">${escapeHtml(initials(t.bearbeiter))}</span>`
+                : '<span class="ticket-ini leer" title="Nicht zugewiesen">–</span>';
+            let days = '<span class="ticket-days"></span>';
+            if (PAGE === 'main') {
+                const n = ticketAgeDays(t.geaendert_am || t.datum);
+                if (n >= 1) days = `<span class="ticket-days${n >= AGE_HIGHLIGHT_DAYS ? ' old' : ''}" title="${t.geaendert_am ? 'unverändert' : 'offen'} seit ${n} Tag${n === 1 ? '' : 'en'}">${n} T</span>`;
+            }
+            return `<span class="ticket-status st-${escapeHtml(stClass)}">${escapeHtml(status)}</span>${ini}${days}`;
+        }
+
+        // "Moritz Fleuter" -> "MF", "Moritz" -> "MO"
+        function initials(name) {
+            const parts = name.trim().split(/[\s-]+/).filter(Boolean);
+            if (parts.length < 2) return name.trim().slice(0, 2).toUpperCase();
+            return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
         }
 
         function renderTickets(grouped) {
@@ -1159,6 +1211,36 @@
             closeDialog('ticketModal');
             placeModal();
         });
+
+        // Width of the narrow list, set by dragging the handle next to it.
+        (function () {
+            const main = document.getElementById('mainContent');
+            const handle = document.getElementById('splitHandle');
+            const saved = localStorage.getItem('listWidth');
+            if (saved) main.style.setProperty('--list-w', saved + 'px');
+            handle.addEventListener('pointerdown', e => {
+                handle.setPointerCapture(e.pointerId);
+                handle.classList.add('dragging');
+                document.body.style.userSelect = 'none';
+            });
+            handle.addEventListener('pointermove', e => {
+                if (!handle.hasPointerCapture(e.pointerId)) return;
+                const box = main.getBoundingClientRect();
+                // List at least 380px, detail area at least 480px
+                const w = Math.round(Math.max(380, Math.min(e.clientX - box.left, box.width - 480)));
+                main.style.setProperty('--list-w', w + 'px');
+            });
+            handle.addEventListener('pointerup', () => {
+                handle.classList.remove('dragging');
+                document.body.style.userSelect = '';
+                const w = parseInt(main.style.getPropertyValue('--list-w'));
+                if (w) localStorage.setItem('listWidth', w);
+            });
+            handle.addEventListener('dblclick', () => {
+                main.style.removeProperty('--list-w');
+                localStorage.removeItem('listWidth');
+            });
+        })();
 
         // A click (ev set) on the open ticket closes it, on another one it
         // switches over: first saved and asked as when closing.

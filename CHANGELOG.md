@@ -4,7 +4,11 @@ Alle nennenswerten Änderungen dieses Projekts. Format orientiert sich an
 [Keep a Changelog](https://keepachangelog.com/de/), Versionierung nach
 [SemVer](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [1.6.1] – 2026-12-17
+
+Die schmale Ticketliste neben dem geöffneten Ticket zeigt jede Zeile als
+Einzeiler, Liste und Detailbereich wachsen mit dem Fenster, und die Breite
+der Liste lässt sich per Maus verschieben.
 
 ### Geändert
 

@@ -5,15 +5,20 @@ kein neues anlegen), damit die/der jeweils andere ohne Rückfragen weitermachen
 kann. Beschreibt den *aktuellen Arbeitsstand und die nächsten Schritte* —
 ergänzt [TODO.md](TODO.md) (Roadmap) und [CHANGELOG.md](CHANGELOG.md) (Releases).
 
-**Stand:** 2026-12-15 · `main` = v1.6.0 (PR #29, Merge-Commit `a88ed32`,
-deployt, Deploy-Lauf grün) · `Ready-to-publish` bei `9d0c011` (gleicher Inhalt
-wie `main`) · `work-in-progress` bei `6e72c21` (Release-Commit, Tag
-`v1.6.0`, gepusht) · der Branch `design-entwurf-c` existiert nicht mehr, seine
-Commits liegen auf `work-in-progress` · `AGENTS.md` liegt im
+**Stand:** 2026-12-17 · `main` = v1.6.1 (PR #30, Merge-Commit `4bbc4f2`,
+deployt, Deploy-Lauf grün) · `Ready-to-publish` bei `71b8685` (gleicher Inhalt
+wie `main`) · `work-in-progress` bei `9044102` (Release-Commit, Tag
+`v1.6.1`, gepusht) · `AGENTS.md` liegt im
 Arbeitsordner ungetrackt (auf `main` ist sie seit
 `283dfaf` eingecheckt) · zuletzt: Moritz (mit Claude)
 
 ## Aktueller Stand
+
+- **17.12.: Release v1.6.1** (Release-Commit `9044102`, Tag `v1.6.1`,
+  über `71b8685` in `Ready-to-publish`, über PR #30 in `main` und
+  deployt). Schmale Ticketliste als Einzeiler, Liste und Detailbereich
+  wachsen mit dem Fenster, Listenbreite per Maus verschiebbar
+  (`bf6fdfd`, `ead0d22`, `84ce31d`). 768 Tests grün, einer übersprungen.
 
 - **15.12.: Release v1.6.0** (Release-Commit `6e72c21`, Tag `v1.6.0`,
   über `9d0c011` in `Ready-to-publish`, über PR #29 in `main` und
